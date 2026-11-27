@@ -28,6 +28,12 @@ from photree.album.live_photo import (
     detect_live_photo_keys,
 )
 from photree.album.store.file_matching import scan_media_keys
+from photree.album.store.incomplete import (
+    drop_stale_marks,
+    is_incomplete,
+    mark_complete,
+    mark_incomplete,
+)
 from photree.album.store.media_metadata import (
     MediaMetadata,
     MediaSourceMediaMetadata,
@@ -294,6 +300,11 @@ def refresh_album_derived_data(
        as EXIF cache).
 
     The ``force_*`` flags bypass the check gate for the corresponding step.
+    Steps 1 and 2 mark each directory incomplete before emptying it, and
+    clear the mark once every file is in place
+    (:mod:`photree.album.store.incomplete`). They also rebuild a directory an
+    earlier rebuild left marked, even when its files now pass the check.
+
     *link_mode* is resolved by the caller (CLI option or ``gallery.yaml``):
     looking up the gallery is the CLI layer's job.
 
@@ -302,6 +313,11 @@ def refresh_album_derived_data(
     *analyzer_factory* is ``None``, face detection is skipped.
     """
     media_sources = discover_media_sources(album_dir)
+    if not dry_run:
+        drop_stale_marks(
+            album_dir,
+            (d for ms in media_sources for d in (ms.img_dir, ms.vid_dir, ms.jpg_dir)),
+        )
 
     rebuilt_img = _refresh_browsable_dirs(
         album_dir,
@@ -371,14 +387,18 @@ def _refresh_browsable_dirs(
         if _refresh_browsable_img(album_dir, ms, link_mode=link_mode, force=force)
     )
     for ms in media_sources:
-        if force or not _browsable_is_fresh(
-            album_dir,
-            ms.orig_vid_dir,
-            ms.edit_vid_dir,
-            ms.vid_dir,
-            extensions=ms.vid_extensions,
-            key_fn=ms.key_fn,
-            link_mode=link_mode,
+        if (
+            force
+            or is_incomplete(album_dir, ms.vid_dir)
+            or not _browsable_is_fresh(
+                album_dir,
+                ms.orig_vid_dir,
+                ms.edit_vid_dir,
+                ms.vid_dir,
+                extensions=ms.vid_extensions,
+                key_fn=ms.key_fn,
+                link_mode=link_mode,
+            )
         ):
             _rebuild_browsable_vid(album_dir, ms, link_mode)
     return rebuilt_img
@@ -392,7 +412,11 @@ def _refresh_browsable_img(
     force: bool,
 ) -> bool:
     """Rebuild ``{name}-img/`` when forced or stale; return whether it was rebuilt."""
-    stale = force or not _browsable_img_is_fresh(album_dir, ms, link_mode=link_mode)
+    stale = (
+        force
+        or is_incomplete(album_dir, ms.img_dir)
+        or not _browsable_img_is_fresh(album_dir, ms, link_mode=link_mode)
+    )
     if stale:
         _rebuild_browsable_img(album_dir, ms, link_mode)
     return stale
@@ -404,6 +428,7 @@ def _rebuild_browsable_img(
     link_mode: LinkMode,
 ) -> None:
     """Rebuild ``{name}-img/``, plus Live Photo companion videos for iOS."""
+    mark_incomplete(album_dir, ms.img_dir)
     refresh_browsable_dir(
         album_dir / ms.orig_img_dir,
         album_dir / ms.edit_img_dir,
@@ -422,6 +447,7 @@ def _rebuild_browsable_img(
             link_mode=link_mode,
             dry_run=False,
         )
+    mark_complete(album_dir, ms.img_dir)
 
 
 def _rebuild_browsable_vid(
@@ -429,7 +455,8 @@ def _rebuild_browsable_vid(
     ms: MediaSource,
     link_mode: LinkMode,
 ) -> None:
-
+    """Rebuild ``{name}-vid/``."""
+    mark_incomplete(album_dir, ms.vid_dir)
     refresh_browsable_dir(
         album_dir / ms.orig_vid_dir,
         album_dir / ms.edit_vid_dir,
@@ -438,6 +465,7 @@ def _rebuild_browsable_vid(
         key_fn=ms.key_fn,
         link_mode=link_mode,
     )
+    mark_complete(album_dir, ms.vid_dir)
 
 
 def _browsable_is_fresh(
@@ -546,6 +574,7 @@ def _refresh_jpeg_dirs(
         and (
             force
             or ms.name in forced_sources
+            or is_incomplete(album_dir, ms.jpg_dir)
             or not check_jpeg_dir(
                 album_dir / ms.img_dir,
                 album_dir / ms.jpg_dir,
@@ -556,14 +585,43 @@ def _refresh_jpeg_dirs(
     return tuple(
         (ms.name, failure)
         for ms in stale
-        for failure in refresh_jpeg_dir(
-            album_dir / ms.img_dir,
-            album_dir / ms.jpg_dir,
-            dry_run=dry_run,
-            convert_file=convert_file,
+        for failure in _rebuild_jpeg_dir(
+            album_dir,
+            ms,
             max_workers=max_workers,
-        ).failed
+            convert_file=convert_file,
+            dry_run=dry_run,
+        )
     )
+
+
+def _rebuild_jpeg_dir(
+    album_dir: Path,
+    ms: MediaSource,
+    *,
+    max_workers: int | None,
+    convert_file: ConvertFile,
+    dry_run: bool,
+) -> tuple[JpegConversionFailure, ...]:
+    """
+    Rebuild ``{name}-jpg/``, returning the files that could not be converted.
+
+    The directory stays marked incomplete unless every file converted, so
+    rm-upstream never reads a JPEG that failed to convert as one the user
+    deleted.
+    """
+    if not dry_run:
+        mark_incomplete(album_dir, ms.jpg_dir)
+    result = refresh_jpeg_dir(
+        album_dir / ms.img_dir,
+        album_dir / ms.jpg_dir,
+        dry_run=dry_run,
+        convert_file=convert_file,
+        max_workers=max_workers,
+    )
+    if not dry_run and result.success:
+        mark_complete(album_dir, ms.jpg_dir)
+    return result.failed
 
 
 # What callers that refresh an album take, so a test can pass a fake refresh.

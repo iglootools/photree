@@ -213,6 +213,8 @@ sources.
     media-ids/            per-source media ID mappings (image/video UUIDs)
       main.yaml
       bruno.yaml
+    incomplete/           browsable dirs the last refresh left incomplete
+      main-jpg            one empty file per marked dir, present only then
     cache/                derived data (safely deletable, rebuilt by refresh)
       exif/               cached EXIF timestamps per media source
         main.yaml
@@ -275,6 +277,19 @@ directories at the top level are the browsable/shareable versions:
 - **`{name}-jpg/`**: JPEG versions for sharing/web. Generated from `{name}-img/`
   via HEIC/HEIF/DNG→JPEG conversion (sips). JPG/PNG files are copied as-is.
   Live Photo companion videos are excluded (not convertible to JPEG).
+
+A refresh empties each of these directories before filling it again. It first
+marks the directory incomplete, with an empty file named after it in
+`.photree/incomplete/` (such as `.photree/incomplete/main-jpg`), and clears the
+mark only once every file is in place: a refresh that is interrupted, fails to
+place a file, or fails to convert any JPEG leaves the mark behind. The next
+`album refresh` rebuilds a marked directory even when its files pass the check,
+and `album fix --rm-upstream` refuses a media source with a marked directory,
+even with `--force`, since the files missing from it were never written rather
+than deleted. The marks stay out of the browsable directories, which hold the
+user's content, and survive the user deleting one. A refresh drops the marks of
+directories no media source owns any more, and export leaves `incomplete/` out
+of the copied `.photree/`, as it does `cache/`.
 
 ## Import Staging Directories
 

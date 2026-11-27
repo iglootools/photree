@@ -7,6 +7,7 @@ from photree.foundation.model import PhotreeModel
 ALBUM_YAML = "album.yaml"
 MEDIA_IDS_DIR = "media-ids"
 CACHE_DIR = "cache"
+INCOMPLETE_DIR = "incomplete"
 
 
 class AlbumMetadata(PhotreeModel):

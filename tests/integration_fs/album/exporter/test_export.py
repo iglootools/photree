@@ -8,6 +8,7 @@ from photree.album.exporter.single import (
     compute_target_dir,
     export_album,
 )
+from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
 from photree.config import ConfigError, ConfigErrorKind
 from photree.dates import DatePrefixError, DatePrefixKind
@@ -291,7 +292,7 @@ class TestExportIosAll:
         assert not (target / "notes.txt").exists()
         assert not (target / "extra-dir").exists()
 
-    def test_copies_album_metadata_without_cache(self, tmp_path: Path) -> None:
+    def test_copies_album_metadata_without_cache_or_marks(self, tmp_path: Path) -> None:
         """
         The ``all`` layout keeps the album and media IDs, like ``archive``.
 
@@ -307,16 +308,19 @@ class TestExportIosAll:
         assert (target / PHOTREE_DIR / "album.yaml").is_file()
         assert (target / PHOTREE_DIR / "media-ids" / "main.yaml").is_file()
         assert not (target / PHOTREE_DIR / "cache").exists()
+        assert not (target / PHOTREE_DIR / "incomplete").exists()
 
 
 def _setup_photree_metadata(album_dir: Path) -> None:
-    """Create representative .photree metadata + a derived cache dir."""
+    """Create representative .photree metadata, a derived cache dir and a mark."""
     photree = album_dir / PHOTREE_DIR
     mark_album(album_dir)
     write_files(photree / "media-ids", ["main.yaml"])
     # cache/ is derived and must be excluded from the archive layout.
     write_files(photree / "cache" / "exif", ["main.yaml"])
     write_files(photree / "cache" / "faces", ["main.npz"])
+    # incomplete/ describes this album's browsable dirs, not the export's.
+    mark_incomplete(album_dir, MAIN_MEDIA_SOURCE.jpg_dir)
 
 
 class TestExportIosArchive:
@@ -337,7 +341,10 @@ class TestExportIosArchive:
         assert not (target / MAIN_MEDIA_SOURCE.jpg_dir).exists()
         assert not (target / MAIN_MEDIA_SOURCE.vid_dir).exists()
 
-    def test_copies_photree_metadata_excluding_cache(self, tmp_path: Path) -> None:
+    def test_copies_photree_metadata_excluding_cache_and_marks(
+        self,
+        tmp_path: Path,
+    ) -> None:
         album_dir = _setup_ios_album(tmp_path / "trip")
         _setup_photree_metadata(album_dir)
         target = tmp_path / "share" / "trip"
@@ -347,6 +354,7 @@ class TestExportIosArchive:
         assert (target / PHOTREE_DIR / "album.yaml").exists()
         assert (target / PHOTREE_DIR / "media-ids" / "main.yaml").exists()
         assert not (target / PHOTREE_DIR / "cache").exists()
+        assert not (target / PHOTREE_DIR / "incomplete").exists()
 
 
 def _setup_std_source(album_dir: Path, name: str = "dana") -> None:
