@@ -96,3 +96,11 @@ class TestFormatNamingIssue:
         assert format_naming_issue(issue) == (
             'part number "001" must be exactly two digits (01, 02, ...)'
         )
+
+    def test_series_ending_with_a_tag_group_quotes_the_series(self) -> None:
+        issue = check_album_naming("2024-07-14 - Trip [x] - Hike")[0]
+
+        assert format_naming_issue(issue) == (
+            'series "Trip [x]" ends with a "[...]" group, which its implicit '
+            "collection would read as tags: move or remove the brackets"
+        )

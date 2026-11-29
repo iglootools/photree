@@ -55,6 +55,12 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 f'"{issue.text}" reads as a second tag group: put every tag in '
                 'one group at the end of the name, e.g. "[private]"'
             )
+        case NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP:
+            return (
+                f'series "{issue.text}" ends with a "[...]" group, which its '
+                "implicit collection would read as tags: move or remove the "
+                "brackets"
+            )
         case NamingIssueCode.EMPTY_TITLE:
             return "title is required but empty"
         case NamingIssueCode.RESERVED_AT_SIGN:

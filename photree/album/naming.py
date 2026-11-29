@@ -95,6 +95,7 @@ class NamingIssueCode(StrEnum):
     RESERVED_AT_SIGN = "reserved-at-sign"
     EMPTY_TITLE = "empty-title"
     MULTIPLE_TAG_GROUPS = "multiple-tag-groups"
+    SERIES_ENDS_WITH_TAG_GROUP = "series-ends-with-tag-group"
 
 
 class NameField(StrEnum):
@@ -117,7 +118,8 @@ class NamingIssue:
       and PART_REQUIRES_DAY_DATE (the date), MALFORMED_PART (the digits),
       NON_CANONICAL_SPACING (the
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
-      words around it), MULTIPLE_TAG_GROUPS (the group before the last one)
+      words around it), MULTIPLE_TAG_GROUPS (the group before the last one),
+      SERIES_ENDS_WITH_TAG_GROUP (the series)
     - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN
 
     The message is rendered by :func:`photree.album.output.format_naming_issue`.
@@ -322,9 +324,11 @@ def check_name_fields(
     The title is required, so an empty or blank one is an issue. ``@`` is
     reserved for the `` @ `` between the title and the location, so
     a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
-    a second `` @ ``, which the parser folds into a field. Shared by the album
-    and collection name checks and by ``rename-from-csv``, which builds names
-    from fields.
+    a second `` @ ``, which the parser folds into a field. A series ending
+    with a ``[...]`` group is an issue too: the series names its implicit
+    collection, whose name would read that group as its tags. Shared by the
+    album and collection name checks and by ``rename-from-csv``, which builds
+    names from fields.
     """
     fields = {
         NameField.SERIES: series,
@@ -337,6 +341,11 @@ def check_name_fields(
             NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
             for field, value in fields.items()
             if value is not None and "@" in value
+        ),
+        *(
+            [NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series)]
+            if series is not None and _TAGS_RE.search(series)
+            else []
         ),
     )
 

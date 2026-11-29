@@ -822,3 +822,22 @@ class TestMalformedPart:
     def test_malformed_part_on_a_month_is_still_an_issue(self) -> None:
         codes = [i.code for i in check_album_naming("2024-07 - 1 - Title")]
         assert codes == [NamingIssueCode.MALFORMED_PART]
+
+
+class TestSeriesEndingWithTagGroup:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "2024-07-14 - Trip [day-2] - Hike",
+            "2024-07-14 - Trip [private] - Hike [private]",
+        ],
+    )
+    def test_series_ending_with_a_bracketed_group_is_an_issue(
+        self,
+        name: str,
+    ) -> None:
+        codes = [i.code for i in check_album_naming(name)]
+        assert codes == [NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP]
+
+    def test_brackets_inside_a_series_are_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - Trip [day 2] East - Hike") == ()
