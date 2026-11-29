@@ -27,7 +27,9 @@ from photree.common.sysdeps_output import format_missing_troubleshoot, format_st
 # binary cannot leave one caller behind.
 EXIF_DEPS: tuple[SystemDependency, ...] = (SystemDependency.EXIFTOOL,)
 FACE_DETECTION_DEPS: tuple[SystemDependency, ...] = (SystemDependency.SIPS,)
-# The check commands need sips for the browsable/JPEG consistency checks.
+# The check commands never run sips: the JPEG check only compares file names.
+# They require it so that a check run on a machine without sips fails the
+# same way, up front, as a refresh would.
 # exiftool is deliberately absent: EXIF validation is optional there and
 # degrades to a "checks skipped" line (see internals.md, System Dependencies).
 CHECK_DEPS: tuple[SystemDependency, ...] = (SystemDependency.SIPS,)
