@@ -76,3 +76,21 @@ class TestFormatGalleryLeftovers:
             ),
             "    Delete it, or leave it: the next import of this album deletes it.",
         ]
+
+    def test_temp_file_is_safe_to_delete(self) -> None:
+        leftovers = GalleryLeftovers(
+            temp_files=(_CWD / ".photree" / ".gallery.yaml.tmp",),
+        )
+
+        assert format_gallery_leftovers(
+            leftovers,
+            _CWD,
+            gallery_flag="",
+            fatal_warnings=False,
+        ).splitlines() == [
+            (
+                "[dark_orange]✓[/dark_orange] .photree/.gallery.yaml.tmp: "
+                "a temporary file an interrupted write left"
+            ),
+            "    Delete it: photree never reads it, and the next write replaces it.",
+        ]

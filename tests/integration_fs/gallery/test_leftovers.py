@@ -2,8 +2,18 @@ from pathlib import Path
 
 from photree.album.store.hidden_names import import_staging_dir
 from photree.collection.store.hidden_names import StrandedCollectionMove, moving_dir
+from photree.collection.store.protocol import COLLECTION_YAML
+from photree.common.fs import temp_path
+from photree.foundation.gallery_metadata import GALLERY_YAML
+from photree.foundation.layout import PHOTREE_DIR
+from photree.gallery.faces.manifest import gallery_faces_dir, manifest_path
 from photree.gallery.leftovers import GalleryLeftovers, find_gallery_leftovers
-from tests.testkit import make_gallery, make_gallery_album, make_gallery_collection
+from tests.testkit import (
+    make_gallery,
+    make_gallery_album,
+    make_gallery_collection,
+    write_file,
+)
 
 
 class TestFindGalleryLeftovers:
@@ -58,5 +68,27 @@ class TestFindGalleryLeftovers:
         leftovers = find_gallery_leftovers(gallery)
 
         assert leftovers.interrupted_imports == (staging,)
+        assert leftovers.has_warnings
+        assert not leftovers.has_errors
+
+    def test_temp_files_beside_gallery_and_collection_metadata_are_warnings(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        col_dir, _ = make_gallery_collection(gallery, "2024-07 - Summer")
+        new_col_dir = gallery / "collections" / "2024" / "2024-08 - Beach"
+        temps = (
+            temp_path(gallery / PHOTREE_DIR / GALLERY_YAML),
+            gallery_faces_dir(gallery) / f"{manifest_path(gallery).name}.tmp",
+            temp_path(col_dir / PHOTREE_DIR / COLLECTION_YAML),
+            temp_path(new_col_dir / PHOTREE_DIR / COLLECTION_YAML),
+        )
+        for temp in temps:
+            write_file(temp)
+
+        leftovers = find_gallery_leftovers(gallery)
+
+        assert sorted(leftovers.temp_files) == sorted(temps)
         assert leftovers.has_warnings
         assert not leftovers.has_errors

@@ -59,5 +59,17 @@ def format_gallery_leftovers(
                     "Delete it, or leave it: the next import of this album deletes it.",
                 )
             ),
+            *(
+                line
+                for path in leftovers.temp_files
+                for line in _problem(
+                    warning,
+                    path,
+                    cwd,
+                    "a temporary file an interrupted write left",
+                    "Delete it: photree never reads it, and the next write "
+                    "replaces it.",
+                )
+            ),
         ],
     )

@@ -131,6 +131,15 @@ class TestGalleryCheckPhases:
             result.output
         )
 
+    def test_temp_file_a_killed_write_left_is_reported(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        (gallery / PHOTREE_DIR / ".gallery.yaml.tmp").write_text("", encoding="utf-8")
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 0
+        assert "a temporary file an interrupted write left" in result.output
+
 
 class TestFaceClusterThreshold:
     @pytest.mark.parametrize("value", ["-0.1", "1.5"])

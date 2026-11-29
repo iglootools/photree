@@ -18,6 +18,9 @@ from photree.collection.store.hidden_names import (
     StrandedCollectionMove,
     find_stranded_collection_moves,
 )
+from photree.common.fs import find_temp_files, matching_subdirectories
+from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR
+from photree.gallery.faces.manifest import gallery_faces_dir
 
 
 @dataclass(frozen=True)
@@ -39,6 +42,14 @@ class GalleryLeftovers:
     The next import of the album deletes its copy, and the user may.
     """
 
+    temp_files: tuple[Path, ...] = ()
+    """
+    Temporary files a write killed before its rename left: warnings.
+
+    The file they were replacing is whole, and the next write overwrites
+    them, so they are safe to delete.
+    """
+
     @property
     def has_errors(self) -> bool:
         """Return whether a leftover needs fixing before the gallery is sound."""
@@ -47,7 +58,7 @@ class GalleryLeftovers:
     @property
     def has_warnings(self) -> bool:
         """Return whether a leftover is safe to delete, or to leave to the next run."""
-        return bool(self.interrupted_imports)
+        return bool(self.interrupted_imports or self.temp_files)
 
 
 def find_gallery_leftovers(gallery_dir: Path) -> GalleryLeftovers:
@@ -55,4 +66,30 @@ def find_gallery_leftovers(gallery_dir: Path) -> GalleryLeftovers:
     return GalleryLeftovers(
         stranded_collection_moves=find_stranded_collection_moves(gallery_dir),
         interrupted_imports=find_interrupted_imports(gallery_dir),
+        temp_files=_find_temp_files(gallery_dir),
+    )
+
+
+def _find_temp_files(gallery_dir: Path) -> tuple[Path, ...]:
+    """
+    Return the temporary files beside the gallery's and collections' metadata.
+
+    ``gallery.yaml`` and each ``collection.yaml`` are written through a
+    temporary file in their ``.photree/``, and the gallery's face index files
+    through one beside them in ``.photree/faces/``. A collection is looked for
+    by its ``.photree/`` rather than its ``collection.yaml``, which a write
+    killed while creating it never put in place.
+    """
+    collections = matching_subdirectories(
+        gallery_dir / COLLECTIONS_DIR,
+        lambda d: (d / PHOTREE_DIR).is_dir(),
+    )
+    return tuple(
+        temp
+        for directory in (
+            gallery_dir / PHOTREE_DIR,
+            gallery_faces_dir(gallery_dir),
+            *(col_dir / PHOTREE_DIR for col_dir in collections),
+        )
+        for temp in find_temp_files(directory)
     )
