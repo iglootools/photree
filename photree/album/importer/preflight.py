@@ -5,6 +5,11 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from photree.album.formats import (
+    IOS_IMG_EXTENSIONS,
+    IOS_SIDECAR_EXTENSIONS,
+    IOS_VID_EXTENSIONS,
+)
 from photree.album.importer.album_import import task_has_content
 from photree.album.importer.selection import SelectionCsvError, SelectionCsvProblem
 from photree.album.importer.tasks import discover_import_tasks
@@ -52,7 +57,7 @@ def resolve_image_capture_dir(
         )
 
 
-_KNOWN_EXTENSIONS = frozenset({".heic", ".jpg", ".jpeg", ".png", ".mov", ".aae"})
+_KNOWN_EXTENSIONS = IOS_IMG_EXTENSIONS | IOS_VID_EXTENSIONS | IOS_SIDECAR_EXTENSIONS
 IMG_PREFIX_THRESHOLD = 0.5  # at least 50% of files must start with IMG_
 
 
