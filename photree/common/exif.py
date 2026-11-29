@@ -24,6 +24,7 @@ from photree.common.sysdeps import SystemDependency, WhichFn, is_available, requ
 
 _EXIF_DATE_FORMAT = "%Y:%m:%d %H:%M:%S"
 _EXIF_DATE_TZ_FORMAT = "%Y:%m:%d %H:%M:%S%z"
+_WALL_CLOCK_LENGTH = len("YYYY:MM:DD HH:MM:SS")
 
 
 class ExifTagReader(Protocol):
@@ -195,14 +196,20 @@ class ExifToolError(OSError):
 @dataclass(frozen=True)
 class ExifDateChange:
     """
-    One file's EXIF timestamp before and after a date change.
+    One file's EXIF timestamp before and after a date change, and what is written.
 
-    *original* is ``None`` for a file with no timestamp yet.
+    *original* and *new_value* are the timestamp shown to the user;
+    *original* is ``None`` for a file with no timestamp yet. *tag_values*
+    are the ``(tag, value)`` pairs written to the file, each an absolute
+    value, so writing the change twice gives the same file. A tag may be
+    group-qualified (``ExifIFD:DateTimeOriginal``) to write that one
+    instance only.
     """
 
     path: Path
     original: str | None
     new_value: str
+    tag_values: tuple[tuple[str, str], ...]
 
 
 @dataclass(frozen=True)
@@ -261,14 +268,33 @@ def _run_exiftool(args: Sequence[str], paths: Sequence[Path]) -> str:
 _OVERWRITE_IN_PLACE = "-overwrite_original_in_place"
 
 
-def _all_dates_args(assignment: str) -> list[str]:
-    """Return the exiftool arguments applying *assignment* to every date tag."""
-    return [f"-AllDates{assignment}", f"-CreationDate{assignment}"]
+# The date tags fix-exif writes: those exiftool's AllDates shortcut stands for,
+# and QuickTime's CreationDate, which carries the capture date of edited videos.
+_DATE_TAGS = ("DateTimeOriginal", "CreateDate", "ModifyDate", "CreationDate")
 
 
-def _write_all_dates(paths: Sequence[Path], assignment: str) -> None:
-    """Apply one tag *assignment* suffix (``=v``, ``+=v``, ``-=v``) to all dates."""
-    _run_exiftool([*_all_dates_args(assignment), _OVERWRITE_IN_PLACE], paths)
+def _all_dates_values(value: str) -> tuple[tuple[str, str], ...]:
+    """Return the ``(tag, value)`` pairs setting every date tag to *value*."""
+    return (("AllDates", value), ("CreationDate", value))
+
+
+def _all_dates_change(
+    path: Path,
+    original: str | None,
+    new_value: str,
+) -> ExifDateChange:
+    """Return the change setting every date tag of *path* to *new_value*."""
+    return ExifDateChange(
+        path=path,
+        original=original,
+        new_value=new_value,
+        tag_values=_all_dates_values(new_value),
+    )
+
+
+def _all_dates_args(value: str) -> list[str]:
+    """Return the exiftool arguments setting every date tag to *value*."""
+    return [f"-{tag}={v}" for tag, v in _all_dates_values(value)]
 
 
 def _argfile_path(path: Path) -> str:
@@ -293,7 +319,7 @@ def _argfile_path(path: Path) -> str:
 
 def write_exif_date_changes(changes: Sequence[ExifDateChange]) -> None:
     """
-    Write each change's own new value, all in one exiftool run.
+    Write each change's own tag values, all in one exiftool run.
 
     Starting exiftool costs 0.1-0.3 s, too much to pay per file. The run
     reads an argfile from stdin holding one ``-execute`` block per file;
@@ -306,7 +332,7 @@ def write_exif_date_changes(changes: Sequence[ExifDateChange]) -> None:
         return
     blocks = [
         [
-            *_all_dates_args(f"={c.new_value}"),
+            *(f"-{tag}={value}" for tag, value in c.tag_values),
             "-echo3",
             "${status}",
             _argfile_path(c.path),
@@ -380,13 +406,27 @@ def read_first_timestamps(
     though exiftool was handed its absolute path. Raises
     :class:`ExifToolError` when exiftool fails to read a file.
     """
-    entries = json.loads(_run_exiftool(["-json", *[f"-{t}" for t in tags]], files))
+    return tuple(
+        (path, _first_timestamp(entry, tags))
+        for path, entry in _read_tags(files, [f"-{t}" for t in tags])
+    )
+
+
+def _read_tags(
+    files: list[Path],
+    args: Sequence[str],
+) -> tuple[tuple[Path, dict[str, object]], ...]:
+    """
+    Return each file, as given, with the tags ``exiftool -json *args*`` reads from it.
+
+    Raises :class:`ExifToolError` when exiftool fails to read a file.
+    """
+    entries: list[dict[str, object]] = json.loads(
+        _run_exiftool(["-json", *args], files),
+    )
     given = {str(f.absolute()): f for f in files}
     return tuple(
-        (
-            given.get(source := str(entry.get("SourceFile", "")), Path(source)),
-            _first_timestamp(entry, tags),
-        )
+        (given.get(source := str(entry.get("SourceFile", "")), Path(source)), entry)
         for entry in entries
     )
 
@@ -410,11 +450,7 @@ def plan_exif_date(
     """
     exif_date = date.replace("-", ":")  # "2024:07:20"
     return tuple(
-        ExifDateChange(
-            path=path,
-            original=original,
-            new_value=_with_date(original, exif_date),
-        )
+        _all_dates_change(path, original, _with_date(original, exif_date))
         for path, original in read_first_timestamps(files, tags)
         if original is not None
     )
@@ -433,7 +469,7 @@ def plan_exif_date_time(
     """Plan :func:`set_exif_date_time` on every file: reads them, writes nothing."""
     new_value = _exif_timestamp(timestamp)
     return tuple(
-        ExifDateChange(path=path, original=original, new_value=new_value)
+        _all_dates_change(path, original, new_value)
         for path, original in read_first_timestamps(files, tags)
     )
 
@@ -444,20 +480,73 @@ def plan_exif_shift(
     tags: Sequence[str],
 ) -> tuple[ExifDateChange, ...]:
     """
-    Plan shifting each file's timestamp by *delta*: reads them, writes nothing.
+    Plan shifting each file's date tags by *delta*: reads them, writes nothing.
 
-    Files with no readable timestamp are left out: a shift has nothing to
-    move there. The new value shows the first of *tags*, as wall-clock time.
+    Each instance of a date tag (``ExifIFD:DateTimeOriginal``,
+    ``XMP-exif:DateTimeOriginal``, ``Keys:CreationDate``, ...) gets its own
+    value shifted, as an absolute value rather than exiftool's relative
+    ``+=``: :func:`write_exif_date_changes` then reports which files it
+    wrote, and writing the plan again gives the same dates. Planning again
+    reads the dates as they are now, so it shifts an already written file a
+    second time. Files with no readable date tag are left out, since a shift
+    has nothing to move there. The value shown is the first of *tags*.
     """
     return tuple(
+        change
+        for path, entry in _read_tags(
+            files,
+            ["-a", "-G1", *(f"-{t}" for t in _DATE_TAGS)],
+        )
+        if (change := _shift_change(path, entry, delta, tags)) is not None
+    )
+
+
+def _shift_change(
+    path: Path,
+    entry: Mapping[str, object],
+    delta: timedelta,
+    tags: Sequence[str],
+) -> ExifDateChange | None:
+    """Return the change shifting every date tag in *entry* by *delta*, if any."""
+    shifted = {
+        key: (value, new_value)
+        for key, value in entry.items()
+        if key.rpartition(":")[2] in _DATE_TAGS
+        and isinstance(value, str)
+        and (new_value := shift_exif_timestamp(value.strip(), delta)) is not None
+    }
+    priority = [*tags, *_DATE_TAGS]
+    shown = min(
+        shifted,
+        key=lambda key: priority.index(key.rpartition(":")[2]),
+        default=None,
+    )
+    return (
         ExifDateChange(
             path=path,
-            original=original,
-            new_value=(parsed + delta).strftime(_EXIF_DATE_FORMAT),
+            original=shifted[shown][0],
+            new_value=shifted[shown][1],
+            tag_values=tuple((key, new) for key, (_, new) in shifted.items()),
         )
-        for path, original in read_first_timestamps(files, tags)
-        if original is not None and (parsed := parse_timestamp(original)) is not None
+        if shown is not None
+        else None
     )
+
+
+def shift_exif_timestamp(value: str, delta: timedelta) -> str | None:
+    """
+    Return the exiftool timestamp *value* moved by *delta*, or ``None`` if unparseable.
+
+    Only the date and time move: what follows the seconds, a timezone offset
+    (``-06:00``) or subseconds, is kept as it is, as exiftool's own shift
+    keeps it.
+    """
+    wall_clock, rest = value[:_WALL_CLOCK_LENGTH], value[_WALL_CLOCK_LENGTH:]
+    try:
+        parsed = datetime.strptime(wall_clock, _EXIF_DATE_FORMAT)
+    except ValueError:
+        return None
+    return f"{(parsed + delta).strftime(_EXIF_DATE_FORMAT)}{rest}"
 
 
 def write_exif_date(
@@ -484,33 +573,7 @@ def set_exif_date_time(files: list[Path], timestamp: str) -> None:
     or ``2024-07-20T13:55:20-06:00``). Raises :class:`ExifToolError` on
     failure.
     """
-    _write_all_dates(files, f"={_exif_timestamp(timestamp)}")
-
-
-def _shift(files: list[Path], spec: str, amount: int) -> None:
-    """
-    Shift all date tags by *amount* units of *spec*.
-
-    *spec* is an exiftool ``Y:M:D H:M:S`` template with a ``{n}`` placeholder
-    in the position being shifted; the sign of *amount* picks the operator.
-    """
-    op, n = ("+=", amount) if amount >= 0 else ("-=", -amount)
-    _write_all_dates(files, f"{op}{spec.format(n=n)}")
-
-
-def shift_exif_date(files: list[Path], days: int) -> None:
-    """
-    Shift EXIF timestamps by *days* (negative shifts backward).
-
-    Raises :class:`ExifToolError` on failure.
-    """
-    _shift(files, "0:0:{n} 0:0:0", days)
-
-
-def shift_exif_time(files: list[Path], hours: int) -> None:
-    """
-    Shift EXIF timestamps by *hours* (negative shifts backward).
-
-    Raises :class:`ExifToolError` on failure.
-    """
-    _shift(files, "0:0:0 {n}:0:0", hours)
+    _run_exiftool(
+        [*_all_dates_args(_exif_timestamp(timestamp)), _OVERWRITE_IN_PLACE],
+        files,
+    )

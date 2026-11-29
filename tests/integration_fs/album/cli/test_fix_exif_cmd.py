@@ -1,4 +1,5 @@
 import shutil
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
@@ -71,7 +72,15 @@ class TestExecution:
         """Regression: ✓ was printed before the work and exit code was 0."""
         not_media = tmp_path / "notes.txt"
         not_media.write_text("hello", encoding="utf-8")
-        result = invoke_cli(["album", "fix-exif", "--shift-time", "-2", str(not_media)])
+        result = invoke_cli(
+            [
+                "album",
+                "fix-exif",
+                "--set-date-time",
+                "2024-07-20T13:55:20",
+                str(not_media),
+            ],
+        )
         assert result.exit_code == 1
         assert "✓ fix-exif" not in result.output
         assert "fix-exif failed" in result.output
@@ -148,3 +157,45 @@ class TestReport:
         assert result.exit_code == 0, result.output
         assert "2024:07:20 13:55:20 -> 2024:07:20 16:55:20" in result.output
         assert _date_of(img) == datetime(2024, 7, 20, 16, 55, 20)
+
+
+@requires_exiftool
+class TestPartialFailure:
+    def test_shift_reports_only_the_file_it_could_not_write(
+        self,
+        tmp_path: Path,
+        chdir: Callable[[Path], None],
+    ) -> None:
+        chdir(tmp_path)
+        written = _dated_jpeg(Path("a.jpg"))
+        read_only = _dated_jpeg(Path("b.jpg"))
+        read_only.chmod(0o444)
+
+        result = invoke_cli(
+            ["album", "fix-exif", "--shift-date", "1", str(read_only), str(written)],
+        )
+
+        assert result.exit_code == 1
+        assert "✓ fix-exif a.jpg: 2024:07:20 13:55:20 -> 2024:07:21 13:55:20" in (
+            result.output
+        )
+        assert "✓ fix-exif b.jpg" not in result.output
+        assert "The other 1 file(s) were updated." in result.output
+        assert "'photree album fix-exif --shift-date 1 b.jpg'" in result.output
+        assert _date_of(written) == datetime(2024, 7, 21, 13, 55, 20)
+        assert _date_of(read_only) == datetime(2024, 7, 20, 13, 55, 20)
+
+    def test_shift_failing_on_every_file_asks_for_a_dry_run_first(
+        self,
+        tmp_path: Path,
+        chdir: Callable[[Path], None],
+    ) -> None:
+        chdir(tmp_path)
+        read_only = _dated_jpeg(Path("b.jpg"))
+        read_only.chmod(0o444)
+
+        result = invoke_cli(["album", "fix-exif", "--shift-time", "2", str(read_only)])
+
+        assert result.exit_code == 1
+        assert "may already be shifted" in result.output
+        assert "'--dry-run'" in result.output

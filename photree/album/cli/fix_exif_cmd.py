@@ -1,7 +1,7 @@
 """The ``photree album fix-exif`` command."""
 
 import shlex
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -137,23 +137,6 @@ def _plan(operation: _Operation, files: list[Path]) -> tuple[ExifDateChange, ...
             return album_exif.plan_exif_shift(files, timedelta(hours=hours))
 
 
-def _write(
-    operation: _Operation,
-    files: list[Path],
-    changes: tuple[ExifDateChange, ...],
-) -> None:
-    """Run *operation*: per-file values for --set-date, one exiftool call otherwise."""
-    match operation:
-        case _SetDate():
-            common_exif.write_exif_date_changes(changes)
-        case _SetDateTime(timestamp):
-            common_exif.set_exif_date_time(files, _iso_timestamp(timestamp))
-        case _ShiftDate(days):
-            common_exif.shift_exif_date(files, days)
-        case _ShiftTime(hours):
-            common_exif.shift_exif_time(files, hours)
-
-
 def _format_change(change: ExifDateChange, cwd: Path, *, dry_run: bool) -> str:
     """Return the Rich markup line reporting one file's date change."""
     original = change.original if change.original is not None else "(no date)"
@@ -188,6 +171,60 @@ def _report_exiftool_error(exc: common_exif.ExifToolError, cwd: Path) -> None:
         "Check that the files exist and are writable media files,"
         f" e.g. run 'exiftool {markup_escape(first)}'.",
     )
+
+
+def _option_args(operation: _Operation) -> list[str]:
+    """Return the command-line option that selects *operation*, with its value."""
+    match operation:
+        case _SetDate(day):
+            return ["--set-date", day.isoformat()]
+        case _SetDateTime(timestamp):
+            return ["--set-date-time", _iso_timestamp(timestamp)]
+        case _ShiftDate(days):
+            return ["--shift-date", str(days)]
+        case _ShiftTime(hours):
+            return ["--shift-time", str(hours)]
+
+
+def _format_retry(
+    operation: _Operation,
+    failed: Sequence[Path],
+    written_count: int,
+    cwd: Path,
+) -> str:
+    """
+    Return the advice after a partly failed write: which files to run again on.
+
+    A shift moves each file from its current date, so running it again on a
+    file already written shifts that file twice: the advice names only the
+    files that failed. When every file is reported failed, exiftool may have
+    stopped partway without saying which files it wrote, so a shift is
+    checked with --dry-run first.
+    """
+    command = shlex.join(
+        [
+            "photree",
+            "album",
+            "fix-exif",
+            *_option_args(operation),
+            *(str(display_path(p, cwd)) for p in failed),
+        ],
+    )
+    is_shift = isinstance(operation, _ShiftDate | _ShiftTime)
+    match (written_count, is_shift):
+        case (0, True):
+            return (
+                "If exiftool stopped partway, some of these files may already be"
+                " shifted: check their dates with '--dry-run' before running"
+                f" '{markup_escape(command)}' again."
+            )
+        case (0, False):
+            return f"Run '{markup_escape(command)}' again once fixed."
+        case _:
+            return (
+                f"The other {written_count} file(s) were updated. Once fixed, run"
+                f" '{markup_escape(command)}' on the failed files only."
+            )
 
 
 @app.command("fix-exif")
@@ -255,17 +292,37 @@ def fix_exif_cmd(
         raise no_files_error()
     require_system_deps(EXIF_DEPS, which=runtime.which)
 
-    paths = [Path(f) for f in files]
     try:
-        # Lines are printed only after exiftool succeeded, so nothing is
-        # reported as fixed before it actually is.
-        changes = _plan(operation, paths)
-        if not dry_run:
-            _write(operation, paths, changes)
+        changes = _plan(operation, [Path(f) for f in files])
     except common_exif.ExifToolError as exc:
         _report_exiftool_error(exc, cwd)
         raise typer.Exit(code=1) from exc
+    if not dry_run:
+        _write_or_exit(operation, changes, cwd)
 
     for change in changes:
         console.print(_format_change(change, cwd, dry_run=dry_run))
     console.print(_format_summary(len(changes), dry_run=dry_run), markup=False)
+
+
+def _write_or_exit(
+    operation: _Operation,
+    changes: tuple[ExifDateChange, ...],
+    cwd: Path,
+) -> None:
+    """
+    Write *changes*, or report the files written and those that failed, and exit 1.
+
+    Each file is written with its own absolute values, so a file is reported
+    as fixed only once exiftool said it was.
+    """
+    try:
+        common_exif.write_exif_date_changes(changes)
+    except common_exif.ExifToolError as exc:
+        failed = set(exc.paths)
+        written = [c for c in changes if c.path not in failed]
+        for change in written:
+            console.print(_format_change(change, cwd, dry_run=False))
+        _report_exiftool_error(exc, cwd)
+        err_console.print(_format_retry(operation, exc.paths, len(written), cwd))
+        raise typer.Exit(code=1) from exc
