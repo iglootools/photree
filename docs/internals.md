@@ -283,8 +283,10 @@ An album is fed by one or more per-media-source staging entries, named
 discover every staging entry in the album, validate them all, import each into
 its target media source, then refresh derived data once. Validation includes
 the archive collision checks (an incoming iOS image number or std stem that
-already exists in the target archive), so a collision in any entry refuses the
-whole import before anything is copied. Each entry's files are copied into
+already exists in the target archive) and the media source name check (a name
+staged for one type while the album holds the other type's archive under it, or
+staged for both types), so a collision in any entry refuses the whole import
+before anything is copied. Each entry's files are copied into
 `.photree/import-in-progress/` first, then renamed into the archive, and
 removed from it again if a rename fails: an import interrupted part-way (a full
 disk, Ctrl-C) leaves that entry's archive and staging as they were, so
@@ -312,7 +314,8 @@ the second half of a Live Photo export (`IMG_0410.HEIC` + `IMG_0410.MOV`). The
 directory is removed once nothing but hidden files (`.DS_Store`) is left in it;
 no other directory of the album is touched. A CSV
 is deleted once all its numbers are processed, and otherwise rewritten with only
-its remaining rows. This
+its remaining rows, through a temporary file renamed over it, so an interrupted
+write never loses the rows still to import. This
 decouples the selection from any specific tool: exporting from Apple Photos is
 the most common workflow, but the list can equally come from a phone, a custom
 CLI, an LLM, AppleScript, or anything that produces filenames.
@@ -330,9 +333,14 @@ nothing else; hidden files such as `.DS_Store` are ignored and removed with
 them. Validation rejects anything the import would not copy (a file that is
 not an image or a video, a subdirectory, or an entry beside `orig/` and
 `edit/`), so the user moves it out rather than losing it. Duplicate stems
-within a folder are rejected; an `edit/` file with no matching `orig/` stem is
-allowed (it is imported but, as with existing std sources, omitted from the
-browsable directory).
+within a folder are rejected, and so is an `edit/` file with no `orig/` file
+of the same stem and kind (image or video): the browsable directory would leave
+it out and `album fix --rm-orphan` would delete it, possibly the only copy of
+the photo. `album check` reports such an edit in an existing std archive.
+Duplicate stems and archive collisions are found ignoring case, in validation
+and in `album check`: on a case-insensitive filesystem, the macOS default,
+`Photo.HEIC` becomes `Photo.jpg` in the JPEG directory, the same file as the
+copied `photo.jpg`.
 
 ## Collections
 

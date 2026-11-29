@@ -12,9 +12,12 @@ from collections.abc import Sequence
 from pathlib import Path
 from textwrap import dedent
 
-from photree.album.check.output.album import format_duplicate_stem
+from photree.album.check.output.album import (
+    format_duplicate_stem,
+    format_orphan_edits,
+)
 from photree.album.check.output.derived import derived_failures_report
-from photree.album.check.std import DuplicateStem
+from photree.album.check.std import DuplicateStem, OrphanEdits
 from photree.album.importer.album_import import (
     AlbumImportResult,
     AlbumImportValidation,
@@ -23,7 +26,11 @@ from photree.album.importer.album_import import (
     TaskIssue,
     TaskIssueDetail,
 )
-from photree.album.importer.collision import ArchiveCollision
+from photree.album.importer.collision import (
+    ArchiveCollision,
+    MediaSourceClash,
+    MediaSourceClashErrorKind,
+)
 from photree.album.importer.image_capture import (
     DedupWarning,
     ValidationError,
@@ -332,6 +339,14 @@ def _unsupported_entries_message(unsupported: StdUnsupportedEntries) -> str:
     )
 
 
+def _orphan_edits_message(orphans: OrphanEdits) -> str:
+    return (
+        f"{format_orphan_edits(orphans)}. Std sources need the original of "
+        "every edit: put it in orig/ under the same stem, or move the edit "
+        "there if it is the only version."
+    )
+
+
 def format_archive_collision(collision: ArchiveCollision) -> str:
     """
     One-line description of an archive collision, with the way out.
@@ -349,6 +364,30 @@ def format_archive_collision(collision: ArchiveCollision) -> str:
     )
 
 
+def format_media_source_clash(clash: MediaSourceClash) -> str:
+    """
+    One-line description of a media source name clash, with the way out.
+
+    Plain text (print with ``markup=False``): :func:`format_task_issue`
+    embeds it and escapes the whole line.
+    """
+    ms = clash.media_source
+    staging = f"to-import-{ms.media_source_type}-{ms.name}"
+    match clash.kind:
+        case MediaSourceClashErrorKind.EXISTING_ARCHIVE:
+            claimed_by = f"the album already has {clash.other.archive_dir}/"
+        case MediaSourceClashErrorKind.STAGED:
+            other = clash.other
+            claimed_by = (
+                f"to-import-{other.media_source_type}-{other.name} is staged too"
+            )
+    return (
+        f"media source '{ms.name}' would have both an iOS and a std archive: "
+        f"{claimed_by}, and both would share {ms.img_dir}/ and its media IDs. "
+        f"Rename {staging} to import into a different media source."
+    )
+
+
 def _task_issue_message(detail: TaskIssueDetail) -> str:
     match detail:
         case ValidationError() as error:
@@ -363,8 +402,12 @@ def _task_issue_message(detail: TaskIssueDetail) -> str:
             return _unsupported_entries_message(unsupported)
         case DuplicateStem() as dup:
             return format_duplicate_stem(dup)
+        case OrphanEdits() as orphans:
+            return _orphan_edits_message(orphans)
         case ArchiveCollision() as collision:
             return format_archive_collision(collision)
+        case MediaSourceClash() as clash:
+            return format_media_source_clash(clash)
 
 
 def format_task_issue(issue: TaskIssue) -> str:
