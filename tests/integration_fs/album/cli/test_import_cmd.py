@@ -97,6 +97,25 @@ class TestAlbumImport:
         assert "--force to the import command" in invoked.output
         assert "Nothing was imported." in invoked.output
 
+    def test_non_utf8_selection_csv_is_named_and_stops(self, tmp_path: Path) -> None:
+        album = tmp_path / "2024-07-14 - Trip"
+        album.mkdir()
+        (album / "to-import-ios-main.csv").write_bytes(
+            "IMG_0001.HEIC,Café\n".encode("latin-1"),
+        )
+        write_file(tmp_path / "ic/IMG_0001.HEIC")
+
+        invoked = invoke_cli(
+            ["album", "import", "-a", str(album), "-s", str(tmp_path / "ic")],
+            runtime=fake_album_runtime(*SystemDependency, run_import=_unreachable),
+        )
+
+        assert invoked.exit_code == 1
+        assert "to-import-ios-main.csv: not UTF-8 text (save it as CSV UTF-8)" in (
+            invoked.output
+        )
+        assert "Nothing was imported." in invoked.output
+
 
 class TestAlbumImportFaces:
     @staticmethod

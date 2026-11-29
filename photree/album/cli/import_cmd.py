@@ -26,6 +26,7 @@ from photree.album.importer.collision import (
     MediaSourceClashError,
 )
 from photree.album.importer.naming_gate import check_import_naming
+from photree.album.importer.selection import SelectionCsvError
 from photree.album.importer.tasks import discover_import_tasks
 from photree.album.jpeg import convert_single_file, noop_convert_single
 from photree.album.naming import parse_album_name
@@ -257,6 +258,12 @@ def _run_import(
                 importer_output.format_archive_collision(
                     ArchiveCollision(exc.media_source, exc.keys),
                 ),
+                markup=False,
+            )
+            raise typer.Exit(code=1) from exc
+        except SelectionCsvError as exc:
+            err_console.print(
+                importer_output.format_selection_csv_problem(exc.problem, cwd),
                 markup=False,
             )
             raise typer.Exit(code=1) from exc

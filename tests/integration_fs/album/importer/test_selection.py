@@ -4,6 +4,9 @@ from pathlib import Path
 import pytest
 
 from photree.album.importer.selection import (
+    SelectionCsvError,
+    SelectionCsvErrorKind,
+    SelectionCsvProblem,
     has_selection,
     read_selection,
     read_selection_csv,
@@ -42,6 +45,34 @@ class TestReadSelectionCsv:
         csv_path = tmp_path / SEL_CSV
         csv_path.write_text("")
         assert read_selection_csv(csv_path) == []
+
+    def test_non_utf8_file_raises_not_utf8(self, tmp_path: Path) -> None:
+        csv_path = tmp_path / SEL_CSV
+        csv_path.write_bytes("IMG_0410.HEIC,Café\n".encode("latin-1"))
+
+        with pytest.raises(SelectionCsvError) as raised:
+            read_selection_csv(csv_path)
+
+        assert raised.value.problem == SelectionCsvProblem(
+            SelectionCsvErrorKind.NOT_UTF8,
+            csv_path,
+        )
+
+    def test_malformed_file_raises_malformed_with_its_line(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        csv_path = tmp_path / SEL_CSV
+        # A field over the csv module's limit is what its default dialect
+        # rejects; the valid row first checks that the line is the bad one.
+        csv_path.write_text(f"IMG_0410.HEIC\n{'x' * 200_000}\n", encoding="utf-8")
+
+        with pytest.raises(SelectionCsvError) as raised:
+            read_selection_csv(csv_path)
+
+        problem = raised.value.problem
+        assert (problem.kind, problem.line) == (SelectionCsvErrorKind.MALFORMED, 2)
+        assert "field limit" in problem.reason
 
 
 class _DiskFullError(OSError):

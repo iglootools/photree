@@ -312,6 +312,24 @@ class TestImportCheck:
         assert "no to-import-* staging entries" in result.output
         assert "photree album import-check --album-dir" in result.output
 
+    def test_non_utf8_selection_csv_is_named(self, tmp_path: Path) -> None:
+        albums_dir = tmp_path / "albums"
+        album = albums_dir / "2024-07-14 - Hiking"
+        album.mkdir(parents=True)
+        (album / "to-import-ios-main.csv").write_bytes(
+            "IMG_0001.HEIC,Café\n".encode("latin-1"),
+        )
+        source = _image_capture_dir(tmp_path)
+
+        result = invoke_cli(
+            ["albums", "import-check", "-d", str(albums_dir), "-s", str(source)],
+        )
+
+        assert result.exit_code == 1
+        assert "0 album(s) ready to import, 1 not ready." in result.output
+        assert "to-import-ios-main.csv: not UTF-8 text" in result.output
+        assert "Fix each selection CSV named above, then re-run" in result.output
+
     def test_scan_skips_directories_the_import_would_skip(
         self,
         tmp_path: Path,

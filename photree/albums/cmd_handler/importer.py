@@ -16,6 +16,7 @@ from photree.album.importer.album_import import (
     validate_album_import,
 )
 from photree.album.importer.naming_gate import ImportNamingCheck, check_import_naming
+from photree.album.importer.selection import SelectionCsvError
 from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.staging import ios_import_dir, std_import_dir
@@ -156,7 +157,13 @@ def scan_albums(albums_dir: Path) -> AlbumScan:
 
 
 def _album_has_content(album_dir: Path) -> bool:
-    return any(task_has_content(t) for t in discover_import_tasks(album_dir))
+    try:
+        return any(task_has_content(t) for t in discover_import_tasks(album_dir))
+    except SelectionCsvError:
+        # The CSV holds rows the user staged, unread: counted as content, the
+        # album reaches validation, which refuses the batch and names the
+        # file, rather than being skipped as if nothing were staged.
+        return True
 
 
 def _empty_task_reason(album_dir: Path) -> str:
@@ -184,7 +191,8 @@ def categorize_albums(album_dirs: Sequence[Path]) -> AlbumScan:
 
     - ``no_selection``: no ``to-import-*`` entry at all.
     - ``empty_selection``: has ``to-import-*`` entries but nothing to import.
-    - ``to_import``: has at least one non-empty task.
+    - ``to_import``: has at least one non-empty task, or a selection CSV
+      that cannot be read, which the validation reports.
     """
     with_tasks = {d for d in album_dirs if has_import_tasks(d)}
 

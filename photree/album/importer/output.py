@@ -45,6 +45,7 @@ from photree.album.importer.preflight import (
     ImportPreflightResult,
     SelectionStatus,
 )
+from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
 from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
@@ -63,26 +64,51 @@ def _bullets(items: Sequence[str]) -> str:
     return "\n".join(indent(f"- {item}") for item in items)
 
 
+def _selection_csv_message(problem: SelectionCsvProblem, path: str) -> str:
+    location = f"{path}:{problem.line}" if problem.line is not None else path
+    match problem.kind:
+        case SelectionCsvErrorKind.NOT_UTF8:
+            return f"{location}: not UTF-8 text (save it as CSV UTF-8)"
+        case SelectionCsvErrorKind.MALFORMED:
+            return f"{location}: malformed CSV ({problem.reason})"
+
+
+def format_selection_csv_problem(problem: SelectionCsvProblem, cwd: Path) -> str:
+    """
+    Word an unreadable selection CSV, located as ``csv_path[:line]`` (plain text).
+
+    The path is relative to *cwd*, so the user can open the file as shown.
+    """
+    return _selection_csv_message(problem, str(display_path(problem.csv_path, cwd)))
+
+
 def import_tasks_check(
     album_dir: Path,
     *,
     found: bool,
     empty: bool = False,
+    unreadable: SelectionCsvProblem | None = None,
     cwd: Path,
 ) -> str:
     """
     Return the preflight line for an album's import tasks.
 
-    A cross when no ``to-import-*`` entry was *found*, or when it is *empty*.
+    A cross when no ``to-import-*`` entry was *found*, when it is *empty*, or
+    when a selection CSV is *unreadable*, which a bullet then names.
     """
     shown = _shown(album_dir, cwd)
-    match (found, empty):
-        case (False, _):
+    match (found, empty, unreadable):
+        case (_, _, SelectionCsvProblem() as problem):
+            bullet = _bullets(
+                [markup_escape(format_selection_csv_problem(problem, cwd))],
+            )
+            return f"{CROSS} import tasks: {shown}\n{bullet}"
+        case (False, _, _):
             return (
                 f"{CROSS} import tasks: {shown} "
                 f"(no to-import-{{ios,std}}-<name> directory)"
             )
-        case (True, True):
+        case (True, True, _):
             return f"{CROSS} import tasks: {shown} (nothing to import)"
         case _:
             return f"{CHECK} import tasks: {shown}"
@@ -182,6 +208,15 @@ def _import_tasks_line(result: ImportPreflightResult, cwd: Path) -> list[str]:
             return [import_tasks_check(path, found=False, cwd=cwd)]
         case (SelectionStatus.EMPTY, Path() as path):
             return [import_tasks_check(path, found=True, empty=True, cwd=cwd)]
+        case (SelectionStatus.UNREADABLE, Path() as path):
+            return [
+                import_tasks_check(
+                    path,
+                    found=True,
+                    unreadable=result.selection_problem,
+                    cwd=cwd,
+                ),
+            ]
         case _:
             return []
 
@@ -396,6 +431,9 @@ def _task_issue_message(detail: TaskIssueDetail) -> str:
             return f"{warning.selection_file}: {_ios_warning_message(warning)}"
         case DedupWarning(img_number=n, kept=kept, dropped=dropped):
             return f"{dropped} dropped in favor of {kept} (duplicate number {n})"
+        case SelectionCsvProblem() as problem:
+            # The album is named above the issue: the file name is enough.
+            return _selection_csv_message(problem, problem.csv_path.name)
         case StdNoMediaError():
             return "no media files found in orig/ or edit/"
         case StdUnsupportedEntries() as unsupported:
