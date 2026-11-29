@@ -640,6 +640,7 @@ def refresh_browsable(
         return BrowsableRefreshResult(
             albums_rendered=len(albums),
             collections_rendered=len(collections),
+            errors=render_errors,
             dangling_members=dangling,
         )
 

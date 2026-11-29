@@ -27,7 +27,7 @@ from photree.gallery.browsable_refresh import (
     DanglingMemberKind,
     refresh_browsable,
 )
-from tests.testkit import make_gallery, write_file
+from tests.testkit import make_gallery, make_gallery_collection, write_file
 
 
 def _setup_album(
@@ -282,6 +282,32 @@ class TestBrowsableRefreshDryRun:
         assert result.success
         assert result.albums_rendered == 1
         assert not (gallery / BROWSABLE_DIR).exists()
+
+    def test_dry_run_reports_the_errors_the_real_run_reports(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: a dry run dropped cycle errors and reported success."""
+        gallery = make_gallery(tmp_path)
+        col_a, cid_a = make_gallery_collection(gallery, "2024 - A")
+        _, cid_b = make_gallery_collection(gallery, "2024 - B", collections=[cid_a])
+        save_collection_metadata(
+            col_a,
+            CollectionMetadata(
+                id=cid_a,
+                members=CollectionMembers.MANUAL,
+                lifecycle=CollectionLifecycle.EXPLICIT,
+                collections=[cid_b],
+            ),
+        )
+
+        dry = refresh_browsable(gallery, dry_run=True)
+
+        assert dry.errors == refresh_browsable(gallery).errors
+        assert [e.kind for e in dry.errors] == [
+            BrowsableRefreshErrorKind.CYCLE,
+            BrowsableRefreshErrorKind.CYCLE,
+        ]
 
 
 def _save_collection(

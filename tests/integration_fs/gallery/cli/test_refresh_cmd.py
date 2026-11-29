@@ -3,6 +3,10 @@ from pathlib import Path
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.store.metadata import (
+    load_collection_metadata,
+    save_collection_metadata,
+)
 from photree.foundation.layout import BROWSABLE_DIR, PHOTREE_DIR
 from tests.fakes import invoke_cli
 from tests.testkit import make_gallery, make_gallery_collection
@@ -66,6 +70,24 @@ class TestGalleryRefreshStages:
         assert exit_code == 0
         assert "[dry-run] 1 album(s) would be refreshed, 0 failed." in output
         assert not (gallery / BROWSABLE_DIR).exists()
+
+    def test_dry_run_fails_on_a_browsable_render_error(self, tmp_path: Path) -> None:
+        """Regression: a dry run reported success where the real run exited 1."""
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        col_a, cid_a = make_gallery_collection(gallery, "2024 - A")
+        _, cid_b = make_gallery_collection(gallery, "2024 - B", collections=[cid_a])
+        meta_a = load_collection_metadata(col_a)
+        assert meta_a is not None
+        save_collection_metadata(
+            col_a,
+            meta_a.model_copy(update={"collections": [cid_b]}),
+        )
+
+        exit_code, output = _refresh(gallery, "--dry-run")
+
+        assert exit_code == 1
+        assert "cycle detected: collection" in output
+        assert "✓ browsable" not in output
 
     def test_collection_error_fails_before_browsable(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
