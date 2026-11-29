@@ -57,13 +57,18 @@ class TestReadSelectionCsv:
             SelectionError(SelectionErrorKind.NOT_UTF8, csv_path, None),
         )
 
-    def test_malformed_csv_is_an_error(self, tmp_path: Path) -> None:
+    def test_malformed_csv_is_an_error_at_its_line(self, tmp_path: Path) -> None:
         oversized = "x" * (csv.field_size_limit() + 1)
-        _write_csv_bytes(tmp_path, f"entry,date\n{oversized},\n".encode())
+        _write_csv_bytes(
+            tmp_path,
+            f"entry,date\nIMG_0001.HEIC,\n{oversized},\n".encode(),
+        )
 
         sources = read_selection(tmp_path)
 
-        assert [e.kind for e in sources.errors] == [SelectionErrorKind.MALFORMED_CSV]
+        assert [(e.kind, e.line) for e in sources.errors] == [
+            (SelectionErrorKind.MALFORMED_CSV, 3),
+        ]
 
     def test_empty_csv_has_no_rows_and_no_error(self, tmp_path: Path) -> None:
         _write_csv_bytes(tmp_path, b"")
