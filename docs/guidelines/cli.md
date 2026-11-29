@@ -282,4 +282,4 @@ Two levels of album validation, used in different contexts:
   `--no-check-exif-date-match` to skip expensive operations.
 
 See
-[internals.md — Album Validation Levels](../internals.md#album-validation-levels).
+[internals.md — Checks](../internals.md#checks).

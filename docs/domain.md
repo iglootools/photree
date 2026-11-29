@@ -365,13 +365,13 @@ per media source to fill, named `to-import-{ios,std}-<media-source>`:
   needs an original of the same stem in `orig/`.
 
 Staging entries are consumed on success. See
-[internals.md — Import Staging Directories](./internals.md#import-staging-directories).
+[internals.md — Album Import](./internals.md#album-import).
 
 **2. Into the gallery** (`gallery import`). The finished album is copied to
 `albums/YYYY/<album-name>/`. The album ID is what tells photree an album is
 *already imported* — even under a new name. Re-importing (`--reimport`) replaces
 the media while preserving the album's identity and its media IDs. See
-[internals.md — Gallery Import Behavior](./internals.md#gallery-import-behavior).
+[internals.md — Gallery Import](./internals.md#gallery-import).
 
 ## Collection
 
@@ -532,7 +532,7 @@ navigable view of the whole gallery made of relative symlinks. It splits content
 into `public/` and `private/`, renders albums by year, and renders collections
 by year, as all-time (dateless), or by chapter — with each collection's members
 nested inside it. It is entirely derived and recreated on every refresh. See
-[internals.md — Browsable Directory](./internals.md#browsable-directory).
+[internals.md — The `browsable/` Tree](./internals.md#the-browsable-tree).
 
 ## Faces
 
@@ -541,7 +541,7 @@ identity across the gallery (**face clustering**). A **cluster** is a set of
 faces believed to belong to the same person; it has a stable UUID that survives
 re-clustering. Detection data is a per-album cache; clusters are gallery-level.
 Both can be disabled per gallery (`faces-enabled`). See
-[internals.md — Face Detection and Clustering Pipeline](./internals.md#face-detection-and-clustering-pipeline).
+[internals.md — Face Detection](./internals.md#face-detection).
 
 ## Validation
 
@@ -556,7 +556,7 @@ Both can be disabled per gallery (`faces-enabled`). See
   EXIF date matching, and cache state. Run by the `check` commands.
 
 See
-[internals.md — Album Validation Levels](./internals.md#album-validation-levels).
+[internals.md — Checks](./internals.md#checks).
 
 ### EXIF Date Matching
 
@@ -568,7 +568,7 @@ date. Mismatches are warnings, not errors:
   (relaxed for part > 01).
 - **Ranges and lower precisions**: files must fall within the range, inclusive.
 
-See [internals.md — EXIF Metadata](./internals.md#exif-metadata).
+See [internals.md — EXIF Date Matching](./internals.md#exif-date-matching).
 
 ## Linking and Exporting
 

@@ -159,7 +159,7 @@ is resolved in this order:
 3. Default: `~/Pictures/iPhone`
 
 See
-[internals.md — Import Staging Directories](./internals.md#import-staging-directories)
+[internals.md — Album Import](./internals.md#album-import)
 for the full details.
 
 ### Import Albums into Gallery
@@ -236,7 +236,7 @@ Validates all albums in the gallery. photree uses two validation levels:
 
 Use `--no-checksum` or `--no-check-exif-date-match` to skip expensive
 operations. See
-[internals.md — Album Validation Levels](./internals.md#album-validation-levels)
+[internals.md — Checks](./internals.md#checks)
 for details.
 
 ```bash
@@ -261,7 +261,7 @@ is classified by its **members** (`manual` or `smart`), **lifecycle**
 `album-series`, or `chapter`). See
 [domain.md — Collection](./domain.md#collection) for what each means and which
 combinations are valid, and
-[internals.md — Collections](./internals.md#collections) for how
+[internals.md — Collection Refresh](./internals.md#collection-refresh) for how
 `gallery refresh` maintains them.
 
 **Initialize a collection:**
