@@ -54,6 +54,20 @@ def fake_runtime(*present: SystemDependency, cpu_count: int = 2) -> Runtime:
     )
 
 
+def real_exiftool_runtime() -> Runtime:
+    """
+    Return :func:`fake_runtime` with every dependency, exiftool the real one.
+
+    For a test whose check runs exiftool: the other binaries stay fakes.
+    """
+    runtime = fake_runtime(*SystemDependency)
+
+    def which(name: str) -> str | None:
+        return shutil.which(name) if name == "exiftool" else runtime.which(name)
+
+    return replace(runtime, which=which)
+
+
 def fake_album_runtime(
     *present: SystemDependency,
     run_import: RunImportFn = album_import.run_import,
