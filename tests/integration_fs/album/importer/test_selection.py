@@ -37,6 +37,15 @@ class TestReadSelectionCsv:
         result = read_selection_csv(csv_path)
         assert result == ["IMG_0410.HEIC", "IMG_0411.HEIC"]
 
+    def test_byte_order_mark_is_not_part_of_the_first_filename(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        csv_path = tmp_path / SEL_CSV
+        csv_path.write_text("IMG_0410.HEIC\nIMG_0411.HEIC\n", encoding="utf-8-sig")
+        result = read_selection_csv(csv_path)
+        assert result == ["IMG_0410.HEIC", "IMG_0411.HEIC"]
+
     def test_nonexistent_returns_empty(self, tmp_path: Path) -> None:
         csv_path = tmp_path / SEL_CSV
         assert read_selection_csv(csv_path) == []

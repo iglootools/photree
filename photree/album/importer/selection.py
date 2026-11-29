@@ -73,7 +73,9 @@ def read_selection_csv(csv_path: Path) -> list[str]:
     if not csv_path.is_file():
         return []
     try:
-        with Path(csv_path).open(encoding="utf-8", newline="") as f:
+        # utf-8-sig: a spreadsheet that saves "CSV UTF-8" writes a byte order
+        # mark, which would otherwise stick to the first filename.
+        with Path(csv_path).open(encoding="utf-8-sig", newline="") as f:
             rows = csv.reader(f)
             try:
                 return sorted(
