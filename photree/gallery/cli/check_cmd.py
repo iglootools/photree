@@ -31,6 +31,7 @@ from photree.collection.output import format_collection_issue
 from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
 from photree.gallery.cli.app import app
+from photree.gallery.cli.check_output import format_gallery_leftovers
 from photree.gallery.faces.check import (
     AlbumFaceDataChanged,
     AlbumFaceDataNotIndexed,
@@ -40,6 +41,7 @@ from photree.gallery.faces.check import (
     FaceIndexSizeMismatch,
     check_face_clusters,
 )
+from photree.gallery.leftovers import find_gallery_leftovers
 
 
 @app.command("check")
@@ -66,9 +68,9 @@ def check_cmd(
     Check all albums and collections in the gallery.
 
     Every phase (albums, albums an interrupted reimport or rename left in the
-    staging area, collections, face clusters) runs even when an earlier
-    one fails, so one invocation reports every problem; the exit code is 1 if
-    any phase failed.
+    staging area, what other interrupted runs left, collections, face
+    clusters) runs even when an earlier one fails, so one invocation reports
+    every problem; the exit code is 1 if any phase failed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -92,6 +94,7 @@ def check_cmd(
     results = [
         albums_ok,
         _check_stranded_albums(resolved, cwd),
+        _check_leftovers(resolved, cwd),
         _check_collections(resolved, cwd),
         _check_faces(resolved, cwd),
     ]
@@ -121,6 +124,25 @@ def _check_stranded_albums(gallery_dir: Path, cwd: Path) -> bool:
         ),
     )
     return False
+
+
+def _check_leftovers(gallery_dir: Path, cwd: Path) -> bool:
+    """
+    Report what interrupted runs left outside the albums. Returns whether none fails.
+
+    Discovery never enters the staging area they are in, so no other phase
+    sees them.
+    """
+    leftovers = find_gallery_leftovers(gallery_dir)
+    report = format_gallery_leftovers(
+        leftovers,
+        cwd,
+        gallery_flag=format_gallery_flag(gallery_dir, cwd),
+    )
+    if report:
+        typer.echo("\nLeft by interrupted runs:")
+        console.print(report)
+    return not leftovers.has_errors
 
 
 def _check_collections(gallery_dir: Path, cwd: Path) -> bool:

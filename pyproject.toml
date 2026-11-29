@@ -282,6 +282,7 @@ source_modules = [
   "photree.gallery.import_plan",
   "photree.gallery.importer",
   "photree.gallery.index",
+  "photree.gallery.leftovers",
   "photree.gallery.output",
   "photree.gallery.stats",
 ]

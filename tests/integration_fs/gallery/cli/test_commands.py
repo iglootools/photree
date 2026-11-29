@@ -93,6 +93,23 @@ class TestGalleryCheckPhases:
         assert "an interrupted reimport left this album hidden" in result.output
         assert "Rename it back to" in result.output
 
+    def test_collection_in_the_staging_area_fails_the_check(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        col_dir = _dangling_collection(gallery)
+        staged = gallery / ".photree" / "staging" / "moving" / "x" / col_dir.name
+        staged.parent.mkdir(parents=True)
+        col_dir.rename(staged)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "Left by interrupted runs:" in result.output
+        assert "left this collection in the staging area" in result.output
+        assert f"Rename it back to {col_dir}" in result.output
+
 
 class TestFaceClusterThreshold:
     @pytest.mark.parametrize("value", ["-0.1", "1.5"])

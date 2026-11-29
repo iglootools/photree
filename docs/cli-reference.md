@@ -1072,9 +1072,9 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 Check all albums and collections in the gallery.
 
 Every phase (albums, albums an interrupted reimport or rename left in the
-staging area, collections, face clusters) runs even when an earlier
-one fails, so one invocation reports every problem; the exit code is 1 if
-any phase failed.
+staging area, what other interrupted runs left, collections, face
+clusters) runs even when an earlier one fails, so one invocation reports
+every problem; the exit code is 1 if any phase failed.
 
 **Usage**:
 
