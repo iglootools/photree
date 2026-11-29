@@ -1141,8 +1141,7 @@ do not collide, and store the album-relative path.
 
 `album export`, `albums export` and `gallery export` copy albums to a **share
 directory** marked by a `.photree-share` file, shaped by an album layout and a
-share layout ([domain.md — Share Directory and Export
-Profiles](./domain.md#share-directory-and-export-profiles)). An export mirrors
+share layout ([domain.md — Exporting](./domain.md#exporting)). An export mirrors
 the album: running it again brings the share up to date.
 
 1. **Plan every copy**: the files the album layout exports, plus `.photree/`

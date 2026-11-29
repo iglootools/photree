@@ -289,7 +289,7 @@ photree collection init -c "2024 - Best of 2024" --members smart --strategy date
 # so the same filename may appear on two rows with different dates
 echo "entry,date" > my-collection/to-import.csv
 echo "2024-07-14 - Hiking the Rockies," >> my-collection/to-import.csv
-echo "album_3K8vJxNm2cYpR7qWz5FhG," >> my-collection/to-import.csv
+echo "album_CGfDJFYCKgz6rNJ9eFo1i," >> my-collection/to-import.csv
 
 # Import members
 photree collection import -c my-collection/
