@@ -89,7 +89,8 @@ Validate that album directories are consistent and well-formed.
 - Hardlink/symlink-aware: skips the content comparison when link integrity is
   verified
 - Sidecar validation: detects orphan and missing AAE files
-- Detects miscategorized files (edits in orig dirs or vice versa)
+- Detects miscategorized files (edits in orig dirs or vice versa, and
+  standalone videos in `orig-img/`, which are not Live Photo companions)
 - Detects duplicate image numbers within the same prefix category
 - Std sources: detects stems shared within a directory (ignoring case) and
   edits with no original

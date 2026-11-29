@@ -305,12 +305,21 @@ def _live_photo_videos(
     if not ms.is_ios:
         return 0
     elif dry_run:
-        return len(compute_live_photo_videos(orig, edit, ms.vid_extensions, ms.key_fn))
+        return len(
+            compute_live_photo_videos(
+                orig,
+                edit,
+                ms.img_extensions,
+                ms.vid_extensions,
+                ms.key_fn,
+            ),
+        )
     else:
         return augment_browsable_img_with_live_photo_videos(
             orig,
             edit,
             target_dir / ms.img_dir,
+            img_extensions=ms.img_extensions,
             vid_extensions=ms.vid_extensions,
             key_fn=ms.key_fn,
             link_mode=link_mode,

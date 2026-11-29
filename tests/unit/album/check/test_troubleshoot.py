@@ -1,10 +1,14 @@
 import shlex
+from dataclasses import replace
 
 import pytest
 from rich.text import Text
 
 from photree.album.check.exif_date import ExifMismatch
-from photree.album.check.troubleshoot import suggest_exif_fixes
+from photree.album.check.ios import MiscategorizedFile, MiscategorizedKind
+from photree.album.check.testkit import IOS_INTEGRITY_OK
+from photree.album.check.troubleshoot import suggest_exif_fixes, suggest_fixes
+from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 
 _ALBUM = "albums/2024/2024-07-14 - Bob's [trip]"
 
@@ -174,3 +178,25 @@ class TestSuggestExifFixes:
 
         headings = [line for line in lines if line.endswith("file(s)):")]
         assert headings == ["# 2023-01-01 (1 file(s)):", "# 2023-05-02 (2 file(s)):"]
+
+
+class TestSuggestFixes:
+    def _miscategorized(self, kind: MiscategorizedKind) -> list[str]:
+        integrity = replace(
+            IOS_INTEGRITY_OK,
+            miscategorized=(MiscategorizedFile("IMG_0002.MOV", "orig-img", kind),),
+        )
+        return suggest_fixes(integrity, "-a album", MAIN_MEDIA_SOURCE)
+
+    def test_lone_video_in_orig_img_is_moved_by_hand(self) -> None:
+        [suggestion] = self._miscategorized(MiscategorizedKind.VIDEO_IN_IMG)
+
+        assert suggestion.startswith(
+            "Move each standalone video from ios-main/orig-img/ to\nios-main/orig-vid/",
+        )
+        assert "fix-ios" not in suggestion
+
+    def test_edited_file_in_orig_points_to_fix_ios(self) -> None:
+        [suggestion] = self._miscategorized(MiscategorizedKind.EDITED_IN_ORIG)
+
+        assert "--rm-miscategorized-safe" in suggestion

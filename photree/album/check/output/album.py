@@ -501,6 +501,8 @@ def format_miscategorized_file(mf: MiscategorizedFile) -> str:
             looks_like = "an original file (no E/O prefix)"
         case MiscategorizedKind.ORIGINAL_SIDECAR_IN_EDIT:
             looks_like = "an original sidecar (no E/O prefix)"
+        case MiscategorizedKind.VIDEO_IN_IMG:
+            looks_like = "a standalone video (no image with its number)"
     return f"{mf.file} in {mf.directory}/ looks like {looks_like}"
 
 

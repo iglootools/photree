@@ -13,6 +13,7 @@ def _augment(album: Path, *, dry_run: bool) -> int:
         album / _MS.orig_img_dir,
         album / _MS.edit_img_dir,
         album / _MS.img_dir,
+        img_extensions=_MS.img_extensions,
         vid_extensions=_MS.vid_extensions,
         key_fn=_MS.key_fn,
         link_mode=LinkMode.COPY,
@@ -34,3 +35,13 @@ class TestAugmentBrowsableImg:
 
         assert _augment(tmp_path, dry_run=True) == 1
         assert file_names(tmp_path / _MS.img_dir) == {"IMG_0001.JPG"}
+
+    def test_lone_video_in_orig_img_is_not_placed(self, tmp_path: Path) -> None:
+        write_files(
+            tmp_path / _MS.orig_img_dir,
+            ["IMG_0001.JPG", "IMG_0001.MOV", "IMG_0002.MOV"],
+        )
+        write_files(tmp_path / _MS.img_dir, ["IMG_0001.JPG"])
+
+        assert _augment(tmp_path, dry_run=False) == 1
+        assert file_names(tmp_path / _MS.img_dir) == {"IMG_0001.JPG", "IMG_0001.MOV"}

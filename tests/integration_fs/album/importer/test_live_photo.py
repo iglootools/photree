@@ -15,6 +15,7 @@ from photree.album.jpeg import noop_convert_single
 from photree.album.live_photo import (
     compute_live_photo_videos,
     detect_live_photo_keys,
+    find_lone_videos,
 )
 from photree.album.staging import ios_import_dir
 from photree.album.stats.scan import count_live_photos
@@ -93,24 +94,74 @@ class TestDetectLivePhotoKeys:
         assert keys == frozenset()
 
 
+class TestFindLoneVideos:
+    def test_finds_videos_with_no_image_of_their_number(self, tmp_path: Path) -> None:
+        d = tmp_path / "orig-img"
+        d.mkdir()
+        for f in ["IMG_0001.HEIC", "IMG_0001.MOV", "IMG_0002.MOV", "IMG_0003.JPG"]:
+            (d / f).write_text("data")
+
+        lone = find_lone_videos(
+            d,
+            IOS_IMG_EXTENSIONS,
+            IOS_VID_EXTENSIONS,
+            ios_img_number,
+        )
+
+        assert lone == ("IMG_0002.MOV",)
+
+    def test_nonexistent_directory(self, tmp_path: Path) -> None:
+        lone = find_lone_videos(
+            tmp_path / "missing",
+            IOS_IMG_EXTENSIONS,
+            IOS_VID_EXTENSIONS,
+            ios_img_number,
+        )
+
+        assert lone == ()
+
+
 class TestComputeLivePhotoVideos:
     def test_picks_original_when_no_edit(self, tmp_path: Path) -> None:
         orig = tmp_path / "orig"
         orig.mkdir()
+        (orig / "IMG_0001.HEIC").write_text("img")
         (orig / "IMG_0001.MOV").write_text("orig-vid")
         edit = tmp_path / "edit"
 
         videos = compute_live_photo_videos(
             orig,
             edit,
+            IOS_IMG_EXTENSIONS,
             IOS_VID_EXTENSIONS,
             ios_img_number,
         )
         assert videos == [("IMG_0001.MOV", orig)]
 
+    def test_skips_a_video_with_no_image_of_its_number(self, tmp_path: Path) -> None:
+        orig = tmp_path / "orig"
+        orig.mkdir()
+        (orig / "IMG_0001.HEIC").write_text("img")
+        (orig / "IMG_0001.MOV").write_text("live-vid")
+        (orig / "IMG_0002.MOV").write_text("lone-vid")
+        edit = tmp_path / "edit"
+        edit.mkdir()
+        (edit / "IMG_E0002.MOV").write_text("lone-edit")
+
+        videos = compute_live_photo_videos(
+            orig,
+            edit,
+            IOS_IMG_EXTENSIONS,
+            IOS_VID_EXTENSIONS,
+            ios_img_number,
+        )
+
+        assert videos == [("IMG_0001.MOV", orig)]
+
     def test_picks_edited_when_available(self, tmp_path: Path) -> None:
         orig = tmp_path / "orig"
         orig.mkdir()
+        (orig / "IMG_0001.HEIC").write_text("img")
         (orig / "IMG_0001.MOV").write_text("orig-vid")
         edit = tmp_path / "edit"
         edit.mkdir()
@@ -119,6 +170,7 @@ class TestComputeLivePhotoVideos:
         videos = compute_live_photo_videos(
             orig,
             edit,
+            IOS_IMG_EXTENSIONS,
             IOS_VID_EXTENSIONS,
             ios_img_number,
         )
