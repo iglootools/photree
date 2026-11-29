@@ -791,3 +791,34 @@ class TestTagGroups:
     ) -> None:
         assert check_tag_groups(name) == ()
         assert check_album_naming(name) == ()
+
+
+class TestMalformedPart:
+    @pytest.mark.parametrize(
+        ("name", "digits"),
+        [
+            ("2024-07-14 - 1 - Title", "1"),
+            ("2024-07-14 - 001 - Title", "001"),
+            ("2024-07-14 - 1 - Title [private]", "1"),
+        ],
+    )
+    def test_part_that_is_not_two_digits_is_an_issue(
+        self,
+        name: str,
+        digits: str,
+    ) -> None:
+        issues = check_album_naming(name)
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.MALFORMED_PART, digits),
+        ]
+
+    def test_two_digit_part_is_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - 01 - Title") == ()
+
+    def test_digits_alone_as_a_title_are_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - 1") == ()
+
+    def test_malformed_part_on_a_month_is_still_an_issue(self) -> None:
+        codes = [i.code for i in check_album_naming("2024-07 - 1 - Title")]
+        assert codes == [NamingIssueCode.MALFORMED_PART]

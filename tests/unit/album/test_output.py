@@ -82,3 +82,17 @@ class TestFormatNamingIssue:
             '"[private]" reads as a second tag group: put every tag in one group '
             'at the end of the name, e.g. "[private]"'
         )
+
+    def test_short_part_suggests_its_zero_padded_form(self) -> None:
+        issue = check_album_naming("2024-07-14 - 1 - Title")[0]
+
+        assert format_naming_issue(issue) == (
+            'part number "1" must be exactly two digits (01, 02, ...); write "01"'
+        )
+
+    def test_long_part_says_it_must_be_two_digits(self) -> None:
+        issue = check_album_naming("2024-07-14 - 001 - Title")[0]
+
+        assert format_naming_issue(issue) == (
+            'part number "001" must be exactly two digits (01, 02, ...)'
+        )

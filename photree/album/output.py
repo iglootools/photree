@@ -7,6 +7,7 @@ when they print with Rich markup on.
 
 from photree.album.naming import (
     MAX_NAME_BYTES,
+    PART_DIGITS,
     VALID_TAGS,
     NamingIssue,
     NamingIssueCode,
@@ -40,6 +41,8 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 "part number is only allowed for single-day dates "
                 f'(YYYY-MM-DD), got date "{issue.text}"'
             )
+        case NamingIssueCode.MALFORMED_PART:
+            return _format_malformed_part(issue.text)
         case NamingIssueCode.NON_CANONICAL_SPACING:
             return f'name is not in canonical form (expected "{issue.text}")'
         case NamingIssueCode.MALFORMED_SEPARATOR:
@@ -60,3 +63,9 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 'the location: write " @ " once, between the title and the '
                 "location"
             )
+
+
+def _format_malformed_part(digits: str) -> str:
+    """Explain a part number of the wrong length, suggesting its padded form."""
+    fix = f'; write "{digits.zfill(PART_DIGITS)}"' if len(digits) < PART_DIGITS else ""
+    return f'part number "{digits}" must be exactly two digits (01, 02, ...){fix}'

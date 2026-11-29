@@ -34,6 +34,13 @@ _KEBAB_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 # A bare two-digit segment: the part number in "Series - XX - Title"
 _PART_SEGMENT_RE = re.compile(r"^\d{2}$")
 
+PART_DIGITS = 2
+"""The number of digits in a part number."""
+
+# An all-digit first segment after the date: a part number, which must be
+# two digits; any other length would otherwise be read as a series
+_DIGITS_SEGMENT_RE = re.compile(r"^(\d+) - ")
+
 # A dash spaced on one side only ("01- Title", "Series -Title"): a " - "
 # separator missing a space, which would otherwise be read as title text and
 # silently drop a part number or series
@@ -82,6 +89,7 @@ class NamingIssueCode(StrEnum):
     INVALID_TAG_FORMAT = "invalid-tag-format"
     INVALID_TAG = "invalid-tag"
     PART_REQUIRES_DAY_DATE = "part-requires-day-date"
+    MALFORMED_PART = "malformed-part"
     NON_CANONICAL_SPACING = "non-canonical-spacing"
     MALFORMED_SEPARATOR = "malformed-separator"
     RESERVED_AT_SIGN = "reserved-at-sign"
@@ -106,7 +114,8 @@ class NamingIssue:
 
     - ``name_bytes`` for NAME_TOO_LONG
     - ``text`` for INVALID_TAG_FORMAT and INVALID_TAG (the tag), INVALID_DATE
-      and PART_REQUIRES_DAY_DATE (the date), NON_CANONICAL_SPACING (the
+      and PART_REQUIRES_DAY_DATE (the date), MALFORMED_PART (the digits),
+      NON_CANONICAL_SPACING (the
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
       words around it), MULTIPLE_TAG_GROUPS (the group before the last one)
     - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN
@@ -280,6 +289,18 @@ def _spacing_issues(album_name: str, parsed: ParsedAlbumName) -> list[NamingIssu
     )
 
 
+def _part_issues(album_name: str) -> list[NamingIssue]:
+    """Find a part number that is not two digits, e.g. ``1`` or ``001``."""
+    without_tags, _ = _split_tags(album_name)
+    dm = DATE_PREFIX_RE.match(without_tags)
+    m = _DIGITS_SEGMENT_RE.match(without_tags[dm.end() :]) if dm is not None else None
+    return (
+        [NamingIssue(NamingIssueCode.MALFORMED_PART, m.group(1))]
+        if m is not None and len(m.group(1)) != PART_DIGITS
+        else []
+    )
+
+
 def _separator_issues(album_name: str) -> list[NamingIssue]:
     """Find a `` - `` separator missing a space, e.g. ``01- Title``."""
     without_tags, _ = _split_tags(album_name)
@@ -354,6 +375,7 @@ def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
         *check_tag_groups(album_name),
         *(issue for tag in tags if (issue := _tag_issue(tag)) is not None),
         *_date_issues(parsed),
+        *_part_issues(album_name),
         *check_name_fields(
             title=parsed.title,
             series=parsed.series,
