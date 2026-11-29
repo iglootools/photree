@@ -58,9 +58,10 @@ database.
 - **macOS required for import.** The `sips` tool (included with macOS) is used
   for HEIC/DNG-to-JPEG conversion. Import is not supported on Linux. Exported
   albums work everywhere.
-- **iOS-only import source.** The import pipeline is built around macOS Image
-  Capture conventions (IMG_\* naming, AAE sidecars, IMG_E\* edits). Other camera
-  sources are not currently supported.
+- **Device-aware import for iPhones only.** iPhone media is imported from macOS
+  Image Capture, following its conventions (IMG_\* naming, AAE sidecars, IMG_E\*
+  edits). Files from any other camera are imported as they are, as a std media
+  source, without device-specific handling.
 - **No EXIF-based organization.** Album names and dates are derived from
   directory names (YYYY-MM-DD convention), not from EXIF metadata.
 
@@ -70,8 +71,8 @@ database.
   No database, no proprietary format. You can always `ls`, `cp`, `rsync`, or
   browse with any tool.
 - **Preserve everything, organize intelligently.** Originals, edits, and
-  sidecars are archived under `ios/`. The `main-*` directories provide a clean,
-  browsable view without losing source material.
+  sidecars are archived under `ios-<name>/` (or `std-<name>/`). The `main-*`
+  directories provide a clean, browsable view without losing source material.
 - **Explicit over magic.** Every operation has a dry-run mode. Destructive fixes
   require explicit flags. The tool tells you what it would do before doing it.
 - **Composable with existing tools.** photree handles album structure — pair it

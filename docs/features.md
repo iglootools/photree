@@ -140,8 +140,8 @@ Batch operations across multiple albums under a directory.
 - **`gallery fix`**: Apply fixes to all albums
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
-  files (exported from `list-albums --output csv`); only title and location may
-  be changed
+  files (exported from `list-albums --output csv`); only the series, title and
+  location may be changed
 - **`gallery export`**: Batch export to a shared directory
 - Gallery commands find the gallery through `--gallery-dir`, or from the
   current directory via `.photree/gallery.yaml`; `gallery import-all` and
