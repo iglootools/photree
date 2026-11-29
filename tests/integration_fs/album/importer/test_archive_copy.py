@@ -6,6 +6,7 @@ import pytest
 
 from photree.album.importer.archive_copy import (
     IMPORT_IN_PROGRESS_DIR,
+    clear_interrupted_import,
     copy_into_archive,
 )
 from photree.foundation.layout import PHOTREE_DIR
@@ -89,3 +90,26 @@ class TestCopyIntoArchive:
         )
 
         assert (album / "std-x/orig-img/a.jpg").is_file()
+
+
+class TestClearInterruptedImport:
+    def test_removes_what_a_killed_import_left(self, tmp_path: Path) -> None:
+        album = tmp_path / "album"
+        leftover = _in_progress(album) / "std-x/orig-img/a.jpg"
+        leftover.parent.mkdir(parents=True)
+        leftover.write_text("a.jpg")
+
+        clear_interrupted_import(album)
+
+        assert not _in_progress(album).exists()
+
+    def test_creates_nothing_when_no_import_was_interrupted(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = tmp_path / "album"
+        album.mkdir()
+
+        clear_interrupted_import(album)
+
+        assert not (album / PHOTREE_DIR).exists()

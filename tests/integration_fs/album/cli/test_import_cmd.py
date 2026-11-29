@@ -3,8 +3,11 @@
 from pathlib import Path
 
 from photree.album.importer.album_import import AlbumImportResult
+from photree.album.importer.archive_copy import IMPORT_IN_PROGRESS_DIR
 from photree.album.importer.image_capture import ImportPlan, IosSourceImportResult
+from photree.album.store.media_source import std_media_source
 from photree.common.sysdeps import SystemDependency
+from photree.foundation.layout import PHOTREE_DIR
 from tests.fakes import fake_album_runtime, invoke_cli
 from tests.testkit import make_gallery, write_file
 
@@ -149,3 +152,41 @@ class TestAlbumImportFaces:
         (tmp_path / "ic").mkdir()
 
         assert self._analyzer_factory_passed(album, tmp_path / "ic") is not None
+
+
+class TestInterruptedImport:
+    def _interrupted(self, tmp_path: Path) -> Path:
+        """Build an album whose import copied DSC_0001.JPG, then was killed."""
+        album = _std_staged_album(tmp_path, "DSC_0001.JPG")
+        write_file(album / std_media_source("nelu").orig_img_dir / "DSC_0001.JPG")
+        write_file(
+            album / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR / "std-nelu/orig-img/x.jpg",
+        )
+        (tmp_path / "ic").mkdir()
+        return album
+
+    def test_import_clears_what_the_interrupted_import_left(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = self._interrupted(tmp_path)
+
+        invoke_cli(
+            ["album", "import", "-a", str(album), "-s", str(tmp_path / "ic")],
+            runtime=fake_album_runtime(*SystemDependency, run_import=_unreachable),
+        )
+
+        assert not (album / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR).exists()
+
+    def test_dry_run_leaves_what_the_interrupted_import_left(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = self._interrupted(tmp_path)
+
+        invoke_cli(
+            ["album", "import", "-n", "-a", str(album), "-s", str(tmp_path / "ic")],
+            runtime=fake_album_runtime(*SystemDependency, run_import=_unreachable),
+        )
+
+        assert (album / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR).is_dir()

@@ -20,6 +20,7 @@ from photree.album.importer.album_import import (
     import_stage_labels,
     validate_album_import,
 )
+from photree.album.importer.archive_copy import clear_interrupted_import
 from photree.album.importer.collision import (
     ArchiveCollision,
     ImportCollisionError,
@@ -118,6 +119,8 @@ def import_cmd(
     )
     album_display = display_path(album_dir, cwd)
 
+    if not dry_run:
+        clear_interrupted_import(album_dir)
     _require_valid_name(album_dir, album_display, cwd=cwd)
     _require_valid_tasks(album_dir, image_capture_dir, album_display)
 

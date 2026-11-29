@@ -15,6 +15,7 @@ from photree.album.importer.album_import import (
     task_has_content,
     validate_album_import,
 )
+from photree.album.importer.archive_copy import clear_interrupted_import
 from photree.album.importer.naming_gate import ImportNamingCheck, check_import_naming
 from photree.album.importer.selection import SelectionCsvError
 from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
@@ -254,6 +255,17 @@ def _scan(albums_dir: Path | None, album_dirs: Sequence[Path] | None) -> AlbumSc
             raise AlbumSelectionError(("albums_dir", "album_dirs"))
 
 
+def _clear_interrupted_imports(scan: AlbumScan) -> None:
+    """
+    Clear every scanned album's leftover in-progress copies, before validation.
+
+    Albums with nothing staged too: their staging entries may have been
+    removed after an interrupted import left copies behind.
+    """
+    for album_dir in (*scan.no_selection, *scan.empty_selection, *scan.to_import):
+        clear_interrupted_import(album_dir)
+
+
 def _report_skips(scan: AlbumScan, on_skipped: OnSkipped | None) -> None:
     if on_skipped:
         for album_dir in scan.no_selection:
@@ -355,7 +367,9 @@ def run_batch_import(
     and date collisions, see :mod:`photree.album.importer.naming_gate`), then
     the import tasks. If any album fails, no imports are performed and the
     failures are returned in :attr:`BatchResult.naming_check` or
-    :attr:`BatchResult.validation_failures`.
+    :attr:`BatchResult.validation_failures`. Before validating, a non-dry run
+    clears the copies an interrupted import left in each scanned album
+    (:func:`~photree.album.importer.archive_copy.clear_interrupted_import`).
 
     Callbacks are optional hooks for the CLI layer to print status:
 
@@ -373,6 +387,8 @@ def run_batch_import(
     *analyzer_factory* (its gallery's ``faces-enabled``).
     """
     scan = _scan(albums_dir, album_dirs)
+    if not dry_run:
+        _clear_interrupted_imports(scan)
     _report_skips(scan, on_skipped)
 
     naming_check = check_import_naming(scan.to_import)
