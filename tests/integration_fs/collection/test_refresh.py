@@ -803,23 +803,45 @@ class TestRefreshFilesystemErrors:
         assert error.reason
 
     @_ROOT_WRITES_ANYWHERE
-    def test_failed_implicit_collection_creation_is_an_error(
+    def test_failed_implicit_collection_creation_reports_the_changes_already_done(
         self,
         tmp_path: Path,
     ) -> None:
+        """Regression: the orphan removed and the collection moved went unlisted."""
         gallery = make_gallery(tmp_path)
-        make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
+        make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Day 14")
+        make_gallery_album(gallery, "2024-07-15 - 01 - Trip - Day 15")
+        refresh_collections(gallery)
+        [old_dir] = discover_collections(gallery)
+        orphan_dir, _ = make_gallery_collection(
+            gallery,
+            "2023-07-14 - Old Trip",
+            members=CollectionMembers.SMART,
+            lifecycle=CollectionLifecycle.IMPLICIT,
+            strategy=CollectionStrategy.ALBUM_SERIES,
+            albums=["nonexistent-id"],
+        )
+        # A third day renames and updates the Trip collection; a 2026 series
+        # needs a new year directory, which the locked collections/ refuses.
+        make_gallery_album(gallery, "2024-07-16 - 01 - Trip - Day 16")
+        make_gallery_album(gallery, "2026-01-01 - 01 - Hike - Day 1")
         collections_dir = gallery / COLLECTIONS_DIR
-        collections_dir.mkdir()
         collections_dir.chmod(0o500)
         try:
             result = refresh_collections(gallery)
         finally:
             collections_dir.chmod(0o700)
 
+        new_name = "2024-07-14--2024-07-16 - Trip"
+        assert result.deleted == ("2023-07-14 - Old Trip",)
+        assert result.renamed == ((old_dir.name, new_name),)
+        assert result.updated == (new_name,)
+        assert result.created == ()
         assert [error.kind for error in result.errors] == [
             CollectionRefreshErrorKind.FILESYSTEM_ERROR,
         ]
+        assert not orphan_dir.exists()
+        assert len(_load_metadata(old_dir.with_name(new_name)).albums) == 3
 
     @_ROOT_WRITES_ANYWHERE
     def test_failed_smart_collection_save_is_an_error(self, tmp_path: Path) -> None:

@@ -1,7 +1,7 @@
 """Create, update, rename and delete implicit collections (refresh phase 3)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from photree.collection.refresh.implicit_match import (
@@ -125,6 +125,11 @@ class _ImplicitPlan:
     updates: tuple[_Update, ...]
     creates: tuple[_Create, ...]
     orphans: tuple[_Orphan, ...]
+
+    @property
+    def changed_updates(self) -> tuple[_Update, ...]:
+        """Return the updates whose metadata changes, in plan order."""
+        return tuple(u for u in self.updates if u.metadata != u.col.metadata)
 
 
 def _plan_update(
@@ -333,34 +338,113 @@ def _moved_or_rolled_back(
     )
 
 
-def _apply(gallery_dir: Path, plan: _ImplicitPlan) -> CollectionRefreshError | None:
+@dataclass(frozen=True)
+class _Applied:
+    """
+    How much of a plan was written: a leading part of each step, in order.
+
+    ``orphans`` counts the orphans whose metadata was removed, ``saved`` the
+    changed updates (``_ImplicitPlan.changed_updates``) whose metadata was
+    written, and ``created`` the creations; ``moved`` says whether the moves
+    were done (they are rolled back on failure, so it is all or nothing).
+    """
+
+    orphans: int
+    moved: bool
+    saved: int
+    created: int
+    error: CollectionRefreshError | None = None
+
+    @classmethod
+    def all_of(cls, plan: _ImplicitPlan) -> _Applied:
+        """Return the progress of a plan written in full."""
+        return cls(
+            orphans=len(plan.orphans),
+            moved=True,
+            saved=len(plan.changed_updates),
+            created=len(plan.creates),
+        )
+
+
+def _run_each[T](
+    action: Callable[[T], None],
+    items: tuple[T, ...],
+) -> tuple[int, OSError | None]:
+    """Run *action* on each item in order, stopping at the first failed write."""
+    # Documented exception (docs/guidelines.md): a per-item try/except that
+    # must stop the run and count the items done cannot be a comprehension.
+    for done, item in enumerate(items):
+        try:
+            action(item)
+        except OSError as exc:
+            return done, exc
+    return len(items), None
+
+
+def _remove_orphan_metadata(orphan: _Orphan) -> None:
+    remove_collection_metadata(orphan.col.path)
+
+
+def _remove_emptied_directory(orphan: _Orphan) -> None:
+    (orphan.col.path / _FINDER_METADATA).unlink(missing_ok=True)
+    orphan.col.path.rmdir()
+
+
+def _save_update(update: _Update) -> None:
+    save_collection_metadata(update.path, update.metadata)
+
+
+def _create(create: _Create) -> None:
+    create.path.mkdir(parents=True)
+    save_collection_metadata(create.path, create.metadata)
+
+
+def _apply(gallery_dir: Path, plan: _ImplicitPlan) -> _Applied:
     """
     Write *plan* to disk: removals, then moves, then metadata and creations.
 
     An orphan loses only its metadata; its directory goes too only when that
     leaves it empty, so files the user keeps there survive.
 
-    Returns the error that stopped the moves, before any metadata is
-    written or collection created.
+    Stops at the first write that fails, and returns how far it got with the
+    error: a failed move is rolled back, any other write is left as it is.
     """
-    for orphan in plan.orphans:
-        remove_collection_metadata(orphan.col.path)
-        if orphan.empties:
-            (orphan.col.path / _FINDER_METADATA).unlink(missing_ok=True)
-            orphan.col.path.rmdir()
+    orphans = len(plan.orphans)
+    removed, exc = _run_each(_remove_orphan_metadata, plan.orphans)
+    if exc is None:
+        _, exc = _run_each(
+            _remove_emptied_directory,
+            tuple(o for o in plan.orphans if o.empties),
+        )
+    if exc is not None:
+        return _Applied(
+            removed,
+            moved=False,
+            saved=0,
+            created=0,
+            error=filesystem_error(exc),
+        )
     move_error = _move_collections(
         gallery_dir,
         [u for u in plan.updates if u.moves],
     )
     if move_error is not None:
-        return move_error
-    for u in plan.updates:
-        if u.metadata != u.col.metadata:
-            save_collection_metadata(u.path, u.metadata)
-    for c in plan.creates:
-        c.path.mkdir(parents=True)
-        save_collection_metadata(c.path, c.metadata)
-    return None
+        return _Applied(orphans, moved=False, saved=0, created=0, error=move_error)
+    saved, exc = _run_each(_save_update, plan.changed_updates)
+    if exc is not None:
+        return _Applied(
+            orphans,
+            moved=True,
+            saved=saved,
+            created=0,
+            error=filesystem_error(exc),
+        )
+    created, exc = _run_each(_create, plan.creates)
+    return replace(
+        _Applied.all_of(plan),
+        created=created,
+        error=filesystem_error(exc) if exc is not None else None,
+    )
 
 
 def _planned_collections(
@@ -386,16 +470,29 @@ def _planned_collections(
 def _changes(
     existing: tuple[ExistingCollection, ...],
     plan: _ImplicitPlan,
+    applied: _Applied,
 ) -> ImplicitChanges:
+    """
+    Return the changes *applied* made, and its error.
+
+    A refresh that stops on an error lists only what it wrote, and leaves
+    ``collections`` empty: the later stages do not run.
+    """
+    removed = plan.orphans[: applied.orphans]
     return ImplicitChanges(
-        created=tuple(c.name for c in plan.creates),
-        updated=tuple(u.name for u in plan.updates if u.metadata != u.col.metadata),
+        created=tuple(c.name for c in plan.creates[: applied.created]),
+        updated=tuple(u.name for u in plan.changed_updates[: applied.saved]),
         renamed=tuple(
-            (u.col.name, u.name) for u in plan.updates if u.col.name != u.name
+            (u.col.name, u.name)
+            for u in plan.updates
+            if applied.moved and u.col.name != u.name
         ),
-        deleted=tuple(o.col.name for o in plan.orphans),
-        kept_directories=tuple(o.col.name for o in plan.orphans if not o.empties),
-        collections=_planned_collections(existing, plan),
+        deleted=tuple(o.col.name for o in removed),
+        kept_directories=tuple(o.col.name for o in removed if not o.empties),
+        errors=(applied.error,) if applied.error is not None else (),
+        collections=(
+            _planned_collections(existing, plan) if applied.error is None else ()
+        ),
     )
 
 
@@ -413,7 +510,8 @@ def refresh_implicit_collections(
     Nothing is written when the plan has an error: series name conflicts and
     occupied target directories are detected on the whole plan first, taking
     into account the directories the plan itself moves away or removes. A
-    write that fails while applying the plan is returned as an error.
+    write that fails while applying the plan stops it, and is returned as an
+    error along with the changes written before it.
     """
     index = ImplicitIndex.build(existing)
     matches = match_groups(series_targets(albums), index)
@@ -431,18 +529,8 @@ def refresh_implicit_collections(
     target_errors = _target_errors(plan)
     if target_errors:
         return ImplicitChanges(errors=target_errors)
-    changes = _changes(existing, plan)
-    try:
-        move_error = None if dry_run else _apply(gallery_dir, plan)
-    except OSError as exc:
-        # A write outside the rolled-back moves (creating a collection).
-        return ImplicitChanges(errors=(filesystem_error(exc),))
-    return (
-        ImplicitChanges(
-            deleted=changes.deleted,
-            kept_directories=changes.kept_directories,
-            errors=(move_error,),
-        )
-        if move_error is not None
-        else changes
+    return _changes(
+        existing,
+        plan,
+        _Applied.all_of(plan) if dry_run else _apply(gallery_dir, plan),
     )
