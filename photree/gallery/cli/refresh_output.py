@@ -209,6 +209,8 @@ def format_browsable_error(
                 format_duplicate_ids_report({err.album_id or "?": err.albums}, cwd)
                 + f"\nThen run {refresh}."
             )
+        case BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID:
+            return _format_duplicate_collection_id(err, cwd, refresh)
         case BrowsableRefreshErrorKind.CYCLE:
             collection_id = (
                 format_collection_external_id(err.collection_id)
@@ -241,6 +243,29 @@ def format_browsable_error(
                     ),
                 ],
             )
+
+
+def _format_duplicate_collection_id(
+    err: BrowsableRefreshError,
+    cwd: Path,
+    refresh: str,
+) -> str:
+    collection_id = (
+        format_collection_external_id(err.collection_id)
+        if err.collection_id is not None
+        else "?"
+    )
+    return "\n".join(
+        [
+            "Duplicate collection IDs found:",
+            indent(f"{collection_id}:"),
+            *(indent(_path(p, cwd), 2) for p in err.collections),
+            (
+                "A copied collection directory keeps its original's ID: keep "
+                f"one of them and remove the others, then run {refresh}."
+            ),
+        ],
+    )
 
 
 def _member_external_id(member: DanglingMember) -> str:

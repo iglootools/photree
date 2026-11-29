@@ -490,6 +490,40 @@ class TestBrowsableRefreshDuplicateAlbumIds:
         assert (gallery / BROWSABLE_DIR / "public" / "albums").is_dir()
 
 
+class TestBrowsableRefreshDuplicateCollectionIds:
+    def test_collections_sharing_an_id_abort_before_removing_anything(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: only the last collection was rendered, and the refresh passed."""
+        gallery = make_gallery(tmp_path)
+        _, aid = _setup_album(gallery, "2024-07-14 - Trip")
+        col_dir, cid = make_gallery_collection(gallery, "2024 - Summer", albums=[aid])
+        assert refresh_browsable(gallery).success
+        copy, _ = make_gallery_collection(gallery, "2024 - Summer copy")
+        save_collection_metadata(
+            copy,
+            CollectionMetadata(
+                id=cid,
+                members=CollectionMembers.MANUAL,
+                lifecycle=CollectionLifecycle.EXPLICIT,
+            ),
+        )
+
+        result = refresh_browsable(gallery)
+
+        assert result.errors == (
+            BrowsableRefreshError(
+                BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
+                col_dir,
+                collection_id=cid,
+                collections=(col_dir, copy),
+            ),
+        )
+        # The previous render survives.
+        assert (gallery / BROWSABLE_DIR / "public" / "collections").is_dir()
+
+
 class TestBrowsableRefreshFilesystemErrors:
     @pytest.mark.skipif(
         os.geteuid() == 0,

@@ -302,6 +302,26 @@ class TestFormatBrowsableError:
             f"cannot be read\nRun {COLLECTION_CHECK} to investigate."
         )
 
+    def test_duplicate_collection_id_names_every_collection_and_the_fix(
+        self,
+    ) -> None:
+        copy = COLLECTION.with_name("2024-07 - Summer copy")
+        error = BrowsableRefreshError(
+            BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
+            COLLECTION,
+            collection_id=SOME_ID,
+            collections=(COLLECTION, copy),
+        )
+
+        assert format_browsable_error(error, CWD, CWD) == (
+            "Duplicate collection IDs found:\n"
+            f"  {format_collection_external_id(SOME_ID)}:\n"
+            "    collections/2024/2024-07 - Summer\n"
+            "    collections/2024/2024-07 - Summer copy\n"
+            "A copied collection directory keeps its original's ID: keep one of "
+            "them and remove the others, then run 'photree gallery refresh'."
+        )
+
     def test_cycle_names_the_collection_by_its_external_id(self) -> None:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.CYCLE,
