@@ -43,6 +43,8 @@ from photree.gallery.output import (
     format_import_error,
     format_import_errors,
     format_import_failure_labels,
+    format_leftover_backup_label,
+    format_leftover_backups,
     format_skipped,
 )
 
@@ -145,6 +147,8 @@ def print_single_import_result(
                 str(display_path(result.target_dir, cwd)),
             ),
         )
+    if result.leftover_backup is not None:
+        err_console.print(format_leftover_backups([result.leftover_backup], cwd))
 
 
 def post_import_check(
@@ -233,11 +237,18 @@ def run_batch_import(
             which=which,
             refresh=refresh,
             on_start=progress.on_start,
-            on_end=lambda name, failure: progress.on_end(
+            on_end=lambda name, outcome: progress.on_end(
                 name,
-                success=failure is None,
+                success=outcome.failure is None,
                 error_labels=(
-                    format_import_failure_labels(failure, cwd) if failure else ()
+                    format_import_failure_labels(outcome.failure, cwd)
+                    if outcome.failure
+                    else ()
+                ),
+                warning_labels=(
+                    (format_leftover_backup_label(outcome.leftover_backup, cwd),)
+                    if outcome.leftover_backup
+                    else ()
                 ),
             ),
         )

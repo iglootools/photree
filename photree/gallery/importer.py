@@ -63,14 +63,36 @@ class TargetExistsError(ValueError):
 
 
 @dataclass(frozen=True)
+class LeftoverBackup:
+    """
+    The old copy a reimport moved aside, then could not delete.
+
+    The new copy is in place at *target_dir*; *path* is a stale duplicate of
+    it, which the next import refuses to run past (see
+    :func:`find_reimport_backups`) until it is deleted. *error* is why the
+    deletion failed.
+    """
+
+    path: Path
+    target_dir: Path
+    error: OSError
+
+
+@dataclass(frozen=True)
 class AlbumImportResult:
-    """The outcome of one album's import: where it went and what derived data failed."""
+    """
+    The outcome of one album's import: where it went and what derived data failed.
+
+    *leftover_backup* is set when a reimport placed the new copy but could not
+    delete the old one.
+    """
 
     album_name: str
     target_dir: Path
     id_generated: bool
     jpeg_failures: JpegFailures = ()
     face_failures: FaceFailures = ()
+    leftover_backup: LeftoverBackup | None = None
 
     @property
     def complete(self) -> bool:
@@ -278,7 +300,7 @@ def swap_into_place(
     existing_dir: Path,
     staging: Path,
     target_dir: Path,
-) -> None:
+) -> LeftoverBackup | None:
     """
     Replace the gallery album with the staged rebuild.
 
@@ -293,6 +315,9 @@ def swap_into_place(
     copy whose name says where it belongs (see :func:`find_reimport_backups`).
     With ``albums/`` on another filesystem, that first rename fails, and
     nothing has moved.
+
+    Returns the old copy when deleting it fails, ``None`` otherwise: the swap
+    has succeeded by then, so raising would report the new copy as not placed.
     """
     backup = staging_dir(gallery_dir, StagingKind.REPLACED) / existing_dir.name
     if backup.exists():
@@ -305,6 +330,28 @@ def swap_into_place(
     except BaseException:
         backup.rename(existing_dir)
         raise
+    try:
+        _remove_aside_copy(backup)
+    except OSError as exc:
+        return LeftoverBackup(path=backup, target_dir=target_dir, error=exc)
+    return None
+
+
+def _remove_aside_copy(backup: Path) -> None:
+    """
+    Delete the copy a reimport moved aside, its ``.photree/`` last.
+
+    A deletion that fails partway then leaves a copy that still has its album
+    ID, by which the next import tells it for a stale duplicate of the live
+    album (see :func:`find_reimport_backups`). With the ID deleted first, it
+    would read as an album the swap left hidden, to be renamed back.
+    """
+    photree_dir = backup / PHOTREE_DIR
+    for entry in [e for e in backup.iterdir() if e != photree_dir]:
+        if entry.is_dir() and not entry.is_symlink():
+            shutil.rmtree(entry)
+        else:
+            entry.unlink()
     shutil.rmtree(backup)
 
 
@@ -371,7 +418,9 @@ def reimport_album(
     media-id UUIDs), rebuilds derived data from the new media, and swaps the
     result into place. *existing_dir* is the album's current gallery location,
     which may differ from the recomputed target on a rename. The original copy
-    is left untouched if any step fails.
+    is left untouched if any step fails. Once the new copy is in place, failing
+    to delete the old one is not a failure: the result's
+    :attr:`~AlbumImportResult.leftover_backup` names it.
 
     Raises :class:`TargetExistsError` when a rename would land on a directory
     that is already taken, or :class:`~photree.dates.DatePrefixError`
@@ -391,10 +440,13 @@ def reimport_album(
             staging,
             preserve_from=existing_dir,
         )
-        swap_into_place(gallery_dir, existing_dir, staging, target_dir)
-    return _import_result(
-        source_dir,
-        target_dir,
-        id_generated=id_generated,
-        refreshed=refreshed,
+        leftover = swap_into_place(gallery_dir, existing_dir, staging, target_dir)
+    return replace(
+        _import_result(
+            source_dir,
+            target_dir,
+            id_generated=id_generated,
+            refreshed=refreshed,
+        ),
+        leftover_backup=leftover,
     )

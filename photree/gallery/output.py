@@ -7,6 +7,7 @@ layer is responsible for printing them (see ``cli/ops.py``). The import
 failure helpers at the bottom return plain text instead.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from photree.album.faces.failures import format_face_failures
@@ -23,7 +24,7 @@ from photree.gallery.import_plan import (
     InterruptedReimport,
     SourceDuplicate,
 )
-from photree.gallery.importer import TargetExistsError
+from photree.gallery.importer import LeftoverBackup, TargetExistsError
 
 
 def _shown(path: Path, cwd: Path) -> str:
@@ -136,6 +137,36 @@ def _interrupted_reimport_block(
                 ),
                 indent("Delete it, then import again.", 2),
             ]
+
+
+def format_leftover_backups(leftovers: Sequence[LeftoverBackup], cwd: Path) -> str:
+    """
+    Warn about the old copies reimports placed the new ones over but left behind.
+
+    Worded like the stale copy the next import refuses to run past
+    (:func:`_interrupted_reimport_block`), since that is what each becomes.
+    """
+    return "\n".join(
+        line
+        for leftover in leftovers
+        for line in (
+            (
+                f"{WARNING} {_shown(leftover.path, cwd)} — a stale copy of "
+                f"{_shown(leftover.target_dir, cwd)} that the reimport could not "
+                f"delete ({markup_escape(_os_error_reason(leftover.error))})"
+            ),
+            indent("Delete it before importing again.", 2),
+        )
+    )
+
+
+def format_leftover_backup_label(leftover: LeftoverBackup, cwd: Path) -> str:
+    """Return the progress-bar warning for a reimport's leftover copy (plain text)."""
+    return f"stale copy left at {display_path(leftover.path, cwd)}: delete it"
+
+
+def _os_error_reason(error: OSError) -> str:
+    return error.strerror or type(error).__name__
 
 
 def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:

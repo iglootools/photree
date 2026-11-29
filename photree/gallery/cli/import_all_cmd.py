@@ -37,7 +37,11 @@ from photree.gallery.cli.import_ops import (
 from photree.gallery.cli.index_ops import build_index_or_exit
 from photree.gallery.cmd_handler.importer import BatchImportResult
 from photree.gallery.import_plan import AlbumPlan
-from photree.gallery.output import format_import_all_summary, import_all_failed
+from photree.gallery.output import (
+    format_import_all_summary,
+    format_leftover_backups,
+    import_all_failed,
+)
 
 
 @app.command("import-all")
@@ -122,6 +126,10 @@ def import_all_cmd(
         refresh=runtime.refresh,
         cwd=cwd,
     )
+    if result.leftover_backups:
+        err_console.print(
+            "\n" + format_leftover_backups(result.leftover_backups, cwd),
+        )
     # Albums whose derived data is incomplete failed, and are not checked
     # again, but they are in the gallery: their faces are clustered.
     check_failed = (
