@@ -19,6 +19,7 @@ from photree.album.check.jpeg import (
     AlbumJpegIntegrityResult,
     check_album_jpeg_integrity,
 )
+from photree.album.check.leftovers import AlbumLeftoversCheck, check_album_leftovers
 from photree.album.check.media_metadata import MediaMetadataCheck, check_media_metadata
 from photree.album.check.std import (
     StdMediaSourceIntegrityResult,
@@ -58,6 +59,7 @@ class AlbumCheckFailureKind(StrEnum):
     NAMING = "naming"
     STALE_FACE_STATE = "stale-face-state"
     STALE_EXIF_CACHE = "stale-exif-cache"
+    INCOMPLETE_DIRS = "incomplete-dirs"
 
 
 class AlbumCheckWarningKind(StrEnum):
@@ -158,6 +160,7 @@ class AlbumPreflightResult:
     naming: AlbumNamingResult | None = None
     face_state_check: FaceStateCheck | None = None
     exif_cache_check: ExifCacheStateCheck | None = None
+    leftovers_check: AlbumLeftoversCheck | None = None
     media_source_conflicts: tuple[str, ...] = ()
     """Names backed by both ``ios-<name>/`` and ``std-<name>/``.
 
@@ -213,6 +216,10 @@ class AlbumPreflightResult:
             (
                 AlbumCheckFailureKind.STALE_EXIF_CACHE,
                 self.exif_cache_check is not None and not self.exif_cache_check.success,
+            ),
+            (
+                AlbumCheckFailureKind.INCOMPLETE_DIRS,
+                self.leftovers_check is not None and not self.leftovers_check.success,
             ),
         )
 
@@ -418,6 +425,7 @@ def run_album_check(
         naming=naming,
         face_state_check=face_state,
         exif_cache_check=exif_cache_state,
+        leftovers_check=check_album_leftovers(album_dir),
     )
 
 
@@ -430,8 +438,9 @@ def _conflicted_album_result(
     """
     Return the result for an album whose media sources cannot be resolved.
 
-    Only the checks that do not depend on media sources run: album ID and
-    naming (without the EXIF date match, which reads per-source caches).
+    Only the checks that do not depend on media sources run: album ID,
+    naming (without the EXIF date match, which reads per-source caches) and
+    the leftovers of interrupted runs.
     """
     metadata = load_album_metadata(album_dir)
     return AlbumPreflightResult(
@@ -442,6 +451,7 @@ def _conflicted_album_result(
             album_id=metadata.id if metadata is not None else None,
         ),
         naming=_check_naming(album_dir, None, check_naming_flag=check_naming_flag),
+        leftovers_check=check_album_leftovers(album_dir),
         media_source_conflicts=conflicts,
     )
 

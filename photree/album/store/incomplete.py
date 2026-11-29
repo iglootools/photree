@@ -40,6 +40,22 @@ def is_incomplete(album_dir: Path, subdir: str) -> bool:
     return (_marks_dir(album_dir) / subdir).is_file()
 
 
+def find_incomplete_marks(album_dir: Path) -> tuple[str, ...]:
+    """
+    Return the directories the album's marks name, sorted.
+
+    Refresh drops the marks of directories no media source owns before it
+    rebuilds anything, so any mark left means the album's last refresh did
+    not complete.
+    """
+    marks = _marks_dir(album_dir)
+    return (
+        tuple(sorted(mark.name for mark in marks.iterdir() if mark.is_file()))
+        if marks.is_dir()
+        else ()
+    )
+
+
 def drop_stale_marks(album_dir: Path, subdirs: Iterable[str]) -> None:
     """
     Clear the marks of every directory but *subdirs*.

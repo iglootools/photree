@@ -13,6 +13,7 @@ from photree.album.check import (
 from photree.album.check.exif_cache_state import ExifCacheStateCheck
 from photree.album.check.exif_date import AlbumNamingResult
 from photree.album.check.face_state import FaceStateCheck
+from photree.album.check.leftovers import AlbumLeftoversCheck
 from photree.album.check.media_metadata import MediaMetadataCheck
 from photree.album.check.testkit import (
     INTEGRITY_FAILURES,
@@ -70,6 +71,10 @@ _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
     (
         AlbumCheckFailureKind.STALE_EXIF_CACHE,
         {"exif_cache_check": ExifCacheStateCheck(missing_sources=("main",))},
+    ),
+    (
+        AlbumCheckFailureKind.INCOMPLETE_DIRS,
+        {"leftovers_check": AlbumLeftoversCheck(incomplete_dirs=("main-jpg",))},
     ),
 )
 

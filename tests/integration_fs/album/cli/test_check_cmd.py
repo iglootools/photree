@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 
 from photree.album.refresh import refresh_album_derived_data
+from photree.album.store.incomplete import mark_incomplete
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
 from tests.fakes import fake_runtime, invoke_cli, real_exiftool_runtime
@@ -99,6 +100,31 @@ class TestAlbumCheckSiblingDateCollision:
         )
 
         assert result.exit_code == 0, result.output
+
+
+class TestAlbumCheckLeftovers:
+    _ARGS = ("--no-check-exif-date-match",)
+
+    def test_clean_album_reports_no_leftovers(self, tmp_path: Path) -> None:
+        album = _passing_std_album(tmp_path, "2024-07-14 - Hike")
+
+        result = invoke_cli(["album", "check", "-a", str(album), *self._ARGS])
+
+        assert result.exit_code == 0, result.output
+        assert "no leftovers of interrupted runs" in result.output
+
+    def test_directory_an_interrupted_refresh_left_fails_the_check(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = _passing_std_album(tmp_path, "2024-07-14 - Hike")
+        mark_incomplete(album, "main-jpg")
+
+        result = invoke_cli(["album", "check", "-a", str(album), *self._ARGS])
+
+        assert result.exit_code == 1, result.output
+        assert "incomplete directories: main-jpg" in result.output
+        assert "photree album refresh --album-dir" in result.output
 
 
 class TestAlbumCheckExiftoolLine:

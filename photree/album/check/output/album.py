@@ -37,6 +37,7 @@ from photree.album.check.ios import (
 )
 from photree.album.check.ios.sidecar import SidecarCheck, SidecarIssue, SidecarIssueKind
 from photree.album.check.jpeg import AlbumJpegIntegrityResult, JpegCheck
+from photree.album.check.leftovers import AlbumLeftoversCheck
 from photree.album.check.media_metadata import MediaMetadataCheck
 from photree.album.check.std import (
     DuplicateStem,
@@ -81,6 +82,8 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "face state stale"
         case AlbumCheckFailureKind.STALE_EXIF_CACHE:
             return "exif cache stale"
+        case AlbumCheckFailureKind.INCOMPLETE_DIRS:
+            return "incomplete dirs"
         case AlbumCheckWarningKind.MISSING_SIDECARS:
             return "missing sidecars"
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
@@ -180,6 +183,49 @@ def unexpected_dirs_check_line(check: UnexpectedDirsCheck) -> str:
                 *[indent(f"{markup_escape(d)}/", 2) for d in check.unexpected],
             ],
         )
+
+
+def _leftover_lines(icon: str, heading: str, details: Sequence[str]) -> list[str]:
+    """*heading* and *details* are plain text, escaped here."""
+    return [
+        f"{icon} {markup_escape(heading)}",
+        *(indent(markup_escape(d), 2) for d in details),
+    ]
+
+
+def format_leftovers_check(check: AlbumLeftoversCheck, *, album_dir: str) -> str:
+    """
+    Format what interrupted runs left in the album, as Rich markup.
+
+    *album_dir* is the album as the user would type it, quoted into the
+    suggested fix so it targets this album from any working directory.
+    """
+    flag = f'--album-dir "{album_dir}"'
+    incomplete = check.incomplete_dirs
+    return (
+        f"{CHECK} no leftovers of interrupted runs"
+        if check.success
+        else "\n".join(
+            [
+                *(
+                    _leftover_lines(
+                        CROSS,
+                        f"incomplete directories: {', '.join(incomplete)}",
+                        (
+                            (
+                                "an interrupted refresh left them partly rebuilt, "
+                                "and 'album fix --rm-upstream' refuses them until "
+                                "rebuilt"
+                            ),
+                            f"Run 'photree album refresh {flag}' to rebuild them.",
+                        ),
+                    )
+                    if incomplete
+                    else []
+                ),
+            ],
+        )
+    )
 
 
 def format_naming_checks(
@@ -659,7 +705,7 @@ def format_album_preflight_checks(
     the working directory), which the suggested fixes target.
     """
     sections = [
-        _format_structure_section(result),
+        _format_structure_section(result, album_dir=album_dir),
         _format_media_section(result, fatal_sidecar=fatal_sidecar),
         _format_naming_section(result, fatal_exif=fatal_exif, album_dir=album_dir),
         _format_cache_section(result, album_dir=album_dir),
@@ -667,7 +713,7 @@ def format_album_preflight_checks(
     return "\n\n".join(s for s in sections if s)
 
 
-def _format_structure_section(result: AlbumPreflightResult) -> str:
+def _format_structure_section(result: AlbumPreflightResult, *, album_dir: str) -> str:
     id_check = result.album_id_check
     return "\n".join(
         [
@@ -700,6 +746,11 @@ def _format_structure_section(result: AlbumPreflightResult) -> str:
             *(
                 [media_metadata_check_line(result.media_metadata_check)]
                 if result.media_metadata_check is not None
+                else []
+            ),
+            *(
+                [format_leftovers_check(result.leftovers_check, album_dir=album_dir)]
+                if result.leftovers_check is not None
                 else []
             ),
         ],
