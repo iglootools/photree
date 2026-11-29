@@ -7,15 +7,27 @@ in, and ``rename-from-csv`` moves every album it renames to
 ``<root>/.photree/staging/renaming/<i>/<name>`` first. Album discovery never
 enters ``.photree/``, so an album an interrupted operation left there is
 invisible to every command: the paths are defined here, below every package
-that needs to look for them.
+that needs to look for them, with :func:`find_stranded_albums`, which finds
+the albums left there.
 """
 
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
+from photree.album.store.album_discovery import discover_gallery_albums
+from photree.album.store.metadata import load_album_metadata
 from photree.dates import parse_year_prefix
 from photree.foundation.gallery_metadata import GALLERY_YAML
 from photree.foundation.layout import ALBUMS_DIR, PHOTREE_DIR
-from photree.foundation.staging import StagingKind, staged_dirs, staging_dir
+from photree.foundation.metadata_io import read_or_none
+from photree.foundation.staging import (
+    StagingKind,
+    staged_dirs,
+    staged_nested_dirs,
+    staging_dir,
+)
 
 
 def gallery_album_dir(gallery_dir: Path, album_name: str) -> Path:
@@ -74,4 +86,94 @@ def staged_rename_home(root: Path, staged: Path) -> Path:
         gallery_album_dir(root, staged.name)
         if (root / PHOTREE_DIR / GALLERY_YAML).is_file()
         else root / staged.name
+    )
+
+
+class StrandedAlbumKind(StrEnum):
+    """Why an album is in the gallery's staging area."""
+
+    INTERRUPTED_REIMPORT = "interrupted-reimport"
+    """``path``: the album, hidden by a reimport; ``target``: where it belongs."""
+
+    STALE_REIMPORT_COPY = "stale-reimport-copy"
+    """``path``: a copy a reimport left; ``target``: the album holding its ID."""
+
+    INTERRUPTED_RENAME = "interrupted-rename"
+    """
+    ``path``: an album left in ``rename-from-csv``'s staging area;
+    ``target``: where it belongs, under the name it had before the run.
+    """
+
+
+@dataclass(frozen=True)
+class StrandedAlbum:
+    """An album an interrupted operation left hidden from discovery, and why."""
+
+    kind: StrandedAlbumKind
+    path: Path
+    target: Path | None = None
+
+
+def find_stranded_renames(roots: Iterable[Path]) -> tuple[StrandedAlbum, ...]:
+    """
+    Return the albums a rename run left in the staging area of *roots*.
+
+    A rename run moves each album to ``renaming/<i>/<name>``, then to its new
+    name, and moves them back when it fails; one still there means the run
+    was killed, or could not put it back. Each belongs back under the name it
+    had before the run.
+    """
+    return tuple(
+        StrandedAlbum(
+            StrandedAlbumKind.INTERRUPTED_RENAME,
+            staged,
+            staged_rename_home(root, staged),
+        )
+        for root in sorted(set(roots))
+        for staged in staged_nested_dirs(root, StagingKind.RENAMING)
+    )
+
+
+def _classify_backup(
+    gallery_dir: Path,
+    backup: Path,
+    live_by_id: Mapping[str, Path],
+) -> StrandedAlbum:
+    """Tell a reimport backup that is the only copy from a stale duplicate."""
+    meta = read_or_none(load_album_metadata, backup)
+    live = live_by_id.get(meta.id) if meta is not None else None
+    return (
+        StrandedAlbum(StrandedAlbumKind.STALE_REIMPORT_COPY, backup, live)
+        if live is not None
+        else StrandedAlbum(
+            StrandedAlbumKind.INTERRUPTED_REIMPORT,
+            backup,
+            backed_up_album_dir(gallery_dir, backup),
+        )
+    )
+
+
+def _live_albums_by_id(gallery_dir: Path) -> dict[str, Path]:
+    return {
+        meta.id: album_dir
+        for album_dir in discover_gallery_albums(gallery_dir)
+        for meta in [read_or_none(load_album_metadata, album_dir)]
+        if meta is not None
+    }
+
+
+def find_stranded_albums(gallery_dir: Path) -> tuple[StrandedAlbum, ...]:
+    """
+    Return the gallery's albums left in its staging area, which discovery skips.
+
+    A command that went on without them would treat each one as gone: a
+    collection refresh would drop it from its collections, and recreate them
+    with new IDs once it was renamed back. The gallery's album IDs are read
+    only when a reimport backup needs telling apart from a stale copy.
+    """
+    backups = find_reimport_backups(gallery_dir)
+    live_by_id = _live_albums_by_id(gallery_dir) if backups else {}
+    return (
+        *(_classify_backup(gallery_dir, backup, live_by_id) for backup in backups),
+        *find_stranded_renames([gallery_dir]),
     )

@@ -16,6 +16,7 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_gallery_albums
+from photree.album.store.hidden_names import find_stranded_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.naming import parse_collection_year
@@ -139,6 +140,24 @@ def _stranded_move_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ..
     )
 
 
+def _stranded_album_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ...]:
+    """
+    Report each album an interrupted reimport or rename left in the staging area.
+
+    Discovery skips it, so planning without it would drop it from its
+    collections, deleting an implicit one it alone backs, and the refresh
+    after it is renamed back would recreate that collection with a new ID.
+    """
+    return tuple(
+        CollectionRefreshError(
+            CollectionRefreshErrorKind.STRANDED_ALBUM,
+            path=stranded.path,
+            stranded_album=stranded,
+        )
+        for stranded in find_stranded_albums(gallery_dir)
+    )
+
+
 def _date_collision_errors(
     albums: tuple[AlbumInfo, ...],
 ) -> tuple[CollectionRefreshError, ...]:
@@ -173,6 +192,7 @@ def scan_gallery(gallery_dir: Path) -> GalleryScan:
             *album_errors,
             *collection_errors,
             *_stranded_move_errors(gallery_dir),
+            *_stranded_album_errors(gallery_dir),
             *(() if album_errors else _date_collision_errors(albums)),
         ),
     )

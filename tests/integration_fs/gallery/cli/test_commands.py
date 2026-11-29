@@ -79,6 +79,20 @@ class TestGalleryCheckPhases:
             '"gallery/collections/2024/2024-07 - Summer" --gallery-dir "gallery"\''
         ) in result.output
 
+    def test_album_in_the_staging_area_fails_the_check(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album = _setup_album(gallery, "2024-07-14 - Trip")
+        replaced = gallery / ".photree" / "staging" / "replaced"
+        replaced.mkdir(parents=True)
+        album.rename(replaced / album.name)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "Albums left in the staging area:" in result.output
+        assert "an interrupted reimport left this album hidden" in result.output
+        assert "Rename it back to" in result.output
+
 
 class TestFaceClusterThreshold:
     @pytest.mark.parametrize("value", ["-0.1", "1.5"])

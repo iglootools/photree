@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from photree.album.id import format_album_external_id
+from photree.album.store.hidden_names import StrandedAlbum, StrandedAlbumKind
 from photree.common.formatting import indent
 from photree.common.fs import display_path
 
@@ -72,3 +73,30 @@ def format_duplicate_ids_report(
             caveat,
         ],
     )
+
+
+def format_stranded_album(stranded: StrandedAlbum, cwd: Path) -> str:
+    """
+    Return what left *stranded* hidden from discovery, then what to do about it.
+
+    Two unindented lines, the problem then the fix; the caller adds the
+    command to run once it is done. Plain text: print it with markup off.
+    """
+    path = display_path(stranded.path, cwd)
+    target = display_path(stranded.target, cwd) if stranded.target else "?"
+    match stranded.kind:
+        case StrandedAlbumKind.INTERRUPTED_REIMPORT:
+            return (
+                f"{path}: an interrupted reimport left this album hidden from "
+                f"the gallery\nRename it back to {target}."
+            )
+        case StrandedAlbumKind.STALE_REIMPORT_COPY:
+            return (
+                f"{path}: a stale copy an interrupted reimport left of {target}\n"
+                "Delete it."
+            )
+        case StrandedAlbumKind.INTERRUPTED_RENAME:
+            return (
+                f"{path}: an interrupted 'rename-from-csv' left this album in its "
+                f"staging area, hidden from the gallery\nRename it back to {target}."
+            )

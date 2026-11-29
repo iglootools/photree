@@ -13,7 +13,7 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
-from photree.albums.output import format_duplicate_ids_report
+from photree.albums.output import format_duplicate_ids_report, format_stranded_album
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
 from photree.collection.refresh.result import (
@@ -145,6 +145,13 @@ def format_collection_refresh_error(
                 f"Rename it back to {_path(err.target, cwd)}, then run "
                 "'photree gallery refresh'."
             )
+        case CollectionRefreshErrorKind.STRANDED_ALBUM:
+            stranded = (
+                format_stranded_album(err.stranded_album, cwd)
+                if err.stranded_album is not None
+                else f"album {_path(err.path, cwd)} is in the staging area"
+            )
+            return f"{stranded} Then run {refresh}."
 
 
 def format_collection_changes(result: CollectionRefreshResult) -> list[str]:

@@ -2,6 +2,7 @@ from pathlib import Path
 
 from photree.album.id import format_album_external_id, format_image_external_id
 from photree.album.naming import NamingIssue, NamingIssueCode
+from photree.album.store.hidden_names import StrandedAlbum, StrandedAlbumKind
 from photree.collection.id import format_collection_external_id
 from photree.collection.refresh.result import (
     CollectionRefreshError,
@@ -200,6 +201,25 @@ class TestFormatCollectionRefreshError:
             "the staging area by an interrupted refresh\n"
             "Rename it back to collections/2024/2024-07 - Summer, then run "
             "'photree gallery refresh'."
+        )
+
+    def test_stranded_album_says_what_to_do_then_to_refresh(self) -> None:
+        hidden = CWD / ".photree" / "staging" / "replaced" / ALBUM.name
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.STRANDED_ALBUM,
+            path=hidden,
+            stranded_album=StrandedAlbum(
+                StrandedAlbumKind.INTERRUPTED_REIMPORT,
+                hidden,
+                ALBUM,
+            ),
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            ".photree/staging/replaced/2024-07-14 - Trip: an interrupted "
+            "reimport left this album hidden from the gallery\n"
+            "Rename it back to albums/2024/2024-07-14 - Trip. "
+            "Then run 'photree gallery refresh'."
         )
 
 

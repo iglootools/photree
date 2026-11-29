@@ -5,6 +5,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
+from photree.album.store.hidden_names import StrandedAlbum
 
 
 class CollectionRefreshErrorKind(StrEnum):
@@ -45,6 +46,9 @@ class CollectionRefreshErrorKind(StrEnum):
     ``target``: where it belongs.
     """
 
+    STRANDED_ALBUM = "stranded-album"
+    """``stranded_album``: an album an interrupted operation left hidden."""
+
     FILESYSTEM_ERROR = "filesystem-error"
     """``path`` (and ``target``): what a failed write named; ``reason``: why."""
 
@@ -68,6 +72,7 @@ class CollectionRefreshError:
     reason: str | None = None
     stranded: tuple[tuple[Path, Path], ...] = ()
     """Each directory a failed move left out of place, then where it belongs."""
+    stranded_album: StrandedAlbum | None = None
 
 
 def filesystem_error(exc: OSError) -> CollectionRefreshError:

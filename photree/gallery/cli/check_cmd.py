@@ -5,8 +5,10 @@ from typing import Annotated
 
 import typer
 
+from photree.album.store.hidden_names import find_stranded_albums
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.albums.output import format_stranded_album
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import (
     CHECK_DATE_PART_COLLISION_OPTION,
@@ -63,7 +65,8 @@ def check_cmd(
     """
     Check all albums and collections in the gallery.
 
-    Every phase (albums, collections, face clusters) runs even when an earlier
+    Every phase (albums, albums an interrupted reimport or rename left in the
+    staging area, collections, face clusters) runs even when an earlier
     one fails, so one invocation reports every problem; the exit code is 1 if
     any phase failed.
     """
@@ -88,11 +91,36 @@ def check_cmd(
     )
     results = [
         albums_ok,
+        _check_stranded_albums(resolved, cwd),
         _check_collections(resolved, cwd),
         _check_faces(resolved, cwd),
     ]
     if not all(results):
         raise typer.Exit(code=1)
+
+
+def _check_stranded_albums(gallery_dir: Path, cwd: Path) -> bool:
+    """
+    Report the albums left in the staging area. Returns whether there are none.
+
+    Album discovery skips them, so the album checks above never see them.
+    """
+    stranded = find_stranded_albums(gallery_dir)
+    if not stranded:
+        return True
+    typer.echo("\nAlbums left in the staging area:")
+    console.print(
+        "\n".join(
+            line
+            for album in stranded
+            for problem, fix in [format_stranded_album(album, cwd).split("\n", 1)]
+            for line in [
+                f"{CROSS} {markup_escape(problem)}",
+                indent(markup_escape(fix), 2),
+            ]
+        ),
+    )
+    return False
 
 
 def _check_collections(gallery_dir: Path, cwd: Path) -> bool:

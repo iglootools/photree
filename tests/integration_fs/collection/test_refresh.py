@@ -695,6 +695,38 @@ class TestImplicitCollectionMoveFailure:
         assert not (gallery / ".photree" / "staging").exists()
 
 
+class TestStrandedAlbums:
+    @pytest.mark.parametrize(
+        "staged_at",
+        [
+            "replaced/2024-07-14 - Trip - Hiking",
+            "renaming/0/2024-07-14 - Trip - Hiking",
+        ],
+    )
+    def test_album_in_the_staging_area_stops_the_refresh(
+        self,
+        tmp_path: Path,
+        staged_at: str,
+    ) -> None:
+        """Regression: the refresh deleted the collection the album alone backed."""
+        gallery = make_gallery(tmp_path)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip - Hiking")
+        refresh_collections(gallery)
+        [col_dir] = discover_collections(gallery)
+        before = _load_metadata(col_dir)
+        hidden = gallery / ".photree" / "staging" / staged_at
+        hidden.parent.mkdir(parents=True)
+        album.rename(hidden)
+
+        result = refresh_collections(gallery)
+
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.STRANDED_ALBUM, hidden),
+        ]
+        assert discover_collections(gallery) == [col_dir]
+        assert _load_metadata(col_dir) == before
+
+
 class TestRefreshErrors:
     def test_naming_issues_are_carried(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
