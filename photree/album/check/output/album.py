@@ -99,16 +99,21 @@ def _bullets(items: Sequence[str]) -> list[str]:
     return [indent(f"- {markup_escape(item)}") for item in items]
 
 
-def exiftool_check(*, available: bool) -> str:
+def exiftool_check(*, enabled: bool, available: bool) -> str:
     """
     Format the exiftool availability line, as Rich markup.
 
-    A missing exiftool is not a failure: the EXIF checks are skipped.
+    Neither a disabled EXIF date match (not *enabled*: exiftool is then not
+    looked for) nor a missing exiftool is a failure: the EXIF checks are
+    skipped.
     """
-    if available:
-        return f"{CHECK} exiftool"
-    else:
-        return f"{CHECK} exiftool (not found, EXIF checks skipped)"
+    match (enabled, available):
+        case (False, _):
+            return f"{CHECK} exiftool (not used, EXIF date match disabled)"
+        case (True, True):
+            return f"{CHECK} exiftool"
+        case (True, False):
+            return f"{CHECK} exiftool (not found, EXIF checks skipped)"
 
 
 def media_sources_check(summary: AlbumMediaSourceSummary) -> str:

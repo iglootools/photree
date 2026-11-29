@@ -177,7 +177,12 @@ def _run_check(
         progress_cm as progress,
     ):
         if print_exiftool_status:
-            console.print(album_output.exiftool_check(available=exiftool is not None))
+            console.print(
+                album_output.exiftool_check(
+                    enabled=check_exif_date_match,
+                    available=exiftool is not None,
+                ),
+            )
         return album_check.run_album_check(
             album_dir,
             exiftool=exiftool,

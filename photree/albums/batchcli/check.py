@@ -182,21 +182,32 @@ def _run_per_album_checks(
     Optionally refresh EXIF caches, then check each album.
 
     Returns ``None`` when there are no albums. The exiftool process lives
-    exactly as long as this call, so no exit path can leak it.
+    exactly as long as this call, so no exit path can leak it. The checks get
+    it only with *check_exif_date_match*: given a session started for the
+    refresh alone, they would run the date match the flag disabled.
     """
     with exiftool_session(
         enabled=check_exif_date_match or refresh_exif_cache,
         which=which,
     ) as et:
         if not refresh_exif_cache:
-            console.print(album_output.exiftool_check(available=et is not None))
+            console.print(
+                album_output.exiftool_check(
+                    enabled=check_exif_date_match,
+                    available=et is not None,
+                ),
+            )
         if not albums:
             return None
         refresh_failures = (
             _refresh_exif_caches(albums, et, cwd) if refresh_exif_cache else ()
         )
         typer.echo(f"\nFound {len(albums)} album(s).\n" if display_base else "")
-        return _check_albums(albums, display_base, flags, et, cwd), refresh_failures
+        check_exiftool = et if check_exif_date_match else None
+        return (
+            _check_albums(albums, display_base, flags, check_exiftool, cwd),
+            refresh_failures,
+        )
 
 
 def _refresh_exif_caches(

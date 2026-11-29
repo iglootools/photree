@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,18 @@ from photree.albums.cmd_handler.importer import AlbumFailure, ImportFailureStage
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
-from tests.fakes import ALL_DEPS_WHICH, copy_convert_single, invoke_cli
-from tests.testkit import make_album, make_gallery, make_gallery_album
+from tests.fakes import (
+    ALL_DEPS_WHICH,
+    copy_convert_single,
+    invoke_cli,
+    real_exiftool_runtime,
+)
+from tests.testkit import (
+    make_album,
+    make_album_with_exif_mismatch,
+    make_gallery,
+    make_gallery_album,
+)
 
 
 def _gallery_album(parent: Path, name: str, link_mode: LinkMode) -> Path:
@@ -221,6 +232,75 @@ class TestRunBatchCheck:
         assert result.exit_code == 1
         assert "0 album(s) passed" in result.output
         assert "2 failed" in result.output
+
+
+requires_exiftool = pytest.mark.skipif(
+    not shutil.which("exiftool"),
+    reason="exiftool not installed",
+)
+
+
+@requires_exiftool
+class TestBatchCheckExifDateMatch:
+    def test_refreshing_the_cache_does_not_run_the_disabled_date_match(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the session started for the refresh ran the date match."""
+        album = make_album_with_exif_mismatch(tmp_path)
+
+        result = invoke_cli(
+            [
+                "albums",
+                "check",
+                "-a",
+                str(album),
+                "--no-checksum",
+                "--no-check-exif-date-match",
+                "--refresh-exif-cache",
+            ],
+            runtime=real_exiftool_runtime(),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "exif date mismatch" not in result.output
+
+    def test_refreshing_the_cache_runs_the_enabled_date_match(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = make_album_with_exif_mismatch(tmp_path)
+
+        result = invoke_cli(
+            [
+                "albums",
+                "check",
+                "-a",
+                str(album),
+                "--no-checksum",
+                "--refresh-exif-cache",
+            ],
+            runtime=real_exiftool_runtime(),
+        )
+
+        assert result.exit_code == 1
+        assert "exif date mismatch" in result.output
+
+
+class TestBatchCheckExiftoolLine:
+    def test_disabled_date_match_is_named_rather_than_a_missing_exiftool(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: an installed exiftool was reported as not found."""
+        make_album(tmp_path, "2024-07-14 - Hiking")
+
+        result = invoke_cli(
+            ["albums", "check", "-d", str(tmp_path), "--no-check-exif-date-match"],
+        )
+
+        assert "exiftool (not used, EXIF date match disabled)" in result.output
+        assert "not found" not in result.output
 
 
 class TestRunAlbumStep:

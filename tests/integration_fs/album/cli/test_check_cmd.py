@@ -4,8 +4,9 @@ from pathlib import Path
 import pytest
 
 from photree.album.refresh import refresh_album_derived_data
+from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
-from tests.fakes import invoke_cli, real_exiftool_runtime
+from tests.fakes import fake_runtime, invoke_cli, real_exiftool_runtime
 from tests.testkit import (
     make_album,
     make_album_with_exif_mismatch,
@@ -98,3 +99,29 @@ class TestAlbumCheckSiblingDateCollision:
         )
 
         assert result.exit_code == 0, result.output
+
+
+class TestAlbumCheckExiftoolLine:
+    def test_disabled_date_match_is_named_rather_than_a_missing_exiftool(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: an installed exiftool was reported as not found."""
+        album = _passing_std_album(tmp_path, "2024-07-14 - Hike")
+
+        result = invoke_cli(
+            ["album", "check", "-a", str(album), "--no-check-exif-date-match"],
+        )
+
+        assert "exiftool (not used, EXIF date match disabled)" in result.output
+        assert "not found" not in result.output
+
+    def test_missing_exiftool_is_named(self, tmp_path: Path) -> None:
+        album = _passing_std_album(tmp_path, "2024-07-14 - Hike")
+
+        result = invoke_cli(
+            ["album", "check", "-a", str(album)],
+            runtime=fake_runtime(SystemDependency.SIPS),
+        )
+
+        assert "exiftool (not found, EXIF checks skipped)" in result.output
