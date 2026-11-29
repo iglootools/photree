@@ -66,7 +66,7 @@ def _print_result(result: CollectionImportResult, *, dry_run: bool, cwd: Path) -
     # markup=False: entries and paths are user text and may contain [brackets]
     # (e.g. a "[private]" tag) that Rich would otherwise swallow as markup.
     if not result.success:
-        err_console.print("Resolution errors:")
+        err_console.print("Import errors:")
         err_console.print(
             "\n".join(
                 indent(f"- {line}") for line in format_result_errors(result, cwd)

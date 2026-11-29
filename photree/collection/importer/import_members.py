@@ -5,6 +5,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from photree.collection.importer.member_rules import (
+    MemberRuleError,
+    check_member_rules,
+)
 from photree.collection.importer.resolve import (
     GalleryIndex,
     ResolutionError,
@@ -18,6 +22,7 @@ from photree.collection.importer.selection import (
     SelectionError,
     read_selection,
 )
+from photree.collection.naming import parse_collection_name
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
@@ -65,6 +70,8 @@ class CollectionImportResult:
     errors: tuple[ResolutionError, ...]
     warnings: tuple[ResolutionWarning, ...] = ()
     selection_errors: tuple[SelectionError, ...] = ()
+    # Resolved entries the collection must not hold (private, cycle).
+    member_errors: tuple[MemberRuleError, ...] = ()
     # The gallery's albums and collections that could not be read while
     # resolving (see GalleryIndex): entries they hold may be not found.
     unreadable_albums: tuple[Path, ...] = ()
@@ -72,8 +79,8 @@ class CollectionImportResult:
 
     @property
     def success(self) -> bool:
-        """Whether every selection row was read and every entry resolved."""
-        return not self.errors and not self.selection_errors
+        """Whether every row was read and every entry resolved to an allowed member."""
+        return not self.errors and not self.selection_errors and not self.member_errors
 
 
 _EMPTY_MEMBERS = ResolvedMembers(albums=(), collections=(), images=(), videos=())
@@ -158,7 +165,9 @@ def import_collection_members(
     Returns the result with resolved members or errors. On success (and
     not dry_run), saves updated metadata and cleans up selection sources.
     Unusable selection rows (e.g. an unparseable date) fail the import
-    before anything is resolved or written.
+    before anything is resolved or written, and so does a resolved member
+    the collection must not hold (see :mod:`.member_rules`): a private one in
+    a non-private collection, or one that contains the collection back.
 
     Raises :class:`CollectionImportError` when the collection has no
     metadata, cannot be imported into (implicit/smart), or has no
@@ -183,7 +192,13 @@ def import_collection_members(
 
     index = gallery_index()
     result = resolve_entries(sources.merged, index)
-    if result.success and not dry_run:
+    member_errors = check_member_rules(
+        metadata.id,
+        result.resolved,
+        index,
+        private=parse_collection_name(collection_dir.name).private,
+    )
+    if result.success and not member_errors and not dry_run:
         save_collection_metadata(
             collection_dir,
             _merged_metadata(metadata, result.members),
@@ -196,6 +211,7 @@ def import_collection_members(
         members=result.members,
         errors=result.errors,
         warnings=result.warnings,
+        member_errors=member_errors,
         unreadable_albums=index.unreadable_albums,
         unreadable_collections=index.unreadable_collections,
     )

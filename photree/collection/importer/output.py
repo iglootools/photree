@@ -13,6 +13,10 @@ from photree.collection.importer.import_members import (
     CollectionImportErrorKind,
     CollectionImportResult,
 )
+from photree.collection.importer.member_rules import (
+    MemberRuleError,
+    MemberRuleErrorKind,
+)
 from photree.collection.importer.resolve import (
     ResolutionError,
     ResolutionErrorKind,
@@ -120,11 +124,28 @@ def format_selection_error(error: SelectionError, cwd: Path) -> str:
             return f"{location}: malformed CSV ({error.value})"
 
 
+def format_member_rule_error(error: MemberRuleError) -> str:
+    """Return the one-line message for an entry the collection must not hold."""
+    match error.kind:
+        case MemberRuleErrorKind.PRIVATE_MEMBER:
+            reason = (
+                f"private {error.member_type}: a collection without the "
+                "[private] tag cannot hold private members"
+            )
+        case MemberRuleErrorKind.MEMBERSHIP_CYCLE:
+            reason = "membership cycle: this collection would contain itself through it"
+    dated = (
+        f" (date {error.date_hint.isoformat()})" if error.date_hint is not None else ""
+    )
+    return f"[{error.entry}]{dated} {reason}"
+
+
 def format_result_errors(result: CollectionImportResult, cwd: Path) -> list[str]:
     """Every reason the import failed, one unindented line each."""
     return [
         *(format_selection_error(e, cwd) for e in result.selection_errors),
         *(format_resolution_error(e) for e in result.errors),
+        *(format_member_rule_error(e) for e in result.member_errors),
     ]
 
 
