@@ -68,18 +68,6 @@ def _panel(title: str, content: str) -> None:
 # every sample. Grouped by the module whose output functions they exercise.
 _SAMPLES: tuple[tuple[str, Callable[[], str]], ...] = (
     (
-        "album_output.sips_check(available=True)",
-        lambda: album_output.sips_check(available=True),
-    ),
-    (
-        "album_output.sips_check(available=False)",
-        lambda: album_output.sips_check(available=False),
-    ),
-    (
-        "troubleshoot_output.sips_troubleshoot()",
-        troubleshoot_output.sips_troubleshoot,
-    ),
-    (
         "preflight_output.rm_upstream_summary()",
         lambda: rm_upstream_summary(
             heic_jpeg=2,
@@ -100,15 +88,24 @@ _SAMPLES: tuple[tuple[str, Callable[[], str]], ...] = (
     ),
     (
         "album_output.format_album_preflight_checks (ios, all ok)",
-        lambda: album_output.format_album_preflight_checks(PREFLIGHT_OK),
+        lambda: album_output.format_album_preflight_checks(
+            PREFLIGHT_OK,
+            album_dir="/path/to/album",
+        ),
     ),
     (
         "album_output.format_album_preflight_checks (ios, failures)",
-        lambda: album_output.format_album_preflight_checks(PREFLIGHT_FAILURES),
+        lambda: album_output.format_album_preflight_checks(
+            PREFLIGHT_FAILURES,
+            album_dir="/path/to/album",
+        ),
     ),
     (
         "album_output.format_album_preflight_checks (other)",
-        lambda: album_output.format_album_preflight_checks(PREFLIGHT_STD),
+        lambda: album_output.format_album_preflight_checks(
+            PREFLIGHT_STD,
+            album_dir="/path/to/album",
+        ),
     ),
     (
         "troubleshoot_output.format_album_preflight_troubleshoot (failures)",
