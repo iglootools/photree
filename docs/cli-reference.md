@@ -875,7 +875,7 @@ $ photree collection init [OPTIONS]
 * `-c, -d, --collection-dir, --dir <directory>`: Collection directory.  [default: .]
 * `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.  [default: manual]
 * `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).  [default: explicit]
-* `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.  [default: import]
+* `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter. Default: import for manual members, date-range for smart ones, album-series for an implicit collection.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 

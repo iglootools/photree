@@ -68,6 +68,26 @@ def is_valid_collection_config(
     return (members, lifecycle, strategy) in _VALID_COMBINATIONS
 
 
+def default_strategy(
+    members: CollectionMembers,
+    lifecycle: CollectionLifecycle,
+) -> CollectionStrategy:
+    """
+    Return the strategy a collection takes when none is asked for.
+
+    The one valid combination for an implicit collection (album-series),
+    date-range for a smart explicit one (chapter has to be asked for), and
+    import for a manual one.
+    """
+    match (members, lifecycle):
+        case (_, CollectionLifecycle.IMPLICIT):
+            return CollectionStrategy.ALBUM_SERIES
+        case (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT):
+            return CollectionStrategy.DATE_RANGE
+        case (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT):
+            return CollectionStrategy.IMPORT
+
+
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
