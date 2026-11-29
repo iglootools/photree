@@ -8,7 +8,13 @@ from enum import StrEnum
 from pathlib import Path
 
 from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_external_id
-from photree.album.naming import ParsedAlbumName, parse_album_name, reconstruct_name
+from photree.album.naming import (
+    NamingIssue,
+    ParsedAlbumName,
+    check_name_fields,
+    parse_album_name,
+    reconstruct_name,
+)
 from photree.album.store.hidden_names import (
     StrandedAlbum,
     find_stranded_renames,
@@ -43,6 +49,7 @@ class RenamePlanErrorKind(StrEnum):
     DUPLICATE_ID = "duplicate-id"
     PATH_SEPARATOR = "path-separator"
     AMBIGUOUS_NAME = "ambiguous-name"
+    INVALID_FIELD = "invalid-field"
 
 
 @dataclass(frozen=True)
@@ -53,6 +60,8 @@ class RenamePlanError:
     ``row`` is the 1-based data row (the header is not counted).
     ``album_name`` is set when the row's album was found, and ``new_name``
     when the name the row asks for was built but cannot be used.
+    ``naming_issues`` holds what is wrong with the fields of an
+    INVALID_FIELD row.
     """
 
     kind: RenamePlanErrorKind
@@ -60,6 +69,7 @@ class RenamePlanError:
     external_id: str
     album_name: str | None = None
     new_name: str | None = None
+    naming_issues: tuple[NamingIssue, ...] = ()
 
 
 RENAME_CSV_COLUMNS = ("id", "series", "title", "location")
@@ -225,16 +235,32 @@ def _plan_rename(
     name that parses back to other fields: ``Paris @ Night`` as a title
     reads back as title ``Paris`` at location ``Night``, and ``A - B`` as
     series ``A``, which the next refresh turns into an implicit collection.
+    A field that reads back unchanged can still break a naming rule, such
+    as a stray ``@`` in ``Paris@Night``.
     """
     new_name = reconstruct_name(wanted)
+    field_issues = check_name_fields(
+        title=wanted.title,
+        series=wanted.series,
+        location=wanted.location,
+    )
     match new_name:
         case _ if "/" in new_name:
             kind = RenamePlanErrorKind.PATH_SEPARATOR
         case _ if parse_album_name(new_name) != wanted:
             kind = RenamePlanErrorKind.AMBIGUOUS_NAME
+        case _ if field_issues:
+            kind = RenamePlanErrorKind.INVALID_FIELD
         case _:
             return RenameAction(album_path, album_path.name, new_name)
-    return RenamePlanError(kind, row_number, external_id, album_path.name, new_name)
+    return RenamePlanError(
+        kind,
+        row_number,
+        external_id,
+        album_path.name,
+        new_name,
+        field_issues if kind is RenamePlanErrorKind.INVALID_FIELD else (),
+    )
 
 
 def plan_renames_from_csv(

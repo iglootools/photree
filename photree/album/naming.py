@@ -3,12 +3,13 @@ Album naming convention parsing and validation.
 
 Target format::
 
-    DATE - [PART - ] [Series - ] Title [tags]
+    DATE - [PART - ] [Series - ] Title [@ Location] [tags]
 
 Where:
 - DATE is a date spec (``YYYY``, ``YYYY-MM``, ``YYYY-MM-DD``, or a ``--``
   range of mixed precision); its grammar lives in :mod:`photree.dates`
 - PART is a zero-padded two-digit number (``01``, ``02``, …)
+- ``@`` is reserved for the `` @ `` that separates the title from the location
 - Tags are ``[tag]`` at the end; only ``[private]`` is currently allowed
 - Parenthesised content (e.g. ``(Day 2)``, ``(bis)``) is ordinary title text
 
@@ -82,6 +83,15 @@ class NamingIssueCode(StrEnum):
     PART_REQUIRES_DAY_DATE = "part-requires-day-date"
     NON_CANONICAL_SPACING = "non-canonical-spacing"
     MALFORMED_SEPARATOR = "malformed-separator"
+    RESERVED_AT_SIGN = "reserved-at-sign"
+
+
+class NameField(StrEnum):
+    """The free-text fields of a name, which a naming issue may point at."""
+
+    SERIES = "series"
+    TITLE = "title"
+    LOCATION = "location"
 
 
 @dataclass(frozen=True)
@@ -96,6 +106,7 @@ class NamingIssue:
       and PART_REQUIRES_DAY_DATE (the date), NON_CANONICAL_SPACING (the
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
       words around it)
+    - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN
 
     The message is rendered by :func:`photree.album.output.format_naming_issue`.
     """
@@ -103,6 +114,7 @@ class NamingIssue:
     code: NamingIssueCode
     text: str = ""
     name_bytes: int = 0
+    field: NameField | None = None
 
 
 @dataclass(frozen=True)
@@ -274,6 +286,33 @@ def _separator_issues(album_name: str) -> list[NamingIssue]:
     ]
 
 
+def check_name_fields(
+    *,
+    title: str,
+    series: str | None = None,
+    location: str | None = None,
+) -> tuple[NamingIssue, ...]:
+    """
+    Check the free-text fields of a parsed album or collection name.
+
+    ``@`` is reserved for the `` @ `` between the title and the location, so
+    a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
+    a second `` @ ``, which the parser folds into a field. Shared by the album
+    and collection name checks and by ``rename-from-csv``, which builds names
+    from fields.
+    """
+    fields = {
+        NameField.SERIES: series,
+        NameField.TITLE: title,
+        NameField.LOCATION: location,
+    }
+    return tuple(
+        NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
+        for field, value in fields.items()
+        if value is not None and "@" in value
+    )
+
+
 def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
     """
     Check an album name against the naming rules.
@@ -289,6 +328,11 @@ def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
         *_length_issues(album_name),
         *(issue for tag in tags if (issue := _tag_issue(tag)) is not None),
         *_date_issues(parsed),
+        *check_name_fields(
+            title=parsed.title,
+            series=parsed.series,
+            location=parsed.location,
+        ),
         *_separator_issues(album_name),
         *_spacing_issues(album_name, parsed),
     )

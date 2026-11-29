@@ -61,3 +61,11 @@ class TestFormatNamingIssue:
         issue = NamingIssue(NamingIssueCode.NAME_TOO_LONG, name_bytes=300)
 
         assert format_naming_issue(issue) == "name is 300 bytes (max 255)"
+
+    def test_reserved_at_sign_names_the_field_and_its_value(self) -> None:
+        issue = check_album_naming("2024-07-14 - Title@Loc")[0]
+
+        assert format_naming_issue(issue) == (
+            'title "Title@Loc" contains "@", which is reserved for the location: '
+            'write " @ " once, between the title and the location'
+        )

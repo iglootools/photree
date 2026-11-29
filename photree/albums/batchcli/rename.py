@@ -5,6 +5,7 @@ from pathlib import Path
 
 import typer
 
+from photree.album.output import format_naming_issue
 from photree.albums.cmd_handler.rename import BatchRenameResult, batch_rename_from_csv
 from photree.albums.output import format_stranded_album
 from photree.albums.renamer import (
@@ -51,6 +52,9 @@ def format_rename_plan_error(error: RenamePlanError) -> str:
                 " another series, title or location; remove ' - ', ' @ '"
                 " and '[...]' from the fields"
             )
+        case RenamePlanErrorKind.INVALID_FIELD:
+            issues = "; ".join(format_naming_issue(i) for i in error.naming_issues)
+            reason = f"{error.external_id}: {issues}"
     return f"row {error.row}: {reason}"
 
 

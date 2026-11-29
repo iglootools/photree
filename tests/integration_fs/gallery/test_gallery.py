@@ -10,7 +10,7 @@ from photree.album.id import (
     generate_album_id,
     parse_external_id,
 )
-from photree.album.naming import parse_album_name
+from photree.album.naming import NameField, NamingIssueCode, parse_album_name
 from photree.album.stats.testkit import ALBUMS_STATS
 from photree.albums.index import (
     AlbumIdNotFoundError,
@@ -288,6 +288,34 @@ class TestPlanRenamesFromCsv:
         assert actions == ()
         assert [(e.kind, e.row) for e in errors] == [
             (RenamePlanErrorKind.AMBIGUOUS_NAME, 1),
+        ]
+
+    @pytest.mark.parametrize(
+        ("title", "location", "field"),
+        [
+            ("Paris@Night", "", NameField.TITLE),
+            ("Trip", "Paris@Louvre", NameField.LOCATION),
+        ],
+    )
+    def test_stray_at_sign_in_a_field_is_an_error(
+        self,
+        tmp_path: Path,
+        title: str,
+        location: str,
+        field: NameField,
+    ) -> None:
+        index = self._make_index(tmp_path)
+        ext_id = format_album_external_id(next(iter(index)))
+        rows = [{"id": ext_id, "series": "", "title": title, "location": location}]
+        actions, errors = plan_renames_from_csv(rows, index)
+        assert actions == ()
+        assert [
+            (e.kind, [(i.code, i.field) for i in e.naming_issues]) for e in errors
+        ] == [
+            (
+                RenamePlanErrorKind.INVALID_FIELD,
+                [(NamingIssueCode.RESERVED_AT_SIGN, field)],
+            ),
         ]
 
     def test_path_separator_in_a_field_is_an_error(self, tmp_path: Path) -> None:
