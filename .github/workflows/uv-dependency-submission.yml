@@ -1,5 +1,7 @@
 name: uv-dependency-submission
 
+# Submits uv.lock to GitHub's dependency graph on pushes to main that change it, and weekly.
+#
 # GitHub's dependency graph does not parse uv.lock, so without this the graph is empty — and
 # Dependabot alerts come from the graph while security updates come from alerts, which means
 # both are silently off. The poetry -> uv migration is what turned them off here.

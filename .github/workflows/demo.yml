@@ -1,5 +1,9 @@
 name: demo
 
+# Records the terminal demo after each release, and keeps the cast as the demo-recording
+# artifact for `mise run demo-upload-latest` to publish. Dispatch it on a branch to try a
+# change to the demo.
+
 on:
   push:
     tags:

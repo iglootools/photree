@@ -1,5 +1,8 @@
 name: publish
 
+# Builds the release tag and publishes it to PyPI when release.yml completes or a v* tag is
+# pushed; dispatch it with the tag to re-run a publish that never happened.
+#
 # Test this workflow by making similar changes to `publish-test.yml` and triggering it manually
 #
 # OIDC authentication does not work with shared workflows,
