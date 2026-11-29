@@ -109,6 +109,20 @@ def format_rename_csv_format_error(
             )
 
 
+type _Refusal = RenameCsvFormatError | RenameCsvColumnsError | RenameCollisionError
+
+
+def _format_refusal(error: _Refusal, csv_file: Path, cwd: Path) -> str:
+    """Describe why the rename run refused to start, and the fix."""
+    match error:
+        case RenameCsvFormatError():
+            return format_rename_csv_format_error(error, csv_file, cwd)
+        case RenameCsvColumnsError():
+            return format_rename_csv_columns_error(error, csv_file, cwd)
+        case RenameCollisionError():
+            return str(error)
+
+
 def _print_plan(result: BatchRenameResult, cwd: Path) -> None:
     typer.echo(f"{result.row_count} row(s) in CSV, {len(result.actions)} change(s).\n")
     for action in result.actions:
@@ -139,20 +153,12 @@ def run_batch_rename_from_csv(
             staging_root_fn=staging_root_fn,
             dry_run=dry_run,
         )
-    except RenameCsvFormatError as exc:
-        err_console.print(
-            format_rename_csv_format_error(exc, csv_file, cwd),
-            markup=False,
-        )
-        raise typer.Exit(code=1) from exc
-    except RenameCsvColumnsError as exc:
-        err_console.print(
-            format_rename_csv_columns_error(exc, csv_file, cwd),
-            markup=False,
-        )
-        raise typer.Exit(code=1) from exc
-    except RenameCollisionError as exc:
-        err_console.print(str(exc), markup=False)
+    except (
+        RenameCsvFormatError,
+        RenameCsvColumnsError,
+        RenameCollisionError,
+    ) as exc:
+        err_console.print(_format_refusal(exc, csv_file, cwd), markup=False)
         raise typer.Exit(code=1) from exc
 
     if result.errors:
