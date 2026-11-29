@@ -1,6 +1,56 @@
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
+import cv2
+import numpy as np
+
 from photree.album.faces import detect
+from photree.album.faces.protocol import EMBEDDING_DIM
+from tests.fakes import FakeFace
+
+
+@dataclass(frozen=True)
+class _FaceWith106Landmarks(FakeFace):
+    """A face as insightface returns it when the 106-point model also runs."""
+
+    landmark_2d_106: np.ndarray  # noqa: DC06 -- what photree must not read
+
+
+class _OneFaceDetector:
+    def __init__(self, face: FakeFace) -> None:
+        self.face = face
+
+    def get(self, img: np.ndarray) -> list[Any]:  # noqa: ARG002 - FaceDetector's signature
+        return [self.face]
+
+
+def _thumbnail(tmp_path: Path) -> Path:
+    path = tmp_path / "0410.jpg"
+    cv2.imwrite(str(path), np.zeros((48, 64, 3), dtype=np.uint8))
+    return path
+
+
+class TestDetectFacesLandmarks:
+    def test_landmarks_are_the_detector_keypoints(self, tmp_path: Path) -> None:
+        """Regression: the 106-point contour's first five points were stored."""
+        kps = np.arange(10, dtype=np.float32).reshape(5, 2)
+        face = _FaceWith106Landmarks(
+            det_score=0.9,
+            bbox=np.array([1, 2, 30, 40], dtype=np.float32),
+            kps=kps,
+            embedding=np.ones(EMBEDDING_DIM, dtype=np.float32),
+            landmark_2d_106=np.full((106, 2), -1.0, dtype=np.float32),
+        )
+
+        result = detect.detect_faces(
+            "0410",
+            _thumbnail(tmp_path),
+            _OneFaceDetector(face),
+        )
+
+        (detected,) = result.faces
+        np.testing.assert_array_equal(detected.landmarks, kps)
 
 
 class TestMemoizedFaceAnalyzerFactory:

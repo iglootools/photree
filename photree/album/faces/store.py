@@ -55,7 +55,7 @@ class FaceData:
     face_indices: np.ndarray  # (N,) int32 — 0-based face index within image
     det_scores: np.ndarray  # (N,) float32 — detection confidence
     bboxes: np.ndarray  # (N, 4) float32 — bounding boxes [x1, y1, x2, y2]
-    landmarks: np.ndarray  # (N, 5, 2) float32 — 5-point landmarks
+    landmarks: np.ndarray  # (N, 5, 2) float32 — detector's 5-point keypoints
     embeddings: np.ndarray  # (N, 512) float32 — ArcFace embeddings
 
     @property
