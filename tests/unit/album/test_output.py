@@ -69,3 +69,8 @@ class TestFormatNamingIssue:
             'title "Title@Loc" contains "@", which is reserved for the location: '
             'write " @ " once, between the title and the location'
         )
+
+    def test_empty_title_says_the_title_is_required(self) -> None:
+        issue = NamingIssue(NamingIssueCode.EMPTY_TITLE)
+
+        assert format_naming_issue(issue) == "title is required but empty"

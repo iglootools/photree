@@ -84,6 +84,7 @@ class NamingIssueCode(StrEnum):
     NON_CANONICAL_SPACING = "non-canonical-spacing"
     MALFORMED_SEPARATOR = "malformed-separator"
     RESERVED_AT_SIGN = "reserved-at-sign"
+    EMPTY_TITLE = "empty-title"
 
 
 class NameField(StrEnum):
@@ -295,7 +296,8 @@ def check_name_fields(
     """
     Check the free-text fields of a parsed album or collection name.
 
-    ``@`` is reserved for the `` @ `` between the title and the location, so
+    The title is required, so an empty or blank one is an issue. ``@`` is
+    reserved for the `` @ `` between the title and the location, so
     a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
     a second `` @ ``, which the parser folds into a field. Shared by the album
     and collection name checks and by ``rename-from-csv``, which builds names
@@ -306,10 +308,13 @@ def check_name_fields(
         NameField.TITLE: title,
         NameField.LOCATION: location,
     }
-    return tuple(
-        NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
-        for field, value in fields.items()
-        if value is not None and "@" in value
+    return (
+        *([NamingIssue(NamingIssueCode.EMPTY_TITLE)] if not title.strip() else []),
+        *(
+            NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
+            for field, value in fields.items()
+            if value is not None and "@" in value
+        ),
     )
 
 

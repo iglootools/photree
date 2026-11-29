@@ -47,6 +47,8 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 f'"{issue.text}" looks like a " - " separator missing a space '
                 "(part number or series would be read as title text)"
             )
+        case NamingIssueCode.EMPTY_TITLE:
+            return "title is required but empty"
         case NamingIssueCode.RESERVED_AT_SIGN:
             return (
                 f'{issue.field} "{issue.text}" contains "@", which is reserved for '

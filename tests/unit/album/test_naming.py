@@ -747,3 +747,14 @@ class TestCheckNameFields:
 
     def test_fields_without_an_at_sign_have_no_issue(self) -> None:
         assert check_name_fields(title="Title", series="Trip", location="Paris") == ()
+
+
+class TestEmptyTitle:
+    @pytest.mark.parametrize("name", ["2024-07-14 - ", "2024-07-14 -   "])
+    def test_empty_or_blank_title_is_an_issue(self, name: str) -> None:
+        codes = [i.code for i in check_album_naming(name)]
+        assert NamingIssueCode.EMPTY_TITLE in codes
+
+    def test_blank_title_field_is_an_issue(self) -> None:
+        codes = [i.code for i in check_name_fields(title="  ", location="Paris")]
+        assert codes == [NamingIssueCode.EMPTY_TITLE]
