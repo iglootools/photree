@@ -309,7 +309,10 @@ person browses or shares. They are derived from the archive and rebuilt by
 
 - **`<name>-img/`**: the best variant of each image, the edited one when there
   is one, otherwise the original. For an iOS source, each Live Photo's video
-  (`.MOV` with the image's number) sits beside its image.
+  (`.MOV` with the image's number) sits beside its image, the edited video when
+  there is one. A video in `orig-img/` with no image of its number is not a Live
+  Photo: it is left out, and the check reports it as a standalone video to move
+  to `orig-vid/`.
 - **`<name>-vid/`**: the same for standalone videos.
 - **`<name>-jpg/`**: each image of `<name>-img/` as a JPEG, converted by `sips`
   from HEIC, HEIF and DNG, copied as-is from JPEG and PNG. Live Photo videos are
@@ -325,7 +328,8 @@ one of these directories it is
 - `album fix --rm-upstream` refuses the whole run (nothing is deleted) when any
   selected media source has a marked directory, even with `--force`: the files
   missing from it were never written, not deleted by the user.
-- `album check` does not report markers. Only a refresh clears one.
+- `album check` fails on a marked directory, naming the refresh that rebuilds
+  it. Only a refresh clears a marker.
 - Export leaves `incomplete/` out of the copied `.photree/`, as it does
   `cache/`.
 
@@ -591,9 +595,12 @@ Matching:
 - **The selection entry's extension** says whether it is an image or a video;
   any other extension (`.AAE`, `.txt`) matches nothing.
 - **Each number's files are classified** as originals, and renders (`IMG_E*`
-  media and `IMG_O*` sidecars). Several formats of one original (a DNG and a
-  HEIC) are reduced to one by [format priority](#format-priority), with a
-  warning.
+  media and `IMG_O*` sidecars).
+- **Two files of one capture are taken as one**, with a warning: an original
+  DNG with one HEIC, HEIF or JPEG (a RAW and its processed image) keeps the
+  DNG, and an edit saved as both HEIC and JPEG keeps the HEIC. Formats are
+  compared, not capture times, so an unrelated photo that happens to share a
+  DNG's number is also taken for its processed image.
 - **A Live Photo** is an image whose number also has a video original; the
   video goes into `orig-img/` beside it.
 
@@ -602,7 +609,7 @@ Refused, since importing would pick a file at random or lose one:
 | Problem | Typical cause |
 |---|---|
 | no original for the number | a typo, a photo not yet downloaded |
-| several originals | a number reused by the camera counter, an AirDropped file |
+| several originals, other than a capture's pair | a number reused by the camera counter, an AirDropped JPG next to an iPhone HEIC |
 | several renders, or several Live Photo videos | the same |
 | a render sidecar with no render | an incomplete export |
 
@@ -761,7 +768,9 @@ on:
   `collection.yaml`;
 - a [hidden leftover](#detect-a-hidden-copy-a-killed-run-left-behind) in the
   gallery's staging area: a collection under `moving/`, or an album under
-  `replaced/` or `renaming/`.
+  `replaced/` or `renaming/`;
+- a collection name that breaks the
+  [naming rules](./domain.md#collection-naming).
 
 #### Phase 2: album title sync
 
@@ -811,7 +820,9 @@ imply.
 
    Each collection is claimed by one run at most. Two runs that would produce
    one name (same date, parts 01/02/03 with series A, B, A) are a conflict, and
-   nothing is written.
+   nothing is written. So is a run whose collection name would exceed 255 bytes
+   (a long series over a date range): the message names the series and its
+   albums, and how to shorten the series with `rename-from-csv`.
 3. **Create** a collection for each unmatched run, in `collections/<start
    year>/`. An updated collection keeps its other fields; only `albums`,
    `lifecycle` and `strategy` are rewritten.
@@ -847,7 +858,16 @@ Fills each smart collection with strategy `date-range` or `chapter`
   within the collection's**, bounds included. Overlap is not enough.
 - **Private ones list only private members**, public ones only public members.
 - **A collection never lists itself**, nor another date-derived smart
-  collection with exactly the same range, which would list it back: a cycle.
+  collection with exactly the same range, which would list it back, nor any
+  collection that already contains it, directly or through others: each would
+  close a cycle.
+- **Smart collections are settled widest range first** (then by start date,
+  then ID), each judging "contains it" on the manual and implicit lists and the
+  smart lists settled before it. Two smart collections cannot form a cycle on
+  their own, since containment between them is strict, so every cycle runs
+  through a manual or implicit list, and going widest first keeps the date
+  hierarchy between smart collections while dropping the link back up. The
+  result does not depend on the order collections are found in.
 - **The matched IDs replace `albums` and `collections`**; `images` and `videos`
   are cleared.
 
@@ -1205,6 +1225,11 @@ media filename is matched by key in every album of the gallery:
 - **Several**: the date hint keeps the candidates whose album date range
   contains it; without a hint the entry is ambiguous, and refused.
 - **Two entries resolving to one item** are a duplicate, and refused.
+- **A private member of a non-private collection**, and **a collection that
+  already contains the target** (or the target itself), are refused, all
+  before anything is written. In a `collections import` batch, each collection
+  sees the sub-collections the ones before it added, so two collections cannot
+  list each other in one run.
 
 The date hint comes from the staged file's EXIF for `to-import/`, and from the
 `date` column for the CSV. Entries are deduplicated on the value and the date
@@ -1236,10 +1261,11 @@ path that matches no file, and treat a Live Photo's video as part of its image.
 
 ### Format priority
 
-When one key exists in several image formats, the browsable directory takes the
-DNG, then the HEIC; between the other formats (HEIF, JPEG, PNG) it takes the
-first by file name. `album fix-ios --prefer-higher-quality-when-dups` deletes
-the others only for keys that have a DNG or a HEIC.
+When one key exists in several image formats (an iOS capture's pair, or std
+files), the browsable directory takes the DNG, then the HEIC; between the other
+formats (HEIF, JPEG, PNG) it takes the first by file name.
+`album fix-ios --prefer-higher-quality-when-dups` deletes the others only for
+keys that have a DNG or a HEIC.
 
 ## External Tools
 
