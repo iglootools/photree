@@ -182,7 +182,8 @@ by side; output helpers live next to the logic they render (`output.py`).
     matching), `fix/` (repairs, with iOS-specific fixes in `fix/ios/`),
     `stats/`.
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery),
-  `init.py`, `importer/` (`collection import`), `check.py`, `stats/`, and
+  `init.py`, `importer/` (`collection import`), `check.py`, `membership.py`
+  (the membership graph and its cycles), `stats/`, and
   `refresh/`: membership refresh with one module per phase (`scan`,
   `title_sync`, `implicit` / `implicit_match` / `series`, `smart`),
   orchestrated by `refresh_collections`. See

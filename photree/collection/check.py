@@ -24,6 +24,7 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.membership import closes_cycle
 from photree.collection.naming import (
     ParsedCollectionName,
     check_collection_naming,
@@ -464,26 +465,6 @@ def _check_chapter_no_overlap(
     )
 
 
-def _reachable_collections(
-    start: str,
-    members: Mapping[str, tuple[str, ...]],
-) -> frozenset[str]:
-    """Return *start* and every collection reachable from it through *members*."""
-
-    def walk(frontier: frozenset[str], seen: frozenset[str]) -> frozenset[str]:
-        new = frontier - seen
-        return (
-            walk(
-                frozenset(sub for cid in new for sub in members.get(cid, ())),
-                seen | new,
-            )
-            if new
-            else seen
-        )
-
-    return walk(frozenset({start}), frozenset())
-
-
 def _check_membership_cycle(
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
@@ -501,7 +482,7 @@ def _check_membership_cycle(
             member_id=cid,
         )
         for cid in dict.fromkeys(metadata.collections)
-        if metadata.id in _reachable_collections(cid, lookup.collection_members)
+        if closes_cycle(metadata.id, cid, lookup.collection_members)
     ]
 
 

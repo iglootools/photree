@@ -272,6 +272,7 @@ source_modules = [
   "photree.collection.id",
   "photree.collection.importer",
   "photree.collection.init",
+  "photree.collection.membership",
   "photree.collection.naming",
   "photree.collection.output",
   "photree.collection.refresh",
