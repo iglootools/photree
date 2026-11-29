@@ -16,8 +16,10 @@ This module performs **no** filesystem mutations.
 
 import re
 from dataclasses import dataclass
+from pathlib import Path
 
 from photree.dates import DATE_PREFIX_RE, parse_year_prefix
+from photree.foundation.layout import COLLECTIONS_DIR
 
 # Matches "[tag1, tag2]" at the end of a name (same as album naming)
 _TAGS_RE = re.compile(r"\s*\[([^\]]+)\]\s*$")
@@ -96,3 +98,12 @@ def parse_collection_year(name: str) -> str | None:
     parsed = parse_collection_name(name)
     # A parsed date always matches the date grammar, so it starts with a year.
     return parse_year_prefix(parsed.date) if parsed.date is not None else None
+
+
+def collection_target_dir(gallery_dir: Path, name: str) -> Path:
+    """Return where a collection named *name* goes: under its start year, if any."""
+    match parse_collection_year(name):
+        case None:
+            return gallery_dir / COLLECTIONS_DIR / name
+        case year:
+            return gallery_dir / COLLECTIONS_DIR / year / name

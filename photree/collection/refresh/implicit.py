@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.collection.naming import collection_target_dir
 from photree.collection.refresh.implicit_match import (
     GroupMatch,
     ImplicitIndex,
@@ -14,12 +15,9 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     filesystem_error,
 )
-from photree.collection.refresh.scan import (
-    AlbumInfo,
-    ExistingCollection,
-    collection_target_dir,
-)
+from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.refresh.series import SeriesTarget, series_targets
+from photree.collection.store.hidden_names import moving_dir
 from photree.collection.store.metadata import (
     remove_collection_metadata,
     save_collection_metadata,
@@ -32,7 +30,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from photree.foundation.layout import PHOTREE_DIR
-from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
+from photree.foundation.staging import StagingKind, prune_staging_dir
 
 _FINDER_METADATA = ".DS_Store"
 
@@ -289,12 +287,7 @@ def _move_collections(
     move fails, and nothing has moved.
     """
     to_temporary = [
-        (
-            u.col.path,
-            staging_dir(gallery_dir, StagingKind.MOVING)
-            / u.metadata.id
-            / u.col.path.name,
-        )
+        (u.col.path, moving_dir(gallery_dir, u.col.path, u.metadata.id))
         for u in updates
     ]
     to_final = [

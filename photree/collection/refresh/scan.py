@@ -19,26 +19,16 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.hidden_names import find_stranded_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.collection.naming import parse_collection_year
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
 )
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.hidden_names import find_stranded_collection_moves
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
-from photree.foundation.staging import StagingKind, staged_nested_dirs
-
-
-def collection_target_dir(gallery_dir: Path, name: str) -> Path:
-    """Return where a collection named *name* goes: under its start year, if any."""
-    match parse_collection_year(name):
-        case None:
-            return gallery_dir / COLLECTIONS_DIR / name
-        case year:
-            return gallery_dir / COLLECTIONS_DIR / year / name
 
 
 @dataclass(frozen=True)
@@ -133,10 +123,10 @@ def _stranded_move_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ..
     return tuple(
         CollectionRefreshError(
             CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE,
-            path=staged,
-            target=collection_target_dir(gallery_dir, staged.name),
+            path=stranded.path,
+            target=stranded.target,
         )
-        for staged in staged_nested_dirs(gallery_dir, StagingKind.MOVING)
+        for stranded in find_stranded_collection_moves(gallery_dir)
     )
 
 
