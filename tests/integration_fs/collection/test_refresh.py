@@ -485,6 +485,54 @@ class TestSmartCollectionRefresh:
         manual_id = _load_metadata(manual_dir).id
         assert _load_metadata(smart_dir).collections == [manual_id]
 
+    def test_smart_leaves_out_manual_collection_listing_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        year_dir, year_id = _smart_collection(gallery, "2024 - Year")
+        make_gallery_collection(gallery, "2024 - Faves", collections=[year_id])
+
+        assert refresh_collections(gallery).success
+
+        assert _load_metadata(year_dir).collections == []
+        assert refresh_browsable(gallery).success
+
+    def test_smart_leaves_out_collection_containing_it_transitively(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        year_dir, year_id = _smart_collection(gallery, "2024 - Year")
+        _, misc_id = make_gallery_collection(gallery, "Misc", collections=[year_id])
+        make_gallery_collection(gallery, "2024-07 - Faves", collections=[misc_id])
+        _, day_id = _smart_collection(gallery, "2024-07-14 - Day")
+
+        assert refresh_collections(gallery).success
+
+        assert _load_metadata(year_dir).collections == [day_id]
+        assert refresh_browsable(gallery).success
+
+    def test_wider_smart_keeps_narrower_smart_when_a_manual_closes_the_loop(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        # "2024 - Year" is scanned before "2024--2025 - Two Years": the
+        # outcome follows the date ranges, not the scan order.
+        gallery = make_gallery(tmp_path)
+        year_dir, year_id = _smart_collection(gallery, "2024 - Year")
+        two_years_dir, two_years_id = _smart_collection(
+            gallery,
+            "2024--2025 - Two Years",
+        )
+        make_gallery_collection(gallery, "2024-07 - Faves", collections=[two_years_id])
+
+        assert refresh_collections(gallery).success
+
+        assert _load_metadata(two_years_dir).collections == [year_id]
+        assert _load_metadata(year_dir).collections == []
+        assert refresh_browsable(gallery).success
+
 
 def _strip_series_then_convert_back(gallery: Path) -> tuple[Path, CollectionMetadata]:
     """
