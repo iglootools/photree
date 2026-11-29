@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.album.output import format_naming_issue
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.runtime import runtime_of
@@ -12,7 +13,11 @@ from photree.clihelpers.usage import usage_error
 from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
-from photree.collection.init import CollectionAlreadyInitializedError, init_collection
+from photree.collection.init import (
+    CollectionAlreadyInitializedError,
+    InvalidCollectionNameError,
+    init_collection,
+)
 from photree.collection.output import format_invalid_collection_config
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
@@ -85,6 +90,24 @@ def init_cmd(
             f"{indent(str(collection_yaml))}\n"
             "Run 'photree collection metadata set --collection-dir "
             f'"{display_path(collection_dir, cwd)}"\' to change settings.',
+            markup=False,
+        )
+        raise typer.Exit(code=1) from exc
+    except InvalidCollectionNameError as exc:
+        err_console.print(
+            "\n".join(
+                [
+                    (
+                        "Collection name breaks the naming convention: "
+                        f"{display_path(exc.collection_dir, cwd)}"
+                    ),
+                    *(indent(format_naming_issue(i)) for i in exc.issues),
+                    (
+                        "Rename the collection directory, then run "
+                        "'photree collection init' again."
+                    ),
+                ],
+            ),
             markup=False,
         )
         raise typer.Exit(code=1) from exc

@@ -9,20 +9,32 @@ Where:
 - DATE is optional: ``YYYY``, ``YYYY-MM``, ``YYYY-MM-DD``, or a range with ``--``
 - Title is required free text (must not contain `` - ``)
 - Location is optional, preceded by `` @ ``
-- Tags are ``[tag]`` at the end; only ``[private]`` is currently allowed
+- Tags are one ``[tag, ...]`` group at the end; only ``[private]`` is
+  currently allowed
+
+The date, location and tags follow the album grammar, so
+:func:`check_collection_naming` reuses the album name checks.
 
 This module performs **no** filesystem mutations.
 """
 
-import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.album.naming import (
+    NameField,
+    NamingIssue,
+    NamingIssueCode,
+    check_date,
+    check_name_fields,
+    check_name_length,
+    check_separators,
+    check_tags,
+    is_legacy_date_name,
+    split_tags,
+)
 from photree.dates import DATE_PREFIX_RE, parse_year_prefix
 from photree.foundation.layout import COLLECTIONS_DIR
-
-# Matches "[tag1, tag2]" at the end of a name (same as album naming)
-_TAGS_RE = re.compile(r"\s*\[([^\]]+)\]\s*$")
 
 
 @dataclass(frozen=True)
@@ -42,13 +54,8 @@ def parse_collection_name(name: str) -> ParsedCollectionName:
     Unlike album names, the date prefix is optional. A name without a
     recognized date prefix is treated as a dateless collection.
     """
-    remaining = name
-    private = False
-    tags_match = _TAGS_RE.search(remaining)
-    if tags_match is not None:
-        raw_tags = [t.strip() for t in tags_match.group(1).split(",")]
-        private = "private" in raw_tags
-        remaining = remaining[: tags_match.start()]
+    remaining, tags = split_tags(name)
+    private = "private" in tags
 
     dm = DATE_PREFIX_RE.match(remaining)
     if dm is not None:
@@ -107,3 +114,65 @@ def collection_target_dir(gallery_dir: Path, name: str) -> Path:
             return gallery_dir / COLLECTIONS_DIR / name
         case year:
             return gallery_dir / COLLECTIONS_DIR / year / name
+
+
+def _date_issues(name: str, parsed: ParsedCollectionName) -> list[NamingIssue]:
+    """Check the date is a real one, and flag a date in a format no longer accepted."""
+    match parsed.date:
+        case str() as collection_date:
+            return check_date(collection_date)
+        case None if is_legacy_date_name(name):
+            return [NamingIssue(NamingIssueCode.INVALID_DATE_FORMAT)]
+        case None:
+            return []
+
+
+def _title_separator_issues(parsed: ParsedCollectionName) -> list[NamingIssue]:
+    """
+    Report a `` - `` in the title.
+
+    A collection name has no part or series, so a separator after the date
+    can only be a mistake, such as an album-style name.
+    """
+    return (
+        [
+            NamingIssue(
+                NamingIssueCode.SEPARATOR_IN_FIELD,
+                parsed.title,
+                field=NameField.TITLE,
+            ),
+        ]
+        if " - " in parsed.title
+        else []
+    )
+
+
+def _spacing_issues(name: str, parsed: ParsedCollectionName) -> list[NamingIssue]:
+    """Canonical spacing: the name must be what its parsed fields build."""
+    canonical = reconstruct_collection_name(replace(parsed, title=parsed.title.strip()))
+    return (
+        [NamingIssue(NamingIssueCode.NON_CANONICAL_SPACING, canonical)]
+        if name != canonical
+        else []
+    )
+
+
+def check_collection_naming(name: str) -> tuple[NamingIssue, ...]:
+    """
+    Check a collection folder name against the naming rules.
+
+    The rules are the album ones minus the part number and series: a real
+    calendar date when there is one, a required title without `` - ``, ``@``
+    only in the `` @ `` before the location, one tag group of allowed tags,
+    canonical spacing and the 255-byte limit. Inspects only the string.
+    """
+    parsed = parse_collection_name(name)
+    return (
+        *check_name_length(name),
+        *check_tags(name),
+        *_date_issues(name, parsed),
+        *check_name_fields(title=parsed.title, location=parsed.location),
+        *_title_separator_issues(parsed),
+        *check_separators(name),
+        *_spacing_issues(name, parsed),
+    )

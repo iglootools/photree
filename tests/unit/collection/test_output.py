@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from photree.album.id import format_album_external_id, generate_album_id
+from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.output import (
     format_collection_issue,
@@ -72,6 +73,16 @@ class TestFormatCollectionIssue:
 
         assert format_collection_issue(issue).startswith(
             "invalid combination: members=manual, lifecycle=implicit, strategy=import.",
+        )
+
+    def test_naming_issue_is_rendered_after_name(self) -> None:
+        issue = CollectionCheckIssue(
+            CollectionIssueCode.NAMING,
+            naming_issue=NamingIssue(NamingIssueCode.INVALID_TAG, "secret"),
+        )
+
+        assert format_collection_issue(issue) == (
+            'name: tag "secret" is not allowed (allowed: private)'
         )
 
 

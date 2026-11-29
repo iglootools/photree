@@ -17,6 +17,9 @@ class CollectionRefreshErrorKind(StrEnum):
     ALBUM_MISSING_METADATA = "album-missing-metadata"
     """``path``: album without a readable ``.photree/album.yaml``."""
 
+    COLLECTION_NAMING = "collection-naming"
+    """``path``: collection whose name breaks the convention (``naming_issues``)."""
+
     COLLECTION_UNREADABLE_METADATA = "collection-unreadable-metadata"
     """``path``: collection whose ``collection.yaml`` cannot be read."""
 

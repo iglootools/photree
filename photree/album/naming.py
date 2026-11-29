@@ -96,6 +96,7 @@ class NamingIssueCode(StrEnum):
     EMPTY_TITLE = "empty-title"
     MULTIPLE_TAG_GROUPS = "multiple-tag-groups"
     SERIES_ENDS_WITH_TAG_GROUP = "series-ends-with-tag-group"
+    SEPARATOR_IN_FIELD = "separator-in-field"
 
 
 class NameField(StrEnum):
@@ -120,7 +121,8 @@ class NamingIssue:
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
       words around it), MULTIPLE_TAG_GROUPS (the group before the last one),
       SERIES_ENDS_WITH_TAG_GROUP (the series)
-    - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN
+    - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN and
+      SEPARATOR_IN_FIELD
 
     The message is rendered by :func:`photree.album.output.format_naming_issue`.
     """

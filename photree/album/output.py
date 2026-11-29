@@ -61,6 +61,11 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 "implicit collection would read as tags: move or remove the "
                 "brackets"
             )
+        case NamingIssueCode.SEPARATOR_IN_FIELD:
+            return (
+                f'{issue.field} "{issue.text}" contains " - ", the separator '
+                "after the date: a collection name has no part or series"
+            )
         case NamingIssueCode.EMPTY_TITLE:
             return "title is required but empty"
         case NamingIssueCode.RESERVED_AT_SIGN:

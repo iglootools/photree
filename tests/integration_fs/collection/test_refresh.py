@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from photree.collection.id import generate_collection_id
+from photree.collection.naming import check_collection_naming
 from photree.collection.refresh import refresh_collections
 from photree.collection.refresh.result import (
     CollectionRefreshError,
@@ -48,6 +49,52 @@ def _smart_collection(
         members=CollectionMembers.SMART,
         strategy=strategy,
     )
+
+
+class TestCollectionNaming:
+    def test_invalid_collection_name_stops_refresh_before_any_change(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - 01 - Canada Trip - Hiking")
+        col_dir, _ = make_gallery_collection(gallery, "2024-13 - Foo")
+
+        result = refresh_collections(gallery)
+
+        assert not result.success
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.COLLECTION_NAMING, col_dir),
+        ]
+        assert result.created == ()
+        assert discover_collections(gallery) == [col_dir]
+
+    @pytest.mark.parametrize(
+        "series",
+        [
+            "Canada Trip",
+            "Trip (Day 2)",
+            "Saint-Jean, QC",
+            "Trip [day 2] East",
+            "Ünïcödé Trip",
+        ],
+    )
+    def test_implicit_collection_names_pass_the_naming_check(
+        self,
+        tmp_path: Path,
+        series: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, f"2024-07-14 - 01 - {series} - Hiking")
+        make_gallery_album(gallery, f"2024-07-16 - 01 - {series} - Kayaking")
+        make_gallery_album(gallery, "2024-07-20 - Rest")
+        make_gallery_album(gallery, f"2024-08 - {series} - Later")
+
+        result = refresh_collections(gallery)
+
+        assert result.success, result.errors
+        assert len(result.created) == 2
+        assert [check_collection_naming(name) for name in result.created] == [(), ()]
 
 
 class TestImplicitCollectionDetection:

@@ -1,8 +1,8 @@
 """
 Scan the gallery's albums and collections for a collection refresh.
 
-Phase 1 of the refresh: every album name is light-checked and every
-metadata file read up front, so a refresh that will fail reports every
+Phase 1 of the refresh: every album and collection name is light-checked
+and every metadata file read up front, so a refresh that will fail reports every
 problem at once and modifies nothing.
 """
 
@@ -19,6 +19,7 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.hidden_names import find_stranded_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.naming import check_collection_naming
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -80,15 +81,26 @@ def _try_scan_album(album_dir: Path) -> AlbumInfo | CollectionRefreshError:
 
 
 def _try_scan_collection(col_dir: Path) -> ExistingCollection | CollectionRefreshError:
+    issues = check_collection_naming(col_dir.name)
     meta = read_or_none(load_collection_metadata, col_dir)
-    return (
-        ExistingCollection(path=col_dir, metadata=meta, name=col_dir.name)
-        if meta is not None
-        else CollectionRefreshError(
-            CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
-            path=col_dir,
-        )
-    )
+    match (issues, meta):
+        case ((), CollectionMetadata() as valid_meta):
+            return ExistingCollection(
+                path=col_dir,
+                metadata=valid_meta,
+                name=col_dir.name,
+            )
+        case ((), None):
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
+                path=col_dir,
+            )
+        case _:
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.COLLECTION_NAMING,
+                path=col_dir,
+                naming_issues=issues,
+            )
 
 
 def scan_existing_collections(
@@ -98,7 +110,7 @@ def scan_existing_collections(
     Read every collection under the gallery's collections directory.
 
     Return the collections that were read, then one error for each one whose
-    metadata is missing or unreadable.
+    name breaks the convention or whose metadata is missing or unreadable.
     """
     results = [
         _try_scan_collection(d)

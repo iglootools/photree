@@ -83,6 +83,30 @@ class TestFormatCollectionRefreshError:
             f"Rename the album; run {ALBUM_CHECK} for details."
         )
 
+    def test_collection_naming_lists_each_issue(self) -> None:
+        collection = CWD / "collections" / "2024" / "2024-13 - Foo"
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.COLLECTION_NAMING,
+            path=collection,
+            naming_issues=(NamingIssue(NamingIssueCode.INVALID_DATE, "2024-13"),),
+        )
+
+        message = format_collection_refresh_error(error, CWD, CWD)
+
+        assert message.splitlines()[:2] == [
+            (
+                "collection collections/2024/2024-13 - Foo: name breaks the naming "
+                "convention"
+            ),
+            (
+                '  date "2024-13" is not a valid calendar date or its range ends '
+                "before it starts"
+            ),
+        ]
+        assert message.splitlines()[2].startswith(
+            "Rename the collection; run 'photree collection check",
+        )
+
     def test_album_missing_metadata(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.ALBUM_MISSING_METADATA,

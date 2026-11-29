@@ -1,6 +1,11 @@
 import pytest
 
-from photree.album.naming import NamingIssue, NamingIssueCode, check_album_naming
+from photree.album.naming import (
+    NameField,
+    NamingIssue,
+    NamingIssueCode,
+    check_album_naming,
+)
 from photree.album.output import format_naming_issue
 
 
@@ -103,4 +108,16 @@ class TestFormatNamingIssue:
         assert format_naming_issue(issue) == (
             'series "Trip [x]" ends with a "[...]" group, which its implicit '
             "collection would read as tags: move or remove the brackets"
+        )
+
+    def test_separator_in_field_names_the_field(self) -> None:
+        issue = NamingIssue(
+            NamingIssueCode.SEPARATOR_IN_FIELD,
+            "Trip - Day 1",
+            field=NameField.TITLE,
+        )
+
+        assert format_naming_issue(issue) == (
+            'title "Trip - Day 1" contains " - ", the separator after the date: '
+            "a collection name has no part or series"
         )

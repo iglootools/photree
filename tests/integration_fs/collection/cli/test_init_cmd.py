@@ -17,6 +17,17 @@ from tests.fakes import invoke_cli
 
 
 class TestCollectionInit:
+    def test_refuses_a_name_breaking_the_convention(self, tmp_path: Path) -> None:
+        col = tmp_path / "2024-13 - Foo [secret]"
+        col.mkdir()
+
+        result = invoke_cli(["collection", "init", "-d", str(col)])
+
+        assert result.exit_code == 1, result.output
+        assert "Collection name breaks the naming convention" in result.output
+        assert 'tag "secret" is not allowed' in result.output
+        assert load_collection_metadata(col) is None
+
     def test_creates_collection_yaml(self, tmp_path: Path) -> None:
         col = tmp_path / "my-collection"
         col.mkdir()

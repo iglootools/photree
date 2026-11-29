@@ -78,6 +78,23 @@ def format_collection_refresh_error(
                 f"album {_path(err.path, cwd)}: album metadata cannot be read\n"
                 f"Run {_album_check(err.path, cwd)} to investigate."
             )
+        case CollectionRefreshErrorKind.COLLECTION_NAMING:
+            return "\n".join(
+                [
+                    (
+                        f"collection {_path(err.path, cwd)}: name breaks the "
+                        "naming convention"
+                    ),
+                    *(
+                        indent(format_naming_issue(issue))
+                        for issue in err.naming_issues
+                    ),
+                    (
+                        "Rename the collection; run "
+                        f"{_collection_check(err.path, cwd, gallery_dir)} for details."
+                    ),
+                ],
+            )
         case CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA:
             return (
                 f"collection {_path(err.path, cwd)}: collection metadata cannot "

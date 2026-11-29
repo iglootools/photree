@@ -1,5 +1,9 @@
+import pytest
+
+from photree.album.naming import NameField, NamingIssueCode
 from photree.collection.naming import (
     ParsedCollectionName,
+    check_collection_naming,
     parse_collection_name,
     parse_collection_year,
     reconstruct_collection_name,
@@ -150,3 +154,71 @@ class TestParseCollectionYear:
 
     def test_with_private_still_parses_year(self) -> None:
         assert parse_collection_year("2024-07 - Trip [private]") == "2024"
+
+
+class TestCheckCollectionNaming:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "Best of All Time",
+            "2024 - Family Photos",
+            "2024-07-14--2024-07-16 - Canada Trip",
+            "2024-07 - Rockies @ Banff NP, AB, CA [private]",
+            "2024-06 - Summer [day 2] Trip",
+        ],
+    )
+    def test_valid_name_has_no_issue(self, name: str) -> None:
+        assert check_collection_naming(name) == ()
+
+    @pytest.mark.parametrize(
+        ("name", "code", "text"),
+        [
+            ("2024-13 - Foo", NamingIssueCode.INVALID_DATE, "2024-13"),
+            ("2024-07-14-16 - Foo", NamingIssueCode.INVALID_DATE_FORMAT, ""),
+            ("Foo [secret]", NamingIssueCode.INVALID_TAG, "secret"),
+            ("Foo [My Tag]", NamingIssueCode.INVALID_TAG_FORMAT, "My Tag"),
+            (
+                "Foo [private] [private]",
+                NamingIssueCode.MULTIPLE_TAG_GROUPS,
+                "[private]",
+            ),
+            ("2024 - ", NamingIssueCode.EMPTY_TITLE, ""),
+            ("Foo@Bar", NamingIssueCode.RESERVED_AT_SIGN, "Foo@Bar"),
+            ("Foo @ A @ B", NamingIssueCode.RESERVED_AT_SIGN, "A @ B"),
+            (
+                "2024-07 - Trip - Day 1",
+                NamingIssueCode.SEPARATOR_IN_FIELD,
+                "Trip - Day 1",
+            ),
+            ("2024-07 -Trip", NamingIssueCode.MALFORMED_SEPARATOR, "2024-07 -Trip"),
+            (
+                "2024-07 - Trip ",
+                NamingIssueCode.NON_CANONICAL_SPACING,
+                "2024-07 - Trip",
+            ),
+            ("A" * 256, NamingIssueCode.NAME_TOO_LONG, ""),
+        ],
+    )
+    def test_name_breaking_a_rule_reports_its_issue(
+        self,
+        name: str,
+        code: NamingIssueCode,
+        text: str,
+    ) -> None:
+        issues = check_collection_naming(name)
+
+        assert (code, text) in [(i.code, i.text) for i in issues]
+
+    def test_unknown_tag_is_reported_not_dropped(self) -> None:
+        codes = [i.code for i in check_collection_naming("2024-13 - Foo [secret]")]
+
+        assert codes == [
+            NamingIssueCode.INVALID_TAG,
+            NamingIssueCode.INVALID_DATE,
+            NamingIssueCode.NON_CANONICAL_SPACING,
+        ]
+
+    def test_separator_in_title_names_the_title_field(self) -> None:
+        (issue,) = check_collection_naming("2024-07 - Trip - Day 1")
+
+        assert issue.field == NameField.TITLE
