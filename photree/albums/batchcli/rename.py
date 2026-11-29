@@ -14,6 +14,7 @@ from photree.albums.renamer import (
     RenameCsvFormatError,
     RenameCsvFormatErrorKind,
     RenameFailure,
+    RenameInterruptedError,
     RenamePhase,
     RenamePlanError,
     RenamePlanErrorKind,
@@ -183,6 +184,9 @@ def run_batch_rename_from_csv(
         RenameCollisionError,
     ) as exc:
         err_console.print(_format_refusal(exc, csv_file, cwd), markup=False)
+        raise typer.Exit(code=1) from exc
+    except RenameInterruptedError as exc:
+        err_console.print(format_rename_failure(exc.failure, cwd), markup=False)
         raise typer.Exit(code=1) from exc
 
     if result.errors:

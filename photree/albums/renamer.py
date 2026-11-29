@@ -378,23 +378,51 @@ class RenameExecution:
     failure: RenameFailure | None = None
 
 
-def _rename_all(moves: list[tuple[Path, Path]]) -> tuple[int, OSError | None]:
+class RenameInterruptedError(KeyboardInterrupt):
+    """
+    A rename run was interrupted (Ctrl-C), after rolling back what it had done.
+
+    Still a :class:`KeyboardInterrupt` to every caller; ``failure`` says where
+    the run stopped and lists the paths the rollback could not put back.
+    """
+
+    def __init__(self, failure: RenameFailure) -> None:
+        """Build the error from the rolled-back run's failure."""
+        self.failure = failure
+        super().__init__(f"Rename interrupted while renaming {failure.action}")
+
+
+type RenameFn = Callable[[Path, Path], object]
+"""Move a directory from its first path to its second, like :meth:`Path.rename`."""
+
+
+def _rename_all(
+    moves: list[tuple[Path, Path]],
+    rename: RenameFn,
+) -> tuple[int, BaseException | None]:
     """
     Perform the moves in order, stopping at the first failure.
 
-    Returns how many moves were done and the error that stopped the run.
+    Returns how many moves were done and what stopped the run: an
+    :class:`OSError`, or an interruption such as :class:`KeyboardInterrupt`,
+    which :func:`execute_renames` re-raises once it has rolled back.
     """
     # A per-item try/except that must stop the run cannot be a comprehension.
     for done, (src, dst) in enumerate(moves):
+        # Every exception, not only OSError: the caller rolls back the moves
+        # done, then re-raises an interruption.
         try:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            src.rename(dst)
-        except OSError as exc:
+            rename(src, dst)
+        except BaseException as exc:
             return done, exc
     return len(moves), None
 
 
-def _undo(moves: list[tuple[Path, Path]]) -> tuple[tuple[Path, Path], ...]:
+def _undo(
+    moves: list[tuple[Path, Path]],
+    rename: RenameFn,
+) -> tuple[tuple[Path, Path], ...]:
     """
     Reverse each ``(src, dst)`` move; return those that could not be reversed.
 
@@ -402,22 +430,31 @@ def _undo(moves: list[tuple[Path, Path]]) -> tuple[tuple[Path, Path], ...]:
     belongs.
     """
     return tuple(
-        (dst, src) for src, dst in moves if _rename_all([(dst, src)])[1] is not None
+        (dst, src)
+        for src, dst in moves
+        if _rename_all([(dst, src)], rename)[1] is not None
     )
 
 
-def _reason(exc: OSError) -> str:
-    return exc.strerror or type(exc).__name__
+def _reason(exc: BaseException) -> str:
+    match exc:
+        case OSError() if exc.strerror:
+            return exc.strerror
+        case KeyboardInterrupt():
+            return "interrupted"
+        case _:
+            return type(exc).__name__
 
 
 def _failed_staging(
     actions: tuple[RenameAction, ...],
     temps: list[Path],
     staged: int,
-    exc: OSError,
+    exc: BaseException,
+    rename: RenameFn,
 ) -> RenameExecution:
     sources = [a.album_path for a in actions]
-    stranded = _undo(list(zip(sources[:staged], temps[:staged], strict=True)))
+    stranded = _undo(list(zip(sources[:staged], temps[:staged], strict=True)), rename)
     failure = RenameFailure(actions[staged], RenamePhase.STAGE, _reason(exc), stranded)
     return RenameExecution(renamed=0, failure=failure)
 
@@ -426,11 +463,16 @@ def _failed_finalizing(
     actions: tuple[RenameAction, ...],
     temps: list[Path],
     done: int,
-    exc: OSError,
+    exc: BaseException,
+    rename: RenameFn,
 ) -> RenameExecution:
     finals = [a.target for a in actions]
     unrestored = {
-        final for final, _ in _undo(list(zip(temps[:done], finals[:done], strict=True)))
+        final
+        for final, _ in _undo(
+            list(zip(temps[:done], finals[:done], strict=True)),
+            rename,
+        )
     }
     # Albums whose final name could not be undone are not in staging either:
     # they are left at their new name, and belong back at their old one.
@@ -441,16 +483,33 @@ def _failed_finalizing(
     ]
     stranded = (
         *((a.target, a.album_path) for a in actions if a.target in unrestored),
-        *_undo(restorable),
+        *_undo(restorable, rename),
     )
     failure = RenameFailure(actions[done], RenamePhase.FINALIZE, _reason(exc), stranded)
     return RenameExecution(renamed=0, failure=failure)
+
+
+def _rolled_back(exc: BaseException, execution: RenameExecution) -> RenameExecution:
+    """
+    Return the rolled-back *execution* of a run an :class:`OSError` stopped.
+
+    Re-raise anything else that stopped it: a :class:`KeyboardInterrupt` as a
+    :class:`RenameInterruptedError` carrying the failure, the rest as it is.
+    """
+    match exc, execution.failure:
+        case OSError(), _:
+            return execution
+        case KeyboardInterrupt(), RenameFailure() as failure:
+            raise RenameInterruptedError(failure) from exc
+        case _:
+            raise exc
 
 
 def execute_renames(
     actions: tuple[RenameAction, ...],
     *,
     staging_root_fn: Callable[[Path], Path],
+    rename: RenameFn = Path.rename,
 ) -> RenameExecution:
     """
     Execute planned renames, all or nothing (best effort).
@@ -462,6 +521,12 @@ def execute_renames(
     has not moved yet, leaving the gallery half-renamed. With the albums on
     another filesystem than the staging area, the first move fails, and is
     the only one rolled back.
+
+    A run stopped by an :class:`OSError` is rolled back and returned with its
+    failure. One stopped by anything else, such as Ctrl-C, is rolled back
+    too, then the exception is re-raised: a :class:`KeyboardInterrupt` as a
+    :class:`RenameInterruptedError` carrying the failure, so albums are never
+    left in the staging area unreported.
     """
     roots = [staging_root_fn(a.album_path) for a in actions]
     temps = [
@@ -469,7 +534,7 @@ def execute_renames(
         for i, (a, root) in enumerate(zip(actions, roots, strict=True))
     ]
     try:
-        return _staged_and_renamed(actions, roots, temps)
+        return _staged_and_renamed(actions, roots, temps, rename)
     finally:
         for root in set(roots):
             prune_staging_dir(root, StagingKind.RENAMING)
@@ -479,6 +544,7 @@ def _staged_and_renamed(
     actions: tuple[RenameAction, ...],
     roots: list[Path],
     temps: list[Path],
+    rename: RenameFn,
 ) -> RenameExecution:
     occupied = next((i for i, t in enumerate(temps) if t.exists()), None)
     if occupied is not None:
@@ -493,12 +559,20 @@ def _staged_and_renamed(
 
     staged, exc = _rename_all(
         [(a.album_path, t) for a, t in zip(actions, temps, strict=True)],
+        rename,
     )
     if exc is not None:
-        return _failed_staging(actions, temps, staged, exc)
+        return _rolled_back(
+            exc,
+            _failed_staging(actions, temps, staged, exc, rename),
+        )
     done, exc = _rename_all(
         [(t, a.target) for a, t in zip(actions, temps, strict=True)],
+        rename,
     )
     if exc is not None:
-        return _failed_finalizing(actions, temps, done, exc)
+        return _rolled_back(
+            exc,
+            _failed_finalizing(actions, temps, done, exc, rename),
+        )
     return RenameExecution(renamed=len(actions))

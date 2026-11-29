@@ -1,3 +1,7 @@
+import errno
+import os
+from collections.abc import Callable
+from itertools import count
 from pathlib import Path
 
 import pytest
@@ -6,6 +10,7 @@ from photree.albums.renamer import (
     RenameAction,
     RenameCollisionError,
     RenameCsvColumnsError,
+    RenameInterruptedError,
     RenamePhase,
     StrandedRenameError,
     check_rename_collisions,
@@ -86,6 +91,93 @@ class TestExecuteRenames:
             "2024-01-01 - B",
             "2024-01-01 - Taken",
         ]
+
+
+def _interrupted_on_call(n: int) -> Callable[[Path, Path], None]:
+    """Rename like :meth:`Path.rename`, but raise ``KeyboardInterrupt`` on call *n*."""
+    calls = count(1)
+
+    def rename(src: Path, dst: Path) -> None:
+        if next(calls) == n:
+            raise KeyboardInterrupt
+        src.rename(dst)
+
+    return rename
+
+
+class TestInterruptedRenames:
+    @pytest.mark.parametrize(
+        ("call", "phase"),
+        [(2, RenamePhase.STAGE), (4, RenamePhase.FINALIZE)],
+    )
+    def test_interruption_rolls_back_then_is_re_raised(
+        self,
+        tmp_path: Path,
+        call: int,
+        phase: RenamePhase,
+    ) -> None:
+        """Regression: Ctrl-C left albums hidden in the staging area."""
+        a = _album(tmp_path, "2024-01-01 - A")
+        b = _album(tmp_path, "2024-01-01 - B")
+        actions = (_action(a, "2024-01-01 - A2"), _action(b, "2024-01-01 - B2"))
+
+        with pytest.raises(RenameInterruptedError) as excinfo:
+            execute_renames(
+                actions,
+                staging_root_fn=_parent,
+                rename=_interrupted_on_call(call),
+            )
+
+        assert isinstance(excinfo.value, KeyboardInterrupt)
+        assert excinfo.value.failure.phase == phase
+        assert excinfo.value.failure.reason == "interrupted"
+        assert excinfo.value.failure.stranded == ()
+        assert sorted(p.name for p in tmp_path.iterdir()) == [
+            "2024-01-01 - A",
+            "2024-01-01 - B",
+        ]
+
+    def test_paths_the_rollback_cannot_restore_are_reported(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        a = _album(tmp_path, "2024-01-01 - A")
+        b = _album(tmp_path, "2024-01-01 - B")
+        actions = (_action(a, "2024-01-01 - A2"), _action(b, "2024-01-01 - B2"))
+        calls = count(1)
+
+        def rename(src: Path, dst: Path) -> None:
+            # Interrupt staging B, then fail to move A back.
+            if next(calls) in {2, 3}:
+                raise KeyboardInterrupt
+            src.rename(dst)
+
+        with pytest.raises(RenameInterruptedError) as excinfo:
+            execute_renames(actions, staging_root_fn=_parent, rename=rename)
+
+        staged = tmp_path / ".photree" / "staging" / "renaming" / "0" / a.name
+        assert excinfo.value.failure.stranded == ((staged, a),)
+
+    def test_albums_on_another_filesystem_than_the_staging_area_move_nothing(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        a = _album(tmp_path, "2024-01-01 - A")
+        b = _album(tmp_path, "2024-01-01 - B")
+        actions = (_action(a, "2024-01-01 - A2"), _action(b, "2024-01-01 - B2"))
+
+        def rename(src: Path, dst: Path) -> None:
+            raise OSError(errno.EXDEV, os.strerror(errno.EXDEV), src, None, dst)
+
+        result = execute_renames(actions, staging_root_fn=_parent, rename=rename)
+
+        assert result.renamed == 0
+        assert result.failure is not None
+        assert result.failure.phase == RenamePhase.STAGE
+        assert result.failure.action == actions[0]
+        assert result.failure.reason == os.strerror(errno.EXDEV)
+        assert result.failure.stranded == ()
+        assert sorted(p.name for p in tmp_path.iterdir()) == [a.name, b.name]
 
 
 class TestRequireNoStrandedRenames:
