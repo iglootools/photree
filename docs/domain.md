@@ -341,8 +341,8 @@ photree preserves in iOS archives.
 
 Supported formats:
 
-- **Images**: `.dng`, `.heic`, `.heif`, `.jpeg`, `.jpg`, `.png`
-  (iOS: `.dng`, `.heic`, `.jpeg`, `.jpg`, `.png`)
+- **Images**: `.dng`, `.heic`, `.heif`, `.jpeg`, `.jpg`, `.png`, for iOS and
+  std media sources alike
 - **Videos**: `.avi`, `.mov`, `.mp4`, `.wmv` (iOS: `.mov`)
 - **Sidecars** (iOS only): `.aae`
 
