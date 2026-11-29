@@ -131,7 +131,8 @@ Batch operations across multiple albums under a directory.
   (date, title, series, location, media sources); supports human and CSV output
   formats
 - **`gallery check`**: Check all albums (integrity, naming conventions, EXIF
-  timestamps, cross-album date collisions)
+  timestamps, cross-album date collisions), collections and face clusters, and
+  report what an interrupted run left behind
 - **`gallery fix`**: Apply fixes to all albums
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
