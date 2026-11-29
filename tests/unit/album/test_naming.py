@@ -7,6 +7,7 @@ from photree.album.naming import (
     check_album_naming,
     check_batch_date_collisions,
     check_name_fields,
+    check_tag_groups,
     parse_album_name,
     reconstruct_name,
 )
@@ -758,3 +759,35 @@ class TestEmptyTitle:
     def test_blank_title_field_is_an_issue(self) -> None:
         codes = [i.code for i in check_name_fields(title="  ", location="Paris")]
         assert codes == [NamingIssueCode.EMPTY_TITLE]
+
+
+class TestTagGroups:
+    @pytest.mark.parametrize(
+        ("name", "text"),
+        [
+            ("2024-07-14 - X [private] [private]", "[private]"),
+            ("2024-07-14 - X [day-2] [private]", "[day-2]"),
+            ("2024-07-14 - X @ Banff [private] [private]", "[private]"),
+        ],
+    )
+    def test_second_tag_group_is_an_issue(self, name: str, text: str) -> None:
+        issues = check_album_naming(name)
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.MULTIPLE_TAG_GROUPS, text),
+        ]
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "2024-07-14 - Trip [day 2] Hike [private]",
+            "2024-07-14 - Trip [day 2] Hike",
+            "2024-07-14 - X [private]",
+        ],
+    )
+    def test_brackets_inside_a_field_and_one_tag_group_are_fine(
+        self,
+        name: str,
+    ) -> None:
+        assert check_tag_groups(name) == ()
+        assert check_album_naming(name) == ()

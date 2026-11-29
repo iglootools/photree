@@ -10,7 +10,8 @@ Where:
   range of mixed precision); its grammar lives in :mod:`photree.dates`
 - PART is a zero-padded two-digit number (``01``, ``02``, …)
 - ``@`` is reserved for the `` @ `` that separates the title from the location
-- Tags are ``[tag]`` at the end; only ``[private]`` is currently allowed
+- Tags are one ``[tag, ...]`` group at the end; only ``[private]`` is
+  currently allowed
 - Parenthesised content (e.g. ``(Day 2)``, ``(bis)``) is ordinary title text
 
 This module only inspects name strings: no filesystem access. EXIF date
@@ -85,6 +86,7 @@ class NamingIssueCode(StrEnum):
     MALFORMED_SEPARATOR = "malformed-separator"
     RESERVED_AT_SIGN = "reserved-at-sign"
     EMPTY_TITLE = "empty-title"
+    MULTIPLE_TAG_GROUPS = "multiple-tag-groups"
 
 
 class NameField(StrEnum):
@@ -106,7 +108,7 @@ class NamingIssue:
     - ``text`` for INVALID_TAG_FORMAT and INVALID_TAG (the tag), INVALID_DATE
       and PART_REQUIRES_DAY_DATE (the date), NON_CANONICAL_SPACING (the
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
-      words around it)
+      words around it), MULTIPLE_TAG_GROUPS (the group before the last one)
     - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN
 
     The message is rendered by :func:`photree.album.output.format_naming_issue`.
@@ -318,6 +320,24 @@ def check_name_fields(
     )
 
 
+def check_tag_groups(name: str) -> tuple[NamingIssue, ...]:
+    """
+    Report a name whose tags are split over more than one ``[...]`` group.
+
+    Only the last group is read as tags, so in ``Title [private] [private]``
+    the first group silently becomes title text. A bracketed group elsewhere
+    in a field (``Trip [day 2] Hike``) is ordinary text: only one ending the
+    text before the tags reads as a second tag group.
+    """
+    without_tags, _ = _split_tags(name)
+    extra = _TAGS_RE.search(without_tags) if without_tags != name else None
+    return (
+        (NamingIssue(NamingIssueCode.MULTIPLE_TAG_GROUPS, extra.group(0).strip()),)
+        if extra is not None
+        else ()
+    )
+
+
 def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
     """
     Check an album name against the naming rules.
@@ -331,6 +351,7 @@ def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
     _, tags = _split_tags(album_name)
     return (
         *_length_issues(album_name),
+        *check_tag_groups(album_name),
         *(issue for tag in tags if (issue := _tag_issue(tag)) is not None),
         *_date_issues(parsed),
         *check_name_fields(

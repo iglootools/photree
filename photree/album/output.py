@@ -47,6 +47,11 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 f'"{issue.text}" looks like a " - " separator missing a space '
                 "(part number or series would be read as title text)"
             )
+        case NamingIssueCode.MULTIPLE_TAG_GROUPS:
+            return (
+                f'"{issue.text}" reads as a second tag group: put every tag in '
+                'one group at the end of the name, e.g. "[private]"'
+            )
         case NamingIssueCode.EMPTY_TITLE:
             return "title is required but empty"
         case NamingIssueCode.RESERVED_AT_SIGN:

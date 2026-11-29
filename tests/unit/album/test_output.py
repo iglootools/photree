@@ -74,3 +74,11 @@ class TestFormatNamingIssue:
         issue = NamingIssue(NamingIssueCode.EMPTY_TITLE)
 
         assert format_naming_issue(issue) == "title is required but empty"
+
+    def test_multiple_tag_groups_quotes_the_extra_group(self) -> None:
+        issue = check_album_naming("2024-07-14 - X [private] [private]")[0]
+
+        assert format_naming_issue(issue) == (
+            '"[private]" reads as a second tag group: put every tag in one group '
+            'at the end of the name, e.g. "[private]"'
+        )
