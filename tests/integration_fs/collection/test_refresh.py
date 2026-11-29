@@ -19,6 +19,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from photree.foundation.layout import COLLECTIONS_DIR
+from photree.gallery.browsable_refresh import refresh_browsable
 from tests.testkit import (
     make_gallery,
     make_gallery_album,
@@ -31,6 +32,19 @@ def _load_metadata(collection_dir: Path) -> CollectionMetadata:
     metadata = load_collection_metadata(collection_dir)
     assert metadata is not None
     return metadata
+
+
+def _smart_collection(
+    gallery: Path,
+    name: str,
+    strategy: CollectionStrategy = CollectionStrategy.DATE_RANGE,
+) -> tuple[Path, str]:
+    return make_gallery_collection(
+        gallery,
+        name,
+        members=CollectionMembers.SMART,
+        strategy=strategy,
+    )
 
 
 class TestImplicitCollectionDetection:
@@ -351,6 +365,76 @@ class TestSmartCollectionRefresh:
         assert meta is not None
         assert sub_meta.id in meta.collections
 
+    def test_smart_never_lists_itself(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - Trip")
+        col_dir, cid = _smart_collection(gallery, "2024-07 - July")
+
+        refresh_collections(gallery)
+
+        assert cid not in _load_metadata(col_dir).collections
+
+    def test_public_smart_leaves_out_private_members(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, public_aid = make_gallery_album(gallery, "2024-07-14 - Trip")
+        make_gallery_album(gallery, "2024-07-15 - Secret [private]")
+        _, public_cid = _smart_collection(gallery, "2024-07-14 - Day")
+        _smart_collection(gallery, "2024-07-15 - Night [private]")
+        col_dir, _ = _smart_collection(gallery, "2024-07 - July")
+
+        refresh_collections(gallery)
+
+        meta = _load_metadata(col_dir)
+        assert (meta.albums, meta.collections) == ([public_aid], [public_cid])
+
+    def test_private_smart_takes_only_private_members(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - Trip")
+        _, private_aid = make_gallery_album(gallery, "2024-07-15 - Secret [private]")
+        _smart_collection(gallery, "2024-07-14 - Day")
+        _, private_cid = _smart_collection(gallery, "2024-07-15 - Night [private]")
+        col_dir, _ = _smart_collection(gallery, "2024-07 - July [private]")
+
+        refresh_collections(gallery)
+
+        meta = _load_metadata(col_dir)
+        assert (meta.albums, meta.collections) == ([private_aid], [private_cid])
+
+    def test_smart_collections_with_same_range_do_not_contain_each_other(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - Trip")
+        highlights_dir, _ = _smart_collection(gallery, "2024 - Highlights")
+        family_dir, _ = _smart_collection(gallery, "2024 - Family")
+        chapter_dir, _ = _smart_collection(
+            gallery,
+            "2024 - Year",
+            CollectionStrategy.CHAPTER,
+        )
+
+        assert refresh_collections(gallery).success
+
+        assert [
+            _load_metadata(d).collections
+            for d in (highlights_dir, family_dir, chapter_dir)
+        ] == [[], [], []]
+        assert refresh_browsable(gallery).success
+
+    def test_smart_contains_manual_collection_with_same_range(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        manual_dir, _ = make_gallery_collection(gallery, "2024 - Picks")
+        smart_dir, _ = _smart_collection(gallery, "2024 - Highlights")
+
+        refresh_collections(gallery)
+
+        manual_id = _load_metadata(manual_dir).id
+        assert _load_metadata(smart_dir).collections == [manual_id]
+
 
 class TestAlbumTitleSync:
     def test_removes_series_from_explicit_collection_members(
@@ -507,6 +591,53 @@ class TestDryRunMatchesRealRun:
 
         assert dry.updated == ("2024-07 - July",)
         assert real.updated == dry.updated
+
+
+def _move_series_to_2025(gallery: Path) -> None:
+    """Create the 2024 Trip series and its collection, then re-date it to 2025."""
+    for day in ("14", "15"):
+        make_gallery_album(gallery, f"2024-07-{day} - 01 - Trip - Day {day}")
+    refresh_collections(gallery)
+    albums = gallery / "albums"
+    (albums / "2025").mkdir()
+    for day in ("14", "15"):
+        name = f"07-{day} - 01 - Trip - Day {day}"
+        (albums / "2024" / f"2024-{name}").rename(albums / "2025" / f"2025-{name}")
+
+
+class TestImplicitCollectionMoveFailure:
+    def test_failed_move_is_rolled_back_and_reported(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _move_series_to_2025(gallery)
+        [col_dir] = discover_collections(gallery)
+        col_id = _load_metadata(col_dir).id
+        # A file where the 2025 year directory should go makes the move fail.
+        write_file(gallery / COLLECTIONS_DIR / "2025")
+
+        result = refresh_collections(gallery)
+
+        assert [(e.kind, e.path, e.stranded) for e in result.errors] == [
+            (CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED, col_dir, ()),
+        ]
+        assert discover_collections(gallery) == [col_dir]
+        assert _load_metadata(col_dir).id == col_id
+
+    def test_collection_left_under_temporary_name_stops_the_refresh(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _move_series_to_2025(gallery)
+        [col_dir] = discover_collections(gallery)
+        stranded = col_dir.with_name(f".photree-moving-{_load_metadata(col_dir).id}")
+        col_dir.rename(stranded)
+
+        result = refresh_collections(gallery)
+
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE, stranded),
+        ]
+        assert discover_collections(gallery) == []
 
 
 class TestRefreshErrors:
