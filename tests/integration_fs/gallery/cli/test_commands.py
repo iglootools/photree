@@ -79,6 +79,67 @@ class TestGalleryCheckPhases:
             '"gallery/collections/2024/2024-07 - Summer" --gallery-dir "gallery"\''
         ) in result.output
 
+    def test_album_in_the_staging_area_fails_the_check(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album = _setup_album(gallery, "2024-07-14 - Trip")
+        replaced = gallery / ".photree" / "staging" / "replaced"
+        replaced.mkdir(parents=True)
+        album.rename(replaced / album.name)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "Albums left in the staging area:" in result.output
+        assert "an interrupted reimport left this album hidden" in result.output
+        assert "Rename it back to" in result.output
+
+    def test_collection_in_the_staging_area_fails_the_check(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        col_dir = _dangling_collection(gallery)
+        staged = gallery / ".photree" / "staging" / "moving" / "x" / col_dir.name
+        staged.parent.mkdir(parents=True)
+        col_dir.rename(staged)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "Left by interrupted runs:" in result.output
+        assert "left this collection in the staging area" in result.output
+        assert f"Rename it back to {col_dir}" in result.output
+
+    @pytest.mark.parametrize(
+        ("flags", "exit_code"),
+        [([], 0), (["--fatal-warnings"], 1)],
+    )
+    def test_copy_a_killed_import_left_is_a_warning(
+        self,
+        tmp_path: Path,
+        flags: list[str],
+        exit_code: int,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        staging = gallery / ".photree" / "staging" / "import" / "2024-07-14 - Trip"
+        staging.mkdir(parents=True)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery), *flags])
+
+        assert result.exit_code == exit_code
+        assert "a partial album copy an interrupted 'gallery import' left" in (
+            result.output
+        )
+
+    def test_temp_file_a_killed_write_left_is_reported(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        (gallery / PHOTREE_DIR / ".gallery.yaml.tmp").write_text("", encoding="utf-8")
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 0
+        assert "a temporary file an interrupted write left" in result.output
+
 
 class TestFaceClusterThreshold:
     @pytest.mark.parametrize("value", ["-0.1", "1.5"])

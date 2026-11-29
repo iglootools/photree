@@ -12,6 +12,10 @@ from photree.clihelpers.usage import no_fields_error, usage_error
 from photree.collection.cli.metadata.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.output import format_invalid_collection_config
+from photree.collection.settings import (
+    CollectionSettingsPlan,
+    plan_collection_settings,
+)
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
@@ -43,33 +47,28 @@ def _load_or_exit(collection_dir: Path, cwd: Path) -> CollectionMetadata:
     return current
 
 
-def _apply_settings(
+def _apply_settings_or_exit(
     current: CollectionMetadata,
-    members: CollectionMembers | None,
-    lifecycle: CollectionLifecycle | None,
-    strategy: CollectionStrategy | None,
+    plan: CollectionSettingsPlan,
 ) -> CollectionMetadata:
     """
-    Return *current* with every given setting applied, or exit if invalid.
+    Return *current* with *plan*'s settings, or exit if they are invalid.
 
-    An invalid combination is a usage error (exit 2), as in
-    ``collection init``: the options asked for it.
+    The member lists are kept as they are: an implicit collection converted
+    to explicit keeps its members as the list the user now owns. An invalid
+    combination is a usage error (exit 2), as in ``collection init``: the
+    options asked for it.
     """
-    updated = current.model_copy(
-        update={
-            k: v
-            for k, v in {
-                "members": members,
-                "lifecycle": lifecycle,
-                "strategy": strategy,
-            }.items()
-            if v is not None
-        },
-    )
-    config = (updated.members, updated.lifecycle, updated.strategy)
+    config = (plan.members, plan.lifecycle, plan.strategy)
     if not is_valid_collection_config(*config):
         raise usage_error(format_invalid_collection_config(*config), markup=False)
-    return updated
+    return current.model_copy(
+        update={
+            "members": plan.members,
+            "lifecycle": plan.lifecycle,
+            "strategy": plan.strategy,
+        },
+    )
 
 
 def _media_dropped_by(
@@ -118,10 +117,16 @@ def _require_force_to_drop_media(
 def _format_changes(
     current: CollectionMetadata,
     updated: CollectionMetadata,
+    inferred: frozenset[str],
 ) -> list[str]:
-    """``field: old -> new`` lines (unindented) for each changed setting."""
+    """
+    Return a ``field: old -> new`` line (unindented) for each changed setting.
+
+    A value inferred from ``--lifecycle`` rather than given says so.
+    """
     return [
         f"{field}: {old.value} -> {new.value}"
+        + (" (inferred from --lifecycle)" if field in inferred else "")
         for field, old, new in (
             ("members", current.members, updated.members),
             ("lifecycle", current.lifecycle, updated.lifecycle),
@@ -148,7 +153,10 @@ def set_cmd(
             "--lifecycle",
             help=(
                 "How the collection is managed: explicit (user) "
-                "or implicit (from album series)."
+                "or implicit (from album series). Converting infers the "
+                "members and strategy not given: smart and album-series for "
+                "implicit, manual and import for explicit, keeping the "
+                "current members."
             ),
         ),
     ] = None,
@@ -181,7 +189,13 @@ def set_cmd(
 
     cwd = runtime_of(ctx).cwd()
     current = _load_or_exit(collection_dir, cwd)
-    updated = _apply_settings(current, members, lifecycle, strategy)
+    plan = plan_collection_settings(
+        current,
+        members=members,
+        lifecycle=lifecycle,
+        strategy=strategy,
+    )
+    updated = _apply_settings_or_exit(current, plan)
     if updated == current:
         typer.echo("No changes — metadata is already up to date.")
         raise typer.Exit(code=0)
@@ -197,4 +211,4 @@ def set_cmd(
     yaml_path = display_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
     verb = "Would update" if dry_run else "Updated"
     typer.echo(format_dry_run(f"{verb} {yaml_path}", dry_run=dry_run))
-    typer.echo(indent("\n".join(_format_changes(current, updated))))
+    typer.echo(indent("\n".join(_format_changes(current, updated, plan.inferred))))

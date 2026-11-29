@@ -1,3 +1,4 @@
+import shutil
 from pathlib import Path
 
 import pytest
@@ -14,8 +15,18 @@ from photree.albums.cmd_handler.importer import AlbumFailure, ImportFailureStage
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
-from tests.fakes import ALL_DEPS_WHICH, copy_convert_single, invoke_cli
-from tests.testkit import make_album, make_gallery, make_gallery_album
+from tests.fakes import (
+    ALL_DEPS_WHICH,
+    copy_convert_single,
+    invoke_cli,
+    real_exiftool_runtime,
+)
+from tests.testkit import (
+    make_album,
+    make_album_with_exif_mismatch,
+    make_gallery,
+    make_gallery_album,
+)
 
 
 def _gallery_album(parent: Path, name: str, link_mode: LinkMode) -> Path:
@@ -223,6 +234,92 @@ class TestRunBatchCheck:
         assert "2 failed" in result.output
 
 
+requires_exiftool = pytest.mark.skipif(
+    not shutil.which("exiftool"),
+    reason="exiftool not installed",
+)
+
+
+@requires_exiftool
+class TestBatchCheckExifDateMatch:
+    def test_refreshing_the_cache_does_not_run_the_disabled_date_match(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the session started for the refresh ran the date match."""
+        album = make_album_with_exif_mismatch(tmp_path)
+
+        result = invoke_cli(
+            [
+                "albums",
+                "check",
+                "-a",
+                str(album),
+                "--no-checksum",
+                "--no-check-exif-date-match",
+                "--refresh-exif-cache",
+            ],
+            runtime=real_exiftool_runtime(),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "exif date mismatch" not in result.output
+
+    def test_refreshing_the_cache_runs_the_enabled_date_match(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = make_album_with_exif_mismatch(tmp_path)
+
+        result = invoke_cli(
+            [
+                "albums",
+                "check",
+                "-a",
+                str(album),
+                "--no-checksum",
+                "--refresh-exif-cache",
+            ],
+            runtime=real_exiftool_runtime(),
+        )
+
+        assert result.exit_code == 1
+        assert "exif date mismatch" in result.output
+
+
+class TestBatchCheckLeftovers:
+    def test_copies_a_killed_import_left_are_a_warning_label(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = _gallery_album(tmp_path, "2024-07-14 - Hiking", LinkMode.COPY)
+        (album / PHOTREE_DIR / "import-in-progress").mkdir()
+
+        result = invoke_cli(
+            ["albums", "check", "-a", str(album), "--no-check-exif-date-match"],
+        )
+
+        assert result.exit_code == 0, result.output
+        # Rich wraps the album's line at the terminal width.
+        assert "interrupted import" in " ".join(result.output.split())
+
+
+class TestBatchCheckExiftoolLine:
+    def test_disabled_date_match_is_named_rather_than_a_missing_exiftool(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: an installed exiftool was reported as not found."""
+        make_album(tmp_path, "2024-07-14 - Hiking")
+
+        result = invoke_cli(
+            ["albums", "check", "-d", str(tmp_path), "--no-check-exif-date-match"],
+        )
+
+        assert "exiftool (not used, EXIF date match disabled)" in result.output
+        assert "not found" not in result.output
+
+
 class TestRunAlbumStep:
     def test_exception_becomes_failure(self, tmp_path: Path) -> None:
         def boom() -> None:
@@ -311,6 +408,24 @@ class TestImportCheck:
         assert "0 album(s) ready to import, 1 not ready." in result.output
         assert "no to-import-* staging entries" in result.output
         assert "photree album import-check --album-dir" in result.output
+
+    def test_non_utf8_selection_csv_is_named(self, tmp_path: Path) -> None:
+        albums_dir = tmp_path / "albums"
+        album = albums_dir / "2024-07-14 - Hiking"
+        album.mkdir(parents=True)
+        (album / "to-import-ios-main.csv").write_bytes(
+            "IMG_0001.HEIC,Café\n".encode("latin-1"),
+        )
+        source = _image_capture_dir(tmp_path)
+
+        result = invoke_cli(
+            ["albums", "import-check", "-d", str(albums_dir), "-s", str(source)],
+        )
+
+        assert result.exit_code == 1
+        assert "0 album(s) ready to import, 1 not ready." in result.output
+        assert "to-import-ios-main.csv: not UTF-8 text" in result.output
+        assert "Fix each selection CSV named above, then re-run" in result.output
 
     def test_scan_skips_directories_the_import_would_skip(
         self,

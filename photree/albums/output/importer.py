@@ -14,7 +14,12 @@ from photree.album.importer.album_import import (
     NoImportTasksError,
 )
 from photree.album.importer.collision import MediaSourceClashError
-from photree.album.importer.output import format_media_source_clash, import_refusal
+from photree.album.importer.output import (
+    format_media_source_clash,
+    format_selection_csv_problem,
+    import_refusal,
+)
+from photree.album.importer.selection import SelectionCsvError
 from photree.albums.cmd_handler.importer import AlbumFailure
 from photree.albums.output.refresh import format_derived_failures
 from photree.common.formatting import indent, markup_escape
@@ -35,6 +40,8 @@ def failure_reason(failure: AlbumFailure, cwd: Path) -> str:
             return import_refusal(refusal, cwd)
         case MediaSourceClashError(clash=clash):
             return format_media_source_clash(clash)
+        case SelectionCsvError(problem=problem):
+            return format_selection_csv_problem(problem, cwd)
         case OSError(filename=str() | Path() as filename) as error:
             return (
                 f"{error.strerror or type(error).__name__}: "

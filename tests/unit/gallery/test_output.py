@@ -1,10 +1,15 @@
+import errno
 from pathlib import Path
 
 from photree.gallery.cmd_handler.importer import (
     AlbumImportFailure,
     BatchImportResult,
 )
-from photree.gallery.output import format_import_all_summary, import_all_failed
+from photree.gallery.output import (
+    format_import_all_summary,
+    format_import_error,
+    import_all_failed,
+)
 
 
 class TestImportAllOutcome:
@@ -38,4 +43,16 @@ class TestImportAllOutcome:
         assert not import_all_failed(result, [])
         assert format_import_all_summary(result, [], 2) == (
             "Done. 1 album(s) imported, 0 failed, 2 skipped."
+        )
+
+
+class TestFormatImportError:
+    def test_failed_rename_names_both_paths(self, tmp_path: Path) -> None:
+        staging = tmp_path / ".photree" / "staging" / "import" / "2024-07-14 - Hiking"
+        target = tmp_path / "albums" / "2024" / "2024-07-14 - Hiking"
+        error = OSError(errno.EXDEV, "Cross-device link", staging, None, target)
+
+        assert format_import_error(error, tmp_path) == (
+            "Cross-device link: .photree/staging/import/2024-07-14 - Hiking -> "
+            "albums/2024/2024-07-14 - Hiking"
         )

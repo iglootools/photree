@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from functools import cache, partial
+from functools import cache, partial, reduce
 from pathlib import Path
 
 from photree.collection.importer.import_members import (
@@ -10,7 +10,11 @@ from photree.collection.importer.import_members import (
     CollectionImportResult,
     import_collection_members,
 )
-from photree.collection.importer.resolve import GalleryIndex, scan_gallery
+from photree.collection.importer.resolve import (
+    GalleryIndex,
+    scan_gallery,
+    with_collection_members,
+)
 from photree.collection.importer.selection import has_selection
 from photree.common.exif import ExifTagReader
 from photree.common.progress import ItemEnd
@@ -42,7 +46,11 @@ class CollectionImportOutcome:
         """How many reasons the import failed for: 0 on success."""
         match (self.result, self.error):
             case (CollectionImportResult() as result, _):
-                return len(result.errors) + len(result.selection_errors)
+                return (
+                    len(result.errors)
+                    + len(result.selection_errors)
+                    + len(result.member_errors)
+                )
             case _:
                 return 1
 
@@ -101,8 +109,10 @@ def batch_import(
     stops the batch.
 
     The gallery is scanned (*scan*) once, when the first collection gets
-    to resolution, and that index serves every collection: an import never
-    changes what it holds.
+    to resolution, and that index serves every collection. The
+    sub-collections each import adds (or would add, on a dry run) are added
+    to it for the collections after it, so two imports cannot together close
+    a membership cycle that neither closes alone.
     """
     gallery_index = cache(partial(scan, gallery_dir))
     # has_selection is evaluated once per collection: it reads the CSV.
@@ -111,20 +121,49 @@ def batch_import(
     for collection_dir in skipped:
         if on_skipped:
             on_skipped(display_fn(collection_dir))
-    outcomes = tuple(
-        _run_one(
+
+    def run(
+        done: tuple[tuple[CollectionImportOutcome, ...], Callable[[], GalleryIndex]],
+        collection_dir: Path,
+    ) -> tuple[tuple[CollectionImportOutcome, ...], Callable[[], GalleryIndex]]:
+        outcomes, index = done
+        outcome = _run_one(
             collection_dir,
-            gallery_index,
+            index,
             dry_run=dry_run,
             exiftool=exiftool,
             name=display_fn(collection_dir),
             on_start=on_start,
             on_end=on_end,
         )
-        for collection_dir in candidates
-        if selected[collection_dir]
+        return (*outcomes, outcome), _index_after(index, outcome)
+
+    outcomes, _ = reduce(
+        run,
+        (d for d in candidates if selected[d]),
+        ((), gallery_index),
     )
     return BatchImportResult(outcomes, skipped)
+
+
+def _index_after(
+    index: Callable[[], GalleryIndex],
+    outcome: CollectionImportOutcome,
+) -> Callable[[], GalleryIndex]:
+    """Return *index* with the sub-collections *outcome* imported, still lazy."""
+    match outcome.result:
+        case CollectionImportResult(members=members) as result if (
+            outcome.success and members.collections
+        ):
+            return cache(
+                lambda: with_collection_members(
+                    index(),
+                    result.collection_id,
+                    members.collections,
+                ),
+            )
+        case _:
+            return index
 
 
 def _run_one(

@@ -1,8 +1,12 @@
 """Materialize date-range smart collection members (refresh phase 4)."""
 
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
+from functools import reduce
+from pathlib import Path
 
+from photree.collection.membership import closes_cycle
 from photree.collection.naming import parse_collection_name
 from photree.collection.refresh.result import CollectionRefreshError, filesystem_error
 from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
@@ -63,7 +67,9 @@ def _smart_metadata(
 
     A date-derived smart collection with the same range is left out: it
     would include this collection back, and the two would contain each
-    other, a cycle the browsable tree cannot render.
+    other, a cycle the browsable tree cannot render. The collections listed
+    here are candidates: :func:`_leave_out_cycles` drops those that close a
+    cycle through other collections.
     """
     col_range = _collection_range(col)
     if not _is_date_derived(col) or col_range is None:
@@ -92,6 +98,80 @@ def _smart_metadata(
     )
 
 
+def _outer_first(rng: DateRange, col: ExistingCollection) -> tuple[int, date, str]:
+    """
+    Sort key putting wider date ranges first, ties broken by start then ID.
+
+    Strict containment of inclusive ranges means a strictly longer span, so a
+    smart collection always comes before the smart collections it may contain.
+    """
+    start, end = rng
+    return (-(end - start).days, start, col.metadata.id)
+
+
+def _leave_out_cycles(
+    candidates: Mapping[Path, CollectionMetadata],
+    all_collections: tuple[ExistingCollection, ...],
+) -> dict[Path, CollectionMetadata]:
+    """
+    Leave out of each smart collection every candidate that contains it back.
+
+    *candidates* maps each date-derived smart collection's directory to the
+    members its date range selects. A candidate collection is left out when
+    it already contains the smart collection, directly or through its
+    sub-collections, in the member lists as they are once this phase is
+    done. Only the lists this phase computes can be cut: the manual and
+    implicit ones are the user's or the series'.
+
+    The smart collections are settled one at a time, widest range first,
+    each against the fixed lists and the lists settled before it. A cut is
+    then exactly a candidate that contains the collection in the final
+    lists, and the final graph has no cycle this phase could have broken.
+    Which of two mutually exclusive inclusions wins depends on the order, so
+    the order is fixed by date range and ID, never by scan order: a smart
+    collection keeps the narrower smart collections it contains, and the
+    collection pointing back up (a manual "2024 - Faves" listing "2024 -
+    Year") is the one left out.
+    """
+    fixed: dict[str, Sequence[str]] = {
+        col.metadata.id: col.metadata.collections
+        for col in all_collections
+        if col.path not in candidates
+    }
+
+    def settle(
+        graph: Mapping[str, Sequence[str]],
+        col: ExistingCollection,
+    ) -> dict[str, Sequence[str]]:
+        cid = col.metadata.id
+        return {
+            **graph,
+            cid: [
+                member
+                for member in candidates[col.path].collections
+                if not closes_cycle(cid, member, graph)
+            ],
+        }
+
+    ordered = sorted(
+        (
+            (rng, col)
+            for col in all_collections
+            if col.path in candidates
+            for rng in [_collection_range(col)]
+            if rng is not None
+        ),
+        key=lambda ranged: _outer_first(*ranged),
+    )
+    settled = reduce(settle, (col for _, col in ordered), fixed)
+    return {
+        col.path: candidates[col.path].model_copy(
+            update={"collections": list(settled[col.metadata.id])},
+        )
+        for _, col in ordered
+    }
+
+
 def refresh_smart_collections(
     albums: tuple[AlbumInfo, ...],
     all_collections: tuple[ExistingCollection, ...],
@@ -101,8 +181,10 @@ def refresh_smart_collections(
     """
     Materialize members for smart collections by date range.
 
-    Returns the names of the updated collections; a save that fails stops the
-    stage, and the collections saved before it are still returned.
+    A collection that would close a membership cycle is left out (see
+    :func:`_leave_out_cycles`). Returns the names of the updated collections;
+    a save that fails stops the stage, and the collections saved before it
+    are still returned.
     """
     dated_albums = tuple(
         _DatedMember(album.album_id, *rng, album.parsed.private)
@@ -121,11 +203,19 @@ def refresh_smart_collections(
         for rng in [_collection_range(col)]
         if rng is not None
     )
+    materialized = _leave_out_cycles(
+        {
+            col.path: new_meta
+            for col in all_collections
+            for new_meta in [_smart_metadata(col, dated_albums, dated_collections)]
+            if new_meta is not None
+        },
+        all_collections,
+    )
     changed = [
-        (col, new_meta)
+        (col, materialized[col.path])
         for col in all_collections
-        for new_meta in [_smart_metadata(col, dated_albums, dated_collections)]
-        if new_meta is not None and new_meta != col.metadata
+        if col.path in materialized and materialized[col.path] != col.metadata
     ]
     return (
         SmartChanges(updated=tuple(col.name for col, _ in changed))

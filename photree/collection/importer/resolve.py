@@ -13,7 +13,7 @@ collected; ambiguous and unresolved entries are reported as errors.
 
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from itertools import groupby
@@ -42,6 +42,7 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import COLLECTION_ID_PREFIX
 from photree.collection.importer.selection import SelectionEntry
+from photree.collection.naming import parse_collection_name
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, MemberType
@@ -100,12 +101,24 @@ class ResolutionWarning:
 
 
 @dataclass(frozen=True)
+class ResolvedEntry:
+    """A selection entry and the member it resolved to."""
+
+    entry: str
+    date_hint: datetime | None
+    member_type: MemberType
+    member_id: str
+
+
+@dataclass(frozen=True)
 class ResolutionResult:
     """The members resolved from a selection, with the entries that failed or warned."""
 
     members: ResolvedMembers
     errors: tuple[ResolutionError, ...]
     warnings: tuple[ResolutionWarning, ...] = ()
+    # Every entry that resolved, in selection order, with its member.
+    resolved: tuple[ResolvedEntry, ...] = ()
 
     @property
     def success(self) -> bool:
@@ -169,14 +182,24 @@ class ScannedAlbum:
     dir_name: str
     album_date: str | None
     media: tuple[ScannedMedia, ...]
+    # Whether the album's name carries the [private] tag, which its media share.
+    private: bool = False
 
 
 @dataclass(frozen=True)
 class ScannedCollection:
-    """A collection as seen by resolution: its ID and folder name."""
+    """
+    A collection as seen by resolution: its ID, folder name and sub-collections.
+
+    ``private`` and ``collections`` are what the import rules need: a
+    non-private collection takes no private member, and a member must not
+    contain the collection back.
+    """
 
     collection_id: str
     dir_name: str
+    private: bool = False
+    collections: tuple[str, ...] = ()
 
 
 def _source_type(album_dir: Path, source_name: str) -> MediaSourceType | None:
@@ -224,6 +247,7 @@ def _scanned_album(
             parsed.date if parsed is not None and is_valid_date(parsed.date) else None
         ),
         media=media,
+        private=parsed is not None and parsed.private,
     )
 
 
@@ -237,6 +261,24 @@ class GalleryIndex:
     # from the index, so an entry naming it may resolve as not found.
     unreadable_albums: tuple[Path, ...] = ()
     unreadable_collections: tuple[Path, ...] = ()
+
+
+def with_collection_members(
+    index: GalleryIndex,
+    collection_id: str,
+    collections: Iterable[str],
+) -> GalleryIndex:
+    """Return *index* with *collections* added to *collection_id*'s sub-collections."""
+    added = tuple(collections)
+    return replace(
+        index,
+        collections=tuple(
+            replace(col, collections=tuple(dict.fromkeys((*col.collections, *added))))
+            if col.collection_id == collection_id
+            else col
+            for col in index.collections
+        ),
+    )
 
 
 @dataclass(frozen=True)
@@ -278,8 +320,9 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
     """
     Read the metadata of every album, its media and every collection of *gallery_dir*.
 
-    Importing into a collection never changes what the index holds (IDs,
-    names, media keys), so one index can serve every collection of a batch.
+    Importing into a collection changes only the sub-collections the index
+    holds (see :func:`with_collection_members`); everything else (IDs, names,
+    media keys, private tags) stays as scanned for every collection of a batch.
     An album or collection whose metadata cannot be read is left out and
     listed in ``unreadable_albums`` / ``unreadable_collections``.
     """
@@ -294,7 +337,12 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
     return GalleryIndex(
         albums=tuple(s.album for _, s in albums if s.album is not None),
         collections=tuple(
-            ScannedCollection(collection_id=meta.id, dir_name=col_dir.name)
+            ScannedCollection(
+                collection_id=meta.id,
+                dir_name=col_dir.name,
+                private=parse_collection_name(col_dir.name).private,
+                collections=tuple(meta.collections),
+            )
             for col_dir, meta in collections
             if isinstance(meta, CollectionMetadata)
         ),
@@ -614,6 +662,10 @@ def _build_results(
         ),
         errors=tuple(o for o in outcomes if isinstance(o, ResolutionError)),
         warnings=tuple(w for e, m in resolved for w in _check_date_mismatch(e, m)),
+        resolved=tuple(
+            ResolvedEntry(e.value, e.date_hint, m.member_type, m.internal_id)
+            for e, m in resolved
+        ),
     )
 
 

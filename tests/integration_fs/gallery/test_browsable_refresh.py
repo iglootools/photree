@@ -27,7 +27,7 @@ from photree.gallery.browsable_refresh import (
     DanglingMemberKind,
     refresh_browsable,
 )
-from tests.testkit import make_gallery, write_file
+from tests.testkit import make_gallery, make_gallery_collection, write_file
 
 
 def _setup_album(
@@ -283,6 +283,32 @@ class TestBrowsableRefreshDryRun:
         assert result.albums_rendered == 1
         assert not (gallery / BROWSABLE_DIR).exists()
 
+    def test_dry_run_reports_the_errors_the_real_run_reports(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: a dry run dropped cycle errors and reported success."""
+        gallery = make_gallery(tmp_path)
+        col_a, cid_a = make_gallery_collection(gallery, "2024 - A")
+        _, cid_b = make_gallery_collection(gallery, "2024 - B", collections=[cid_a])
+        save_collection_metadata(
+            col_a,
+            CollectionMetadata(
+                id=cid_a,
+                members=CollectionMembers.MANUAL,
+                lifecycle=CollectionLifecycle.EXPLICIT,
+                collections=[cid_b],
+            ),
+        )
+
+        dry = refresh_browsable(gallery, dry_run=True)
+
+        assert dry.errors == refresh_browsable(gallery).errors
+        assert [e.kind for e in dry.errors] == [
+            BrowsableRefreshErrorKind.CYCLE,
+            BrowsableRefreshErrorKind.CYCLE,
+        ]
+
 
 def _save_collection(
     gallery: Path,
@@ -462,6 +488,40 @@ class TestBrowsableRefreshDuplicateAlbumIds:
         )
         # The previous render survives.
         assert (gallery / BROWSABLE_DIR / "public" / "albums").is_dir()
+
+
+class TestBrowsableRefreshDuplicateCollectionIds:
+    def test_collections_sharing_an_id_abort_before_removing_anything(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: only the last collection was rendered, and the refresh passed."""
+        gallery = make_gallery(tmp_path)
+        _, aid = _setup_album(gallery, "2024-07-14 - Trip")
+        col_dir, cid = make_gallery_collection(gallery, "2024 - Summer", albums=[aid])
+        assert refresh_browsable(gallery).success
+        copy, _ = make_gallery_collection(gallery, "2024 - Summer copy")
+        save_collection_metadata(
+            copy,
+            CollectionMetadata(
+                id=cid,
+                members=CollectionMembers.MANUAL,
+                lifecycle=CollectionLifecycle.EXPLICIT,
+            ),
+        )
+
+        result = refresh_browsable(gallery)
+
+        assert result.errors == (
+            BrowsableRefreshError(
+                BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
+                col_dir,
+                collection_id=cid,
+                collections=(col_dir, copy),
+            ),
+        )
+        # The previous render survives.
+        assert (gallery / BROWSABLE_DIR / "public" / "collections").is_dir()
 
 
 class TestBrowsableRefreshFilesystemErrors:

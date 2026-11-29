@@ -7,11 +7,13 @@ layer is responsible for printing them (see ``cli/ops.py``). The import
 failure helpers at the bottom return plain text instead.
 """
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from photree.album.faces.failures import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue
+from photree.album.output import format_naming_issue
 from photree.common.formatting import CROSS, WARNING, indent, markup_escape
 from photree.common.fs import display_path
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
@@ -23,7 +25,7 @@ from photree.gallery.import_plan import (
     InterruptedReimport,
     SourceDuplicate,
 )
-from photree.gallery.importer import TargetExistsError
+from photree.gallery.importer import LeftoverBackup, TargetExistsError
 
 
 def _shown(path: Path, cwd: Path) -> str:
@@ -34,7 +36,7 @@ def _shown(path: Path, cwd: Path) -> str:
 def _naming_block(album: Path, issues: tuple[NamingIssue, ...], cwd: Path) -> list[str]:
     return [
         f"{CROSS} {_shown(album, cwd)} — naming: {len(issues)} issue(s)",
-        *(indent(markup_escape(issue.message), 2) for issue in issues),
+        *(indent(markup_escape(format_naming_issue(issue)), 2) for issue in issues),
     ]
 
 
@@ -138,6 +140,36 @@ def _interrupted_reimport_block(
             ]
 
 
+def format_leftover_backups(leftovers: Sequence[LeftoverBackup], cwd: Path) -> str:
+    """
+    Warn about the old copies reimports placed the new ones over but left behind.
+
+    Worded like the stale copy the next import refuses to run past
+    (:func:`_interrupted_reimport_block`), since that is what each becomes.
+    """
+    return "\n".join(
+        line
+        for leftover in leftovers
+        for line in (
+            (
+                f"{WARNING} {_shown(leftover.path, cwd)} — a stale copy of "
+                f"{_shown(leftover.target_dir, cwd)} that the reimport could not "
+                f"delete ({markup_escape(_os_error_reason(leftover.error))})"
+            ),
+            indent("Delete it before importing again.", 2),
+        )
+    )
+
+
+def format_leftover_backup_label(leftover: LeftoverBackup, cwd: Path) -> str:
+    """Return the progress-bar warning for a reimport's leftover copy (plain text)."""
+    return f"stale copy left at {display_path(leftover.path, cwd)}: delete it"
+
+
+def _os_error_reason(error: OSError) -> str:
+    return error.strerror or type(error).__name__
+
+
 def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
     """Format every pre-import validation error as a single block."""
     blocks = [
@@ -182,9 +214,15 @@ def format_import_error(exc: ValueError | OSError, cwd: Path) -> str:
                 "album with the same name is already in the gallery."
             )
         case OSError(filename=str() | Path() as filename):
-            return f"{exc.strerror or type(exc).__name__}: " + str(
-                display_path(Path(filename), cwd),
+            # A rename names its destination too: with albums/ on a volume of
+            # its own, the move out of the staging area fails with EXDEV, and
+            # the two paths say which filesystems differ.
+            paths = " -> ".join(
+                str(display_path(Path(path), cwd))
+                for path in (filename, exc.filename2)
+                if path is not None
             )
+            return f"{exc.strerror or type(exc).__name__}: {paths}"
         case _:
             return str(exc)
 

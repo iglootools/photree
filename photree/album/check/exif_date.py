@@ -235,8 +235,9 @@ def try_read_from_cache(album_dir: Path) -> list[tuple[Path, datetime]] | None:
     cache file (written for sources with no browsable files) is valid.
 
     Trusts cached entries without per-file mtime verification — the
-    cache is validated at write time during ``album refresh``. Use
-    ``--refresh-exif-cache`` on check commands to force a re-read.
+    cache is validated at write time during ``album refresh``.
+    ``--refresh-exif-cache`` on check commands refreshes it first, re-reading
+    only the files whose mtime changed.
     """
     media_sources = discover_media_sources(album_dir)
     if not media_sources:

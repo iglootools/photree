@@ -37,7 +37,19 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from tests.fakes import invoke_cli
-from tests.testkit import make_collection, make_gallery, make_gallery_album, write_file
+from tests.testkit import (
+    make_collection,
+    make_gallery,
+    make_gallery_album,
+    make_gallery_collection,
+    write_file,
+)
+
+
+def _load(collection_dir: Path) -> CollectionMetadata:
+    metadata = load_collection_metadata(collection_dir)
+    assert metadata is not None
+    return metadata
 
 
 def _write_csv(path: Path, entries: list[str]) -> None:
@@ -214,6 +226,60 @@ class TestCollectionImportCmd:
         )
         assert result.exit_code == 1
         assert "No selection entries" in result.output
+
+
+class TestImportRefusesForbiddenMembers:
+    def test_private_album_is_refused_in_a_non_private_collection(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - Trip")
+        make_gallery_album(gallery, "2024-07-15 - Secret [private]")
+        col_dir, _ = make_gallery_collection(gallery, "2024 - Picks")
+        _write_csv(
+            col_dir / SELECTION_CSV,
+            ["2024-07-14 - Trip", "2024-07-15 - Secret [private]"],
+        )
+
+        result = invoke_cli(
+            ["collection", "import", "-c", str(col_dir), "-g", str(gallery)],
+        )
+
+        assert result.exit_code == 1
+        assert "[2024-07-15 - Secret [private]] private album" in result.output
+        assert _load(col_dir).albums == []
+        assert (col_dir / SELECTION_CSV).exists()
+
+    def test_private_collection_takes_a_private_album(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album_id = make_gallery_album(gallery, "2024-07-15 - Secret [private]")
+        col_dir, _ = make_gallery_collection(gallery, "2024 - Picks [private]")
+        _write_csv(col_dir / SELECTION_CSV, ["2024-07-15 - Secret [private]"])
+
+        result = invoke_cli(
+            ["collection", "import", "-c", str(col_dir), "-g", str(gallery)],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert _load(col_dir).albums == [album_id]
+
+    def test_collection_containing_the_target_is_refused(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        col_dir, col_id = make_gallery_collection(gallery, "2024 - Year")
+        make_gallery_collection(gallery, "2024 - Faves", collections=[col_id])
+        _write_csv(col_dir / SELECTION_CSV, ["2024 - Faves"])
+
+        result = invoke_cli(
+            ["collection", "import", "-c", str(col_dir), "-g", str(gallery)],
+        )
+
+        assert result.exit_code == 1
+        assert "[2024 - Faves] membership cycle" in result.output
+        assert _load(col_dir).collections == []
 
 
 class TestSelectionDateErrors:

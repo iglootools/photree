@@ -264,6 +264,27 @@ class TestIosIntegrityFailureOutput:
             "IMG_0100.HEIC in edit-img/ looks like an original file (no E/O prefix)"
         ) in output
 
+    def test_lone_video_in_orig_img_says_it_is_standalone(self) -> None:
+        result = _ios_integrity(
+            replace(
+                IOS_INTEGRITY_OK,
+                miscategorized=(
+                    MiscategorizedFile(
+                        "IMG_0002.MOV",
+                        "orig-img",
+                        MiscategorizedKind.VIDEO_IN_IMG,
+                    ),
+                ),
+            ),
+        )
+
+        output = _render(format_integrity_checks(result))
+
+        assert (
+            "IMG_0002.MOV in orig-img/ looks like a standalone video "
+            "(no image with its number)"
+        ) in output
+
     def test_miscategorized_file_names_are_escaped(self) -> None:
         result = _ios_integrity(
             replace(

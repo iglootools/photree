@@ -1,15 +1,18 @@
 """
 Refresh implicit collections and smart collection members.
 
-Called by ``gallery refresh`` to:
-1. Detect album series → create/update/rename/delete implicit collections
-2. Materialize smart collection members by date range
-3. Sync album titles with collection lifecycle changes
+Called by ``gallery refresh`` to, in order:
+1. Scan and validate the albums and collections
+2. Sync album titles with collection lifecycle changes
+3. Detect album series → create/update/rename/delete implicit collections
+4. Materialize smart collection members by date range
 
 Each stage plans its changes first and validates them (target names free,
 no two groups claiming one name) before touching the filesystem, so a
-refresh that reports an error has not half-applied its stage. Dry runs
-follow the same plan, applied in memory only.
+refresh that reports a planning error has not half-applied its stage. A
+write that fails part-way stops the refresh, which returns it as an error
+with the changes written before it. Dry runs follow the same plan, applied
+in memory only.
 
 Stages live in their own modules: ``scan`` (phase 1), ``title_sync``
 (phase 2), ``series`` / ``implicit_match`` / ``implicit`` (phase 3) and
@@ -103,7 +106,7 @@ def refresh_collections(
         implicit = refresh_implicit_collections(
             gallery_dir,
             sync.albums,
-            scan.collections,
+            sync.collections,
             dry_run=dry_run,
             new_id=new_id,
         )

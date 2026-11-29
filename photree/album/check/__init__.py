@@ -19,6 +19,7 @@ from photree.album.check.jpeg import (
     AlbumJpegIntegrityResult,
     check_album_jpeg_integrity,
 )
+from photree.album.check.leftovers import AlbumLeftoversCheck, check_album_leftovers
 from photree.album.check.media_metadata import MediaMetadataCheck, check_media_metadata
 from photree.album.check.std import (
     StdMediaSourceIntegrityResult,
@@ -58,6 +59,7 @@ class AlbumCheckFailureKind(StrEnum):
     NAMING = "naming"
     STALE_FACE_STATE = "stale-face-state"
     STALE_EXIF_CACHE = "stale-exif-cache"
+    INCOMPLETE_DIRS = "incomplete-dirs"
 
 
 class AlbumCheckWarningKind(StrEnum):
@@ -65,6 +67,8 @@ class AlbumCheckWarningKind(StrEnum):
 
     MISSING_SIDECARS = "missing-sidecars"
     EXIF_DATE_MISMATCH = "exif-date-mismatch"
+    INTERRUPTED_IMPORT = "interrupted-import"
+    TEMP_FILES = "temp-files"
 
 
 @dataclass(frozen=True)
@@ -158,6 +162,7 @@ class AlbumPreflightResult:
     naming: AlbumNamingResult | None = None
     face_state_check: FaceStateCheck | None = None
     exif_cache_check: ExifCacheStateCheck | None = None
+    leftovers_check: AlbumLeftoversCheck | None = None
     media_source_conflicts: tuple[str, ...] = ()
     """Names backed by both ``ios-<name>/`` and ``std-<name>/``.
 
@@ -214,6 +219,10 @@ class AlbumPreflightResult:
                 AlbumCheckFailureKind.STALE_EXIF_CACHE,
                 self.exif_cache_check is not None and not self.exif_cache_check.success,
             ),
+            (
+                AlbumCheckFailureKind.INCOMPLETE_DIRS,
+                self.leftovers_check is not None and not self.leftovers_check.success,
+            ),
         )
 
     @property
@@ -233,8 +242,8 @@ class AlbumPreflightResult:
 
     @property
     def has_warnings(self) -> bool:
-        """Return whether the album has sidecar or EXIF date warnings."""
-        return self.has_sidecar_warnings or self.has_exif_warnings
+        """Return whether the album has any warning."""
+        return bool(self.warnings)
 
     @property
     def has_sidecar_warnings(self) -> bool:
@@ -247,6 +256,21 @@ class AlbumPreflightResult:
         return self.naming is not None and self.naming.has_warnings
 
     @property
+    def has_interrupted_import(self) -> bool:
+        """Return whether an album import killed while copying left its copies."""
+        return (
+            self.leftovers_check is not None
+            and self.leftovers_check.interrupted_import is not None
+        )
+
+    @property
+    def has_temp_files(self) -> bool:
+        """Return whether a write killed before its rename left its temporary file."""
+        return self.leftovers_check is not None and bool(
+            self.leftovers_check.temp_files,
+        )
+
+    @property
     def warnings(self) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings the album's checks raised."""
         return tuple(
@@ -254,6 +278,8 @@ class AlbumPreflightResult:
             for kind, present in (
                 (AlbumCheckWarningKind.MISSING_SIDECARS, self.has_sidecar_warnings),
                 (AlbumCheckWarningKind.EXIF_DATE_MISMATCH, self.has_exif_warnings),
+                (AlbumCheckWarningKind.INTERRUPTED_IMPORT, self.has_interrupted_import),
+                (AlbumCheckWarningKind.TEMP_FILES, self.has_temp_files),
             )
             if present
         )
@@ -263,12 +289,18 @@ class AlbumPreflightResult:
         *,
         fatal_sidecar: bool,
         fatal_exif: bool,
+        fatal_leftovers: bool,
     ) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings the fatal flags promote to failures."""
         return tuple(
             kind
             for kind in self.warnings
-            if _is_fatal(kind, fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif)
+            if _is_fatal(
+                kind,
+                fatal_sidecar=fatal_sidecar,
+                fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
+            )
         )
 
     def non_fatal_warnings(
@@ -276,18 +308,34 @@ class AlbumPreflightResult:
         *,
         fatal_sidecar: bool,
         fatal_exif: bool,
+        fatal_leftovers: bool,
     ) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings that stay warnings under the fatal flags."""
         return tuple(
             kind
             for kind in self.warnings
-            if not _is_fatal(kind, fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif)
+            if not _is_fatal(
+                kind,
+                fatal_sidecar=fatal_sidecar,
+                fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
+            )
         )
 
-    def has_fatal_warnings(self, *, fatal_sidecar: bool, fatal_exif: bool) -> bool:
+    def has_fatal_warnings(
+        self,
+        *,
+        fatal_sidecar: bool,
+        fatal_exif: bool,
+        fatal_leftovers: bool,
+    ) -> bool:
         """Return whether a warning the fatal flags promote to an error is present."""
         return bool(
-            self.fatal_warnings(fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif),
+            self.fatal_warnings(
+                fatal_sidecar=fatal_sidecar,
+                fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
+            ),
         )
 
 
@@ -296,12 +344,17 @@ def _is_fatal(
     *,
     fatal_sidecar: bool,
     fatal_exif: bool,
+    fatal_leftovers: bool,
 ) -> bool:
     match kind:
         case AlbumCheckWarningKind.MISSING_SIDECARS:
             return fatal_sidecar
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
             return fatal_exif
+        case (
+            AlbumCheckWarningKind.INTERRUPTED_IMPORT | AlbumCheckWarningKind.TEMP_FILES
+        ):
+            return fatal_leftovers
 
 
 def check_album_integrity(
@@ -418,6 +471,7 @@ def run_album_check(
         naming=naming,
         face_state_check=face_state,
         exif_cache_check=exif_cache_state,
+        leftovers_check=check_album_leftovers(album_dir),
     )
 
 
@@ -430,8 +484,9 @@ def _conflicted_album_result(
     """
     Return the result for an album whose media sources cannot be resolved.
 
-    Only the checks that do not depend on media sources run: album ID and
-    naming (without the EXIF date match, which reads per-source caches).
+    Only the checks that do not depend on media sources run: album ID,
+    naming (without the EXIF date match, which reads per-source caches) and
+    the leftovers of interrupted runs.
     """
     metadata = load_album_metadata(album_dir)
     return AlbumPreflightResult(
@@ -442,6 +497,7 @@ def _conflicted_album_result(
             album_id=metadata.id if metadata is not None else None,
         ),
         naming=_check_naming(album_dir, None, check_naming_flag=check_naming_flag),
+        leftovers_check=check_album_leftovers(album_dir),
         media_source_conflicts=conflicts,
     )
 

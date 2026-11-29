@@ -21,6 +21,17 @@ def _in_progress_dir(album_dir: Path) -> Path:
     return album_dir / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR
 
 
+def find_interrupted_import(album_dir: Path) -> Path | None:
+    """
+    Return the in-progress dir an import killed while copying left, if any.
+
+    Only copies the import made are there, so it is safe to delete, and the
+    next import of the album deletes it (:func:`clear_interrupted_import`).
+    """
+    in_progress = _in_progress_dir(album_dir)
+    return in_progress if in_progress.is_dir() else None
+
+
 def _copy_to_in_progress(
     album_dir: Path,
     src: Path,
@@ -50,6 +61,18 @@ def _move_into_place(staged: Sequence[tuple[Path, Path]]) -> None:
         raise
 
 
+def clear_interrupted_import(album_dir: Path) -> None:
+    """
+    Remove what an import killed outright left in *album_dir*'s in-progress dir.
+
+    Only copies the import made itself are there, never the only copy of a
+    file: the staged files are consumed once they are in the archive. The
+    import commands call it before validating, since an import refused by
+    validation never reaches :func:`copy_into_archive`, which clears it too.
+    """
+    shutil.rmtree(_in_progress_dir(album_dir), ignore_errors=True)
+
+
 def copy_into_archive(album_dir: Path, copies: Sequence[tuple[Path, Path]]) -> None:
     """
     Copy each ``(source file, archive dir)`` of *copies*, all or nothing.
@@ -59,8 +82,7 @@ def copy_into_archive(album_dir: Path, copies: Sequence[tuple[Path, Path]]) -> N
     when any copy fails, and removes what a run killed outright left in the
     in-progress dir the next time it is called.
     """
-    in_progress = _in_progress_dir(album_dir)
-    shutil.rmtree(in_progress, ignore_errors=True)
+    clear_interrupted_import(album_dir)
     try:
         _move_into_place(
             [
@@ -70,4 +92,4 @@ def copy_into_archive(album_dir: Path, copies: Sequence[tuple[Path, Path]]) -> N
             ],
         )
     finally:
-        shutil.rmtree(in_progress, ignore_errors=True)
+        clear_interrupted_import(album_dir)

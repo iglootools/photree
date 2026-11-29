@@ -14,6 +14,8 @@ from photree.album.importer.album_import import (
     TaskIssue,
 )
 from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
     MediaSourceClash,
     MediaSourceClashErrorKind,
 )
@@ -163,6 +165,51 @@ class TestFormatTaskIssue:
             "main-img/ and its media IDs. Rename to-import-std-main to import "
             "into a different media source.\n"
         )
+
+    def test_conflicting_archive_collision_suggests_another_media_source(
+        self,
+    ) -> None:
+        ms = std_media_source("nelu")
+        collision = ArchiveCollision(
+            ms,
+            ("a",),
+            ArchiveCollisionErrorKind.CONFLICTING,
+        )
+        assert _render(format_task_issue(TaskIssue(ms, collision))) == (
+            "[std:nelu] import would conflict with 1 existing key(s) in media "
+            "source 'nelu': a. Rename to-import-std-nelu to import into a "
+            "different media source.\n"
+        )
+
+    def test_already_imported_std_files_are_to_be_removed_from_staging(
+        self,
+    ) -> None:
+        ms = std_media_source("nelu")
+        collision = ArchiveCollision(
+            ms,
+            ("a", "b"),
+            ArchiveCollisionErrorKind.ALREADY_IMPORTED,
+        )
+        assert _render(format_task_issue(TaskIssue(ms, collision))) == (
+            "[std:nelu] 2 staged key(s) are already in media source 'nelu', "
+            "byte for byte: a, b. An earlier import was interrupted before it "
+            "removed them from staging: remove the files with those stems from "
+            "to-import-std-nelu/, then import again.\n"
+        )
+
+    def test_already_imported_ios_numbers_are_to_be_removed_from_the_selection(
+        self,
+    ) -> None:
+        ms = ios_media_source("main")
+        collision = ArchiveCollision(
+            ms,
+            ("0001",),
+            ArchiveCollisionErrorKind.ALREADY_IMPORTED,
+        )
+        rendered = _render(format_task_issue(TaskIssue(ms, collision)))
+        assert "remove the selection entries of those image numbers from " in (rendered)
+        assert "to-import-ios-main/ or to-import-ios-main.csv" in rendered
+        assert "Rename" not in rendered
 
     def test_media_source_clash_with_staged_task(self) -> None:
         ms = ios_media_source("main")

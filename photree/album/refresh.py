@@ -25,7 +25,6 @@ from photree.album.jpeg import (
 from photree.album.live_photo import (
     augment_browsable_img_with_live_photo_videos,
     compute_live_photo_videos,
-    detect_live_photo_keys,
 )
 from photree.album.store.file_matching import scan_media_keys
 from photree.album.store.incomplete import (
@@ -442,6 +441,7 @@ def _rebuild_browsable_img(
             album_dir / ms.orig_img_dir,
             album_dir / ms.edit_img_dir,
             album_dir / ms.img_dir,
+            img_extensions=ms.img_extensions,
             vid_extensions=ms.vid_extensions,
             key_fn=ms.key_fn,
             link_mode=link_mode,
@@ -531,18 +531,10 @@ def _browsable_img_is_fresh(
 
 
 def _live_photo_vid_filenames(album_dir: Path, ms: MediaSource) -> frozenset[str]:
-    orig = album_dir / ms.orig_img_dir
-    live_keys = detect_live_photo_keys(
-        orig,
-        ms.img_extensions,
-        ms.vid_extensions,
-        ms.key_fn,
-    )
-    if not live_keys:
-        return frozenset()
     videos = compute_live_photo_videos(
-        orig,
+        album_dir / ms.orig_img_dir,
         album_dir / ms.edit_img_dir,
+        ms.img_extensions,
         ms.vid_extensions,
         ms.key_fn,
     )

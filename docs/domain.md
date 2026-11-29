@@ -1,23 +1,28 @@
 # Domain Concepts
 
-This document defines the concepts photree works with: what they are, how they
-relate, and the rules that govern them. It is the shared vocabulary for users
-and implementors alike.
+The ideas photree is built on: what problem it models, the things it manages
+and how they relate, and the rules that decide what a valid gallery looks like.
+Read this to reason about a library, or about a change to the code, at the level
+of *albums, media items and collections* rather than files and YAML.
 
-It covers the *what*. For the on-disk layout, metadata file formats, and the
-algorithms behind refresh, import, and face clustering, see
-[internals.md](./internals.md). For step-by-step workflows, see
-[usage.md](./usage.md).
+How the rules are carried out (the on-disk formats, the algorithms, what happens
+when a run is interrupted) is in [internals.md](./internals.md). Step-by-step
+workflows are in [usage.md](./usage.md), and every command and option in the
+[CLI reference](./cli-reference.md).
 
 <!-- toc -->
 **On this page**
 
-- [Overview](#overview)
+- [The Problem Space](#the-problem-space)
+- [The Model at a Glance](#the-model-at-a-glance)
+- [An Album's Life](#an-albums-life)
 - [Gallery](#gallery)
+  - [Interrupted Operations](#interrupted-operations)
 - [Album](#album)
   - [Album Naming](#album-naming)
   - [Date Collisions](#date-collisions)
   - [Private Albums](#private-albums)
+- [Identity](#identity)
 - [Media Source](#media-source)
   - [Archive, Browsable, and Derived](#archive-browsable-and-derived)
 - [Media Item](#media-item)
@@ -30,79 +35,143 @@ algorithms behind refresh, import, and face clustering, see
   - [Lifecycle](#lifecycle)
   - [Strategy](#strategy)
   - [Valid Combinations](#valid-combinations)
+  - [Members Fall Within the Collection's Date](#members-fall-within-the-collections-date)
   - [Private Tag Virality](#private-tag-virality)
   - [No Membership Cycles](#no-membership-cycles)
-- [Identifiers](#identifiers)
-- [Browsable Tree](#browsable-tree)
-- [Faces](#faces)
-- [Validation](#validation)
-  - [Light and Full Checks](#light-and-full-checks)
+- [Derived Views](#derived-views)
+  - [Browsable Tree](#browsable-tree)
+  - [Faces](#faces)
+- [Checks](#checks)
   - [EXIF Date Matching](#exif-date-matching)
-- [Linking and Exporting](#linking-and-exporting)
+- [Exporting](#exporting)
   - [Link Mode](#link-mode)
-  - [Share Directory and Export Profiles](#share-directory-and-export-profiles)
 - [Glossary](#glossary)
   - [Abbreviations in the code](#abbreviations-in-the-code)
 <!-- tocstop -->
 
-## Overview
+## The Problem Space
 
-```text
-Gallery
-├── Albums ─────────────── one event, day, or period
-│   └── Media sources ──── one per person / device (ios-main, std-nelu, ...)
-│       └── Media items ── images and videos, each with variants
-│                          (original, edited, sidecars, browsable, JPEG)
-└── Collections ────────── group albums, media items, and other collections
+photree keeps a personal photo library as plain directories, without a
+database. Four consequences shape the whole domain:
+
+- **The files are the library.** There is no catalog to rebuild a library
+  from, so everything photree knows lives in directory names and small YAML
+  files under `.photree/`. A library stays readable with `ls`, and survives
+  photree.
+- **Nothing captured is ever lost or regenerated.** The originals, the edits
+  made on the phone and the sidecars that describe them are kept as Image
+  Capture exported them, in an [archive](#archive-browsable-and-derived).
+  Everything a person browses or shares is derived from it, and can be rebuilt.
+- **Names carry meaning; IDs carry identity.** An album's name says when it
+  happened and what it was, so a person can sort and read it. Things refer to
+  each other by [ID](#identity) instead, so a rename breaks nothing.
+- **When in doubt, photree refuses.** A gallery is the only copy of someone's
+  photos. Ambiguous names, colliding files and interrupted operations stop the
+  command with an explanation, rather than letting photree guess.
+
+## The Model at a Glance
+
+```mermaid
+graph LR
+    gallery["Gallery"]
+    album["Album<br/><i>one event, day or period</i>"]
+    ms["Media source<br/><i>one person or device</i>"]
+    item["Media item<br/><i>image or video</i>"]
+    col["Collection<br/><i>a grouping</i>"]
+
+    gallery -- "albums/" --> album
+    gallery -- "collections/" --> col
+    album -- "1..n" --> ms
+    ms -- "0..n" --> item
+    col -. "by ID" .-> album
+    col -. "by ID" .-> item
+    col -. "by ID" .-> col
 ```
 
-- A **gallery** is the root of a photo library. It holds albums and collections.
-- An **album** is the unit of organization: a directory of photos and videos
-  from one event, day, or period, named after its date and title.
-- An album is fed by one or more **media sources**, each holding the archive
-  of one person's or one device's photos.
-- A media source contains **media items** (images and videos), each of which
-  may exist in several **variants**.
-- A **collection** groups albums, media items, and other collections without
-  moving or copying them.
+- A **gallery** is the root of a library. It holds albums and collections.
+- An **album** is the unit of organization: the photos and videos of one event,
+  day or period, named after its date and title.
+- An album is fed by one or more **media sources**, each the archive of one
+  person's or one device's photos.
+- A media source holds **media items**, images and videos, each of which may
+  exist as several files, its **variants**.
+- A **collection** groups albums, media items and other collections without
+  moving or copying them: it lists their IDs.
 
-Everything is a plain directory. There is no database: photree's state lives in
-directory names and small YAML files under `.photree/`.
+## An Album's Life
+
+1. **Fill it.** `album import` copies media into a new or existing album
+   directory: an iPhone's photos from a macOS Image Capture folder, picked by a
+   list of filenames, or any other camera's files. See [Importing](#importing).
+2. **Derive the views.** The same import (or `album refresh`) builds the
+   browsable directories, their JPEG copies and the caches photree reads
+   later.
+3. **Curate.** Deleting a photo from the browsable directory is how a person
+   says "not this one"; `album fix --rm-upstream` carries the deletion back to
+   the archive.
+4. **Place it in the gallery.** `gallery import` moves the finished album under
+   `albums/YYYY/`, where collections, the browsable tree and face clustering
+   see it.
+5. **Keep the gallery consistent.** `gallery refresh` maintains the
+   collections that album names imply, rebuilds the browsable tree, and
+   clusters faces.
+6. **Check it.** The check commands verify names, structure, the archive
+   against its views, and capture dates. See [Checks](#checks).
+7. **Share or back it up.** Export mirrors albums into a share directory. See
+   [Exporting](#exporting).
 
 ## Gallery
 
 A gallery is a directory marked by `.photree/gallery.yaml`, with two managed
 subtrees:
 
-- `albums/YYYY/<album-name>/` — albums, grouped by the year of their date.
-- `collections/YYYY/<collection-name>/` — dated collections, by start year;
-  dateless collections live directly under `collections/`.
+- `albums/YYYY/<album-name>/`: albums, under the year of their date.
+- `collections/YYYY/<collection-name>/`: dated collections, under their start
+  year; dateless collections directly under `collections/`.
 
 Content placed elsewhere in the gallery is not managed by photree. Gallery-wide
-settings (default link mode, face detection) live in `gallery.yaml`.
+settings (the link mode, face detection) live in `gallery.yaml`.
 
 Albums can also live outside a gallery: the `album` and `albums` commands work
-on any album directory. **Importing into the gallery** (`gallery import`) is
-what places an album under `albums/YYYY/` and makes it eligible for collections,
-the browsable tree, and face clustering.
+on any album directory. Importing into the gallery is what makes an album part
+of its collections, browsable tree and face clusters.
 
 Most operations come in three scopes:
 
 | Scope | Operates on |
 |-------|-------------|
-| `album <op>` | a single album directory |
-| `albums <op>` | a set of album directories (scanned or listed), no gallery needed |
+| `album <op>` | one album directory |
+| `albums <op>` | a set of album directories, scanned or listed; no gallery needed |
 | `gallery <op>` | every album and collection in a gallery |
+
+### Interrupted Operations
+
+An operation that moves whole albums or collections (a reimport, a collection
+refresh, a batch rename) builds or parks them in the gallery's **staging
+area**, `<gallery>/.photree/staging/`, where discovery does not look. A run
+that is killed partway can leave an album or a collection there, hidden from
+the gallery: a **stranded** album or collection.
+
+A gallery with something stranded is inconsistent, so the commands that would
+act on the wrong picture refuse until it is resolved. A refresh would otherwise
+treat a hidden album as deleted, and drop it from its collections. The command
+names the stranded directory and the user's two choices: **move it back** to
+where it belongs, or **delete it**, when it is a stale copy of something the
+gallery already holds. `gallery check` reports the same leftovers, along with
+those an interrupted run leaves without hiding anything. How each operation
+stays safe is in
+[internals.md — Staying Consistent When a Run Fails](./internals.md#staying-consistent-when-a-run-fails).
 
 ## Album
 
-An album is a directory containing `.photree/album.yaml` and at least one media
-source. Its identity comes from two places:
+An album is a directory holding `.photree/album.yaml` and at least one media
+source. It has two kinds of identity:
 
-- Its **name**, which encodes its date, title, and optional series, location,
-  and tags (see [Album Naming](#album-naming)).
-- Its **ID**, a UUID assigned at `album import` / `album init` and preserved
-  across renames and re-imports (see [Identifiers](#identifiers)).
+- Its **name**, which says when it happened, what it was, and optionally its
+  series, location and tags. People read and sort it.
+- Its **ID**, assigned by `album import` or `album init` and kept across
+  renames and reimports. Everything else refers to the album by its ID. See
+  [Identity](#identity).
 
 ### Album Naming
 
@@ -110,7 +179,7 @@ source. Its identity comes from two places:
 DATE - [PART - ] [Series - ] Title [@ Location] [tags]
 ```
 
-**DATE** (required) — one of the following precisions, or a range of any two:
+**DATE** (required): one precision, or a range between any two:
 
 | Precision | Example |
 |-----------|---------|
@@ -120,41 +189,42 @@ DATE - [PART - ] [Series - ] Title [@ Location] [tags]
 | Year range | `2024--2025` |
 | Month range | `2024-07--2024-08` |
 | Day range | `2024-07-14--2024-07-16` |
-| Mixed-precision range | `2024-07--2024-08-03` or `2024--2024-07` |
+| Mixed-precision range | `2024-07--2024-08-03`, `2024--2024-07` |
 
-Any start–end combination of precisions is valid (e.g. `YYYY-MM--YYYY-MM-DD`
-or `YYYY--YYYY-MM`).
+The date must exist (`2024-02-30` is rejected), and a range must not end before
+it starts. Older forms (`2024-07-14-16`, a comma-separated list of days) are
+rejected with a message naming the current form.
 
-**PART** (optional) — zero-padded two-digit number: `01`, `02`, ...
-Splits one day into several albums. Only valid for single-day dates
-(`YYYY-MM-DD`); ranges and lower precisions must not have a part number.
+**PART** (optional): exactly two digits, `01`, `02`, …, splitting one day into
+several albums. Only a single-day date takes a part. A number of any other
+length right after the date (`1`, `001`) is rejected rather than read as a
+series.
 
-**Series** (optional) — free text grouping related albums (e.g. the days of a
-trip). Contiguous albums sharing a series form an
-[implicit collection](#lifecycle). Must not contain ` - `.
+**Series** (optional): groups related albums, such as the days of a trip.
+Contiguous albums sharing a series form an
+[implicit collection](#lifecycle).
 
-**Title** (required) — free text, must not contain ` - `.
+**Title** (required): free text, not empty.
 
-**Location** (optional) — free text after `@`. May contain commas
-(e.g. `Banff NP, AB, CA`).
+**Location** (optional): free text after ` @ `, which may contain commas
+(`Banff NP, AB, CA`).
 
-**Tags** (optional) — `[kebab-case-slug, ...]` at the end. Only `private` is
-currently allowed.
+**Tags** (optional): one bracketed group at the end. Only `private` is allowed
+today.
 
 Constraints:
 
-- The date must be a real calendar date (`2024-02-30` is rejected), and a
-  range must not end before it starts.
-- 255 bytes maximum for the full directory name.
-- ` - ` (space-dash-space) is the field separator and must not appear inside
-  Title or Series (a hyphenated word without surrounding spaces is fine).
-  A dash spaced on one side only (`01- Hiking`, `Canada Trip -Hiking`) is
-  rejected as a separator missing a space: it would otherwise be read as
-  title text, silently dropping the part number or series.
-- `@` is reserved for the location separator.
-- Spacing must be canonical.
-
-Examples:
+- **` - ` separates the fields**, so it never appears inside the series or the
+  title; a hyphenated word without the spaces is fine. A dash spaced on one side
+  only (`01- Hiking`, `Canada Trip -Hiking`) is rejected: it would otherwise be
+  read as title text, silently losing the part or the series.
+- **`@` is reserved** for the one ` @ ` between the title and the location, and
+  appears nowhere else.
+- **One tag group**, at the very end; a series must not end with a bracketed
+  group, which would read as tags once the series names a collection.
+- **Canonical form**: the name must be exactly what photree writes back from
+  its parts, with single ` - ` separators, in the order above.
+- **At most 255 bytes** in UTF-8, the filesystem's limit for one name.
 
 ```text
 2024-07-14 - Hiking the Rockies
@@ -165,218 +235,236 @@ Examples:
 2024-07--2024-08 - Summer Road Trip
 2024 - Family Photos
 2024-07-14 - Hiking the Rockies [private]
-2024-07-14 - 01 - Canada Trip - Hiking the Rockies @ Banff NP, AB, CA [private]
 ```
 
-The album's **date** is the single source of truth for when it happened:
-photree derives organization from names, not from EXIF. EXIF timestamps are
-only used to *verify* that the media matches the name (see
-[EXIF Date Matching](#exif-date-matching)).
+#### Why the name, not EXIF, holds the date
+
+Capture dates are wrong more often than people expect: cameras with an unset
+clock, scans, photos received from others, time zones. The name is what a
+person chose and can read, so it is the source of truth, and EXIF only
+*verifies* it (see [EXIF Date Matching](#exif-date-matching)).
 
 ### Date Collisions
 
-Two non-private single-day albums on the same date must be told apart by part
-numbers. Two albums named `2024-07-14 - Hiking` and `2024-07-14 - Dinner` are a
-**date collision**; `2024-07-14 - 01 - Hiking` and `2024-07-14 - 02 - Dinner`
-are not. Collisions are detected across the whole gallery (and across an import
-batch) and block `gallery refresh` and `gallery import`. `album import` and
-`albums import` block on them too, checked against the albums next to the one
-being imported (see [Light and Full Checks](#light-and-full-checks)).
+Non-private single-day albums on the same date must be told apart by their
+part numbers. `2024-07-14 - Hiking` and `2024-07-14 - Dinner` collide, as do
+two albums that share a part; `2024-07-14 - 01 - Hiking` and
+`2024-07-14 - 02 - Dinner` do not.
+
+Collisions block `gallery refresh` and `gallery import`, across the whole
+gallery and the import batch, and `album import` / `albums import` against the
+albums beside the one being imported.
+
+**Why:** photree orders albums by name, and a series groups albums that are
+contiguous in that order. Part numbers give a day's albums their order;
+without them, two albums of one day sort by whatever text follows the date, and
+a series could be split into separate runs, and collections, by an unrelated
+album that sorts between them.
 
 ### Private Albums
 
-An album tagged `[private]` holds content that must not be mixed with public
-content. Privacy affects where the album is rendered (`browsable/private/`) and
-which collections may contain it (see
-[Private Tag Virality](#private-tag-virality)).
+An album tagged `[private]` holds content that must not mix with public
+content. It is rendered under `browsable/private/`, may only join private
+collections (see [Private Tag Virality](#private-tag-virality)), and is exempt
+from date collisions: its numbering is its own.
 
-When an album set uses part numbering:
+When a day's albums are numbered:
 
-- Private part numbering is independent from public albums.
-- When numbered, a private part corresponds to the matching public part
-  (`01 [private]` is the private counterpart of public `01`).
-- Gaps in private part numbers are expected — only parts with private content
-  get a private album.
-- A private album may be unnumbered even when public albums are numbered
-  (catch-all private content for the day).
+- A private part corresponds to the public part of the same number
+  (`01 [private]` is the private side of public `01`).
+- Gaps are expected: only parts with private content get a private album.
+- A private album may be unnumbered even when the public ones are numbered, as
+  a catch-all for the day.
 
-Private albums are exempt from date collision detection.
+## Identity
+
+Albums, collections, images and videos have IDs, so references survive
+renames. Each ID has two forms:
+
+- **Internal**: a UUID v7, stored in the YAML files
+  (`0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1`). Time-ordered by creation.
+- **External**: `<type>_<base58 of the UUID's 16 bytes>`, shown by the CLI and
+  accepted as input. Base58 uses the Bitcoin alphabet, which leaves out `0`,
+  `O`, `I` and `l`, so an ID read aloud or retyped is not misread. The encoded
+  part is 21 or 22 characters.
+
+| Object | Prefix | Internal ID | External ID |
+|---|---|---|---|
+| Album | `album` | `0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1` | `album_CGfDJFYCKgz6rNJ9eFo1i` |
+| Collection | `collection` | `0192d4e2-1a2b-7c3d-8e4f-5a6b7c8d9e0f` | `collection_CGfDMEPKu7aNPmmP2G8JJ` |
+| Image | `image` | `0192d4e3-2b3c-7d4e-9f50-6b7c8d9e0f1a` | `image_CGfDSPG1kqJnKy1yi8JA5` |
+| Video | `video` | `0192d4e3-2b3c-7d4e-9f50-6b7c8d9e0f1b` | `video_CGfDSPG1kqJnKy1yi8JA6` |
+
+The rules IDs follow:
+
+- **An ID is unique within a gallery.** A copied album or collection directory
+  carries its original's ID, so the two are the same object to photree until
+  one gets a new ID (`album fix --new-id`). The checks report duplicates, and
+  the browsable tree refuses to render either.
+- **A reference may dangle.** A collection can list an ID that no longer
+  resolves (an album deleted, a media item renumbered). It is reported, never
+  repaired, since only the user knows what it should point to.
+- **A media ID follows its key**, the item's image number or filename stem. A
+  new key gets a new ID, a key that disappears loses its ID, and `album
+  mv-media` carries the IDs of the items it moves. Deleting a file and importing
+  it again gives it a new ID; so does a re-export from Image Capture that
+  renumbers files, which breaks every collection reference to those items.
+- **Two items holding one ID** (a copied file) are separated by the next
+  refresh: the first keeps the ID, the others get new ones.
 
 ## Media Source
 
-A media source is a named archive of photos and videos within an album — the
-contribution of one person or one device. An album usually has a single source
-named `main`; a shared trip might add `bruno` (another iPhone) and `nelu` (a
-friend's camera).
-
-There are two kinds:
+A media source is a named archive within an album: the contribution of one
+person or one device. An album usually has one, `main`; a shared trip might add
+`bruno` (another iPhone) and `nelu` (a friend's camera).
 
 | | iOS source | std source |
 |---|---|---|
 | Archive directory | `ios-<name>/` | `std-<name>/` |
-| Origin | macOS Image Capture export of an iPhone | any other camera, shared files |
-| Media item key | **image number** (`0410` from `IMG_0410.HEIC`) | **filename stem** (`DSC_1234` from `DSC_1234.JPG`) |
-| Filename rules | `IMG_` / `IMG_E` / `IMG_O` conventions | none |
-| AAE sidecars, Live Photos | yes | no |
+| Origin | macOS Image Capture, from an iPhone | any other camera, shared files |
+| Media item key | **image number** (`0410` in `IMG_0410.HEIC`) | **filename stem** (`DSC_1234` in `DSC_1234.JPG`) |
+| Filename conventions | `IMG_`, `IMG_E`, `IMG_O` | none |
+| Sidecars, Live Photos | yes | no |
 | iOS-specific checks and fixes | yes | no |
-| JPEG conversion | yes | yes |
 
-Every media source is backed by its archive directory. Browsable directories
-without a backing archive are not a media source. A media source name is unique
-within an album: `ios-bruno/` and `std-bruno/` would share `bruno-img/` and
-`media-ids/bruno.yaml`, so their coexistence is an error.
+A directory is a media source only when it holds `orig-img/` or `orig-vid/`.
+A name backs one source only: `ios-bruno/` and `std-bruno/` would share
+`bruno-img/` and the `bruno` media IDs, so an album holding both is an error,
+and import refuses to create one.
 
 ### Archive, Browsable, and Derived
 
 Each media source has three tiers:
 
-- **Archive** (`ios-<name>/`, `std-<name>/`) — the source of truth. Holds every
-  original, every edit, and every sidecar, split into `orig-img/`, `edit-img/`,
-  `orig-vid/`, `edit-vid/`. Nothing here is ever generated.
-- **Browsable** (`<name>-img/`, `<name>-vid/`) — the *best variant* of each
-  item: the edit if one exists, otherwise the original. Built from the archive,
-  usually as hardlinks so it costs no extra space.
-- **Derived** (`<name>-jpg/`) — JPEG versions of `<name>-img/` for sharing and
-  compatibility (HEIC/DNG converted, JPEG/PNG copied as-is).
+- **Archive** (`ios-<name>/`, `std-<name>/`): the source of truth. Every
+  original, edit and sidecar, in `orig-img/`, `edit-img/`, `orig-vid/` and
+  `edit-vid/`. Nothing here is ever generated.
+- **Browsable** (`<name>-img/`, `<name>-vid/`): the *best variant* of each
+  item, the edit when there is one, otherwise the original. Built from the
+  archive, by default as hardlinks that cost no space.
+- **Derived** (`<name>-jpg/`): each browsable image as a JPEG, for sharing and
+  compatibility.
 
-Browsable and derived directories can always be rebuilt from the archive
-(`album refresh`). This is what makes the `archive` export layout a complete
-backup.
+The browsable and derived tiers, and the caches under `.photree/cache/`, are
+rebuilt from the archive by `album refresh`, which is why the `archive` export
+layout is a complete backup.
 
-Deleting a file from a browsable directory is how you curate; `album fix
---rm-upstream` propagates that deletion back to the archive. It compares each
-directory with its source by item key, not filename, so a browsable directory
-older than the archive (an edit added since the last refresh) reads as no
-deletion. A browsable directory that is missing (or a JPEG directory holding
-none of its expected files) is not read as a deletion signal, and a run that
-would remove every item of an archive is refused unless `--force` is given. A
-directory that the last refresh left incomplete (it was interrupted, or failed
-to convert some JPEGs) is never read as deletions: `--rm-upstream` refuses the
-media source until `album refresh` completes.
+A browsable or derived directory can be **incomplete**: a refresh was
+interrupted while rebuilding it, or failed to convert some JPEGs. It is missing
+files the archive has, so it is never trusted as the user's curation: the
+album check fails, `--rm-upstream` refuses the album, and `album refresh`
+rebuilds it.
+
+#### Curating by deletion
+
+Deleting a file from `<name>-img/`, `<name>-vid/` or `<name>-jpg/` is how a
+person curates; `album fix --rm-upstream` carries the deletion back to the
+archive, every variant of the item included. Only clear deletions count: a
+missing or incomplete directory never reads as "delete everything", and a run
+that would empty an archive is refused unless `--force` is given. A Live Photo
+is deleted only once both its image and its video are gone from `<name>-img/`.
+The exact rules are in [internals.md — Browsable
+directories](./internals.md#browsable-directories).
 
 ## Media Item
 
-A media item is a single photo or video, identified within its media source by
-its **key** (image number for iOS, filename stem for std). One item has one key
-and one ID, regardless of how many files represent it.
+A media item is one photo or video, identified within its media source by its
+**key**: one key, one ID, however many files represent it.
 
-- **Image** — HEIC, DNG, JPEG, PNG. A Live Photo is an image (its companion
-  video travels with it).
-- **Video** — a standalone video. MOV for iOS; AVI, MOV, MP4, WMV for std.
+- **Image**: HEIC, HEIF, DNG, JPEG or PNG. A Live Photo is an image whose
+  companion video travels with it.
+- **Video**: a standalone video. MOV for iOS; AVI, MOV, MP4 or WMV for std.
 
 ### Variants
 
-An item may exist as several files:
+| Variant | Where | Description |
+|---|---|---|
+| Original | `orig-img/`, `orig-vid/` | the file as captured |
+| Edited | `edit-img/`, `edit-vid/` | the result of edits made on the device |
+| Sidecar | beside its file (iOS) | `.AAE` file describing the edits |
+| Browsable | `<name>-img/`, `<name>-vid/` | the best of original and edited |
+| JPEG | `<name>-jpg/` | the browsable image as a JPEG |
 
-| Variant | Description |
-|---------|-------------|
-| Original | the file as captured |
-| Edited | the result of edits applied on the device (crop, filters, ...) |
-| Sidecar | Apple Adjustments and Edits (`.AAE`) describing the edits |
-| Browsable | the best of original/edited, in `<name>-img/` or `<name>-vid/` |
-| JPEG | the browsable image converted to JPEG, in `<name>-jpg/` |
-
-When the same key exists in several image formats, the higher quality wins:
-DNG > HEIC > HEIF > JPG/PNG.
-
-An edited variant needs an original of the same key and kind (image or video):
-an edit without one is left out of the browsable directory, and `album fix
---rm-orphan` deletes it. For a std source, where the edit may be the only copy
-of the photo, `album import` refuses such an edit and `album check` reports it.
+- **One key holds one original and at most one edit.** Each variant has one
+  home directory; a file in the wrong one is reported by the check, and
+  `fix-ios` moves it.
+- **An edit needs an original** of the same key and kind (image or video).
+  Without one, the edit is left out of the browsable directory and
+  `album fix --rm-orphan` deletes it, with every other file of that key. For a
+  std source, where the edit may be the only copy of the photo, import refuses
+  it and the check reports it.
+- **Format pairs of one capture** keep one file: a DNG with its processed image
+  keeps the DNG, and an edit saved as both HEIC and JPEG keeps the HEIC. In the
+  browsable directory, a DNG wins over a HEIC, which wins over the others,
+  between which the first by name wins.
 
 ### iOS Variants (Image Capture)
 
-macOS Image Capture exports iOS media with the following conventions, which
-photree preserves in iOS archives.
+Image Capture names an iPhone's files by convention, which photree preserves:
 
-**HEIC photos** (Camera Capture set to "High Efficiency"):
+| File | Is | Archive directory |
+|---|---|---|
+| `IMG_0410.HEIC` (or `.JPG`, `.DNG`, `.MOV`) | the original | `orig-img/`, or `orig-vid/` for a video |
+| `IMG_0410.AAE` | the original's sidecar (usually present, not guaranteed) | beside the original |
+| `IMG_E0410.HEIC` (or `.JPG`, `.MOV`) | the edit | `edit-img/`, or `edit-vid/` for a video |
+| `IMG_O0410.AAE` | the edit's sidecar | beside the edit |
 
-- `IMG_0410.HEIC` — original file with depth of field metadata, etc
-- `IMG_0410.AAE` — Apple Adjustments and Edits sidecar (background defocus,
-  filters, etc). Generally provided, but not guaranteed (e.g. no edits applied,
-  older iOS versions).
-- `IMG_E0410.HEIC` (optional, only if edits) — edited file that lacks the depth
-  of field metadata
-- `IMG_O0410.AAE` (optional, only if edits) — sidecar for the edited file
-
-**JPEG photos** (Camera Capture set to "Most Compatible"):
-
-- `IMG_0410.JPG` — original file (same structure as HEIC, just a different
-  format)
-- `IMG_0410.AAE` — sidecar
-- `IMG_E0410.JPG` (optional, only if edits) — edited file
-- `IMG_O0410.AAE` (optional, only if edits) — sidecar for the edited file
-- Even with "High Efficiency", some files may be JPEG (suspected: front camera
-  selfies).
-
-**ProRAW photos** (Apple DNG, Photo Capture set to Apple "ProRAW"):
-
-- `IMG_0235.DNG` — original ProRAW file (~30 MB)
-- `IMG_0235.AAE` — sidecar
-- `IMG_E0235.JPG` (optional, only if edits) — edited file (note: JPG, not DNG)
-- `IMG_O0235.AAE` (optional, only if edits) — sidecar for the edited file
-
-**Videos** (standard and ProRes):
-
-- `IMG_0115.MOV` — original video file
-- `IMG_E0115.MOV` (optional, only if edits) — the edited video file
-- `IMG_O0115.MOV` (optional, only if edits) — sidecar for the edited video file
-- ProRes videos use the same `.MOV` container but are much larger (~663 MB vs
-  ~45 MB).
-
-**Live Photos** (image + companion video):
-
-- `IMG_0410.HEIC` — the image component
-- `IMG_0410.MOV` — the companion video (~2-3 second clip)
-- `IMG_0410.AAE` — sidecar for the image
-- `IMG_E0410.HEIC` (optional, only if edits) — edited image
-- `IMG_O0410.AAE` (optional, only if edits) — edited image sidecar
-- `IMG_E0410.MOV` (optional, only if edits) — edited companion video
-- A Live Photo is detected when Image Capture contains both an image
-  and a video with the same number (e.g., IMG_0410.HEIC + IMG_0410.MOV).
-- During import, selecting either the image or the video automatically
-  imports both. Both files are stored together in `orig-img/` as a unit,
-  and the companion video appears in `<name>-img/` (not `<name>-vid/`).
-- Only applies to iOS media sources.
-
-Supported formats:
-
-- **Images**: `.dng`, `.heic`, `.heif`, `.jpeg`, `.jpg`, `.png`, for iOS and
-  std media sources alike
-- **Videos**: `.avi`, `.mov`, `.mp4`, `.wmv` (iOS: `.mov`)
-- **Sidecars** (iOS only): `.aae`
+- **The format follows the camera setting**: HEIC for "High Efficiency", JPEG
+  for "Most Compatible" (some front-camera photos are JPEG either way), DNG for
+  ProRAW, whose edits are JPEG.
+- **A Live Photo** is an image and a video with the same number in Image
+  Capture (`IMG_0410.HEIC` + `IMG_0410.MOV`). Picking either imports both; they
+  are stored together in `orig-img/` (edits in `edit-img/`), and the video
+  appears in `<name>-img/`, not `<name>-vid/`.
+- **A video alone in `orig-img/`**, with no image of its number, is a
+  standalone video in the wrong place: the check reports it.
 
 ## Importing
 
 Media reaches photree in two steps.
 
-**1. Into an album** (`album import`). The album carries one **staging entry**
-per media source to fill, named `to-import-{ios,std}-<media-source>`:
+**1. Into an album** (`album import`, `albums import`). The album holds one
+**staging entry** per media source to fill, named
+`to-import-{ios,std}-<media-source>`:
 
-- **iOS staging** is a **selection** — a list of filenames, not the files
-  themselves. photree matches each name by image number against the Image
-  Capture directory and copies every variant of the matching items into
-  `ios-<name>/`. The selection is either a `to-import-ios-<name>/` directory
-  (typically an export from Apple Photos, used only for its filenames) or a
-  `to-import-ios-<name>.csv` file, or both. Because only names matter, the
-  selection can come from anywhere: Photos, a script, a phone, an LLM.
-- **std staging** holds the actual files, in `orig/` and optionally `edit/`.
-  They are copied into `std-<name>/`, split by extension. Each file in `edit/`
-  needs an original of the same stem in `orig/`.
+- **iOS: a selection.** A list of filenames, not the files: a
+  `to-import-ios-<name>/` directory (typically exported from Apple Photos, read
+  only for its names), a `to-import-ios-<name>.csv`, or both. Because only names
+  matter, a selection can come from anywhere: Photos, a script, a phone, an
+  LLM. Each name is matched against the Image Capture folder by **image number
+  and kind**, and the matching item is imported with all its variants and
+  sidecars.
+- **std: the files themselves**, in `orig/` and optionally `edit/`, copied into
+  `std-<name>/` and split into images and videos. Every edit needs an original
+  of the same stem and kind.
 
-Staging entries are consumed on success. See
-[internals.md — Import Staging Directories](./internals.md#import-staging-directories).
+The rules import enforces:
 
-**2. Into the gallery** (`gallery import`). The finished album is copied to
-`albums/YYYY/<album-name>/`. The album ID is what tells photree an album is
-*already imported* — even under a new name. Re-importing (`--reimport`) replaces
-the media while preserving the album's identity and its media IDs. See
-[internals.md — Gallery Import Behavior](./internals.md#gallery-import-behavior).
+- **A key is imported once.** A key already in the archive is a collision,
+  refused before anything is copied, since importing it again would overwrite
+  or duplicate it. When the staged files are byte-identical to the archive's,
+  an earlier import was interrupted, and the message says so.
+- **One number, one capture.** Several originals or edits for one image number
+  in Image Capture (an AirDropped photo next to an iPhone's, a counter that
+  wrapped) refuse the import: picking one would silently lose the other. Only
+  the format pairs of one capture are taken as one.
+- **Nothing is left behind silently.** Anything in a std staging entry that
+  would not be copied (a stray file, a subdirectory) refuses the import, so the
+  user moves it rather than loses it.
+
+A staging entry is consumed once its media is in the archive. The details are
+in [internals.md — Album Import](./internals.md#album-import).
+
+**2. Into the gallery** (`gallery import`). The finished album is placed under
+`albums/YYYY/<album-name>/`. Its ID tells photree whether it is already in the
+gallery, even under a new name. A **reimport** (`--reimport`) replaces its
+media while keeping its ID and its media IDs. See
+[internals.md — Gallery Import](./internals.md#gallery-import).
 
 ## Collection
 
-A collection groups albums, media items, and other collections — a "Canada Trip"
-spanning several album days, or a curated "Best of 2024" selection. Members are
+A collection groups albums, media items and other collections: a "Canada Trip"
+spanning several album days, or a curated "Best of 2024". Members are
 referenced by ID, never copied.
 
 ### Collection Naming
@@ -385,249 +473,265 @@ referenced by ID, never copied.
 [DATE - ] Title [@ Location] [tags]
 ```
 
-The date prefix is optional (unlike albums where it is required). Some
-collections are atemporal and have no date. The date format follows the
-same spec as albums: `YYYY`, `YYYY-MM`, `YYYY-MM-DD`, or ranges with `--`.
-Location and tags follow the same rules as albums: `@` separates the
-location, `[private]` is the only currently allowed tag.
+The date is optional: some collections have none. When present, it follows the
+album date grammar, ranges included. Title, location and tags follow the album
+rules, and are checked the same way: `collection init` refuses an invalid name,
+the checks report one, and `gallery refresh` stops on one.
 
 A collection is classified along three independent axes: **members**,
-**lifecycle**, and **strategy**.
+**lifecycle** and **strategy**.
 
 ### Members
 
 How membership is decided:
 
-- **`manual`** — members are listed explicitly via `collection import`.
-  Can contain all member types (albums, collections, images, videos).
-- **`smart`** — members are computed by `gallery refresh`.
-  Smart collections only group albums and sub-collections — never images or
-  videos — and `collection import` is not allowed on them.
+- **`manual`**: members are listed explicitly, with `collection import`. Any
+  member type: albums, collections, images, videos.
+- **`smart`**: members are computed by `gallery refresh`. Only albums and
+  sub-collections, never images or videos, and `collection import` is refused.
+  A smart collection without a date gets no members.
 
 ### Lifecycle
 
 Who owns the collection's existence:
 
-- **`explicit`** — created and deleted by the user (via `collection init`,
-  `collection import`). Not affected by album title changes.
-- **`implicit`** — derived from album [series](#album-naming). Created,
-  renamed, and deleted automatically by `gallery refresh`. Only **contiguous**
-  albums with the same series form a single collection; if the same series
-  is interrupted by other albums, each contiguous run produces a separate
-  collection (disambiguated by date range in the collection name).
-  Private albums never join implicit collections.
+- **`explicit`**: created and deleted by the user.
+- **`implicit`**: derived from album [series](#album-naming); created, renamed
+  and deleted by `gallery refresh`. Albums sorted by name form **runs**: each
+  contiguous run of one series is one collection, named after the run's date
+  range, so a series interrupted by other albums makes one collection per run.
+  Private albums in a run are left out (a run of only private albums makes no
+  collection), since an implicit collection's name carries no tag and so is
+  always public. Two runs that would get the same name stop the refresh.
 
-A collection can be converted between lifecycles using
-`collection metadata set --lifecycle <lifecycle>`. On the next
-`gallery refresh`, album titles are synced with the new lifecycle:
+`collection metadata set --lifecycle <lifecycle>` converts a collection,
+inferring what the new lifecycle needs: going implicit makes it smart, by
+album series; going explicit freezes its current members as a manual
+collection. On the next `gallery refresh`, album names follow:
 
-- **Implicit → explicit**: The explicit collection now owns the grouping,
-  so the series component in album names is redundant. `gallery refresh`
-  strips the series from the names of the collection's own member albums
-  whose series is the collection title (e.g.
-  `2024-07-14 - 01 - Canada Trip - Hiking` becomes
-  `2024-07-14 - 01 - Hiking`). Albums outside the collection keep their
-  series, even one equal to its title.
-- **Explicit → implicit**: The collection title is added as a series
-  component to the contained albums' names (e.g.
-  `2024-07-14 - 01 - Hiking` becomes
-  `2024-07-14 - 01 - Canada Trip - Hiking`). This happens only right after
-  the conversion, while none of the members carries the title as a series.
+- **Implicit → explicit**: the explicit collection now owns the grouping, so
+  the series is redundant. The refresh strips it from the names of the
+  collection's own albums whose series is its title
+  (`2024-07-14 - 01 - Canada Trip - Hiking` becomes
+  `2024-07-14 - 01 - Hiking`). It does so on every refresh, not only after a
+  conversion; albums outside the collection keep their series.
+- **Explicit → implicit**: the collection's title is added back as the series
+  of its albums (`2024-07-14 - 01 - Hiking` becomes
+  `2024-07-14 - 01 - Canada Trip - Hiking`). A refresh interrupted partway
+  through finishes the job on the next run.
 
-Once an implicit collection's albums carry its series, the album names are
-the source of truth: removing the series from an album's name takes that
-album out of the collection on the next `gallery refresh`. Removing it from
-every album at once looks like a fresh explicit → implicit conversion and is
-undone; to dissolve an implicit collection, delete its directory as well.
+Once an implicit collection's albums carry its series, the names are the source
+of truth: removing the series from one album takes it out of the collection on
+the next refresh. Removing it from every album at once reads as a fresh
+conversion and is undone; to dissolve an implicit collection, delete its
+directory as well.
+
+An implicit collection keeps its ID when its date range changes (albums added
+or removed) or when its series is renamed, but not when both change before one
+refresh: it is then replaced by a new collection with a new ID.
 
 ### Strategy
 
 The rule that selects members:
 
-- **`import`** — members added manually via `collection import`. Default
-  for manual collections.
-- **`date-range`** — all albums and collections whose date range is **fully
-  contained** in the collection's date range (mere overlap is not enough).
-  Another `date-range` or `chapter` collection with exactly the same range
-  is left out, since it would include this one back and each would contain
-  the other. Default for smart explicit collections.
-- **`album-series`** — the albums of one contiguous album series. Used by
-  implicit collections.
-- **`chapter`** — like `date-range`, but chapter collections must not overlap
-  in date range with any other chapter collection in the gallery (regardless
-  of which `collections/YYYY/` directory it lives in). Ranges include both
-  ends, so two chapters sharing a single day overlap; consecutive chapters
-  end and start on adjacent days. Chapters partition a
-  life into periods (e.g. "2019--2022 - Living in Montreal").
+- **`import`**: listed by the user with `collection import`. The default for a
+  manual collection.
+- **`date-range`**: every album and collection whose date range lies
+  **entirely within** the collection's; overlap is not enough. The default for
+  a smart explicit collection.
+- **`album-series`**: the albums of one contiguous series run. The strategy of
+  every implicit collection.
+- **`chapter`**: like `date-range`, but chapters must not overlap one another
+  anywhere in the gallery. Ranges include both ends, so consecutive chapters
+  end and start on adjacent days. Chapters divide a life into periods
+  (`2019--2022 - Living in Montreal`).
 
 ### Valid Combinations
 
 | members | lifecycle | strategy | Description |
 |---------|-----------|----------|-------------|
-| manual | explicit | import | User-managed via `collection import` |
-| smart | explicit | date-range | Auto-populated by date range containment |
-| smart | explicit | chapter | Auto-populated by date range, no overlap with other chapters |
-| smart | implicit | album-series | Auto-populated from contiguous album series |
+| manual | explicit | import | listed by the user |
+| smart | explicit | date-range | filled by date containment |
+| smart | explicit | chapter | filled by date containment; no overlap with other chapters |
+| smart | implicit | album-series | filled from one album series run |
 
-Other combinations are rejected at `collection init`, `collection metadata
-set`, and `collection check`.
+Any other combination is refused by `collection init` and
+`collection metadata set`, and reported by `collection check`.
+
+### Members Fall Within the Collection's Date
+
+A dated collection, manual ones included, must contain the date of every dated
+album and collection it lists. A 2023 album in `2024 - Best of 2024` is
+reported by the check.
+
+**Why:** a collection's date is a claim about its contents, and the browsable
+tree files the collection by it.
 
 ### Private Tag Virality
 
-The `[private]` tag is viral: private content can only live inside
-private collections.
+The `[private]` tag is viral: private content only lives inside private
+collections.
 
-- **Non-private collections** cannot contain private members (private
-  albums, private sub-collections, or media from private albums).
-- **Non-private smart collections** exclude private members during
-  `gallery refresh` member materialization.
-- **Private smart collections** only include private members — non-private
-  albums/collections in the date range are excluded during
-  `gallery refresh`.
-- **Private manual collections** may contain non-private members (the
-  private tag protects the collection, not its contents).
-
-These rules are enforced by `collection check` (validation) and by
-`gallery refresh` (materialization for smart collections).
+- **A non-private collection** never holds a private member: a private album, a
+  private sub-collection, or media from a private album. `collection import`
+  refuses one, the check reports one, and a non-private smart collection leaves
+  them out.
+- **A private smart collection** holds only private members.
+- **A private manual collection** may list public members: the tag protects the
+  collection, not its contents.
 
 ### No Membership Cycles
 
-A collection never contains itself, directly or through its
-sub-collections: the browsable tree nests each sub-collection inside its
-parent, which a cycle would make infinite. Smart refresh never creates one
-(see `date-range` above), and `collection check` reports a manual
-`collections` list that closes one, so `gallery check` catches it before
-`gallery refresh` fails on it.
+A collection never contains itself, directly or through sub-collections, since
+the browsable tree nests each sub-collection inside its parent and a cycle
+would make it infinite.
 
-## Identifiers
+- **`collection import`** refuses a member that would close a cycle.
+- **A smart collection** leaves out any collection that already contains it,
+  as well as another date-derived collection with exactly its range, which
+  would list it back.
+- **The check** reports a manual list that closes one.
 
-Albums, collections, images, and videos each have a stable identity that
-survives renames. Every identifiable object has two forms of the same ID:
+## Derived Views
 
-- **Internal ID** — a UUID v7 string stored in YAML files (e.g.
-  `0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1`). Used for storage,
-  deduplication, and programmatic comparison. Time-ordered by creation.
-- **External ID** — a user-friendly format: `{type_prefix}_{base58(uuid_bytes)}`
-  (e.g. `album_3K8vJxNm2cYpR7qWz5FhG`). Used for CLI display and user input.
+### Browsable Tree
 
-Base58 encoding uses the Bitcoin alphabet
-(`123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz`). A 16-byte
-UUID encodes to ~22 characters, making the full external ID ~28 characters.
+`gallery refresh` generates `browsable/` at the gallery root: a navigable view
+of the whole gallery, made of relative symlinks. It splits content into
+`public/` and `private/`, files albums by year and collections by year, as
+all-time (dateless) or by chapter, and nests each collection's members inside
+it. It is derived entirely, and rebuilt on every refresh. See
+[internals.md — The `browsable/` Tree](./internals.md#the-browsable-tree).
 
-| Object     | Type prefix  | Example external ID |
-|------------|--------------|---------------------|
-| Album      | `album`      | `album_3K8vJxNm2cYpR7qWz5FhG` |
-| Collection | `collection` | `collection_6N1yMAPq5fBsU0tZC8IkJ` |
-| Image      | `image`      | `image_4L9wKyOo3dZqS8rXA6GiH` |
-| Video      | `video`      | `video_5M0xLzPp4eArT9sYB7HjI` |
+### Faces
 
-Media IDs are attached to media item **keys**, so they are stable only as long
-as keys are: a re-export that renumbers iOS files rotates the IDs and breaks
-collection references to those items.
+photree finds faces in each album (**face detection**) and groups them across
+the gallery (**face clustering**). A **cluster** is a set of faces believed to
+be one person; it is anonymous, since photree names no one, and keeps its UUID
+across re-clustering as long as its faces still match. The
+`face-cluster-threshold` in `gallery.yaml` sets how alike two faces must be to
+be one person: lower splits more, higher merges more.
 
-## Browsable Tree
+A gallery can turn both off (`faces-enabled`) for its refreshes and imports;
+`detect-faces` and `cluster-faces` still run when asked. See
+[internals.md — Face Detection](./internals.md#face-detection).
 
-`gallery refresh` generates a `browsable/` directory at the gallery root: a
-navigable view of the whole gallery made of relative symlinks. It splits content
-into `public/` and `private/`, renders albums by year, and renders collections
-by year, as all-time (dateless), or by chapter — with each collection's members
-nested inside it. It is entirely derived and recreated on every refresh. See
-[internals.md — Browsable Directory](./internals.md#browsable-directory).
+## Checks
 
-## Faces
+photree checks at two levels:
 
-photree detects faces in each album (**face detection**) and groups them by
-identity across the gallery (**face clustering**). A **cluster** is a set of
-faces believed to belong to the same person; it has a stable UUID that survives
-re-clustering. Detection data is a per-album cache; clusters are gallery-level.
-Both can be disabled per gallery (`faces-enabled`). See
-[internals.md — Face Detection and Clustering Pipeline](./internals.md#face-detection-and-clustering-pipeline).
+- **The light check**: names only, the naming rules and date collisions. Fast
+  enough to gate anything that reorganizes the gallery (`gallery refresh`,
+  `gallery import`) or fills an album (`album import`, `albums import`).
+- **The full check**: the light check, plus the structure, the metadata, the
+  archive against its views, the capture dates, the caches, and what an
+  interrupted run left. Run by `album check`, `albums check` and
+  `gallery check`.
 
-## Validation
-
-### Light and Full Checks
-
-- **Light check** — names only: naming convention and date collisions. Fast,
-  and used as a gate before anything that reorganizes the gallery
-  (`gallery refresh`, `gallery import`) or fills an album (`album import`,
-  `albums import`).
-- **Full check** — the light check plus structure, metadata, integrity
-  (checksums, browsable/archive consistency, JPEG completeness, duplicates),
-  EXIF date matching, and cache state. Run by the `check` commands.
-
-See
-[internals.md — Album Validation Levels](./internals.md#album-validation-levels).
+A check reports **failures**, which make it exit 1, and **warnings**, which do
+not unless `--fatal-warnings` says so. A warning is something photree can live
+with, such as a missing sidecar or a temporary file an interrupted write left;
+a failure is something that makes the album wrong or that a later command would
+trip on. See [internals.md — Checks](./internals.md#checks).
 
 ### EXIF Date Matching
 
-The full check compares each file's EXIF capture timestamp against the album
-date. Mismatches are warnings, not errors:
+The full check compares each file's capture time with the album date:
 
-- **Single day**: files must fall on the album date or the next day (timezone
-  and midnight tolerance), and at least one must fall on the album date itself
-  (relaxed for part > 01).
-- **Ranges and lower precisions**: files must fall within the range, inclusive.
+- **Single day**: each file on the album date or the next day (time zones,
+  midnight), and at least one on the date itself, unless the part is above
+  `01`, since a later part may hold only the next morning.
+- **Ranges and lower precisions**: each file within the range, both ends
+  included.
 
-See [internals.md — EXIF Metadata](./internals.md#exif-metadata).
+A mismatch is a warning, which the check commands treat as fatal unless
+`--no-fatal-exif-date-match` is given: a photo filed under the wrong date is
+the error the album name exists to prevent. See
+[internals.md — EXIF Date Matching](./internals.md#exif-date-matching).
 
-## Linking and Exporting
+## Exporting
+
+**Exporting** mirrors albums into a **share directory**, such as a cloud sync
+folder or an external drive, marked by a `.photree-share` file so a mistyped
+path never receives an export. Mirroring means a second export brings the share
+up to date, deleting there what the album no longer has. Two albums that would
+land in the same directory of the share are therefore refused: each would
+delete the other's files.
+
+An export is shaped by two layouts:
+
+- **Album layout**, what of each album goes: `browsable-jpg` (JPEGs and videos,
+  the default), `browsable`, `all` (the archive, the JPEGs, the album's
+  metadata, and browsable directories rebuilt in the share), or `archive` (the
+  archive and the metadata only, a compact backup).
+- **Share layout**, how albums are arranged: `flat`, `albums` (by year, like a
+  gallery; requires the `all` album layout), or `by-month`.
+
+An **export profile** names a share directory, its layouts and its link mode
+in the config file. See [usage.md — Export Albums](./usage.md#export-albums).
 
 ### Link Mode
 
-Wherever photree materializes a file that already exists elsewhere (browsable
-directories, exports), it uses a **link mode**:
+Wherever photree builds a browsable directory, in an album or in an `all`
+export, it uses a **link mode**:
 
-- **`hardlink`** (default) — no extra disk space; survives moving the source.
-- **`symlink`** — no extra disk space; works across volumes.
-- **`copy`** — independent files, for destinations that support neither.
+- **`hardlink`** (default): no extra space; keeps working when the album moves.
+- **`symlink`**: no extra space; works across volumes.
+- **`copy`**: independent files, for destinations that hold neither.
 
-The gallery sets the default (`gallery.yaml`); `--link-mode` overrides it.
-
-### Share Directory and Export Profiles
-
-**Exporting** copies albums to a **share directory** — a cloud sync folder or
-an external volume — marked by a `.photree-share` sentinel file so a mistyped
-path can never receive an export. An export is shaped by two layouts:
-
-- **Album layout** — what of each album is exported: `browsable-jpg` (JPEGs
-  and videos), `browsable`, `all` (archive, album metadata, and rebuilt
-  browsable dirs), or
-  `archive` (archive and metadata only, a compact backup).
-- **Share layout** — how albums are arranged: `flat`, `albums` (by year), or
-  `by-month`.
-
-An **export profile** is a named combination of share directory, layouts, and
-link mode in the config file. See
-[usage.md — Export Albums](./usage.md#export-albums).
+A hardlink cannot cross volumes, and photree never falls back to another mode:
+the command fails, suggesting `symlink`. Changing a gallery's `link-mode` makes
+the next refresh rebuild every browsable directory with the new mode. Albums
+take the gallery's setting (or the import commands' `--link-mode`); an export
+takes its own, from `--link-mode` or its profile, since the share is not part
+of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 
 ## Glossary
 
 | Term | Definition |
 |------|------------|
-| Album | Directory of media for one event, day, or period; named `DATE - Title` |
-| Archive | `ios-<name>/` or `std-<name>/`: originals, edits, and sidecars; the source of truth |
-| Browsable | `<name>-img/`, `<name>-vid/`: best variant of each item, rebuilt from the archive |
+| Album | Directory of the media of one event, day or period; named `DATE - Title` |
+| Archive | `ios-<name>/` or `std-<name>/`: originals, edits and sidecars; the source of truth |
+| Archive collision | A key that an import would add to an archive already holding it |
+| Browsable | `<name>-img/`, `<name>-vid/`: the best variant of each item, rebuilt from the archive |
 | Browsable tree | `browsable/` at the gallery root: symlinked view of albums and collections |
-| Chapter | Smart collection strategy; date-range collections that must not overlap |
-| Collection | Group of albums, media items, and collections, referenced by ID |
-| Date collision | Two non-private single-day albums on one date without part numbers |
-| Derived | `<name>-jpg/` and `.photree/cache/`: regenerable data |
+| Cache | `.photree/cache/`: EXIF timestamps and face data, rebuilt by refresh |
+| Chapter | Smart collection strategy: date-range collections that must not overlap |
+| Cluster | Anonymous set of faces believed to be one person, with a UUID |
+| Collection | Group of albums, media items and collections, referenced by ID |
+| Date collision | Non-private single-day albums on one date that their parts do not tell apart |
+| Derived | `<name>-jpg/`: the browsable images as JPEG |
+| Explicit collection | Collection created and deleted by the user |
+| Export profile | Named share directory, layouts and link mode in the config file |
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
-| Gallery | Root directory holding `albums/` and `collections/` |
+| Full check | The light check plus structure, metadata, integrity, dates and leftovers |
+| Gallery | Root directory holding `albums/` and `collections/`, marked by `gallery.yaml` |
+| Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
-| Implicit collection | Collection derived automatically from a contiguous album series |
-| Key | Identifier of a media item within its source (image number or filename stem) |
+| Implicit collection | Collection derived from a contiguous album series run |
+| Incomplete directory | Browsable or derived directory a refresh did not finish rebuilding |
+| Internal ID | UUID v7 form of an ID, stored in the YAML files |
+| Key | Identifier of a media item within its source: image number or filename stem |
+| Light check | Naming rules and date collisions only |
+| Link mode | How a browsable file refers to its archive file: hardlink, symlink or copy |
 | Live Photo | iOS image plus a companion video sharing its image number |
+| Manual collection | Collection whose members the user lists |
+| Media item | One image or video, identified by its key |
 | Media source | Named archive of one person's or device's media within an album |
 | Part | Two-digit number splitting one day into several albums |
-| Private | `[private]` tag; isolates content into private albums and collections |
-| Selection | List of filenames used to pick iOS items from Image Capture |
-| Series | Album name component grouping contiguous albums into an implicit collection |
-| Share directory | Export destination, marked by a `.photree-share` sentinel |
+| Private | `[private]` tag; keeps content in private albums and collections |
+| Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
+| Selection | List of filenames picking iOS items from the Image Capture folder |
+| Series | Album name field grouping contiguous albums into an implicit collection |
+| Share directory | Export destination, marked by a `.photree-share` file |
+| Share layout / album layout | How an export arranges albums / what of each album it copies |
 | Sidecar | `.AAE` file describing iOS edits |
-| Smart collection | Collection whose members are computed by `gallery refresh` |
-| Staging entry | `to-import-{ios,std}-<name>` input to `album import` |
-| Variant | One file representation of a media item (original, edited, browsable, JPEG) |
+| Smart collection | Collection whose members `gallery refresh` computes |
+| Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
+| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
+| Strategy | The rule that selects a collection's members |
+| Stranded | An album or collection an interrupted operation left in the staging area |
+| Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
 
 ### Abbreviations in the code
 
@@ -640,4 +744,6 @@ else out.
 | `std` | a standard (non-iOS) media source, as in `std-<name>/` |
 | `img` / `vid` | image / video, as in the `<name>-img/` and `<name>-vid/` browsable directories |
 | `col` | collection |
+| `aid` / `cid` / `mid` | album / collection / media ID |
+| `lm` | link mode |
 | `meta` | metadata |

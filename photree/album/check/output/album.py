@@ -37,6 +37,7 @@ from photree.album.check.ios import (
 )
 from photree.album.check.ios.sidecar import SidecarCheck, SidecarIssue, SidecarIssueKind
 from photree.album.check.jpeg import AlbumJpegIntegrityResult, JpegCheck
+from photree.album.check.leftovers import AlbumLeftoversCheck
 from photree.album.check.media_metadata import MediaMetadataCheck
 from photree.album.check.std import (
     DuplicateStem,
@@ -47,6 +48,7 @@ from photree.album.check.troubleshoot import suggest_exif_fixes
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.id import format_album_external_id
 from photree.album.naming import BatchNamingResult
+from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource
 from photree.common.formatting import (
     CHECK,
@@ -81,10 +83,16 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "face state stale"
         case AlbumCheckFailureKind.STALE_EXIF_CACHE:
             return "exif cache stale"
+        case AlbumCheckFailureKind.INCOMPLETE_DIRS:
+            return "incomplete dirs"
         case AlbumCheckWarningKind.MISSING_SIDECARS:
             return "missing sidecars"
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
             return "exif date mismatch"
+        case AlbumCheckWarningKind.INTERRUPTED_IMPORT:
+            return "interrupted import"
+        case AlbumCheckWarningKind.TEMP_FILES:
+            return "temporary files"
 
 
 def format_check_labels(
@@ -99,16 +107,21 @@ def _bullets(items: Sequence[str]) -> list[str]:
     return [indent(f"- {markup_escape(item)}") for item in items]
 
 
-def exiftool_check(*, available: bool) -> str:
+def exiftool_check(*, enabled: bool, available: bool) -> str:
     """
     Format the exiftool availability line, as Rich markup.
 
-    A missing exiftool is not a failure: the EXIF checks are skipped.
+    Neither a disabled EXIF date match (not *enabled*: exiftool is then not
+    looked for) nor a missing exiftool is a failure: the EXIF checks are
+    skipped.
     """
-    if available:
-        return f"{CHECK} exiftool"
-    else:
-        return f"{CHECK} exiftool (not found, EXIF checks skipped)"
+    match (enabled, available):
+        case (False, _):
+            return f"{CHECK} exiftool (not used, EXIF date match disabled)"
+        case (True, True):
+            return f"{CHECK} exiftool"
+        case (True, False):
+            return f"{CHECK} exiftool (not found, EXIF checks skipped)"
 
 
 def media_sources_check(summary: AlbumMediaSourceSummary) -> str:
@@ -177,6 +190,87 @@ def unexpected_dirs_check_line(check: UnexpectedDirsCheck) -> str:
         )
 
 
+def _leftover_lines(icon: str, heading: str, details: Sequence[str]) -> list[str]:
+    """*heading* and *details* are plain text, escaped here."""
+    return [
+        f"{icon} {markup_escape(heading)}",
+        *(indent(markup_escape(d), 2) for d in details),
+    ]
+
+
+def format_leftovers_check(
+    check: AlbumLeftoversCheck,
+    *,
+    album_dir: str,
+    fatal_leftovers: bool = False,
+) -> str:
+    """
+    Format what interrupted runs left in the album, as Rich markup.
+
+    *album_dir* is the album as the user would type it, quoted into the
+    suggested fix so it targets this album from any working directory. The
+    leftovers that are safe to delete are warnings, shown as failures under
+    *fatal_leftovers*.
+    """
+    flag = f'--album-dir "{album_dir}"'
+    warning = CROSS if fatal_leftovers else WARNING
+    incomplete = check.incomplete_dirs
+    return (
+        f"{CHECK} no leftovers of interrupted runs"
+        if check.is_clean
+        else "\n".join(
+            [
+                *(
+                    _leftover_lines(
+                        CROSS,
+                        f"incomplete directories: {', '.join(incomplete)}",
+                        (
+                            (
+                                "an interrupted refresh left them partly rebuilt, "
+                                "and 'album fix --rm-upstream' refuses them until "
+                                "rebuilt"
+                            ),
+                            f"Run 'photree album refresh {flag}' to rebuild them.",
+                        ),
+                    )
+                    if incomplete
+                    else []
+                ),
+                *(
+                    _leftover_lines(
+                        warning,
+                        f"interrupted import: {check.interrupted_import}/",
+                        (
+                            "copies an album import killed while copying left",
+                            (
+                                "Delete it, or leave it: the next import of this "
+                                "album deletes it."
+                            ),
+                        ),
+                    )
+                    if check.interrupted_import is not None
+                    else []
+                ),
+                *(
+                    _leftover_lines(
+                        warning,
+                        f"temporary files: {', '.join(check.temp_files)}",
+                        (
+                            "left by interrupted writes",
+                            (
+                                "Delete them: photree never reads them, and the "
+                                "next write of each file replaces it."
+                            ),
+                        ),
+                    )
+                    if check.temp_files
+                    else []
+                ),
+            ],
+        )
+    )
+
+
 def format_naming_checks(
     result: AlbumNamingResult,
     *,
@@ -216,7 +310,10 @@ def _format_naming_line(result: AlbumNamingResult) -> list[str]:
     if result.issues:
         return [
             f"{CROSS} naming: {len(result.issues)} issue(s)",
-            *[indent(markup_escape(issue.message), 2) for issue in result.issues],
+            *[
+                indent(markup_escape(format_naming_issue(issue)), 2)
+                for issue in result.issues
+            ],
         ]
     else:
         return [f"{CHECK} naming"]
@@ -404,6 +501,8 @@ def format_miscategorized_file(mf: MiscategorizedFile) -> str:
             looks_like = "an original file (no E/O prefix)"
         case MiscategorizedKind.ORIGINAL_SIDECAR_IN_EDIT:
             looks_like = "an original sidecar (no E/O prefix)"
+        case MiscategorizedKind.VIDEO_IN_IMG:
+            looks_like = "a standalone video (no image with its number)"
     return f"{mf.file} in {mf.directory}/ looks like {looks_like}"
 
 
@@ -645,6 +744,7 @@ def format_album_preflight_checks(
     *,
     fatal_sidecar: bool = False,
     fatal_exif: bool = False,
+    fatal_leftovers: bool = False,
     album_dir: str,
 ) -> str:
     """
@@ -654,7 +754,11 @@ def format_album_preflight_checks(
     the working directory), which the suggested fixes target.
     """
     sections = [
-        _format_structure_section(result),
+        _format_structure_section(
+            result,
+            album_dir=album_dir,
+            fatal_leftovers=fatal_leftovers,
+        ),
         _format_media_section(result, fatal_sidecar=fatal_sidecar),
         _format_naming_section(result, fatal_exif=fatal_exif, album_dir=album_dir),
         _format_cache_section(result, album_dir=album_dir),
@@ -662,7 +766,12 @@ def format_album_preflight_checks(
     return "\n\n".join(s for s in sections if s)
 
 
-def _format_structure_section(result: AlbumPreflightResult) -> str:
+def _format_structure_section(
+    result: AlbumPreflightResult,
+    *,
+    album_dir: str,
+    fatal_leftovers: bool,
+) -> str:
     id_check = result.album_id_check
     return "\n".join(
         [
@@ -695,6 +804,17 @@ def _format_structure_section(result: AlbumPreflightResult) -> str:
             *(
                 [media_metadata_check_line(result.media_metadata_check)]
                 if result.media_metadata_check is not None
+                else []
+            ),
+            *(
+                [
+                    format_leftovers_check(
+                        result.leftovers_check,
+                        album_dir=album_dir,
+                        fatal_leftovers=fatal_leftovers,
+                    ),
+                ]
+                if result.leftovers_check is not None
                 else []
             ),
         ],
@@ -819,6 +939,7 @@ def format_fatal_warnings(
     *,
     fatal_sidecar: bool = True,
     fatal_exif: bool = True,
+    fatal_leftovers: bool = True,
 ) -> str:
     """Format the warnings that caused failure due to fatal-warning flags."""
     sidecar_issues = (
@@ -849,6 +970,14 @@ def format_fatal_warnings(
                     f"{CROSS} exif: {markup_escape(f'{m.file_name}  {m.timestamp}')}",
                 )
                 for m in exif_mismatches
+            ),
+            *(
+                indent(f"{CROSS} leftovers: {markup_escape(path)}")
+                for path in (
+                    result.leftovers_check.warning_paths
+                    if fatal_leftovers and result.leftovers_check is not None
+                    else ()
+                )
             ),
         ],
     )

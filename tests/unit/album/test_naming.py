@@ -1,10 +1,13 @@
 import pytest
 
 from photree.album.naming import (
+    NameField,
     NamingIssueCode,
     ParsedAlbumName,
     check_album_naming,
     check_batch_date_collisions,
+    check_name_fields,
+    check_tag_groups,
     parse_album_name,
     reconstruct_name,
 )
@@ -381,8 +384,9 @@ class TestCheckAlbumNaming:
     def test_separator_missing_space_after_series(self) -> None:
         # Parses as title "Rockies- Hike" with no series.
         issues = check_album_naming("2024-06-15 - 01 - Rockies- Hike")
-        assert [i.code for i in issues] == ["malformed-separator"]
-        assert '"Rockies- Hike"' in issues[0].message
+        assert [(i.code, i.text) for i in issues] == [
+            ("malformed-separator", "Rockies- Hike"),
+        ]
 
     def test_hyphenated_words_are_fine(self) -> None:
         assert check_album_naming("2024-06-15 - Saint-Jean - Hike") == ()
@@ -700,3 +704,140 @@ class TestInvalidDates:
     def test_valid_dates_have_no_date_issue(self) -> None:
         for name in ("2024-02-29 - Leap", "2024-07--2024-08-03 - Mixed", "2024 - Y"):
             assert check_album_naming(name) == ()
+
+
+class TestReservedAtSign:
+    @pytest.mark.parametrize(
+        ("name", "field", "text"),
+        [
+            ("2024-07-14 - Title@Loc", NameField.TITLE, "Title@Loc"),
+            ("2024-07-14 - @ Loc", NameField.TITLE, "@ Loc"),
+            ("2024-07-14 - Title @", NameField.TITLE, "Title @"),
+            ("2024-07-14 - Trip @ X - Title", NameField.SERIES, "Trip @ X"),
+            ("2024-07-14 - Title @ A @ B", NameField.LOCATION, "A @ B"),
+            ("2024-07-14 - Title @ A@B", NameField.LOCATION, "A@B"),
+        ],
+    )
+    def test_at_sign_outside_the_location_separator_is_an_issue(
+        self,
+        name: str,
+        field: NameField,
+        text: str,
+    ) -> None:
+        issues = check_album_naming(name)
+
+        assert [
+            (i.code, i.field, i.text)
+            for i in issues
+            if i.code == NamingIssueCode.RESERVED_AT_SIGN
+        ] == [(NamingIssueCode.RESERVED_AT_SIGN, field, text)]
+
+    def test_single_location_separator_is_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - Trip - Title @ Banff, AB") == ()
+
+
+class TestCheckNameFields:
+    def test_each_field_holding_an_at_sign_is_reported(self) -> None:
+        issues = check_name_fields(title="T@", series="S@", location="L@")
+
+        assert [(i.field, i.text) for i in issues] == [
+            (NameField.SERIES, "S@"),
+            (NameField.TITLE, "T@"),
+            (NameField.LOCATION, "L@"),
+        ]
+
+    def test_fields_without_an_at_sign_have_no_issue(self) -> None:
+        assert check_name_fields(title="Title", series="Trip", location="Paris") == ()
+
+
+class TestEmptyTitle:
+    @pytest.mark.parametrize("name", ["2024-07-14 - ", "2024-07-14 -   "])
+    def test_empty_or_blank_title_is_an_issue(self, name: str) -> None:
+        codes = [i.code for i in check_album_naming(name)]
+        assert NamingIssueCode.EMPTY_TITLE in codes
+
+    def test_blank_title_field_is_an_issue(self) -> None:
+        codes = [i.code for i in check_name_fields(title="  ", location="Paris")]
+        assert codes == [NamingIssueCode.EMPTY_TITLE]
+
+
+class TestTagGroups:
+    @pytest.mark.parametrize(
+        ("name", "text"),
+        [
+            ("2024-07-14 - X [private] [private]", "[private]"),
+            ("2024-07-14 - X [day-2] [private]", "[day-2]"),
+            ("2024-07-14 - X @ Banff [private] [private]", "[private]"),
+        ],
+    )
+    def test_second_tag_group_is_an_issue(self, name: str, text: str) -> None:
+        issues = check_album_naming(name)
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.MULTIPLE_TAG_GROUPS, text),
+        ]
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "2024-07-14 - Trip [day 2] Hike [private]",
+            "2024-07-14 - Trip [day 2] Hike",
+            "2024-07-14 - X [private]",
+        ],
+    )
+    def test_brackets_inside_a_field_and_one_tag_group_are_fine(
+        self,
+        name: str,
+    ) -> None:
+        assert check_tag_groups(name) == ()
+        assert check_album_naming(name) == ()
+
+
+class TestMalformedPart:
+    @pytest.mark.parametrize(
+        ("name", "digits"),
+        [
+            ("2024-07-14 - 1 - Title", "1"),
+            ("2024-07-14 - 001 - Title", "001"),
+            ("2024-07-14 - 1 - Title [private]", "1"),
+        ],
+    )
+    def test_part_that_is_not_two_digits_is_an_issue(
+        self,
+        name: str,
+        digits: str,
+    ) -> None:
+        issues = check_album_naming(name)
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.MALFORMED_PART, digits),
+        ]
+
+    def test_two_digit_part_is_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - 01 - Title") == ()
+
+    def test_digits_alone_as_a_title_are_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - 1") == ()
+
+    def test_malformed_part_on_a_month_is_still_an_issue(self) -> None:
+        codes = [i.code for i in check_album_naming("2024-07 - 1 - Title")]
+        assert codes == [NamingIssueCode.MALFORMED_PART]
+
+
+class TestSeriesEndingWithTagGroup:
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "2024-07-14 - Trip [day-2] - Hike",
+            "2024-07-14 - Trip [private] - Hike [private]",
+        ],
+    )
+    def test_series_ending_with_a_bracketed_group_is_an_issue(
+        self,
+        name: str,
+    ) -> None:
+        codes = [i.code for i in check_album_naming(name)]
+        assert codes == [NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP]
+
+    def test_brackets_inside_a_series_are_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - Trip [day 2] East - Hike") == ()

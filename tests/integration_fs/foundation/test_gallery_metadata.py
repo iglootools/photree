@@ -8,6 +8,7 @@ from photree.foundation.gallery_metadata import (
     GalleryMetadata,
     GalleryNotFoundError,
     load_gallery_metadata,
+    resolve_faces_enabled,
     resolve_gallery_dir,
     resolve_gallery_metadata,
     resolve_link_mode,
@@ -106,6 +107,18 @@ class TestResolveLinkMode:
 
     def test_fallback_to_hardlink(self, tmp_path: Path) -> None:
         assert resolve_link_mode(None, tmp_path) == LinkMode.HARDLINK
+
+
+class TestResolveFacesEnabled:
+    def test_gallery_setting_applies_to_its_albums(self, tmp_path: Path) -> None:
+        save_gallery_metadata(tmp_path, GalleryMetadata(faces_enabled=False))
+        album_dir = tmp_path / "albums" / "2024" / "2024-07-14 - Trip"
+        album_dir.mkdir(parents=True)
+
+        assert resolve_faces_enabled(album_dir) is False
+
+    def test_enabled_outside_a_gallery(self, tmp_path: Path) -> None:
+        assert resolve_faces_enabled(tmp_path) is True
 
 
 class TestResolveGalleryDir:

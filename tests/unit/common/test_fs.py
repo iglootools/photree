@@ -5,8 +5,10 @@ import pytest
 from photree.common.fs import (
     FileDeletionError,
     delete_files,
+    find_temp_files,
     matching_subdirectories,
     partition_subdirectories,
+    temp_path,
 )
 from photree.common.fs_output import format_file_deletion_error
 
@@ -103,3 +105,17 @@ class TestDeleteFiles:
             "  b.jpg",
             "  c.jpg",
         ]
+
+
+class TestFindTempFiles:
+    def test_finds_hidden_and_plain_temp_files_only(self, tmp_path: Path) -> None:
+        hidden = temp_path(tmp_path / "album.yaml")
+        plain = tmp_path / "manifest.yaml.tmp"
+        for path in (hidden, plain, tmp_path / "album.yaml"):
+            path.write_text("", encoding="utf-8")
+        (tmp_path / "dir.tmp").mkdir()
+
+        assert find_temp_files(tmp_path) == (hidden, plain)
+
+    def test_missing_directory_has_none(self, tmp_path: Path) -> None:
+        assert find_temp_files(tmp_path / "gone") == ()

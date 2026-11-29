@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 
 from photree.album.importer.album_import import AlbumImportResult
+from photree.album.importer.archive_copy import IMPORT_IN_PROGRESS_DIR
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
 from photree.albums.cmd_handler.importer import (
@@ -14,6 +15,7 @@ from photree.albums.cmd_handler.importer import (
     scan_albums,
     validate_albums,
 )
+from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import noop_convert
@@ -75,7 +77,11 @@ class TestValidateAlbums:
         ic_files = ["IMG_0001.HEIC", "IMG_0001.AAE"]
 
         scan = scan_albums(albums_dir)
-        validations = validate_albums(scan.to_import, ic_files)
+        validations = validate_albums(
+            scan.to_import,
+            ic_files,
+            image_capture_dir=tmp_path / "ic",
+        )
         assert len(validations) == 1
         assert all(v.success for v in validations)
 
@@ -86,7 +92,11 @@ class TestValidateAlbums:
         ic_files = ["IMG_0001.HEIC"]
 
         scan = scan_albums(albums_dir)
-        validations = validate_albums(scan.to_import, ic_files)
+        validations = validate_albums(
+            scan.to_import,
+            ic_files,
+            image_capture_dir=tmp_path / "ic",
+        )
         failed = [v for v in validations if not v.success]
         assert len(failed) == 1
         assert failed[0].album_dir.name == "2024-07-01 - Trip"
@@ -94,6 +104,28 @@ class TestValidateAlbums:
 
 
 class TestBatchImport:
+    def test_clears_what_an_interrupted_import_left_in_every_album(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        # The staged entries of an album may have been removed after an
+        # interrupted import: it has nothing left to import, but still the
+        # copies the import left behind.
+        albums_dir = tmp_path / "albums"
+        in_progress = (
+            albums_dir / "2024-07-01 - Trip" / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR
+        )
+        (in_progress / "ios-main/orig-img").mkdir(parents=True)
+        (in_progress / "ios-main/orig-img/IMG_0001.HEIC").write_text("data")
+
+        run_batch_import(
+            albums_dir=albums_dir,
+            image_capture_dir=_setup_image_capture_dir(tmp_path, []),
+            convert_file=noop_convert,
+        )
+
+        assert not in_progress.exists()
+
     def test_imports_albums_with_selection_skips_others(self, tmp_path: Path) -> None:
         albums_dir = tmp_path / "albums"
         albums_dir.mkdir()

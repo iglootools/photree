@@ -76,6 +76,15 @@ class FaceDetector(Protocol):
 
 _PREFERRED_PROVIDERS = ("CoreMLExecutionProvider", "CPUExecutionProvider")
 
+ANALYSIS_MODULES = ("detection", "recognition")
+"""
+The insightface models :func:`create_face_analyzer` loads.
+
+Detection gives the box, score and 5-point keypoints, recognition the
+embedding: all photree stores. ``buffalo_l``'s other models (gender and age,
+106-point and 3D 68-point landmarks) would run on every face for nothing.
+"""
+
 
 def select_providers(available: list[str]) -> list[str]:
     """
@@ -129,6 +138,7 @@ def create_face_analyzer(
             name=model_name,
             root=str(model_root),
             providers=select_providers(available),
+            allowed_modules=list(ANALYSIS_MODULES),
         )
         app.prepare(ctx_id=0, det_size=(640, 640))  # pyright: ignore[reportUnknownMemberType]
     return app
@@ -253,17 +263,20 @@ class UnreadableThumbnailError(OSError):
 
 
 def _face_landmarks(face: InsightFace) -> np.ndarray:
-    """Return the 5-point landmarks, preferring the 106-point model's first five."""
+    """
+    Return the detector's 5-point keypoints: eyes, nose tip and mouth corners.
+
+    Zeros for a detection model that gives none. The 106-point model's
+    landmarks are not these: its first five are points of the face contour.
+    """
     import numpy as np  # noqa: PLC0415 - numpy, kept out of CLI startup
 
-    landmark_106 = getattr(face, "landmark_2d_106", None)
     kps = getattr(face, "kps", None)
-    if landmark_106 is not None:
-        return landmark_106[:5].astype(np.float32)
-    elif kps is not None:
-        return kps.astype(np.float32)
-    else:
-        return np.zeros((5, 2), dtype=np.float32)
+    return (
+        kps.astype(np.float32)
+        if kps is not None
+        else np.zeros((5, 2), dtype=np.float32)
+    )
 
 
 def _face_embedding(face: InsightFace) -> np.ndarray:

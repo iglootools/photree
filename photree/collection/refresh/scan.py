@@ -1,8 +1,8 @@
 """
 Scan the gallery's albums and collections for a collection refresh.
 
-Phase 1 of the refresh: every album name is light-checked and every
-metadata file read up front, so a refresh that will fail reports every
+Phase 1 of the refresh: every album and collection name is light-checked
+and every metadata file read up front, so a refresh that will fail reports every
 problem at once and modifies nothing.
 """
 
@@ -16,20 +16,20 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_gallery_albums
+from photree.album.store.hidden_names import find_stranded_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.naming import check_collection_naming
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
 )
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.hidden_names import find_stranded_collection_moves
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
-
-MOVING_PREFIX = ".photree-moving-"
-"""Prefix of the temporary name an implicit collection is moved through."""
 
 
 @dataclass(frozen=True)
@@ -81,15 +81,26 @@ def _try_scan_album(album_dir: Path) -> AlbumInfo | CollectionRefreshError:
 
 
 def _try_scan_collection(col_dir: Path) -> ExistingCollection | CollectionRefreshError:
+    issues = check_collection_naming(col_dir.name)
     meta = read_or_none(load_collection_metadata, col_dir)
-    return (
-        ExistingCollection(path=col_dir, metadata=meta, name=col_dir.name)
-        if meta is not None
-        else CollectionRefreshError(
-            CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
-            path=col_dir,
-        )
-    )
+    match (issues, meta):
+        case ((), CollectionMetadata() as valid_meta):
+            return ExistingCollection(
+                path=col_dir,
+                metadata=valid_meta,
+                name=col_dir.name,
+            )
+        case ((), None):
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
+                path=col_dir,
+            )
+        case _:
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.COLLECTION_NAMING,
+                path=col_dir,
+                naming_issues=issues,
+            )
 
 
 def scan_existing_collections(
@@ -99,7 +110,7 @@ def scan_existing_collections(
     Read every collection under the gallery's collections directory.
 
     Return the collections that were read, then one error for each one whose
-    metadata is missing or unreadable.
+    name breaks the convention or whose metadata is missing or unreadable.
     """
     results = [
         _try_scan_collection(d)
@@ -113,33 +124,39 @@ def scan_existing_collections(
 
 def _stranded_move_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ...]:
     """
-    Report each collection still under its temporary name from an earlier run.
+    Report each collection an earlier run left in the staging area.
 
-    Discovery skips dot directories, so such a collection is invisible:
-    planning without it would mint a new ID for its series and orphan every
-    reference to the old one.
+    A refresh moves each collection it renames through
+    ``.photree/staging/moving/<id>/<name>``, which discovery never enters, so
+    such a collection is invisible: planning without it would mint a new ID
+    for its series and orphan every reference to the old one. Its name says
+    where it belongs.
     """
-    collections_dir = gallery_dir / COLLECTIONS_DIR
-    candidates = (
-        [
-            *(child for child in collections_dir.iterdir() if child.is_dir()),
-            *(
-                grandchild
-                for child in collections_dir.iterdir()
-                if child.is_dir() and not child.name.startswith(MOVING_PREFIX)
-                for grandchild in child.iterdir()
-            ),
-        ]
-        if collections_dir.is_dir()
-        else []
-    )
     return tuple(
         CollectionRefreshError(
             CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE,
-            path=path,
+            path=stranded.path,
+            target=stranded.target,
         )
-        for path in sorted(candidates)
-        if path.is_dir() and path.name.startswith(MOVING_PREFIX)
+        for stranded in find_stranded_collection_moves(gallery_dir)
+    )
+
+
+def _stranded_album_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ...]:
+    """
+    Report each album an interrupted reimport or rename left in the staging area.
+
+    Discovery skips it, so planning without it would drop it from its
+    collections, deleting an implicit one it alone backs, and the refresh
+    after it is renamed back would recreate that collection with a new ID.
+    """
+    return tuple(
+        CollectionRefreshError(
+            CollectionRefreshErrorKind.STRANDED_ALBUM,
+            path=stranded.path,
+            stranded_album=stranded,
+        )
+        for stranded in find_stranded_albums(gallery_dir)
     )
 
 
@@ -177,6 +194,7 @@ def scan_gallery(gallery_dir: Path) -> GalleryScan:
             *album_errors,
             *collection_errors,
             *_stranded_move_errors(gallery_dir),
+            *_stranded_album_errors(gallery_dir),
             *(() if album_errors else _date_collision_errors(albums)),
         ),
     )

@@ -139,6 +139,43 @@ class TestDetection:
         assert data is not None
         assert data.count == 1, "re-detection replaces the faces, not adds to them"
 
+    def test_refresh_thumbs_regenerates_and_redetects_unchanged_images(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: without --redetect, an unchanged image was left alone."""
+        _make_ios_source(tmp_path)
+        refresh_face_data(
+            tmp_path,
+            analyzer_factory=FakeFaceDetector,
+            make_thumbnail=fake_make_thumbnail(),
+        )
+        regenerated: list[str] = []
+        make = fake_make_thumbnail()
+
+        def _recording_thumbnail(
+            key: str,
+            file_name: str,
+            src: Path,
+            dst: Path,
+        ) -> ThumbnailResult:
+            regenerated.append(key)
+            return make(key, file_name, src, dst)
+
+        result = refresh_face_data(
+            tmp_path,
+            analyzer_factory=FakeFaceDetector,
+            make_thumbnail=_recording_thumbnail,
+            refresh_thumbs=True,
+        )
+
+        assert regenerated == ["0410"]
+        ((_, source),) = result.by_media_source
+        assert (source.processed, source.faces_detected) == (1, 1)
+        data = load_face_data(tmp_path, "main")
+        assert data is not None
+        assert data.count == 1, "re-detection replaces the faces, not adds to them"
+
     def test_removed_image_is_pruned(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
         refresh_face_data(

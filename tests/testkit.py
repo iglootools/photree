@@ -4,7 +4,11 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TypedDict, Unpack
 
+import cv2
+import numpy as np
+
 from photree.album.id import generate_album_id
+from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
@@ -17,6 +21,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR
 from photree.foundation.linking import LinkMode
@@ -134,6 +139,28 @@ def make_album(
     album_dir = parent / name
     add_ios_media_source(album_dir)
     return album_dir, mark_album(album_dir, album_id)
+
+
+def make_album_with_exif_mismatch(parent: Path) -> Path:
+    """
+    Build a std album dated 2024-07-20 holding a picture taken on 2023-01-01.
+
+    Needs exiftool, which writes the picture's date and fills the EXIF cache.
+    """
+    album = parent / "2024-07-20 - Beach"
+    img = album / "std-main" / "orig-img" / "DSC_0001.jpg"
+    img.parent.mkdir(parents=True)
+    cv2.imwrite(str(img), np.zeros((8, 8, 3), dtype=np.uint8))
+    set_exif_date_time([img], "2023-01-01T10:00:00")
+    save_album_metadata(album, AlbumMetadata(id=generate_album_id()))
+    # Not `album refresh`, whose face detection needs sips for its thumbnails.
+    with exiftool_session() as exiftool:
+        refresh_album_derived_data(
+            album,
+            link_mode=LinkMode.HARDLINK,
+            exiftool=exiftool,
+        )
+    return album
 
 
 def make_gallery(

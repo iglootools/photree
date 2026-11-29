@@ -1,12 +1,17 @@
 from pathlib import Path
 
 from photree.album.id import generate_media_id
+from photree.album.naming import NamingIssueCode
 from photree.album.store.media_metadata import (
     MediaMetadata,
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
-from photree.collection.check import build_gallery_lookup, check_collection
+from photree.collection.check import (
+    CollectionIssueCode,
+    build_gallery_lookup,
+    check_collection,
+)
 from photree.collection.id import generate_collection_id
 from photree.collection.store.metadata import (
     load_collection_metadata,
@@ -439,3 +444,42 @@ class TestCollectionCheckCmd:
 
         assert result.exit_code == 1
         assert "Run 'photree collection init --collection-dir" in result.output
+
+
+class TestCheckCollectionName:
+    def test_name_breaking_the_convention_is_an_issue(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        col_dir, _ = make_gallery_collection(gallery, "2024-13 - Foo [secret]")
+
+        result = check_collection(col_dir, build_gallery_lookup(gallery))
+
+        assert [
+            (i.code, i.naming_issue.code)
+            for i in result.issues
+            if i.naming_issue is not None
+        ] == [
+            (CollectionIssueCode.NAMING, NamingIssueCode.INVALID_TAG),
+            (CollectionIssueCode.NAMING, NamingIssueCode.INVALID_DATE),
+            (CollectionIssueCode.NAMING, NamingIssueCode.NON_CANONICAL_SPACING),
+        ]
+
+    def test_name_is_checked_without_metadata(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        col_dir = gallery / "collections" / "Foo@Bar"
+        col_dir.mkdir(parents=True)
+
+        result = check_collection(col_dir, build_gallery_lookup(gallery))
+
+        assert [i.code for i in result.issues] == [
+            CollectionIssueCode.NAMING,
+            CollectionIssueCode.NO_METADATA,
+        ]
+
+    def test_gallery_check_reports_the_name(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_collection(gallery, "2024 - Foo [secret]")
+
+        result = invoke_cli(["gallery", "check", "--gallery-dir", str(gallery)])
+
+        assert result.exit_code == 1, result.output
+        assert 'name: tag "secret" is not allowed' in result.output

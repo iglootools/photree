@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from photree.collection.id import generate_collection_id
 from photree.collection.init import init_collection
 from photree.collection.store.metadata import (
@@ -17,6 +19,17 @@ from tests.fakes import invoke_cli
 
 
 class TestCollectionInit:
+    def test_refuses_a_name_breaking_the_convention(self, tmp_path: Path) -> None:
+        col = tmp_path / "2024-13 - Foo [secret]"
+        col.mkdir()
+
+        result = invoke_cli(["collection", "init", "-d", str(col)])
+
+        assert result.exit_code == 1, result.output
+        assert "Collection name breaks the naming convention" in result.output
+        assert 'tag "secret" is not allowed' in result.output
+        assert load_collection_metadata(col) is None
+
     def test_creates_collection_yaml(self, tmp_path: Path) -> None:
         col = tmp_path / "my-collection"
         col.mkdir()
@@ -69,6 +82,56 @@ class TestCollectionInit:
         assert metadata.members == CollectionMembers.SMART
         assert metadata.lifecycle == CollectionLifecycle.IMPLICIT
         assert metadata.strategy == CollectionStrategy.ALBUM_SERIES
+
+    @pytest.mark.parametrize(
+        ("options", "strategy"),
+        [
+            ([], CollectionStrategy.IMPORT),
+            (["--members", "smart"], CollectionStrategy.DATE_RANGE),
+            (
+                ["--members", "smart", "--lifecycle", "implicit"],
+                CollectionStrategy.ALBUM_SERIES,
+            ),
+        ],
+    )
+    def test_strategy_defaults_to_the_members_and_lifecycle_one(
+        self,
+        tmp_path: Path,
+        options: list[str],
+        strategy: CollectionStrategy,
+    ) -> None:
+        col = tmp_path / "my-collection"
+        col.mkdir()
+
+        result = invoke_cli(["collection", "init", "-d", str(col), *options])
+
+        assert result.exit_code == 0, result.output
+        assert f"strategy: {strategy}" in result.output
+        metadata = load_collection_metadata(col)
+        assert metadata is not None
+        assert metadata.strategy == strategy
+
+    def test_explicit_strategy_wins_over_the_default(self, tmp_path: Path) -> None:
+        col = tmp_path / "my-collection"
+        col.mkdir()
+
+        result = invoke_cli(
+            [
+                "collection",
+                "init",
+                "-d",
+                str(col),
+                "--members",
+                "smart",
+                "--strategy",
+                "chapter",
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        metadata = load_collection_metadata(col)
+        assert metadata is not None
+        assert metadata.strategy == CollectionStrategy.CHAPTER
 
     def test_rejects_implicit_manual(self, tmp_path: Path) -> None:
         col = tmp_path / "my-collection"

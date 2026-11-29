@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 
 from photree.collection.id import generate_collection_id
+from photree.collection.naming import check_collection_naming
 from photree.collection.refresh import refresh_collections
 from photree.collection.refresh.result import (
     CollectionRefreshError,
@@ -48,6 +49,52 @@ def _smart_collection(
         members=CollectionMembers.SMART,
         strategy=strategy,
     )
+
+
+class TestCollectionNaming:
+    def test_invalid_collection_name_stops_refresh_before_any_change(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - 01 - Canada Trip - Hiking")
+        col_dir, _ = make_gallery_collection(gallery, "2024-13 - Foo")
+
+        result = refresh_collections(gallery)
+
+        assert not result.success
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.COLLECTION_NAMING, col_dir),
+        ]
+        assert result.created == ()
+        assert discover_collections(gallery) == [col_dir]
+
+    @pytest.mark.parametrize(
+        "series",
+        [
+            "Canada Trip",
+            "Trip (Day 2)",
+            "Saint-Jean, QC",
+            "Trip [day 2] East",
+            "Ünïcödé Trip",
+        ],
+    )
+    def test_implicit_collection_names_pass_the_naming_check(
+        self,
+        tmp_path: Path,
+        series: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, f"2024-07-14 - 01 - {series} - Hiking")
+        make_gallery_album(gallery, f"2024-07-16 - 01 - {series} - Kayaking")
+        make_gallery_album(gallery, "2024-07-20 - Rest")
+        make_gallery_album(gallery, f"2024-08 - {series} - Later")
+
+        result = refresh_collections(gallery)
+
+        assert result.success, result.errors
+        assert len(result.created) == 2
+        assert [check_collection_naming(name) for name in result.created] == [(), ()]
 
 
 class TestImplicitCollectionDetection:
@@ -438,6 +485,79 @@ class TestSmartCollectionRefresh:
         manual_id = _load_metadata(manual_dir).id
         assert _load_metadata(smart_dir).collections == [manual_id]
 
+    def test_smart_leaves_out_manual_collection_listing_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        year_dir, year_id = _smart_collection(gallery, "2024 - Year")
+        make_gallery_collection(gallery, "2024 - Faves", collections=[year_id])
+
+        assert refresh_collections(gallery).success
+
+        assert _load_metadata(year_dir).collections == []
+        assert refresh_browsable(gallery).success
+
+    def test_smart_leaves_out_collection_containing_it_transitively(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        year_dir, year_id = _smart_collection(gallery, "2024 - Year")
+        _, misc_id = make_gallery_collection(gallery, "Misc", collections=[year_id])
+        make_gallery_collection(gallery, "2024-07 - Faves", collections=[misc_id])
+        _, day_id = _smart_collection(gallery, "2024-07-14 - Day")
+
+        assert refresh_collections(gallery).success
+
+        assert _load_metadata(year_dir).collections == [day_id]
+        assert refresh_browsable(gallery).success
+
+    def test_wider_smart_keeps_narrower_smart_when_a_manual_closes_the_loop(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        # "2024 - Year" is scanned before "2024--2025 - Two Years": the
+        # outcome follows the date ranges, not the scan order.
+        gallery = make_gallery(tmp_path)
+        year_dir, year_id = _smart_collection(gallery, "2024 - Year")
+        two_years_dir, two_years_id = _smart_collection(
+            gallery,
+            "2024--2025 - Two Years",
+        )
+        make_gallery_collection(gallery, "2024-07 - Faves", collections=[two_years_id])
+
+        assert refresh_collections(gallery).success
+
+        assert _load_metadata(two_years_dir).collections == [year_id]
+        assert _load_metadata(year_dir).collections == []
+        assert refresh_browsable(gallery).success
+
+
+def _strip_series_then_convert_back(gallery: Path) -> tuple[Path, CollectionMetadata]:
+    """
+    Make the gallery's one implicit collection explicit, refresh, then make it implicit.
+
+    Returns the collection and its implicit metadata: the next refresh is the
+    one that adds its title back to its members.
+    """
+    refresh_collections(gallery)
+    [col_dir] = discover_collections(gallery)
+    implicit = _load_metadata(col_dir)
+    save_collection_metadata(
+        col_dir,
+        implicit.model_copy(
+            update={
+                "members": CollectionMembers.MANUAL,
+                "lifecycle": CollectionLifecycle.EXPLICIT,
+                "strategy": CollectionStrategy.IMPORT,
+            },
+        ),
+    )
+    assert refresh_collections(gallery).success
+    save_collection_metadata(col_dir, implicit)
+    return col_dir, implicit
+
 
 class TestAlbumTitleSync:
     def test_removes_series_from_explicit_collection_members(
@@ -532,6 +652,21 @@ class TestAlbumTitleSync:
         )
         assert _load_metadata(col_dir) == implicit
         assert sorted(implicit.albums) == sorted([aid1, aid2])
+
+    def test_dry_run_of_a_restore_leaves_the_collection_unmarked(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
+        col_dir, implicit = _strip_series_then_convert_back(gallery)
+
+        result = refresh_collections(gallery, dry_run=True)
+
+        assert result.album_renames == (
+            ("2024-07-14 - 01 - Hiking", "2024-07-14 - 01 - Trip - Hiking"),
+        )
+        assert _load_metadata(col_dir) == implicit
 
 
 class TestDryRun:
@@ -632,15 +767,59 @@ class TestImplicitCollectionMoveFailure:
         gallery = make_gallery(tmp_path)
         _move_series_to_2025(gallery)
         [col_dir] = discover_collections(gallery)
-        stranded = col_dir.with_name(f".photree-moving-{_load_metadata(col_dir).id}")
+        moving = gallery / ".photree" / "staging" / "moving"
+        stranded = moving / _load_metadata(col_dir).id / col_dir.name
+        stranded.parent.mkdir(parents=True)
         col_dir.rename(stranded)
 
         result = refresh_collections(gallery)
 
-        assert [(e.kind, e.path) for e in result.errors] == [
-            (CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE, stranded),
+        assert [(e.kind, e.path, e.target) for e in result.errors] == [
+            (CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE, stranded, col_dir),
         ]
         assert discover_collections(gallery) == []
+
+    def test_moves_leave_no_staging_directory_behind(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _move_series_to_2025(gallery)
+
+        result = refresh_collections(gallery)
+
+        assert result.errors == ()
+        assert result.renamed
+        assert not (gallery / ".photree" / "staging").exists()
+
+
+class TestStrandedAlbums:
+    @pytest.mark.parametrize(
+        "staged_at",
+        [
+            "replaced/2024-07-14 - Trip - Hiking",
+            "renaming/0/2024-07-14 - Trip - Hiking",
+        ],
+    )
+    def test_album_in_the_staging_area_stops_the_refresh(
+        self,
+        tmp_path: Path,
+        staged_at: str,
+    ) -> None:
+        """Regression: the refresh deleted the collection the album alone backed."""
+        gallery = make_gallery(tmp_path)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip - Hiking")
+        refresh_collections(gallery)
+        [col_dir] = discover_collections(gallery)
+        before = _load_metadata(col_dir)
+        hidden = gallery / ".photree" / "staging" / staged_at
+        hidden.parent.mkdir(parents=True)
+        album.rename(hidden)
+
+        result = refresh_collections(gallery)
+
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.STRANDED_ALBUM, hidden),
+        ]
+        assert discover_collections(gallery) == [col_dir]
+        assert _load_metadata(col_dir) == before
 
 
 class TestRefreshErrors:
@@ -693,6 +872,35 @@ class TestRefreshErrors:
             ),
         )
         # Nothing was written: conflicts are detected on the whole plan.
+        assert discover_collections(gallery) == []
+
+    def test_series_too_long_for_a_collection_name_is_reported_with_conflicts(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        # Each album name fits in 255 bytes; the date range pushes the
+        # collection name over it.
+        series = "S" * 232
+        gallery = make_gallery(tmp_path)
+        first, _ = make_gallery_album(gallery, f"2024-07-14 - 01 - {series} - A")
+        second, _ = make_gallery_album(gallery, f"2024-07-15 - 01 - {series} - B")
+        make_gallery_album(gallery, "2024-08-14 - 01 - Trip - Morning")
+        make_gallery_album(gallery, "2024-08-14 - 02 - Other - Noon")
+        make_gallery_album(gallery, "2024-08-14 - 03 - Trip - Evening")
+
+        result = refresh_collections(gallery)
+
+        assert result.errors == (
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
+                name=series,
+                album_names=(first.name, second.name),
+            ),
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
+                name="2024-08-14 - Trip",
+            ),
+        )
         assert discover_collections(gallery) == []
 
     def test_occupied_target_stops_the_whole_stage(self, tmp_path: Path) -> None:
@@ -791,23 +999,79 @@ class TestRefreshFilesystemErrors:
         assert error.reason
 
     @_ROOT_WRITES_ANYWHERE
-    def test_failed_implicit_collection_creation_is_an_error(
+    def test_series_restore_stopped_part_way_resumes_on_the_next_refresh(
         self,
         tmp_path: Path,
     ) -> None:
+        """Regression: the next refresh dropped the members not yet renamed."""
         gallery = make_gallery(tmp_path)
-        make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
+        first, aid1 = make_gallery_album(gallery, "2023-07-14 - 01 - Trip - Hiking")
+        second, aid2 = make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Diving")
+        col_dir, implicit = _strip_series_then_convert_back(gallery)
+        stuck_year = second.parent
+        stuck_year.chmod(0o500)
+        try:
+            stopped = refresh_collections(gallery)
+        finally:
+            stuck_year.chmod(0o700)
+        assert stopped.album_renames == (("2023-07-14 - 01 - Hiking", first.name),)
+        assert [e.kind for e in stopped.errors] == [
+            CollectionRefreshErrorKind.FILESYSTEM_ERROR,
+        ]
+        assert _load_metadata(col_dir).restoring_series
+
+        resumed = refresh_collections(gallery)
+
+        assert resumed.success
+        assert resumed.album_renames == (("2024-07-14 - 01 - Diving", second.name),)
+        assert first.is_dir()
+        assert second.is_dir()
+        [col_dir] = discover_collections(gallery)
+        restored = _load_metadata(col_dir)
+        assert sorted(restored.albums) == sorted([aid1, aid2])
+        assert restored.id == implicit.id
+        assert not restored.restoring_series
+
+    @_ROOT_WRITES_ANYWHERE
+    def test_failed_implicit_collection_creation_reports_the_changes_already_done(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the orphan removed and the collection moved went unlisted."""
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Day 14")
+        make_gallery_album(gallery, "2024-07-15 - 01 - Trip - Day 15")
+        refresh_collections(gallery)
+        [old_dir] = discover_collections(gallery)
+        orphan_dir, _ = make_gallery_collection(
+            gallery,
+            "2023-07-14 - Old Trip",
+            members=CollectionMembers.SMART,
+            lifecycle=CollectionLifecycle.IMPLICIT,
+            strategy=CollectionStrategy.ALBUM_SERIES,
+            albums=["nonexistent-id"],
+        )
+        # A third day renames and updates the Trip collection; a 2026 series
+        # needs a new year directory, which the locked collections/ refuses.
+        make_gallery_album(gallery, "2024-07-16 - 01 - Trip - Day 16")
+        make_gallery_album(gallery, "2026-01-01 - 01 - Hike - Day 1")
         collections_dir = gallery / COLLECTIONS_DIR
-        collections_dir.mkdir()
         collections_dir.chmod(0o500)
         try:
             result = refresh_collections(gallery)
         finally:
             collections_dir.chmod(0o700)
 
+        new_name = "2024-07-14--2024-07-16 - Trip"
+        assert result.deleted == ("2023-07-14 - Old Trip",)
+        assert result.renamed == ((old_dir.name, new_name),)
+        assert result.updated == (new_name,)
+        assert result.created == ()
         assert [error.kind for error in result.errors] == [
             CollectionRefreshErrorKind.FILESYSTEM_ERROR,
         ]
+        assert not orphan_dir.exists()
+        assert len(_load_metadata(old_dir.with_name(new_name)).albums) == 3
 
     @_ROOT_WRITES_ANYWHERE
     def test_failed_smart_collection_save_is_an_error(self, tmp_path: Path) -> None:

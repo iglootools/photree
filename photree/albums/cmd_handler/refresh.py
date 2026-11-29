@@ -64,18 +64,19 @@ class _RefreshOptions:
 
 def _refresh_one(
     album_dir: Path,
-    link_mode_for: Callable[[Path], LinkMode],
     opts: _RefreshOptions,
     exiftool: ExifTagReader | None,
     analyzer_factory: FaceAnalyzerFactory,
     *,
+    link_mode_for: Callable[[Path], LinkMode],
+    faces_enabled_for: Callable[[Path], bool],
     refresh: RefreshFn,
 ) -> None:
     result = refresh(
         album_dir,
         link_mode=link_mode_for(album_dir),
         exiftool=exiftool,
-        analyzer_factory=analyzer_factory,
+        analyzer_factory=analyzer_factory if faces_enabled_for(album_dir) else None,
         force_browsable=opts.force_browsable,
         force_jpeg=opts.force_jpeg,
         force_exif_cache=opts.force_exif_cache,
@@ -96,6 +97,7 @@ def batch_refresh(
     albums: list[Path],
     *,
     link_mode_for: Callable[[Path], LinkMode],
+    faces_enabled_for: Callable[[Path], bool],
     dry_run: bool = False,
     force_browsable: bool = False,
     force_jpeg: bool = False,
@@ -123,6 +125,9 @@ def batch_refresh(
     (from ``gallery.yaml``), since albums of one batch need not share a
     gallery. It is called inside the album's step, so a corrupt
     ``gallery.yaml`` fails that album rather than the batch.
+    *faces_enabled_for* says, the same way, whether an album's refresh
+    detects faces (its gallery's ``faces-enabled``); an album it disables
+    never loads the face model.
 
     An album that refreshed only in part fails with an
     :class:`IncompleteRefreshError`, which *describe_error* words.
@@ -146,10 +151,11 @@ def batch_refresh(
                 partial(
                     _refresh_one,
                     album_dir,
-                    link_mode_for,
                     opts,
                     exiftool,
                     analyzer_factory,
+                    link_mode_for=link_mode_for,
+                    faces_enabled_for=faces_enabled_for,
                     refresh=refresh,
                 ),
                 name=display_fn(album_dir),

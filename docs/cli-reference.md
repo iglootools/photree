@@ -84,6 +84,9 @@ $ photree album check [OPTIONS]
 
 Run face detection on album images.
 
+Runs even in a gallery with faces-enabled: false, which only keeps face
+detection out of refresh and import.
+
 **Usage**:
 
 ```console
@@ -95,7 +98,7 @@ $ photree album detect-faces [OPTIONS]
 * `-a, --album-dir <directory>`: Album directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-thumbs`: Refresh face detection thumbnails from originals.
+* `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
 
 ### `photree album export`
@@ -385,7 +388,7 @@ $ photree album refresh [OPTIONS]
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
 * `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-face-thumbs`: Refresh face detection thumbnails from originals.
+* `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
 
 ### `photree album rm-media`
@@ -500,6 +503,9 @@ $ photree albums check [OPTIONS]
 
 Run face detection on images in multiple albums.
 
+Runs even in a gallery with faces-enabled: false, which only keeps face
+detection out of refresh and import.
+
 **Usage**:
 
 ```console
@@ -512,7 +518,7 @@ $ photree albums detect-faces [OPTIONS]
 * `-a, --album-dir <directory>`: Album directory (repeatable).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-thumbs`: Refresh face detection thumbnails from originals.
+* `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
 
 ### `photree albums export`
@@ -716,7 +722,7 @@ $ photree albums refresh [OPTIONS]
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
 * `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-face-thumbs`: Refresh face detection thumbnails from originals.
+* `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
 
 ### `photree albums rename-from-csv`
@@ -731,7 +737,8 @@ tags) are preserved from the current on-disk album name.
 The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
-&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed.
+&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
+album an interrupted run left in its staging area.
 
 **Usage**:
 
@@ -868,7 +875,7 @@ $ photree collection init [OPTIONS]
 * `-c, -d, --collection-dir, --dir <directory>`: Collection directory.  [default: .]
 * `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.  [default: manual]
 * `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).  [default: explicit]
-* `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.  [default: import]
+* `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter. Default: import for manual members, date-range for smart ones, album-series for an implicit collection.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
@@ -919,7 +926,7 @@ $ photree collection metadata set [OPTIONS]
 
 * `-c, -d, --collection-dir, --dir <directory>`: Collection directory.  [default: .]
 * `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.
-* `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).
+* `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series). Converting infers the members and strategy not given: smart and album-series for implicit, manual and import for explicit, keeping the current members.
 * `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.
 * `--force`: Switch a collection holding images or videos to smart members, which the next &#x27;gallery refresh&#x27; drops.
 * `-n, --dry-run`: Print what would happen without modifying files.
@@ -1064,9 +1071,10 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 
 Check all albums and collections in the gallery.
 
-Every phase (albums, collections, face clusters) runs even when an earlier
-one fails, so one invocation reports every problem; the exit code is 1 if
-any phase failed.
+Every phase (albums, albums an interrupted reimport or rename left in the
+staging area, what other interrupted runs left, collections, face
+clusters) runs even when an earlier one fails, so one invocation reports
+every problem; the exit code is 1 if any phase failed.
 
 **Usage**:
 
@@ -1091,6 +1099,9 @@ $ photree gallery check [OPTIONS]
 
 Run face detection and clustering on all albums in the gallery.
 
+Runs even with faces-enabled: false in gallery.yaml, which only keeps
+faces out of refresh and import.
+
 **Usage**:
 
 ```console
@@ -1102,7 +1113,7 @@ $ photree gallery cluster-faces [OPTIONS]
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-thumbs`: Refresh face detection thumbnails from originals.
+* `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--threshold <float>`: Cosine distance threshold for clustering (0.0-1.0). Overrides gallery.yaml.
 * `--help`: Show this message and exit.
 
@@ -1313,7 +1324,7 @@ $ photree gallery refresh [OPTIONS]
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
 * `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-face-thumbs`: Refresh face detection thumbnails from originals.
+* `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
 
 ### `photree gallery rename-from-csv`
@@ -1328,7 +1339,8 @@ tags) are preserved from the current on-disk album name.
 The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
-&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed.
+&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
+album an interrupted run left in its staging area.
 
 **Usage**:
 
@@ -1408,7 +1420,7 @@ $ photree gallery metadata set [OPTIONS]
 
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.
-* `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering during gallery refresh.
+* `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering when refresh and import build an album&#x27;s derived data. detect-faces and cluster-faces still run when asked.
 * `--face-cluster-threshold <float>`: Cosine distance threshold for face clustering (0.0-1.0).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.

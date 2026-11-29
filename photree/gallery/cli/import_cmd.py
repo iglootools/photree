@@ -15,7 +15,10 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.sysdeps import import_deps, require_system_deps
-from photree.foundation.gallery_metadata import resolve_link_mode
+from photree.foundation.gallery_metadata import (
+    resolve_faces_enabled,
+    resolve_link_mode,
+)
 from photree.gallery.cli.app import app
 from photree.gallery.cli.face_ops import cluster_faces_if_enabled
 from photree.gallery.cli.import_ops import (
@@ -75,6 +78,11 @@ def import_cmd(
         resolved_gallery,
         resolved_lm,
         dry_run=dry_run,
+        analyzer_factory=(
+            runtime.face_analyzer_factory
+            if resolve_faces_enabled(resolved_gallery)
+            else None
+        ),
         max_workers=runtime.cpu_count(),
         which=which,
         refresh=runtime.refresh,

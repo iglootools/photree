@@ -13,6 +13,7 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
+from photree.album.output import format_naming_issue
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.id import format_collection_external_id
 from photree.collection.store.protocol import (
@@ -92,6 +93,12 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
     """Return the one-line message for a collection check issue."""
     member = _issue_member(issue)
     match issue.code:
+        case CollectionIssueCode.NAMING:
+            return (
+                f"name: {format_naming_issue(issue.naming_issue)}"
+                if issue.naming_issue is not None
+                else "name breaks the naming convention"
+            )
         case CollectionIssueCode.NO_METADATA:
             return f"missing {PHOTREE_DIR}/{COLLECTION_YAML}"
         case CollectionIssueCode.INVALID_METADATA:

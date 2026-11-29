@@ -1,5 +1,6 @@
 """``albums refresh`` / ``gallery refresh`` wrapper."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import typer
@@ -11,7 +12,10 @@ from photree.albums.output.refresh import describe_refresh_error
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import Runtime
 from photree.common.formatting import format_dry_run, format_flags
-from photree.foundation.gallery_metadata import resolve_link_mode
+from photree.foundation.gallery_metadata import (
+    resolve_faces_enabled,
+    resolve_link_mode,
+)
 
 
 def refresh_retry_flags(
@@ -44,10 +48,15 @@ def run_batch_refresh(
     force_exif_cache: bool = False,
     redetect_faces: bool = False,
     refresh_face_thumbs: bool = False,
+    faces_enabled_for: Callable[[Path], bool] = resolve_faces_enabled,
     runtime: Runtime,
 ) -> None:
     """
     Shared implementation for albums refresh / gallery refresh.
+
+    Each album detects faces unless its gallery has ``faces-enabled: false``;
+    ``gallery cluster-faces`` passes a *faces_enabled_for* that always says
+    yes, since it was asked for faces by name.
 
     Returns when there are no albums, rather than exiting, so that gallery
     refresh still refreshes the collections and ``browsable/``. Exits 1 when
@@ -65,6 +74,7 @@ def run_batch_refresh(
         result = batch_refresh(
             albums,
             link_mode_for=lambda album_dir: resolve_link_mode(None, album_dir),
+            faces_enabled_for=faces_enabled_for,
             dry_run=dry_run,
             force_browsable=force_browsable,
             force_jpeg=force_jpeg,

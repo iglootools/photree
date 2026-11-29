@@ -28,6 +28,7 @@ from photree.album.importer.album_import import (
 )
 from photree.album.importer.collision import (
     ArchiveCollision,
+    ArchiveCollisionErrorKind,
     MediaSourceClash,
     MediaSourceClashErrorKind,
 )
@@ -45,7 +46,10 @@ from photree.album.importer.preflight import (
     ImportPreflightResult,
     SelectionStatus,
 )
+from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
+from photree.album.output import format_naming_issue
+from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
 from photree.common.sysdeps_output import format_missing_troubleshoot, format_statuses
@@ -63,26 +67,51 @@ def _bullets(items: Sequence[str]) -> str:
     return "\n".join(indent(f"- {item}") for item in items)
 
 
+def _selection_csv_message(problem: SelectionCsvProblem, path: str) -> str:
+    location = f"{path}:{problem.line}" if problem.line is not None else path
+    match problem.kind:
+        case SelectionCsvErrorKind.NOT_UTF8:
+            return f"{location}: not UTF-8 text (save it as CSV UTF-8)"
+        case SelectionCsvErrorKind.MALFORMED:
+            return f"{location}: malformed CSV ({problem.reason})"
+
+
+def format_selection_csv_problem(problem: SelectionCsvProblem, cwd: Path) -> str:
+    """
+    Word an unreadable selection CSV, located as ``csv_path[:line]`` (plain text).
+
+    The path is relative to *cwd*, so the user can open the file as shown.
+    """
+    return _selection_csv_message(problem, str(display_path(problem.csv_path, cwd)))
+
+
 def import_tasks_check(
     album_dir: Path,
     *,
     found: bool,
     empty: bool = False,
+    unreadable: SelectionCsvProblem | None = None,
     cwd: Path,
 ) -> str:
     """
     Return the preflight line for an album's import tasks.
 
-    A cross when no ``to-import-*`` entry was *found*, or when it is *empty*.
+    A cross when no ``to-import-*`` entry was *found*, when it is *empty*, or
+    when a selection CSV is *unreadable*, which a bullet then names.
     """
     shown = _shown(album_dir, cwd)
-    match (found, empty):
-        case (False, _):
+    match (found, empty, unreadable):
+        case (_, _, SelectionCsvProblem() as problem):
+            bullet = _bullets(
+                [markup_escape(format_selection_csv_problem(problem, cwd))],
+            )
+            return f"{CROSS} import tasks: {shown}\n{bullet}"
+        case (False, _, _):
             return (
                 f"{CROSS} import tasks: {shown} "
                 f"(no to-import-{{ios,std}}-<name> directory)"
             )
-        case (True, True):
+        case (True, True, _):
             return f"{CROSS} import tasks: {shown} (nothing to import)"
         case _:
             return f"{CHECK} import tasks: {shown}"
@@ -182,6 +211,15 @@ def _import_tasks_line(result: ImportPreflightResult, cwd: Path) -> list[str]:
             return [import_tasks_check(path, found=False, cwd=cwd)]
         case (SelectionStatus.EMPTY, Path() as path):
             return [import_tasks_check(path, found=True, empty=True, cwd=cwd)]
+        case (SelectionStatus.UNREADABLE, Path() as path):
+            return [
+                import_tasks_check(
+                    path,
+                    found=True,
+                    unreadable=result.selection_problem,
+                    cwd=cwd,
+                ),
+            ]
         case _:
             return []
 
@@ -357,11 +395,32 @@ def format_archive_collision(collision: ArchiveCollision) -> str:
     ms = collision.media_source
     keys = collision.keys
     staging = f"to-import-{ms.media_source_type}-{ms.name}"
-    return (
-        f"import would conflict with {len(keys)} existing key(s) in media source "
-        f"'{ms.name}': {_first_shown(keys)}. Rename {staging} to import into a "
-        "different media source."
-    )
+    match collision.kind:
+        case ArchiveCollisionErrorKind.CONFLICTING:
+            return (
+                f"import would conflict with {len(keys)} existing key(s) in media "
+                f"source '{ms.name}': {_first_shown(keys)}. Rename {staging} to "
+                "import into a different media source."
+            )
+        case ArchiveCollisionErrorKind.ALREADY_IMPORTED:
+            return (
+                f"{len(keys)} staged key(s) are already in media source "
+                f"'{ms.name}', byte for byte: {_first_shown(keys)}. An earlier "
+                "import was interrupted before it removed them from staging: "
+                f"{_already_imported_way_out(ms, staging)}, then import again."
+            )
+
+
+def _already_imported_way_out(ms: MediaSource, staging: str) -> str:
+    """Return what to remove once an interrupted import already copied the keys."""
+    match ms.media_source_type:
+        case MediaSourceType.IOS:
+            return (
+                "remove the selection entries of those image numbers from "
+                f"{staging}/ or {staging}.csv"
+            )
+        case MediaSourceType.STD:
+            return f"remove the files with those stems from {staging}/"
 
 
 def format_media_source_clash(clash: MediaSourceClash) -> str:
@@ -396,6 +455,9 @@ def _task_issue_message(detail: TaskIssueDetail) -> str:
             return f"{warning.selection_file}: {_ios_warning_message(warning)}"
         case DedupWarning(img_number=n, kept=kept, dropped=dropped):
             return f"{dropped} dropped in favor of {kept} (duplicate number {n})"
+        case SelectionCsvProblem() as problem:
+            # The album is named above the issue: the file name is enough.
+            return _selection_csv_message(problem, problem.csv_path.name)
         case StdNoMediaError():
             return "no media files found in orig/ or edit/"
         case StdUnsupportedEntries() as unsupported:
@@ -434,7 +496,10 @@ def naming_check_errors(check: ImportNamingCheck, cwd: Path) -> str:
                     f"{CROSS} {markup_escape(display_path(album, cwd))} — naming: "
                     f"{len(issues)} issue(s)"
                 ),
-                *(indent(markup_escape(issue.message), 2) for issue in issues),
+                *(
+                    indent(markup_escape(format_naming_issue(issue)), 2)
+                    for issue in issues
+                ),
             )
         ),
         *(

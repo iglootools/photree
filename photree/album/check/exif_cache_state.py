@@ -3,7 +3,8 @@ EXIF cache state validation — verify cache presence for album.
 
 During check, the EXIF cache is trusted without per-file mtime
 verification. The cache is validated at write time during album refresh.
-Use ``--refresh-exif-cache`` on check commands to force a re-read.
+``--refresh-exif-cache`` on check commands refreshes it first, re-reading
+only the files whose mtime changed and dropping removed ones.
 """
 
 from dataclasses import dataclass

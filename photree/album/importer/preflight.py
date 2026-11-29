@@ -5,7 +5,13 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from photree.album.formats import (
+    IOS_IMG_EXTENSIONS,
+    IOS_SIDECAR_EXTENSIONS,
+    IOS_VID_EXTENSIONS,
+)
 from photree.album.importer.album_import import task_has_content
+from photree.album.importer.selection import SelectionCsvError, SelectionCsvProblem
 from photree.album.importer.tasks import discover_import_tasks
 from photree.common.sysdeps import (
     SystemDependency,
@@ -51,7 +57,7 @@ def resolve_image_capture_dir(
         )
 
 
-_KNOWN_EXTENSIONS = frozenset({".heic", ".jpg", ".jpeg", ".png", ".mov", ".aae"})
+_KNOWN_EXTENSIONS = IOS_IMG_EXTENSIONS | IOS_VID_EXTENSIONS | IOS_SIDECAR_EXTENSIONS
 IMG_PREFIX_THRESHOLD = 0.5  # at least 50% of files must start with IMG_
 
 
@@ -61,6 +67,7 @@ class SelectionStatus(StrEnum):
     OK = "ok"
     NOT_FOUND = "not-found"
     EMPTY = "empty"
+    UNREADABLE = "unreadable"
 
 
 @dataclass(frozen=True)
@@ -75,6 +82,8 @@ class ImportPreflightResult:
     image_capture_dir_check: ImageCaptureDirCheck | None  # None if not found or force
     image_capture_dir_preflight_skipped: bool
     ios_import_required: bool
+    # The selection CSV that made the status UNREADABLE, None otherwise.
+    selection_problem: SelectionCsvProblem | None = None
 
     @property
     def missing_system_deps(self) -> tuple[SystemDependency, ...]:
@@ -155,17 +164,27 @@ def check_image_capture_dir(path: Path) -> ImageCaptureDirCheck:
     )
 
 
-def _check_import_tasks(album_dir: Path) -> tuple[SelectionStatus, bool]:
-    """Return ``(status, ios_import_required)``."""
+@dataclass(frozen=True)
+class _TasksCheck:
+    status: SelectionStatus
+    ios_import_required: bool
+    problem: SelectionCsvProblem | None = None
+
+
+def _check_import_tasks(album_dir: Path) -> _TasksCheck:
     tasks = discover_import_tasks(album_dir)
     ios_required = any(t.is_ios for t in tasks)
-    if not tasks:
-        status = SelectionStatus.NOT_FOUND
-    elif any(task_has_content(t) for t in tasks):
-        status = SelectionStatus.OK
-    else:
-        status = SelectionStatus.EMPTY
-    return status, ios_required
+    try:
+        has_content = any(task_has_content(t) for t in tasks)
+    except SelectionCsvError as exc:
+        return _TasksCheck(SelectionStatus.UNREADABLE, ios_required, exc.problem)
+    match (tasks, has_content):
+        case ([], _):
+            return _TasksCheck(SelectionStatus.NOT_FOUND, ios_required)
+        case (_, True):
+            return _TasksCheck(SelectionStatus.OK, ios_required)
+        case _:
+            return _TasksCheck(SelectionStatus.EMPTY, ios_required)
 
 
 def run_preflight(
@@ -183,11 +202,14 @@ def run_preflight(
     business, and tests can drive every branch without touching it.
     """
     if album_dir is not None:
-        selection_status, ios_import_required = _check_import_tasks(album_dir)
+        tasks_check = _check_import_tasks(album_dir)
+        selection_status = tasks_check.status
         selection_path: Path | None = album_dir
+        ios_import_required = tasks_check.ios_import_required
+        selection_problem = tasks_check.problem
     else:
         # No specific album — assume an iOS source may be needed (batch scan).
-        selection_status, selection_path = None, None
+        selection_status, selection_path, selection_problem = None, None, None
         ios_import_required = True
 
     ic_found = image_capture_dir.is_dir()
@@ -204,4 +226,5 @@ def run_preflight(
         image_capture_dir_check=ic_check,
         image_capture_dir_preflight_skipped=force,
         ios_import_required=ios_import_required,
+        selection_problem=selection_problem,
     )

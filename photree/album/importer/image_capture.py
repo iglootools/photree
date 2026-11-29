@@ -19,7 +19,7 @@ from photree.album.formats import (
     IOS_VID_EXTENSIONS,
 )
 from photree.album.importer.archive_copy import copy_into_archive
-from photree.album.importer.collision import ArchiveCollision
+from photree.album.importer.collision import ArchiveCollision, build_archive_collision
 from photree.album.importer.selection import (
     SelectionSources,
     read_selection,
@@ -96,7 +96,12 @@ class SelectionMatch:
 
 @dataclass(frozen=True)
 class DedupWarning:
-    """Several format variants of one number exist; only *kept* is imported."""
+    """
+    Several formats of one capture share a number; only *kept* is imported.
+
+    Only the pairs Image Capture exports for one capture are deduplicated (see
+    ``_dedup_one_capture``); any other set of files is refused as a collision.
+    """
 
     img_number: str
     kept: str
@@ -186,34 +191,76 @@ def _build_ic_index(image_capture_files: list[str]) -> dict[str, list[str]]:
     return _group_by_number(f for f in image_capture_files if _is_img_prefixed(f))
 
 
-def _dedup_media_by_number(
+# The formats Image Capture exports side by side for one capture, so a number
+# holding exactly one file of each is one photo, not a collision: a RAW+JPEG
+# pair (the DNG and the HEIC or JPEG Photos keeps with it as one asset), and an
+# edit iOS rendered both as HEIC and as JPEG. Any other set of several files is
+# refused, which covers the collisions seen in practice (an AirDropped JPG next
+# to an iPhone HEIC, a counter that wrapped). The rule reads extensions only,
+# so the plan stays a pure function of filenames; the one collision it cannot
+# tell apart, an unrelated HEIC or JPEG next to a DNG, would need EXIF capture
+# times to separate.
+_RAW_EXTENSIONS = frozenset({".dng"})
+_PROCESSED_EXTENSIONS = frozenset({".heic", ".heif", ".jpeg", ".jpg"})
+_HEIC_EXTENSIONS = frozenset({".heic"})
+_JPEG_EXTENSIONS = frozenset({".jpeg", ".jpg"})
+
+
+def _is_pair(files: list[str], first: frozenset[str], second: frozenset[str]) -> bool:
+    """Return whether *files* are exactly one file of *first* and one of *second*."""
+    match [file_ext(f) for f in files]:
+        case [a, b]:
+            return (a in first and b in second) or (b in first and a in second)
+        case _:
+            return False
+
+
+def _is_one_original_capture(files: list[str]) -> bool:
+    """Return whether *files* are a DNG and the HEIC or JPEG Photos keeps with it."""
+    return _is_pair(files, _RAW_EXTENSIONS, _PROCESSED_EXTENSIONS)
+
+
+def _is_one_rendered_capture(files: list[str]) -> bool:
+    """Return whether *files* are one edit rendered as both HEIC and JPEG."""
+    return _is_pair(files, _HEIC_EXTENSIONS, _JPEG_EXTENSIONS)
+
+
+def _dedup_one_capture(
     files: tuple[str, ...],
     is_primary: Callable[[str], bool],
+    is_one_capture: Callable[[list[str]], bool],
 ) -> tuple[tuple[str, ...], tuple[DedupWarning, ...]]:
     """
-    Keep one file per image number and prefix, preferring the best format.
+    Keep the best format of each number whose media files are one capture.
 
-    Handles the iOS edge case where multiple format variants exist for the
-    same photo (e.g. IMG_E7658.JPG + IMG_E7658.HEIC). DNG (ProRAW) is
-    preferred as the highest-quality format, followed by HEIC.
+    A number whose media files *is_one_capture* accepts keeps its best format
+    (:func:`pick_media_priority`: DNG, then HEIC), with a warning per dropped
+    file. Any other set of several media files is kept whole, so that
+    validation refuses it as a collision rather than the import silently
+    dropping a photo. Sidecar (AAE) files are never deduplicated.
 
-    Returns ``(deduped_files, warnings)`` where warnings describe dropped files.
-    Sidecar (AAE) files are never deduplicated -- only media files.
+    Returns ``(files, warnings)``.
     """
     media_by_number = sorted(
         _group_by_number(f for f in files if is_primary(f)).items(),
     )
-    winners = {
-        num: pick_media_priority(candidates) for num, candidates in media_by_number
+    kept_by_number = {
+        num: (
+            [pick_media_priority(candidates)]
+            if len(candidates) > 1 and is_one_capture(candidates)
+            else candidates
+        )
+        for num, candidates in media_by_number
     }
     warnings = tuple(
-        DedupWarning(img_number=num, kept=winners[num], dropped=f)
+        DedupWarning(img_number=num, kept=kept_by_number[num][0], dropped=f)
         for num, candidates in media_by_number
         for f in candidates
-        if f != winners[num]
+        if f not in kept_by_number[num]
     )
+    kept = tuple(f for candidates in kept_by_number.values() for f in candidates)
     non_media = tuple(f for f in files if not is_primary(f))
-    return (*winners.values(), *non_media), warnings
+    return (*kept, *non_media), warnings
 
 
 def _classify_ic_files(
@@ -221,10 +268,11 @@ def _classify_ic_files(
     media_type: MediaType,
 ) -> tuple[tuple[str, ...], tuple[str, ...], tuple[DedupWarning, ...]]:
     """
-    Split Image Capture files into media and sidecars.
+    Split Image Capture files into originals and edits, media and sidecars.
 
-    Media files are deduplicated by number with HEIC priority to handle the
-    undocumented iOS edge case of duplicate edited variants.
+    The formats of one capture are deduplicated (:func:`_dedup_one_capture`);
+    any other several originals or edits of a number are kept, for validation
+    to refuse.
 
     Note: AAE sidecars for videos are unconfirmed but accepted
     to avoid false failures if Apple changes the format.
@@ -252,8 +300,16 @@ def _classify_ic_files(
         )
     )
 
-    orig, orig_warnings = _dedup_media_by_number(raw_orig, is_primary)
-    rendered, rendered_warnings = _dedup_media_by_number(raw_rendered, is_primary)
+    orig, orig_warnings = _dedup_one_capture(
+        raw_orig,
+        is_primary,
+        _is_one_original_capture,
+    )
+    rendered, rendered_warnings = _dedup_one_capture(
+        raw_rendered,
+        is_primary,
+        _is_one_rendered_capture,
+    )
 
     return orig, rendered, (*orig_warnings, *rendered_warnings)
 
@@ -458,6 +514,7 @@ def find_ios_collision(
     album_dir: Path,
     ms: MediaSource,
     plan: ImportPlan,
+    image_capture_dir: Path,
 ) -> ArchiveCollision | None:
     """
     Find a selected image number the archive already holds.
@@ -466,6 +523,9 @@ def find_ios_collision(
     edit dirs alike: an edit left without its original would otherwise be
     overwritten by the copy, and deleted by its rollback. Live Photos are
     checked against the image dirs since both of their files land there.
+    The collision tells apart numbers whose Image Capture files an
+    interrupted import already copied
+    (:func:`~photree.album.importer.collision.build_archive_collision`).
     """
     incoming_img = {m.img_number for m in plan.matches if m.routes_to_images}
     incoming_vid = {m.img_number for m in plan.matches if not m.routes_to_images}
@@ -476,7 +536,16 @@ def find_ios_collision(
         album_dir / ms.edit_vid_dir,
     )
     collisions = sorted((incoming_img & archive_img) | (incoming_vid & archive_vid))
-    return ArchiveCollision(ms, tuple(collisions)) if collisions else None
+    return build_archive_collision(
+        ms,
+        collisions,
+        [
+            copy
+            for match in plan.matches
+            if match.img_number in collisions
+            for copy in _match_copies(album_dir, ms, image_capture_dir, match)
+        ],
+    )
 
 
 def plan_ios_task(task: ImportTask, image_capture_files: list[str]) -> ImportPlan:

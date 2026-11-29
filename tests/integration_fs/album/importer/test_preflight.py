@@ -72,6 +72,19 @@ class TestCheckImageCaptureDir:
         assert not result.has_low_img_prefix_ratio
         assert not result.has_subdirectories
 
+    @pytest.mark.parametrize("filename", ["IMG_0235.DNG", "IMG_0410.HEIF"])
+    def test_proraw_or_heif_files_alone_are_media(
+        self,
+        tmp_path: Path,
+        filename: str,
+    ) -> None:
+        _populate(tmp_path, [filename])
+
+        result = check_image_capture_dir(tmp_path)
+
+        assert result.has_media_files
+        assert result.success
+
     def test_no_media_files_warns(self, tmp_path: Path) -> None:
         _populate(tmp_path, ["readme.txt", "notes.pdf"])
         result = check_image_capture_dir(tmp_path)

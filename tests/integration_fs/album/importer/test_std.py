@@ -6,7 +6,11 @@ import pytest
 
 from photree.album.check.std import DuplicateStem, OrphanEdits
 from photree.album.importer.album_import import run_import, validate_album_import
-from photree.album.importer.collision import ArchiveCollision, ImportCollisionError
+from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
+    ImportCollisionError,
+)
 from photree.album.importer.std import (
     StdNoMediaError,
     StdUnsupportedEntries,
@@ -181,7 +185,7 @@ class TestImportStdSource:
         _setup_std_staging(album, "nelu", orig=["a.jpg"])
 
         assert find_std_collision(album, _std_task(album, "nelu")) == (
-            ArchiveCollision(ms, ("a",))
+            ArchiveCollision(ms, ("a",), ArchiveCollisionErrorKind.CONFLICTING)
         )
         with pytest.raises(ImportCollisionError) as exc_info:
             run_import(
@@ -201,7 +205,7 @@ class TestImportStdSource:
         _setup_std_staging(album, "nelu", orig=["photo.jpg"])
 
         assert find_std_collision(album, _std_task(album, "nelu")) == (
-            ArchiveCollision(ms, ("photo",))
+            ArchiveCollision(ms, ("photo",), ArchiveCollisionErrorKind.CONFLICTING)
         )
 
 
@@ -256,7 +260,69 @@ class TestRunImportStd:
     ) -> None:
         album = tmp_path / "album"
         _setup_std_staging(album, "nelu", orig=["a.jpg", "a.heic"])  # dup stems
-        validation = validate_album_import(album, [])
+        validation = validate_album_import(
+            album,
+            [],
+            image_capture_dir=tmp_path / "ic",
+        )
         assert not validation.success
         assert [i.media_source for i in validation.errors] == [std_media_source("nelu")]
         assert isinstance(validation.errors[0].detail, DuplicateStem)
+
+
+class TestInterruptedImportCollision:
+    def _imported_then_restaged(self, tmp_path: Path) -> Path:
+        """Import a.jpg, then put it back: the import stopped before consuming it."""
+        album = tmp_path / "album"
+        _setup_std_staging(album, "nelu", orig=["a.jpg"], edit=["a.jpg"])
+        run_import(
+            album_dir=album,
+            image_capture_dir=tmp_path / "nonexistent-ic",
+            convert_file=noop_convert,
+        )
+        _setup_std_staging(album, "nelu", orig=["a.jpg"], edit=["a.jpg"])
+        return album
+
+    def test_files_already_in_the_archive_are_already_imported(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = self._imported_then_restaged(tmp_path)
+
+        assert find_std_collision(album, _std_task(album, "nelu")) == (
+            ArchiveCollision(
+                std_media_source("nelu"),
+                ("a",),
+                ArchiveCollisionErrorKind.ALREADY_IMPORTED,
+            )
+        )
+
+    def test_a_file_differing_from_the_archive_is_a_conflict(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = self._imported_then_restaged(tmp_path)
+        (album / std_import_dir("nelu") / "edit" / "a.jpg").write_text("retouched")
+
+        collision = find_std_collision(album, _std_task(album, "nelu"))
+
+        assert collision is not None
+        assert collision.kind == ArchiveCollisionErrorKind.CONFLICTING
+
+    def test_run_import_refuses_an_already_imported_file(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = self._imported_then_restaged(tmp_path)
+
+        with pytest.raises(ImportCollisionError) as exc_info:
+            run_import(
+                album_dir=album,
+                image_capture_dir=tmp_path / "nonexistent-ic",
+                convert_file=noop_convert,
+            )
+
+        assert exc_info.value.collision.kind == (
+            ArchiveCollisionErrorKind.ALREADY_IMPORTED
+        )
+        assert (album / std_import_dir("nelu") / "orig" / "a.jpg").is_file()

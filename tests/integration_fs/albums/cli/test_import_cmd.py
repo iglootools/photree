@@ -12,7 +12,7 @@ from typer.testing import Result
 
 from photree.album.staging import ios_import_dir
 from tests.fakes import invoke_cli
-from tests.testkit import write_file
+from tests.testkit import make_gallery, write_file
 
 SEL_DIR = ios_import_dir("main")
 
@@ -91,3 +91,39 @@ class TestFailureReporting:
         assert result.exit_code == 0
         assert "0 failed" in result.output
         assert (album / "ios-main" / "orig-vid" / "IMG_0001.MOV").exists()
+
+
+class TestFacesDisabledGallery:
+    def test_import_skips_face_detection(self, tmp_path: Path) -> None:
+        """The fake HEIC would fail face detection, were it run."""
+        ic_dir = _image_capture_dir(tmp_path)
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        albums_dir = gallery / "albums" / "2024"
+        _staged_album(albums_dir, "2024-07-14 - Hiking")
+
+        result = _invoke(albums_dir, ic_dir)
+
+        assert result.exit_code == 0, result.output
+        assert "face detection failed" not in result.output
+
+
+class TestUnreadableSelectionCsv:
+    def test_non_utf8_csv_refuses_the_batch_and_names_the_file(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        ic_dir = _image_capture_dir(tmp_path)
+        albums_dir = tmp_path / "albums"
+        album = _staged_album(albums_dir, "2024-07-14 - Hiking")
+        (album / "to-import-ios-other.csv").write_bytes(
+            "IMG_0001.HEIC,Café\n".encode("latin-1"),
+        )
+
+        result = _invoke(albums_dir, ic_dir)
+
+        assert result.exit_code == 1
+        assert "Validation failed for 2024-07-14 - Hiking:" in result.output
+        assert (
+            "[ios:other] to-import-ios-other.csv: not UTF-8 text (save it as CSV UTF-8)"
+        ) in result.output
+        assert not (album / "ios-main").exists()

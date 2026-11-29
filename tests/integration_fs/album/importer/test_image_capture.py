@@ -10,7 +10,11 @@ from photree.album.importer.album_import import (
     run_import,
     validate_album_import,
 )
-from photree.album.importer.collision import ArchiveCollision, ImportCollisionError
+from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
+    ImportCollisionError,
+)
 from photree.album.importer.image_capture import (
     DedupWarning,
     ValidationErrorKind,
@@ -191,25 +195,119 @@ class TestValidateImportPlan:
         errors, _warnings = validate_import_plan(plan)
         assert errors == []
 
-    def test_multiple_orig_media_deduped_with_heic_priority(self) -> None:
-        # Dedup resolves duplicate before validation — HEIC wins, JPG dropped
+    def test_heic_and_jpg_originals_of_one_number_are_refused(self) -> None:
+        # An AirDropped IMG_0410.JPG next to the iPhone's IMG_0410.HEIC.
         plan = plan_import(
             ["IMG_0410.HEIC"],
             ["IMG_0410.HEIC", "IMG_0410.JPG", "IMG_0410.AAE"],
         )
-        # No validation errors (dedup resolved it)
-        errors, _warnings = validate_import_plan(plan)
-        assert not any(e.kind == ValidationErrorKind.MULTIPLE_ORIGINALS for e in errors)
-        assert DedupWarning("0410", kept="IMG_0410.HEIC", dropped="IMG_0410.JPG") in (
-            plan.dedup_warnings
-        )
-        assert len(plan.matches) == 1
-        orig_media = [
-            f for f in plan.matches[0].orig_files if f.endswith((".HEIC", ".JPG"))
-        ]
-        assert orig_media == ["IMG_0410.HEIC"]
 
-    def test_multiple_rendered_media_deduped_with_heic_priority(self) -> None:
+        errors, _warnings = validate_import_plan(plan)
+
+        assert [(e.kind, e.img_number, sorted(e.files)) for e in errors] == [
+            (
+                ValidationErrorKind.MULTIPLE_ORIGINALS,
+                "0410",
+                ["IMG_0410.HEIC", "IMG_0410.JPG"],
+            ),
+        ]
+        assert plan.dedup_warnings == ()
+
+    @pytest.mark.parametrize(
+        "originals",
+        [
+            ["IMG_0410.HEIC", "IMG_0410.PNG"],
+            ["IMG_0410.JPG", "IMG_0410.JPEG"],
+            ["IMG_0410.HEIC", "IMG_0410.heic"],
+            ["IMG_0410.DNG", "IMG_0410.HEIC", "IMG_0410.JPG"],
+            ["IMG_0410.DNG", "IMG_0410.PNG"],
+        ],
+    )
+    def test_originals_that_are_not_one_capture_are_refused(
+        self,
+        originals: list[str],
+    ) -> None:
+        plan = plan_import(["IMG_0410.HEIC"], originals)
+
+        errors, _warnings = validate_import_plan(plan)
+
+        assert [(e.kind, sorted(e.files)) for e in errors] == [
+            (ValidationErrorKind.MULTIPLE_ORIGINALS, sorted(originals)),
+        ]
+        assert plan.dedup_warnings == ()
+
+    @pytest.mark.parametrize(
+        "rendered",
+        [
+            ["IMG_E0410.JPG", "IMG_E0410.PNG"],
+            ["IMG_E0410.DNG", "IMG_E0410.JPG"],
+            ["IMG_E0410.HEIC", "IMG_E0410.HEIF"],
+            ["IMG_E0410.HEIC", "IMG_E0410.JPG", "IMG_E0410.PNG"],
+        ],
+    )
+    def test_edits_that_are_not_one_capture_are_refused(
+        self,
+        rendered: list[str],
+    ) -> None:
+        plan = plan_import(
+            ["IMG_0410.HEIC"],
+            ["IMG_0410.HEIC", "IMG_0410.AAE", *rendered, "IMG_O0410.AAE"],
+        )
+
+        errors, _warnings = validate_import_plan(plan)
+
+        assert [(e.kind, e.img_number, sorted(e.files)) for e in errors] == [
+            (ValidationErrorKind.MULTIPLE_RENDERED, "0410", sorted(rendered)),
+        ]
+        assert plan.dedup_warnings == ()
+
+    def test_several_live_photo_companion_videos_are_refused(self) -> None:
+        plan = plan_import(
+            ["IMG_0410.HEIC"],
+            ["IMG_0410.HEIC", "IMG_0410.MOV", "IMG_0410.mov"],
+        )
+
+        errors, _warnings = validate_import_plan(plan)
+
+        assert [(e.kind, e.img_number, sorted(e.files)) for e in errors] == [
+            (
+                ValidationErrorKind.MULTIPLE_LIVE_PHOTO_COMPANIONS,
+                "0410",
+                ["IMG_0410.MOV", "IMG_0410.mov"],
+            ),
+        ]
+
+    def test_colliding_live_photo_companion_images_are_refused(self) -> None:
+        plan = plan_import(
+            ["IMG_0410.MOV"],
+            ["IMG_0410.MOV", "IMG_0410.HEIC", "IMG_0410.JPG"],
+        )
+
+        errors, _warnings = validate_import_plan(plan)
+
+        assert [(e.kind, sorted(e.files)) for e in errors] == [
+            (
+                ValidationErrorKind.MULTIPLE_LIVE_PHOTO_COMPANIONS,
+                ["IMG_0410.HEIC", "IMG_0410.JPG"],
+            ),
+        ]
+
+    def test_colliding_rendered_live_photo_companions_are_refused(self) -> None:
+        plan = plan_import(
+            ["IMG_0410.MOV"],
+            ["IMG_0410.MOV", "IMG_0410.HEIC", "IMG_E0410.JPG", "IMG_E0410.PNG"],
+        )
+
+        errors, _warnings = validate_import_plan(plan)
+
+        assert [(e.kind, sorted(e.files)) for e in errors] == [
+            (
+                ValidationErrorKind.MULTIPLE_RENDERED_LIVE_PHOTO_COMPANIONS,
+                ["IMG_E0410.JPG", "IMG_E0410.PNG"],
+            ),
+        ]
+
+    def test_heic_and_jpg_edits_of_one_number_keep_the_heic(self) -> None:
         plan = plan_import(
             ["IMG_0410.HEIC"],
             [
@@ -253,17 +351,23 @@ class TestPlanImportProRaw:
         assert len(plan.matches) == 1
         assert "IMG_0235.DNG" in plan.matches[0].orig_files
 
-    def test_dng_priority_over_heic_in_dedup(self) -> None:
+    @pytest.mark.parametrize("processed", ["IMG_0235.HEIC", "IMG_0235.JPG"])
+    def test_raw_and_processed_originals_of_one_number_keep_the_dng(
+        self,
+        processed: str,
+    ) -> None:
         plan = plan_import(
             ["IMG_0235.DNG"],
-            ["IMG_0235.DNG", "IMG_0235.HEIC", "IMG_0235.AAE"],
+            [processed, "IMG_0235.DNG", "IMG_0235.AAE"],
         )
-        assert DedupWarning("0235", kept="IMG_0235.DNG", dropped="IMG_0235.HEIC") in (
-            plan.dedup_warnings
+
+        errors, _warnings = validate_import_plan(plan)
+
+        assert errors == []
+        assert plan.dedup_warnings == (
+            DedupWarning("0235", kept="IMG_0235.DNG", dropped=processed),
         )
-        orig_media = [
-            f for f in plan.matches[0].orig_files if f.endswith((".DNG", ".HEIC"))
-        ]
+        orig_media = [f for f in plan.matches[0].orig_files if f != "IMG_0235.AAE"]
         assert orig_media == ["IMG_0235.DNG"]
 
 
@@ -708,10 +812,18 @@ class TestCollisionBeforeMutation:
     def test_validation_reports_collision(self, tmp_path: Path) -> None:
         album, ic_dir = self._album_with_colliding_std_task(tmp_path)
 
-        validation = validate_album_import(album, list_files(ic_dir))
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
 
         assert [i.detail for i in validation.errors] == [
-            ArchiveCollision(std_media_source("nelu"), ("a",)),
+            ArchiveCollision(
+                std_media_source("nelu"),
+                ("a",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
         ]
 
     def test_run_import_leaves_earlier_task_untouched(self, tmp_path: Path) -> None:
@@ -738,8 +850,67 @@ class TestCollisionBeforeMutation:
         ic_dir = _setup_image_capture_dir(tmp_path, ["IMG_0001.HEIC", "IMG_0001.AAE"])
         write_file(album / MAIN_MEDIA_SOURCE.edit_img_dir / "IMG_E0001.HEIC", "edit")
 
-        validation = validate_album_import(album, list_files(ic_dir))
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
 
         assert [i.detail for i in validation.errors] == [
-            ArchiveCollision(MAIN_MEDIA_SOURCE, ("0001",)),
+            ArchiveCollision(
+                MAIN_MEDIA_SOURCE,
+                ("0001",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
+        ]
+
+
+class TestInterruptedImportCollision:
+    def _imported_then_restaged(self, tmp_path: Path) -> tuple[Path, Path]:
+        """Import IMG_0001, then restage it: the import stopped before consuming it."""
+        album = _setup_album(tmp_path, ["IMG_0001.HEIC"])
+        ic_dir = _setup_image_capture_dir(tmp_path, ["IMG_0001.HEIC", "IMG_0001.AAE"])
+        run_import(album_dir=album, image_capture_dir=ic_dir, convert_file=noop_convert)
+        write_file(album / SEL_DIR / "IMG_0001.HEIC")
+        return album, ic_dir
+
+    def test_numbers_already_in_the_archive_are_already_imported(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, ic_dir = self._imported_then_restaged(tmp_path)
+
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
+
+        assert [i.detail for i in validation.errors] == [
+            ArchiveCollision(
+                MAIN_MEDIA_SOURCE,
+                ("0001",),
+                ArchiveCollisionErrorKind.ALREADY_IMPORTED,
+            ),
+        ]
+
+    def test_an_image_capture_file_differing_from_the_archive_is_a_conflict(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, ic_dir = self._imported_then_restaged(tmp_path)
+        (ic_dir / "IMG_0001.AAE").write_text("another adjustment")
+
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
+
+        assert [i.detail for i in validation.errors] == [
+            ArchiveCollision(
+                MAIN_MEDIA_SOURCE,
+                ("0001",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
         ]

@@ -48,6 +48,7 @@ def test_batch_refresh_counts_face_failures_as_failed(tmp_path: Path) -> None:
     result = batch_refresh(
         [album],
         link_mode_for=lambda _: LinkMode.HARDLINK,
+        faces_enabled_for=lambda _: True,
         refresh=_refresh_with_face_failures,
     )
 

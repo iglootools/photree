@@ -2,6 +2,7 @@ from pathlib import Path
 
 from photree.album.id import format_album_external_id, format_image_external_id
 from photree.album.naming import NamingIssue, NamingIssueCode
+from photree.album.store.hidden_names import StrandedAlbum, StrandedAlbumKind
 from photree.collection.id import format_collection_external_id
 from photree.collection.refresh.result import (
     CollectionRefreshError,
@@ -71,14 +72,39 @@ class TestFormatCollectionRefreshError:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.ALBUM_NAMING,
             path=ALBUM,
-            naming_issues=(NamingIssue(NamingIssueCode.INVALID_DATE, "invalid date"),),
+            naming_issues=(NamingIssue(NamingIssueCode.INVALID_DATE, "2024-02-30"),),
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
             "album albums/2024/2024-07-14 - Trip: name breaks the naming "
             "convention\n"
-            "  invalid date\n"
+            '  date "2024-02-30" is not a valid calendar date or its range ends '
+            "before it starts\n"
             f"Rename the album; run {ALBUM_CHECK} for details."
+        )
+
+    def test_collection_naming_lists_each_issue(self) -> None:
+        collection = CWD / "collections" / "2024" / "2024-13 - Foo"
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.COLLECTION_NAMING,
+            path=collection,
+            naming_issues=(NamingIssue(NamingIssueCode.INVALID_DATE, "2024-13"),),
+        )
+
+        message = format_collection_refresh_error(error, CWD, CWD)
+
+        assert message.splitlines()[:2] == [
+            (
+                "collection collections/2024/2024-13 - Foo: name breaks the naming "
+                "convention"
+            ),
+            (
+                '  date "2024-13" is not a valid calendar date or its range ends '
+                "before it starts"
+            ),
+        ]
+        assert message.splitlines()[2].startswith(
+            "Rename the collection; run 'photree collection check",
         )
 
     def test_album_missing_metadata(self) -> None:
@@ -166,14 +192,32 @@ class TestFormatCollectionRefreshError:
             "'photree gallery refresh'."
         )
 
+    def test_series_name_too_long_names_the_series_and_albums(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
+            name="Trip",
+            album_names=("2024-07-14 - Trip - A", "2024-07-15 - Trip - B"),
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "series 'Trip': its implicit collection name (the albums' date "
+            "range plus the series) would be over 255 bytes, in albums:\n"
+            "  2024-07-14 - Trip - A\n"
+            "  2024-07-15 - Trip - B\n"
+            "Shorten the series in these albums' names, e.g. edit the series "
+            "column of 'photree gallery list-albums --output csv --file "
+            "albums.csv' and apply it with 'photree gallery rename-from-csv "
+            "albums.csv', then run 'photree gallery refresh'."
+        )
+
     def test_collection_move_failed_lists_what_is_stranded(self) -> None:
-        stranded = COLLECTION.with_name(".photree-moving-x")
+        stranded = CWD / ".photree" / "staging" / "moving" / "x" / COLLECTION.name
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED,
             path=COLLECTION,
             target=CWD / "collections" / "2025" / "2025-07 - Summer",
             reason="File exists",
-            stranded=(stranded,),
+            stranded=((stranded, COLLECTION),),
         )
 
         failure = (
@@ -182,18 +226,43 @@ class TestFormatCollectionRefreshError:
         )
         assert format_collection_refresh_error(error, CWD, CWD).split("\n")[:2] == [
             failure,
-            "  left under a temporary name: collections/2024/.photree-moving-x",
+            (
+                "  not moved back: .photree/staging/moving/x/2024-07 - Summer -> "
+                "collections/2024/2024-07 - Summer"
+            ),
         ]
 
     def test_stranded_collection_move(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE,
-            path=COLLECTION.with_name(".photree-moving-x"),
+            path=CWD / ".photree" / "staging" / "moving" / "x" / COLLECTION.name,
+            target=COLLECTION,
         )
 
-        assert format_collection_refresh_error(error, CWD, CWD).startswith(
-            "collection collections/2024/.photree-moving-x was left under a "
-            "temporary name by an interrupted refresh\n",
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "collection .photree/staging/moving/x/2024-07 - Summer was left in "
+            "the staging area by an interrupted refresh\n"
+            "Rename it back to collections/2024/2024-07 - Summer, then run "
+            "'photree gallery refresh'."
+        )
+
+    def test_stranded_album_says_what_to_do_then_to_refresh(self) -> None:
+        hidden = CWD / ".photree" / "staging" / "replaced" / ALBUM.name
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.STRANDED_ALBUM,
+            path=hidden,
+            stranded_album=StrandedAlbum(
+                StrandedAlbumKind.INTERRUPTED_REIMPORT,
+                hidden,
+                ALBUM,
+            ),
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            ".photree/staging/replaced/2024-07-14 - Trip: an interrupted "
+            "reimport left this album hidden from the gallery\n"
+            "Rename it back to albums/2024/2024-07-14 - Trip. "
+            "Then run 'photree gallery refresh'."
         )
 
 
@@ -294,6 +363,26 @@ class TestFormatBrowsableError:
         assert format_browsable_error(error, CWD, CWD) == (
             "collection collections/2024/2024-07 - Summer: collection metadata "
             f"cannot be read\nRun {COLLECTION_CHECK} to investigate."
+        )
+
+    def test_duplicate_collection_id_names_every_collection_and_the_fix(
+        self,
+    ) -> None:
+        copy = COLLECTION.with_name("2024-07 - Summer copy")
+        error = BrowsableRefreshError(
+            BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
+            COLLECTION,
+            collection_id=SOME_ID,
+            collections=(COLLECTION, copy),
+        )
+
+        assert format_browsable_error(error, CWD, CWD) == (
+            "Duplicate collection IDs found:\n"
+            f"  {format_collection_external_id(SOME_ID)}:\n"
+            "    collections/2024/2024-07 - Summer\n"
+            "    collections/2024/2024-07 - Summer copy\n"
+            "A copied collection directory keeps its original's ID: keep one of "
+            "them and remove the others, then run 'photree gallery refresh'."
         )
 
     def test_cycle_names_the_collection_by_its_external_id(self) -> None:

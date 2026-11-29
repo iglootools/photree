@@ -1,11 +1,13 @@
 """``albums rename-from-csv`` / ``gallery rename-from-csv`` wrapper."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import typer
 
+from photree.album.output import format_naming_issue
 from photree.albums.cmd_handler.rename import BatchRenameResult, batch_rename_from_csv
+from photree.albums.output import format_stranded_album
 from photree.albums.renamer import (
     RENAME_CSV_COLUMNS,
     RenameCollisionError,
@@ -13,9 +15,11 @@ from photree.albums.renamer import (
     RenameCsvFormatError,
     RenameCsvFormatErrorKind,
     RenameFailure,
+    RenameInterruptedError,
     RenamePhase,
     RenamePlanError,
     RenamePlanErrorKind,
+    StrandedRenameError,
 )
 from photree.clihelpers.console import err_console
 from photree.common.formatting import format_dry_run, indent
@@ -48,6 +52,9 @@ def format_rename_plan_error(error: RenamePlanError) -> str:
                 " another series, title or location; remove ' - ', ' @ '"
                 " and '[...]' from the fields"
             )
+        case RenamePlanErrorKind.INVALID_FIELD:
+            issues = "; ".join(format_naming_issue(i) for i in error.naming_issues)
+            reason = f"{error.external_id}: {issues}"
     return f"row {error.row}: {reason}"
 
 
@@ -66,7 +73,10 @@ def format_rename_failure(failure: RenameFailure, cwd: Path) -> str:
     stranded = (
         [
             "These directories could not be restored; rename them back by hand:",
-            *(indent(str(display_path(p, cwd))) for p in failure.stranded),
+            *(
+                indent(f"{display_path(left, cwd)} → {display_path(home, cwd)}")
+                for left, home in failure.stranded
+            ),
         ]
         if failure.stranded
         else ["All renames were rolled back. Nothing was changed."]
@@ -106,6 +116,37 @@ def format_rename_csv_format_error(
             )
 
 
+def format_stranded_renames(error: StrandedRenameError, cwd: Path) -> str:
+    """Describe the albums an earlier run left in its staging area, and the fix."""
+    return "\n".join(
+        [
+            *(format_stranded_album(album, cwd) for album in error.albums),
+            "Then re-run the rename.",
+        ],
+    )
+
+
+type _Refusal = (
+    StrandedRenameError
+    | RenameCsvFormatError
+    | RenameCsvColumnsError
+    | RenameCollisionError
+)
+
+
+def _format_refusal(error: _Refusal, csv_file: Path, cwd: Path) -> str:
+    """Describe why the rename run refused to start, and the fix."""
+    match error:
+        case StrandedRenameError():
+            return format_stranded_renames(error, cwd)
+        case RenameCsvFormatError():
+            return format_rename_csv_format_error(error, csv_file, cwd)
+        case RenameCsvColumnsError():
+            return format_rename_csv_columns_error(error, csv_file, cwd)
+        case RenameCollisionError():
+            return str(error)
+
+
 def _print_plan(result: BatchRenameResult, cwd: Path) -> None:
     typer.echo(f"{result.row_count} row(s) in CSV, {len(result.actions)} change(s).\n")
     for action in result.actions:
@@ -119,26 +160,37 @@ def run_batch_rename_from_csv(
     index: Mapping[str, Path],
     csv_file: Path,
     *,
+    staging_root_fn: Callable[[Path], Path],
+    staging_roots: Iterable[Path] = (),
     dry_run: bool = False,
     cwd: Path,
 ) -> None:
-    """Shared implementation for gallery rename-from-csv / albums rename-from-csv."""
+    """
+    Shared implementation for gallery rename-from-csv / albums rename-from-csv.
+
+    *staging_root_fn* gives the directory whose ``.photree/staging/`` an album
+    moves through: its gallery, or its parent outside any gallery. The staging
+    areas of *staging_roots* are searched for albums an earlier run left
+    there too, besides those of the albums of *index*.
+    """
     try:
-        result = batch_rename_from_csv(index, csv_file, dry_run=dry_run)
-    except RenameCsvFormatError as exc:
-        err_console.print(
-            format_rename_csv_format_error(exc, csv_file, cwd),
-            markup=False,
+        result = batch_rename_from_csv(
+            index,
+            csv_file,
+            staging_root_fn=staging_root_fn,
+            staging_roots=staging_roots,
+            dry_run=dry_run,
         )
+    except (
+        StrandedRenameError,
+        RenameCsvFormatError,
+        RenameCsvColumnsError,
+        RenameCollisionError,
+    ) as exc:
+        err_console.print(_format_refusal(exc, csv_file, cwd), markup=False)
         raise typer.Exit(code=1) from exc
-    except RenameCsvColumnsError as exc:
-        err_console.print(
-            format_rename_csv_columns_error(exc, csv_file, cwd),
-            markup=False,
-        )
-        raise typer.Exit(code=1) from exc
-    except RenameCollisionError as exc:
-        err_console.print(str(exc), markup=False)
+    except RenameInterruptedError as exc:
+        err_console.print(format_rename_failure(exc.failure, cwd), markup=False)
         raise typer.Exit(code=1) from exc
 
     if result.errors:

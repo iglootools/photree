@@ -28,7 +28,11 @@ from photree.album.importer.image_capture import (
     ValidationWarning,
     validate_import_plan,
 )
-from photree.album.importer.selection import has_selection
+from photree.album.importer.selection import (
+    SelectionCsvError,
+    SelectionCsvProblem,
+    has_selection,
+)
 from photree.album.importer.std import (
     StdImportResult,
     StdValidationError,
@@ -64,12 +68,13 @@ def import_stage_labels(tasks: Sequence[ImportTask]) -> dict[str, str]:
 
 
 # What can be wrong with one import task. Errors are ValidationError,
-# StdValidationError, ArchiveCollision and MediaSourceClash; ValidationWarning
-# and DedupWarning are informational.
+# SelectionCsvProblem, StdValidationError, ArchiveCollision and
+# MediaSourceClash; ValidationWarning and DedupWarning are informational.
 TaskIssueDetail = (
     ValidationError
     | ValidationWarning
     | DedupWarning
+    | SelectionCsvProblem
     | StdValidationError
     | ArchiveCollision
     | MediaSourceClash
@@ -105,7 +110,12 @@ class AlbumImportValidation:
 
 
 def task_has_content(task: ImportTask) -> bool:
-    """Return True if a task has anything to import (non-empty selection/media)."""
+    """
+    Return True if a task has anything to import (non-empty selection/media).
+
+    Raises :class:`~photree.album.importer.selection.SelectionCsvError` when
+    an iOS task's selection CSV exists but cannot be read.
+    """
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
             return has_selection(task.selection_dir, task.selection_csv)
@@ -123,12 +133,17 @@ def _issues(
 def _validate_ios_task(
     album_dir: Path,
     task: ImportTask,
+    image_capture_dir: Path,
     image_capture_files: list[str],
 ) -> AlbumImportValidation:
     ms = task.media_source
-    plan = image_capture.plan_ios_task(task, image_capture_files)
+    try:
+        plan = image_capture.plan_ios_task(task, image_capture_files)
+    except SelectionCsvError as exc:
+        # Nothing to plan from: the unreadable CSV is the task's one error.
+        return AlbumImportValidation(album_dir, errors=_issues(ms, [exc.problem]))
     plan_errors, plan_warnings = validate_import_plan(plan)
-    collision = image_capture.find_ios_collision(album_dir, ms, plan)
+    collision = image_capture.find_ios_collision(album_dir, ms, plan, image_capture_dir)
     return AlbumImportValidation(
         album_dir=album_dir,
         errors=_issues(ms, [*plan_errors, *([collision] if collision else [])]),
@@ -151,11 +166,17 @@ def _validate_std_task(album_dir: Path, task: ImportTask) -> AlbumImportValidati
 def _validate_task_type(
     album_dir: Path,
     task: ImportTask,
+    image_capture_dir: Path,
     image_capture_files: list[str],
 ) -> AlbumImportValidation:
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
-            return _validate_ios_task(album_dir, task, image_capture_files)
+            return _validate_ios_task(
+                album_dir,
+                task,
+                image_capture_dir,
+                image_capture_files,
+            )
         case MediaSourceType.STD:
             return _validate_std_task(album_dir, task)
 
@@ -164,9 +185,15 @@ def _validate_task(
     album_dir: Path,
     task: ImportTask,
     tasks: Sequence[ImportTask],
+    image_capture_dir: Path,
     image_capture_files: list[str],
 ) -> AlbumImportValidation:
-    validation = _validate_task_type(album_dir, task, image_capture_files)
+    validation = _validate_task_type(
+        album_dir,
+        task,
+        image_capture_dir,
+        image_capture_files,
+    )
     clash = _find_clash(album_dir, task, tasks)
     return replace(
         validation,
@@ -189,19 +216,24 @@ def _find_clash(
 def validate_album_import(
     album_dir: Path,
     image_capture_files: list[str],
+    *,
+    image_capture_dir: Path,
 ) -> AlbumImportValidation:
     """
     Validate every import task of an album before anything is copied.
 
-    IOS tasks use the selection→plan validation; std tasks use
+    IOS tasks use the selection→plan validation, a selection CSV that cannot
+    be read being their error; std tasks use
     :func:`photree.album.importer.std.validate_std_task`. Both also check for
     archive collisions, and for a media source name that the other type
     already claims, on disk or staged, so every reason an import would be
-    refused is known before anything is copied.
+    refused is known before anything is copied. *image_capture_files* are
+    the names of the files in *image_capture_dir*.
     """
     tasks = discover_import_tasks(album_dir)
     per_task = [
-        _validate_task(album_dir, task, tasks, image_capture_files) for task in tasks
+        _validate_task(album_dir, task, tasks, image_capture_dir, image_capture_files)
+        for task in tasks
     ]
     return AlbumImportValidation(
         album_dir=album_dir,
@@ -295,12 +327,18 @@ def _image_capture_files(
 def _find_collision(
     album_dir: Path,
     task: ImportTask,
+    image_capture_dir: Path,
     image_capture_files: list[str],
 ) -> ArchiveCollision | None:
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
             plan = image_capture.plan_ios_task(task, image_capture_files)
-            return image_capture.find_ios_collision(album_dir, task.media_source, plan)
+            return image_capture.find_ios_collision(
+                album_dir,
+                task.media_source,
+                plan,
+                image_capture_dir,
+            )
         case MediaSourceType.STD:
             return std.find_std_collision(album_dir, task)
 
@@ -324,6 +362,7 @@ def _raise_on_clash(album_dir: Path, tasks: Sequence[ImportTask]) -> None:
 def _raise_on_collision(
     album_dir: Path,
     tasks: Sequence[ImportTask],
+    image_capture_dir: Path,
     image_capture_files: list[str],
 ) -> None:
     """
@@ -336,12 +375,19 @@ def _raise_on_collision(
         (
             c
             for task in tasks
-            if (c := _find_collision(album_dir, task, image_capture_files))
+            if (
+                c := _find_collision(
+                    album_dir,
+                    task,
+                    image_capture_dir,
+                    image_capture_files,
+                )
+            )
         ),
         None,
     )
     if collision is not None:
-        raise ImportCollisionError.from_collision(collision)
+        raise ImportCollisionError(collision)
 
 
 def _ensure_album_metadata(album_dir: Path, new_id: Callable[[], str]) -> None:
@@ -418,8 +464,10 @@ def run_import(
     Raises :class:`NoImportTasksError` / :class:`EmptyImageCaptureDirError`
     when there is nothing to import, and — before touching the filesystem —
     :class:`MediaSourceClashError` when a task's media source name is
-    claimed by the other type, and :class:`ImportCollisionError` when any task
-    would overwrite archive keys.
+    claimed by the other type, :class:`ImportCollisionError` when any task
+    would overwrite archive keys, and
+    :class:`~photree.album.importer.selection.SelectionCsvError` when a
+    selection CSV cannot be read.
 
     Callbacks:
 
@@ -428,7 +476,7 @@ def run_import(
     tasks = _require_tasks(album_dir)
     image_capture_files = _image_capture_files(tasks, image_capture_dir)
     _raise_on_clash(album_dir, tasks)
-    _raise_on_collision(album_dir, tasks, image_capture_files)
+    _raise_on_collision(album_dir, tasks, image_capture_dir, image_capture_files)
 
     if not dry_run:
         _ensure_album_metadata(album_dir, new_id)

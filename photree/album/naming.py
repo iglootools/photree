@@ -3,13 +3,15 @@ Album naming convention parsing and validation.
 
 Target format::
 
-    DATE - [PART - ] [Series - ] Title [tags]
+    DATE - [PART - ] [Series - ] Title [@ Location] [tags]
 
 Where:
 - DATE is a date spec (``YYYY``, ``YYYY-MM``, ``YYYY-MM-DD``, or a ``--``
   range of mixed precision); its grammar lives in :mod:`photree.dates`
 - PART is a zero-padded two-digit number (``01``, ``02``, …)
-- Tags are ``[tag]`` at the end; only ``[private]`` is currently allowed
+- ``@`` is reserved for the `` @ `` that separates the title from the location
+- Tags are one ``[tag, ...]`` group at the end; only ``[private]`` is
+  currently allowed
 - Parenthesised content (e.g. ``(Day 2)``, ``(bis)``) is ordinary title text
 
 This module only inspects name strings: no filesystem access. EXIF date
@@ -31,6 +33,13 @@ _KEBAB_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 # A bare two-digit segment: the part number in "Series - XX - Title"
 _PART_SEGMENT_RE = re.compile(r"^\d{2}$")
+
+PART_DIGITS = 2
+"""The number of digits in a part number."""
+
+# An all-digit first segment after the date: a part number, which must be
+# two digits; any other length would otherwise be read as a series
+_DIGITS_SEGMENT_RE = re.compile(r"^(\d+) - ")
 
 # A dash spaced on one side only ("01- Title", "Series -Title"): a " - "
 # separator missing a space, which would otherwise be read as title text and
@@ -71,7 +80,7 @@ class ParsedAlbumName:
 
 
 class NamingIssueCode(StrEnum):
-    """The kinds of problem an album name check reports."""
+    """The kinds of problem an album or collection name check reports."""
 
     NAME_TOO_LONG = "name-too-long"
     INVALID_DATE_FORMAT = "invalid-date-format"
@@ -80,16 +89,48 @@ class NamingIssueCode(StrEnum):
     INVALID_TAG_FORMAT = "invalid-tag-format"
     INVALID_TAG = "invalid-tag"
     PART_REQUIRES_DAY_DATE = "part-requires-day-date"
+    MALFORMED_PART = "malformed-part"
     NON_CANONICAL_SPACING = "non-canonical-spacing"
     MALFORMED_SEPARATOR = "malformed-separator"
+    RESERVED_AT_SIGN = "reserved-at-sign"
+    EMPTY_TITLE = "empty-title"
+    MULTIPLE_TAG_GROUPS = "multiple-tag-groups"
+    SERIES_ENDS_WITH_TAG_GROUP = "series-ends-with-tag-group"
+    SEPARATOR_IN_FIELD = "separator-in-field"
+
+
+class NameField(StrEnum):
+    """The free-text fields of a name, which a naming issue may point at."""
+
+    SERIES = "series"
+    TITLE = "title"
+    LOCATION = "location"
 
 
 @dataclass(frozen=True)
 class NamingIssue:
-    """One problem found in an album name, with its message for the user."""
+    """
+    One problem found in an album or collection name: its kind and its fields.
+
+    Fields beyond ``code`` are only set for some codes:
+
+    - ``name_bytes`` for NAME_TOO_LONG
+    - ``text`` for INVALID_TAG_FORMAT and INVALID_TAG (the tag), INVALID_DATE
+      and PART_REQUIRES_DAY_DATE (the date), MALFORMED_PART (the digits),
+      NON_CANONICAL_SPACING (the
+      canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
+      words around it), MULTIPLE_TAG_GROUPS (the group before the last one),
+      SERIES_ENDS_WITH_TAG_GROUP (the series)
+    - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN and
+      SEPARATOR_IN_FIELD
+
+    The message is rendered by :func:`photree.album.output.format_naming_issue`.
+    """
 
     code: NamingIssueCode
-    message: str
+    text: str = ""
+    name_bytes: int = 0
+    field: NameField | None = None
 
 
 @dataclass(frozen=True)
@@ -104,8 +145,12 @@ class BatchNamingResult:
         return not self.date_collisions
 
 
-def _split_tags(name: str) -> tuple[str, tuple[str, ...]]:
-    """Split ``"... [a, b]"`` into the name without tags and the tag list."""
+def split_tags(name: str) -> tuple[str, tuple[str, ...]]:
+    """
+    Split ``"... [a, b]"`` into the name without tags and the tag list.
+
+    Shared with collection names, whose tags follow the same grammar.
+    """
     tags_match = _TAGS_RE.search(name)
     if tags_match is None:
         return name, ()
@@ -153,7 +198,7 @@ def _split_location(raw_title: str) -> tuple[str, str | None]:
 
 def parse_album_name(name: str) -> ParsedAlbumName | None:
     """Parse an album name, or return ``None`` if it lacks a valid date prefix."""
-    without_tags, tags = _split_tags(name)
+    without_tags, tags = split_tags(name)
     dm = DATE_PREFIX_RE.match(without_tags)
     if dm is None:
         return None
@@ -191,73 +236,57 @@ def reconstruct_name(parsed: ParsedAlbumName) -> str:
 MAX_NAME_BYTES = 255
 
 
-def _length_issues(album_name: str) -> list[NamingIssue]:
-    name_bytes = len(album_name.encode("utf-8"))
+def check_name_length(name: str) -> list[NamingIssue]:
+    """Report a name longer than :data:`MAX_NAME_BYTES` in UTF-8."""
+    name_bytes = len(name.encode("utf-8"))
     return (
         [
-            NamingIssue(
-                NamingIssueCode.NAME_TOO_LONG,
-                f"name is {name_bytes} bytes (max {MAX_NAME_BYTES})",
-            ),
+            NamingIssue(NamingIssueCode.NAME_TOO_LONG, name_bytes=name_bytes),
         ]
         if name_bytes > MAX_NAME_BYTES
         else []
     )
 
 
+def is_legacy_date_name(name: str) -> bool:
+    """Return whether *name* starts with a date in a format no longer accepted."""
+    return _LEGACY_DATE_RE.match(name) is not None
+
+
 def _unparseable_issue(album_name: str) -> NamingIssue:
     """Explain why a name failed to parse, recognizing legacy date formats."""
     return (
-        NamingIssue(
-            NamingIssueCode.INVALID_DATE_FORMAT,
-            "legacy date format; use YYYY, YYYY-MM, YYYY-MM-DD, "
-            "or ranges with -- (e.g. YYYY-MM-DD--YYYY-MM-DD)",
-        )
-        if _LEGACY_DATE_RE.match(album_name)
-        else NamingIssue(
-            NamingIssueCode.UNPARSEABLE,
-            "name does not match expected format",
-        )
+        NamingIssue(NamingIssueCode.INVALID_DATE_FORMAT)
+        if is_legacy_date_name(album_name)
+        else NamingIssue(NamingIssueCode.UNPARSEABLE)
     )
 
 
 def _tag_issue(tag: str) -> NamingIssue | None:
     if not _KEBAB_SLUG_RE.match(tag):
-        return NamingIssue(
-            NamingIssueCode.INVALID_TAG_FORMAT,
-            f'tag "{tag}" is not a valid kebab-case slug',
-        )
+        return NamingIssue(NamingIssueCode.INVALID_TAG_FORMAT, tag)
     elif tag not in VALID_TAGS:
-        allowed = ", ".join(sorted(VALID_TAGS))
-        return NamingIssue(
-            NamingIssueCode.INVALID_TAG,
-            f'tag "{tag}" is not allowed (allowed: {allowed})',
-        )
+        return NamingIssue(NamingIssueCode.INVALID_TAG, tag)
     else:
         return None
+
+
+def check_date(date: str) -> list[NamingIssue]:
+    """Report a date spec that is not a real calendar date or ends before it starts."""
+    return (
+        [NamingIssue(NamingIssueCode.INVALID_DATE, date)]
+        if not is_valid_date(date)
+        else []
+    )
 
 
 def _date_issues(parsed: ParsedAlbumName) -> list[NamingIssue]:
     """Calendar validity of the date, and part numbers on non-day dates."""
     return [
+        *check_date(parsed.date),
         *(
             [
-                NamingIssue(
-                    NamingIssueCode.INVALID_DATE,
-                    f'date "{parsed.date}" is not a valid calendar date '
-                    "or its range ends before it starts",
-                ),
-            ]
-            if not is_valid_date(parsed.date)
-            else []
-        ),
-        *(
-            [
-                NamingIssue(
-                    NamingIssueCode.PART_REQUIRES_DAY_DATE,
-                    "part number is only allowed for single-day dates "
-                    f'(YYYY-MM-DD), got date "{parsed.date}"',
-                ),
+                NamingIssue(NamingIssueCode.PART_REQUIRES_DAY_DATE, parsed.date),
             ]
             if parsed.part is not None and not is_day_precision(parsed.date)
             else []
@@ -270,27 +299,97 @@ def _spacing_issues(album_name: str, parsed: ParsedAlbumName) -> list[NamingIssu
     canonical = reconstruct_name(parsed)
     return (
         [
-            NamingIssue(
-                NamingIssueCode.NON_CANONICAL_SPACING,
-                f'name is not in canonical form (expected "{canonical}")',
-            ),
+            NamingIssue(NamingIssueCode.NON_CANONICAL_SPACING, canonical),
         ]
         if album_name != canonical
         else []
     )
 
 
-def _separator_issues(album_name: str) -> list[NamingIssue]:
+def _part_issues(album_name: str) -> list[NamingIssue]:
+    """Find a part number that is not two digits, e.g. ``1`` or ``001``."""
+    without_tags, _ = split_tags(album_name)
+    dm = DATE_PREFIX_RE.match(without_tags)
+    m = _DIGITS_SEGMENT_RE.match(without_tags[dm.end() :]) if dm is not None else None
+    return (
+        [NamingIssue(NamingIssueCode.MALFORMED_PART, m.group(1))]
+        if m is not None and len(m.group(1)) != PART_DIGITS
+        else []
+    )
+
+
+def check_separators(name: str) -> list[NamingIssue]:
     """Find a `` - `` separator missing a space, e.g. ``01- Title``."""
-    without_tags, _ = _split_tags(album_name)
+    without_tags, _ = split_tags(name)
     return [
-        NamingIssue(
-            NamingIssueCode.MALFORMED_SEPARATOR,
-            f'"{m.group(0)}" looks like a " - " separator missing a space '
-            "(part number or series would be read as title text)",
-        )
+        NamingIssue(NamingIssueCode.MALFORMED_SEPARATOR, m.group(0))
         for m in _LOPSIDED_SEPARATOR_RE.finditer(without_tags)
     ]
+
+
+def check_name_fields(
+    *,
+    title: str,
+    series: str | None = None,
+    location: str | None = None,
+) -> tuple[NamingIssue, ...]:
+    """
+    Check the free-text fields of a parsed album or collection name.
+
+    The title is required, so an empty or blank one is an issue. ``@`` is
+    reserved for the `` @ `` between the title and the location, so
+    a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
+    a second `` @ ``, which the parser folds into a field. A series ending
+    with a ``[...]`` group is an issue too: the series names its implicit
+    collection, whose name would read that group as its tags. Shared by the
+    album and collection name checks and by ``rename-from-csv``, which builds
+    names from fields.
+    """
+    fields = {
+        NameField.SERIES: series,
+        NameField.TITLE: title,
+        NameField.LOCATION: location,
+    }
+    return (
+        *([NamingIssue(NamingIssueCode.EMPTY_TITLE)] if not title.strip() else []),
+        *(
+            NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
+            for field, value in fields.items()
+            if value is not None and "@" in value
+        ),
+        *(
+            [NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series)]
+            if series is not None and _TAGS_RE.search(series)
+            else []
+        ),
+    )
+
+
+def check_tag_groups(name: str) -> tuple[NamingIssue, ...]:
+    """
+    Report a name whose tags are split over more than one ``[...]`` group.
+
+    Only the last group is read as tags, so in ``Title [private] [private]``
+    the first group silently becomes title text. A bracketed group elsewhere
+    in a field (``Trip [day 2] Hike``) is ordinary text: only one ending the
+    text before the tags reads as a second tag group.
+    """
+    without_tags, _ = split_tags(name)
+    extra = _TAGS_RE.search(without_tags) if without_tags != name else None
+    return (
+        (NamingIssue(NamingIssueCode.MULTIPLE_TAG_GROUPS, extra.group(0).strip()),)
+        if extra is not None
+        else ()
+    )
+
+
+def check_tags(name: str) -> tuple[NamingIssue, ...]:
+    """Check that a name's tags form one group of allowed kebab-case slugs."""
+    _, tags = split_tags(name)
+    return (
+        *check_tag_groups(name),
+        *(issue for tag in tags if (issue := _tag_issue(tag)) is not None),
+    )
 
 
 def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
@@ -302,13 +401,18 @@ def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
     """
     parsed = parse_album_name(album_name)
     if parsed is None:
-        return (*_length_issues(album_name), _unparseable_issue(album_name))
-    _, tags = _split_tags(album_name)
+        return (*check_name_length(album_name), _unparseable_issue(album_name))
     return (
-        *_length_issues(album_name),
-        *(issue for tag in tags if (issue := _tag_issue(tag)) is not None),
+        *check_name_length(album_name),
+        *check_tags(album_name),
         *_date_issues(parsed),
-        *_separator_issues(album_name),
+        *_part_issues(album_name),
+        *check_name_fields(
+            title=parsed.title,
+            series=parsed.series,
+            location=parsed.location,
+        ),
+        *check_separators(album_name),
         *_spacing_issues(album_name, parsed),
     )
 

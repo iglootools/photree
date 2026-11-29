@@ -18,6 +18,10 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
+from photree.foundation.gallery_metadata import (
+    GalleryNotFoundError,
+    resolve_gallery_dir,
+)
 
 
 @app.command("rename-from-csv")
@@ -47,13 +51,33 @@ def rename_from_csv_cmd(
     The CSV needs the id, series, title and location columns; other columns
     are ignored. A missing column, an album ID on more than one row, or a
     field that would not read back from the new name (one holding '/', ' - ',
-    ' @ ' or a '[tag]') stops the run before anything is renamed.
+    ' @ ' or a '[tag]') stops the run before anything is renamed, as does an
+    album an interrupted run left in its staging area.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     albums, _ = resolve_check_batch_albums(base_dir, album_dirs, cwd=cwd)
     index = _build_index_or_exit(albums, cwd)
-    run_batch_rename_from_csv(index.id_to_path, csv_file, dry_run=dry_run, cwd=cwd)
+    run_batch_rename_from_csv(
+        index.id_to_path,
+        csv_file,
+        staging_root_fn=_staging_root,
+        dry_run=dry_run,
+        cwd=cwd,
+    )
+
+
+def _staging_root(album_dir: Path) -> Path:
+    """
+    Return the directory whose staging area a rename moves *album_dir* through.
+
+    Its gallery, so the albums of a gallery are staged in one place whichever
+    command renames them; outside any gallery, the directory it is renamed in.
+    """
+    try:
+        return resolve_gallery_dir(None, start_dir=album_dir)
+    except GalleryNotFoundError:
+        return album_dir.parent
 
 
 def _build_index_or_exit(albums: list[Path], cwd: Path) -> AlbumIndex:

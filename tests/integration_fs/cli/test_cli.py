@@ -11,7 +11,13 @@ from photree.cli import main
 from photree.common.fs import delete_files
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import invoke_cli
-from tests.testkit import add_ios_media_source, make_album, write_file
+from tests.testkit import (
+    add_ios_media_source,
+    make_album,
+    make_gallery,
+    make_gallery_album,
+    write_file,
+)
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -59,6 +65,38 @@ class TestAlbumsRenameFromCsv:
         assert "Renamed 1 album(s)" in result.output
         assert (tmp_path / "2024-06-15 - New Title").is_dir()
         assert not (tmp_path / "2024-06-15 - Old Title").exists()
+        # Staged in the albums' parent, which is no gallery: nothing is left.
+        assert not (tmp_path / ".photree").exists()
+
+    def test_albums_of_a_gallery_are_staged_in_the_gallery(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album, aid = make_gallery_album(gallery, "2024-06-15 - Old Title")
+        staged = gallery / ".photree" / "staging" / "renaming" / "0" / album.name
+        staged.mkdir(parents=True)
+        csv_file = tmp_path / "rename.csv"
+        _write_csv(
+            csv_file,
+            [
+                {
+                    "id": format_album_external_id(aid),
+                    "series": "",
+                    "title": "New Title",
+                    "location": "",
+                },
+            ],
+        )
+
+        result = invoke_cli(
+            ["albums", "rename-from-csv", str(csv_file), "-a", str(album)],
+        )
+
+        assert result.exit_code == 1, result.output
+        assert f"{staged}: an interrupted 'rename-from-csv'" in result.output
+        assert f"Rename it back to {album}." in result.output
+        assert album.is_dir()
 
     def test_dry_run(self, tmp_path: Path) -> None:
         _, aid = make_album(tmp_path, "2024-06-15 - Trip")
@@ -116,6 +154,40 @@ class TestAlbumsRenameFromCsv:
         )
         assert result.exit_code == 0
         assert "empty" in result.output.lower()
+
+    def test_album_left_in_the_staging_area_stops_the_rename(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the re-run failed with "album ID not found", unnamed."""
+        _, aid = make_album(tmp_path, "2024-06-15 - Old Title")
+        stranded, stranded_id = make_album(tmp_path, "2024-06-16 - Hike")
+        staged = tmp_path / ".photree" / "staging" / "renaming" / "0" / stranded.name
+        staged.parent.mkdir(parents=True)
+        stranded.rename(staged)
+        csv_file = tmp_path / "rename.csv"
+        _write_csv(
+            csv_file,
+            [
+                {
+                    "id": format_album_external_id(album_id),
+                    "series": "",
+                    "title": "New Title",
+                    "location": "",
+                }
+                for album_id in (aid, stranded_id)
+            ],
+        )
+
+        result = invoke_cli(
+            ["albums", "rename-from-csv", str(csv_file), "-d", str(tmp_path)],
+        )
+
+        assert result.exit_code == 1
+        assert f"{staged}: an interrupted 'rename-from-csv'" in result.output
+        assert f"Rename it back to {stranded}." in result.output
+        assert "album ID not found" not in result.output
+        assert (tmp_path / "2024-06-15 - Old Title").is_dir()
 
     def test_album_dir_option(self, tmp_path: Path) -> None:
         album_dir, aid = make_album(tmp_path, "2024-06-15 - Old")
@@ -228,6 +300,28 @@ class TestAlbumsRenameFromCsv:
             "2024-06-15 - Paris @ Night would read back as another series,"
             " title or location"
         ) in output
+        assert (tmp_path / "2024-06-15 - Trip").is_dir()
+
+    def test_title_with_a_stray_at_sign_renames_nothing(self, tmp_path: Path) -> None:
+        _, aid = make_album(tmp_path, "2024-06-15 - Trip")
+        csv_file = tmp_path / "rename.csv"
+        _write_csv(
+            csv_file,
+            [
+                {
+                    "id": format_album_external_id(aid),
+                    "series": "",
+                    "title": "Paris@Night",
+                    "location": "",
+                },
+            ],
+        )
+        result = invoke_cli(
+            ["albums", "rename-from-csv", str(csv_file), "-d", str(tmp_path)],
+        )
+        assert result.exit_code == 1, result.output
+        output = " ".join(result.output.split())
+        assert 'title "Paris@Night" contains "@", which is reserved' in output
         assert (tmp_path / "2024-06-15 - Trip").is_dir()
 
     def test_duplicate_ids_suggest_new_ids_for_the_copy_only(

@@ -9,6 +9,7 @@ from photree.album.importer.album_import import (
 )
 from photree.album.importer.collision import (
     ArchiveCollision,
+    ArchiveCollisionErrorKind,
     MediaSourceClash,
     MediaSourceClashError,
     MediaSourceClashErrorKind,
@@ -54,9 +55,18 @@ class TestValidateAlbumImport:
         write_file(album / ms.orig_img_dir / "IMG_0001.HEIC")
         _stage_ios(album, "main")
 
-        validation = validate_album_import(album, ["IMG_0001.HEIC", "IMG_0001.AAE"])
+        validation = validate_album_import(
+            album,
+            ["IMG_0001.HEIC", "IMG_0001.AAE"],
+            image_capture_dir=tmp_path / "ic",
+        )
 
-        assert validation.errors == (TaskIssue(ms, ArchiveCollision(ms, ("0001",))),)
+        assert validation.errors == (
+            TaskIssue(
+                ms,
+                ArchiveCollision(ms, ("0001",), ArchiveCollisionErrorKind.CONFLICTING),
+            ),
+        )
 
 
 class TestRunImportAlbumMetadata:
@@ -87,7 +97,11 @@ class TestMediaSourceClash:
         write_file(album / ios_media_source("main").orig_img_dir / "IMG_0001.HEIC")
         _stage_std(album, "main")
 
-        validation = validate_album_import(album, [])
+        validation = validate_album_import(
+            album,
+            [],
+            image_capture_dir=tmp_path / "ic",
+        )
 
         ms = std_media_source("main")
         assert validation.errors == (
@@ -102,7 +116,11 @@ class TestMediaSourceClash:
         _stage_ios(album, "main")
         _stage_std(album, "main")
 
-        validation = validate_album_import(album, ["IMG_0001.HEIC", "IMG_0001.AAE"])
+        validation = validate_album_import(
+            album,
+            ["IMG_0001.HEIC", "IMG_0001.AAE"],
+            image_capture_dir=tmp_path / "ic",
+        )
 
         assert [i.detail for i in validation.errors] == [
             MediaSourceClash(
@@ -120,7 +138,14 @@ class TestMediaSourceClash:
         write_file(album / ios_media_source("main").orig_img_dir / "IMG_0001.HEIC")
         _stage_std(album, "nelu")
 
-        assert validate_album_import(album, []).errors == ()
+        assert (
+            validate_album_import(
+                album,
+                [],
+                image_capture_dir=tmp_path / "ic",
+            ).errors
+            == ()
+        )
 
     def test_run_import_refuses_before_any_mutation(self, tmp_path: Path) -> None:
         album = tmp_path / "album"

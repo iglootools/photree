@@ -1,10 +1,11 @@
 """Create, update, rename and delete implicit collections (refresh phase 3)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.collection.naming import parse_collection_year
+from photree.album.naming import MAX_NAME_BYTES
+from photree.collection.naming import collection_target_dir
 from photree.collection.refresh.implicit_match import (
     GroupMatch,
     ImplicitIndex,
@@ -15,12 +16,9 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     filesystem_error,
 )
-from photree.collection.refresh.scan import (
-    MOVING_PREFIX,
-    AlbumInfo,
-    ExistingCollection,
-)
+from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.refresh.series import SeriesTarget, series_targets
+from photree.collection.store.hidden_names import moving_dir
 from photree.collection.store.metadata import (
     remove_collection_metadata,
     save_collection_metadata,
@@ -32,17 +30,10 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
-from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR
+from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.staging import StagingKind, prune_staging_dir
 
 _FINDER_METADATA = ".DS_Store"
-
-
-def _collection_target_dir(gallery_dir: Path, name: str) -> Path:
-    match parse_collection_year(name):
-        case None:
-            return gallery_dir / COLLECTIONS_DIR / name
-        case year:
-            return gallery_dir / COLLECTIONS_DIR / year / name
 
 
 @dataclass(frozen=True)
@@ -134,6 +125,11 @@ class _ImplicitPlan:
     creates: tuple[_Create, ...]
     orphans: tuple[_Orphan, ...]
 
+    @property
+    def changed_updates(self) -> tuple[_Update, ...]:
+        """Return the updates whose metadata changes, in plan order."""
+        return tuple(u for u in self.updates if u.metadata != u.col.metadata)
+
 
 def _plan_update(
     gallery_dir: Path,
@@ -143,7 +139,7 @@ def _plan_update(
     return _Update(
         col=col,
         name=target.collection_name,
-        path=_collection_target_dir(gallery_dir, target.collection_name),
+        path=collection_target_dir(gallery_dir, target.collection_name),
         metadata=_implicit_metadata(col.metadata, target.album_ids),
     )
 
@@ -155,7 +151,7 @@ def _plan_create(
 ) -> _Create:
     return _Create(
         name=target.collection_name,
-        path=_collection_target_dir(gallery_dir, target.collection_name),
+        path=collection_target_dir(gallery_dir, target.collection_name),
         metadata=CollectionMetadata(
             id=new_id(),
             members=CollectionMembers.SMART,
@@ -253,15 +249,21 @@ def _move_all(moves: list[_Move]) -> tuple[int, OSError | None]:
     return len(moves), None
 
 
-def _undo(moves: list[_Move]) -> tuple[Path, ...]:
-    """Reverse each move; return the destinations that could not be moved back."""
-    return tuple(dst for src, dst in moves if _move_all([(dst, src)])[1] is not None)
+def _undo(moves: list[_Move]) -> tuple[_Move, ...]:
+    """
+    Reverse each move; return those that could not be reversed.
+
+    Each is returned as where the directory is, then where it belongs.
+    """
+    return tuple(
+        (dst, src) for src, dst in moves if _move_all([(dst, src)])[1] is not None
+    )
 
 
 def _move_failed(
     update: _Update,
     exc: OSError,
-    stranded: tuple[Path, ...],
+    stranded: tuple[_Move, ...],
 ) -> CollectionRefreshError:
     return CollectionRefreshError(
         CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED,
@@ -272,63 +274,171 @@ def _move_failed(
     )
 
 
-def _move_collections(updates: list[_Update]) -> CollectionRefreshError | None:
+def _move_collections(
+    gallery_dir: Path,
+    updates: list[_Update],
+) -> CollectionRefreshError | None:
     """
     Move each collection to its new path, all or nothing (best effort).
 
-    Moves go through a temporary name first, so a case-only rename and one
-    collection taking another's vacated name both work. On a failure, the
-    moves done are rolled back, and the error lists what could not be.
+    Moves go through ``.photree/staging/moving/<id>/<name>`` first, so a
+    case-only rename and one collection taking another's vacated name both
+    work. On a failure, the moves done are rolled back, and the error lists
+    what could not be. With ``collections/`` on another filesystem, the first
+    move fails, and nothing has moved.
     """
     to_temporary = [
-        (u.col.path, u.col.path.with_name(f"{MOVING_PREFIX}{u.metadata.id}"))
+        (u.col.path, moving_dir(gallery_dir, u.col.path, u.metadata.id))
         for u in updates
     ]
     to_final = [
         (temp, u.path) for u, (_, temp) in zip(updates, to_temporary, strict=True)
     ]
+    try:
+        return _moved_or_rolled_back(updates, to_temporary, to_final)
+    finally:
+        prune_staging_dir(gallery_dir, StagingKind.MOVING)
+
+
+def _moved_or_rolled_back(
+    updates: list[_Update],
+    to_temporary: list[_Move],
+    to_final: list[_Move],
+) -> CollectionRefreshError | None:
     staged, exc = _move_all(to_temporary)
     if exc is not None:
         return _move_failed(updates[staged], exc, _undo(to_temporary[:staged]))
     done, exc = _move_all(to_final)
     if exc is None:
         return None
-    unrestored = _undo(to_final[:done])
+    unrestored = {final for final, _ in _undo(to_final[:done])}
     # A collection whose final move could not be undone is not at its
-    # temporary name either, so only the others are moved back from there.
+    # temporary name either: it is left at its new name, and belongs back at
+    # its old one. Only the others are moved back from their temporary name.
     restorable = [
         move
         for move, (_, final) in zip(to_temporary, to_final, strict=True)
         if final not in unrestored
     ]
-    return _move_failed(updates[done], exc, (*unrestored, *_undo(restorable)))
+    left_at_new_name = tuple(
+        (final, original)
+        for (original, _), (_, final) in zip(to_temporary, to_final, strict=True)
+        if final in unrestored
+    )
+    return _move_failed(
+        updates[done],
+        exc,
+        (*left_at_new_name, *_undo(restorable)),
+    )
 
 
-def _apply(plan: _ImplicitPlan) -> CollectionRefreshError | None:
+@dataclass(frozen=True)
+class _Applied:
+    """
+    How much of a plan was written: a leading part of each step, in order.
+
+    ``orphans`` counts the orphans whose metadata was removed, ``saved`` the
+    changed updates (``_ImplicitPlan.changed_updates``) whose metadata was
+    written, and ``created`` the creations; ``moved`` says whether the moves
+    were done (they are rolled back on failure, so it is all or nothing).
+    """
+
+    orphans: int
+    moved: bool
+    saved: int
+    created: int
+    error: CollectionRefreshError | None = None
+
+    @classmethod
+    def all_of(cls, plan: _ImplicitPlan) -> _Applied:
+        """Return the progress of a plan written in full."""
+        return cls(
+            orphans=len(plan.orphans),
+            moved=True,
+            saved=len(plan.changed_updates),
+            created=len(plan.creates),
+        )
+
+
+def _run_each[T](
+    action: Callable[[T], None],
+    items: tuple[T, ...],
+) -> tuple[int, OSError | None]:
+    """Run *action* on each item in order, stopping at the first failed write."""
+    # Documented exception (docs/guidelines.md): a per-item try/except that
+    # must stop the run and count the items done cannot be a comprehension.
+    for done, item in enumerate(items):
+        try:
+            action(item)
+        except OSError as exc:
+            return done, exc
+    return len(items), None
+
+
+def _remove_orphan_metadata(orphan: _Orphan) -> None:
+    remove_collection_metadata(orphan.col.path)
+
+
+def _remove_emptied_directory(orphan: _Orphan) -> None:
+    (orphan.col.path / _FINDER_METADATA).unlink(missing_ok=True)
+    orphan.col.path.rmdir()
+
+
+def _save_update(update: _Update) -> None:
+    save_collection_metadata(update.path, update.metadata)
+
+
+def _create(create: _Create) -> None:
+    create.path.mkdir(parents=True)
+    save_collection_metadata(create.path, create.metadata)
+
+
+def _apply(gallery_dir: Path, plan: _ImplicitPlan) -> _Applied:
     """
     Write *plan* to disk: removals, then moves, then metadata and creations.
 
     An orphan loses only its metadata; its directory goes too only when that
     leaves it empty, so files the user keeps there survive.
 
-    Returns the error that stopped the moves, before any metadata is
-    written or collection created.
+    Stops at the first write that fails, and returns how far it got with the
+    error: a failed move is rolled back, any other write is left as it is.
     """
-    for orphan in plan.orphans:
-        remove_collection_metadata(orphan.col.path)
-        if orphan.empties:
-            (orphan.col.path / _FINDER_METADATA).unlink(missing_ok=True)
-            orphan.col.path.rmdir()
-    move_error = _move_collections([u for u in plan.updates if u.moves])
+    orphans = len(plan.orphans)
+    removed, exc = _run_each(_remove_orphan_metadata, plan.orphans)
+    if exc is None:
+        _, exc = _run_each(
+            _remove_emptied_directory,
+            tuple(o for o in plan.orphans if o.empties),
+        )
+    if exc is not None:
+        return _Applied(
+            removed,
+            moved=False,
+            saved=0,
+            created=0,
+            error=filesystem_error(exc),
+        )
+    move_error = _move_collections(
+        gallery_dir,
+        [u for u in plan.updates if u.moves],
+    )
     if move_error is not None:
-        return move_error
-    for u in plan.updates:
-        if u.metadata != u.col.metadata:
-            save_collection_metadata(u.path, u.metadata)
-    for c in plan.creates:
-        c.path.mkdir(parents=True)
-        save_collection_metadata(c.path, c.metadata)
-    return None
+        return _Applied(orphans, moved=False, saved=0, created=0, error=move_error)
+    saved, exc = _run_each(_save_update, plan.changed_updates)
+    if exc is not None:
+        return _Applied(
+            orphans,
+            moved=True,
+            saved=saved,
+            created=0,
+            error=filesystem_error(exc),
+        )
+    created, exc = _run_each(_create, plan.creates)
+    return replace(
+        _Applied.all_of(plan),
+        created=created,
+        error=filesystem_error(exc) if exc is not None else None,
+    )
 
 
 def _planned_collections(
@@ -354,16 +464,50 @@ def _planned_collections(
 def _changes(
     existing: tuple[ExistingCollection, ...],
     plan: _ImplicitPlan,
+    applied: _Applied,
 ) -> ImplicitChanges:
+    """
+    Return the changes *applied* made, and its error.
+
+    A refresh that stops on an error lists only what it wrote, and leaves
+    ``collections`` empty: the later stages do not run.
+    """
+    removed = plan.orphans[: applied.orphans]
     return ImplicitChanges(
-        created=tuple(c.name for c in plan.creates),
-        updated=tuple(u.name for u in plan.updates if u.metadata != u.col.metadata),
+        created=tuple(c.name for c in plan.creates[: applied.created]),
+        updated=tuple(u.name for u in plan.changed_updates[: applied.saved]),
         renamed=tuple(
-            (u.col.name, u.name) for u in plan.updates if u.col.name != u.name
+            (u.col.name, u.name)
+            for u in plan.updates
+            if applied.moved and u.col.name != u.name
         ),
-        deleted=tuple(o.col.name for o in plan.orphans),
-        kept_directories=tuple(o.col.name for o in plan.orphans if not o.empties),
-        collections=_planned_collections(existing, plan),
+        deleted=tuple(o.col.name for o in removed),
+        kept_directories=tuple(o.col.name for o in removed if not o.empties),
+        errors=(applied.error,) if applied.error is not None else (),
+        collections=(
+            _planned_collections(existing, plan) if applied.error is None else ()
+        ),
+    )
+
+
+def _too_long_errors(
+    targets: list[SeriesTarget],
+) -> tuple[CollectionRefreshError, ...]:
+    """
+    Return an error for each series whose collection name the filesystem refuses.
+
+    The name adds the run's date or date range to the series, so a series
+    that fits in its albums' names can still overflow it; caught here, it
+    stops the stage before anything is written rather than midway.
+    """
+    return tuple(
+        CollectionRefreshError(
+            CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
+            name=t.series_title,
+            album_names=t.album_names,
+        )
+        for t in targets
+        if len(t.collection_name.encode("utf-8")) > MAX_NAME_BYTES
     )
 
 
@@ -378,20 +522,26 @@ def refresh_implicit_collections(
     """
     Create, update, rename, and delete implicit collections from album series.
 
-    Nothing is written when the plan has an error: series name conflicts and
-    occupied target directories are detected on the whole plan first, taking
-    into account the directories the plan itself moves away or removes. A
-    write that fails while applying the plan is returned as an error.
+    Nothing is written when the plan has an error: series name conflicts,
+    collection names over the filesystem's limit, and occupied target
+    directories are detected on the whole plan first, taking into account the
+    directories the plan itself moves away or removes. A write that fails
+    while applying the plan stops it, and is returned as an error along with
+    the changes written before it.
     """
     index = ImplicitIndex.build(existing)
-    matches = match_groups(series_targets(albums), index)
-    conflicts = tuple(
-        CollectionRefreshError(
-            CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
-            name=m.target.collection_name,
-        )
-        for m in matches
-        if m.conflict
+    targets = series_targets(albums)
+    matches = match_groups(targets, index)
+    conflicts = (
+        *_too_long_errors(targets),
+        *(
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
+                name=m.target.collection_name,
+            )
+            for m in matches
+            if m.conflict
+        ),
     )
     if conflicts:
         return ImplicitChanges(errors=conflicts)
@@ -399,18 +549,8 @@ def refresh_implicit_collections(
     target_errors = _target_errors(plan)
     if target_errors:
         return ImplicitChanges(errors=target_errors)
-    changes = _changes(existing, plan)
-    try:
-        move_error = None if dry_run else _apply(plan)
-    except OSError as exc:
-        # A write outside the rolled-back moves (creating a collection).
-        return ImplicitChanges(errors=(filesystem_error(exc),))
-    return (
-        ImplicitChanges(
-            deleted=changes.deleted,
-            kept_directories=changes.kept_directories,
-            errors=(move_error,),
-        )
-        if move_error is not None
-        else changes
+    return _changes(
+        existing,
+        plan,
+        _Applied.all_of(plan) if dry_run else _apply(gallery_dir, plan),
     )

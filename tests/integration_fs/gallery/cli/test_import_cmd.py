@@ -9,7 +9,11 @@ nor the face model is needed; the importer's own stages are covered at the
 function level in ``test_importer.py`` / ``test_reimport.py``.
 """
 
+import os
 from pathlib import Path
+
+import pytest
+from typer.testing import Result
 
 from photree.album.cli.runtime import AlbumRuntime
 from photree.album.faces.failures import FaceFailure, FaceFailureStage
@@ -95,6 +99,101 @@ def _place_gallery_album(gallery: Path, name: str, *, album_id: str) -> Path:
     write_file(target / "ios-main/orig-img/IMG_0001.HEIC")
     save_album_metadata(target, AlbumMetadata(id=album_id))
     return target
+
+
+_ROOT_DELETES_ANYWHERE = pytest.mark.skipif(
+    os.geteuid() == 0,
+    reason="root deletes whatever the permissions",
+)
+
+
+def _replaced(gallery: Path, album: Path) -> Path:
+    """Return where a reimport moves *album* aside during its swap."""
+    return gallery / ".photree" / "staging" / "replaced" / album.name
+
+
+def _reimport_leaving_old_copy(tmp_path: Path, *args: str) -> tuple[Path, Result]:
+    """
+    Reimport an album whose old gallery copy cannot be deleted.
+
+    Runs ``gallery`` with *args*, then ``-g <gallery> --reimport``; the
+    source is ``tmp_path/incoming/2024-07-14 - Hiking``. Returns the gallery
+    album and the result.
+    """
+    gallery = make_gallery(tmp_path)
+    album_id = generate_album_id()
+    album = _place_gallery_album(gallery, "2024-07-14 - Hiking", album_id=album_id)
+    # A directory without write permission keeps its files from deletion.
+    write_file(album / "locked" / "notes.txt")
+    (album / "locked").chmod(0o500)
+    _make_source(tmp_path / "incoming", "2024-07-14 - Hiking", album_id=album_id)
+    try:
+        result = invoke_cli(
+            ["gallery", *args, "-g", str(gallery), "--reimport"],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+    finally:
+        (_replaced(gallery, album) / "locked").chmod(0o700)
+    return album, result
+
+
+class TestUndeletableOldCopy:
+    @_ROOT_DELETES_ANYWHERE
+    def test_single_import_places_the_album_and_names_the_copy(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the album was reported as not placed, its faces unclustered."""
+        source = tmp_path / "incoming" / "2024-07-14 - Hiking"
+        album, result = _reimport_leaving_old_copy(
+            tmp_path,
+            "import",
+            "-a",
+            str(source),
+        )
+
+        assert result.exit_code == 0, result.output
+        backup = _replaced(tmp_path / "gallery", album)
+        assert f"{backup} — a stale copy of {album} that the reimport" in result.output
+        assert "Delete it before importing again." in result.output
+        assert (album / "main-img" / "IMG_0001.HEIC").is_file()
+        assert "face clustering" in result.output
+
+    @_ROOT_DELETES_ANYWHERE
+    def test_batch_counts_the_album_as_imported_and_names_the_copy(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, result = _reimport_leaving_old_copy(
+            tmp_path,
+            "import-all",
+            "-d",
+            str(tmp_path / "incoming"),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "Done. 1 album(s) imported, 0 failed." in result.output
+        backup = _replaced(tmp_path / "gallery", album)
+        assert f"{backup} — a stale copy of {album} that the reimport" in result.output
+        assert "face clustering" in result.output
+
+    @_ROOT_DELETES_ANYWHERE
+    def test_next_import_refuses_until_the_copy_is_deleted(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        source = tmp_path / "incoming" / "2024-07-14 - Hiking"
+        album, _ = _reimport_leaving_old_copy(tmp_path, "import", "-a", str(source))
+
+        result = invoke_cli(
+            ["gallery", "import", "-a", str(source), "-g", str(tmp_path / "gallery")],
+        )
+
+        assert result.exit_code == 1
+        backup = _replaced(tmp_path / "gallery", album)
+        assert f"{backup} — a stale copy an interrupted reimport left of {album}" in (
+            result.output
+        )
 
 
 class TestValidationGate:
@@ -221,7 +320,9 @@ class TestInterruptedReimport:
             "2024-07-14 - Hiking",
             album_id=album_id,
         )
-        album.rename(album.with_name(f".{album.name}.old"))
+        replaced = gallery / ".photree" / "staging" / "replaced"
+        replaced.mkdir(parents=True)
+        album.rename(replaced / album.name)
         source = _make_source(
             tmp_path / "src",
             "2024-07-14 - Hiking",
@@ -234,6 +335,7 @@ class TestInterruptedReimport:
 
         assert result.exit_code == 1
         assert "an interrupted reimport left this album hidden" in result.output
+        assert str(replaced / album.name) in result.output
         assert f"Rename it back to {album}" in result.output
         assert not album.exists()
 
@@ -422,3 +524,88 @@ class TestImportAll:
 
         assert result.exit_code == 0, result.output
         assert "Done. 1 album(s) imported, 0 failed." in result.output
+
+
+class TestFaceDetection:
+    """Whether the import's refresh detects faces follows ``faces-enabled``."""
+
+    @staticmethod
+    def _analyzer_factories_passed(gallery: Path, *args: str) -> list[object]:
+        passed: list[object] = []
+
+        def _recording_refresh(
+            album_dir: Path,
+            *,
+            link_mode: LinkMode,
+            max_workers: int | None,
+            exiftool: ExifTagReader | None,
+            dry_run: bool,
+            analyzer_factory: object,
+            **_converter: object,
+        ) -> AlbumRefreshResult:
+            passed.append(analyzer_factory)
+            return _copy_refresh(
+                album_dir,
+                link_mode=link_mode,
+                max_workers=max_workers,
+                exiftool=exiftool,
+                dry_run=dry_run,
+            )
+
+        result = invoke_cli(
+            [*args, "-g", str(gallery)],
+            runtime=_runtime_refreshing_with(_recording_refresh),
+        )
+        assert result.exit_code == 0, result.output
+        return passed
+
+    def test_import_skips_detection_when_faces_are_disabled(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        source = _make_source(tmp_path / "src", "2024-07-14 - Hiking")
+
+        passed = self._analyzer_factories_passed(
+            gallery,
+            "gallery",
+            "import",
+            "-a",
+            str(source),
+        )
+
+        assert passed == [None]
+
+    def test_import_all_skips_detection_when_faces_are_disabled(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        base = tmp_path / "incoming"
+        _make_source(base, "2024-07-14 - Hiking")
+        _make_source(base, "2024-07-15 - Beach")
+
+        passed = self._analyzer_factories_passed(
+            gallery,
+            "gallery",
+            "import-all",
+            "-d",
+            str(base),
+        )
+
+        assert passed == [None, None]
+
+    def test_import_detects_when_faces_are_enabled(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=True)
+        source = _make_source(tmp_path / "src", "2024-07-14 - Hiking")
+
+        passed = self._analyzer_factories_passed(
+            gallery,
+            "gallery",
+            "import",
+            "-a",
+            str(source),
+        )
+
+        assert len(passed) == 1
+        assert passed[0] is not None

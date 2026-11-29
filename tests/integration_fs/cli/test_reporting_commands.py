@@ -128,7 +128,7 @@ def gallery(tmp_path: Path) -> _Gallery:
     album_id = generate_album_id()
     save_album_metadata(album, AlbumMetadata(id=album_id))
     refresh_album_derived_data(album, link_mode=LinkMode.HARDLINK)
-    collection = root / "collections" / "2024" / "2024-06 - Summer [x]"
+    collection = root / "collections" / "2024" / "2024-06 - Summer [x] Trip"
     collection.mkdir(parents=True)
     save_collection_metadata(
         collection,
@@ -195,7 +195,7 @@ class TestGalleryReports:
         )
 
         assert "Found 1 collection(s)." in result.output
-        assert "2024-06 - Summer [x]" in result.output
+        assert "2024-06 - Summer [x] Trip" in result.output
         assert "members: albums=1" in result.output
 
 
@@ -233,7 +233,7 @@ class TestCollectionReports:
             str(gallery.collection),
         )
 
-        assert "directory: 2024-06 - Summer [x]" in result.output
+        assert "directory: 2024-06 - Summer [x] Trip" in result.output
         assert "lifecycle: explicit" in result.output
         assert "albums: 1" in result.output
 
@@ -243,5 +243,5 @@ class TestCollectionReports:
     ) -> None:
         result = _invoke("collections", "check", "--gallery-dir", str(gallery.root))
 
-        assert "2024-06 - Summer [x]" in result.output
+        assert "2024-06 - Summer [x] Trip" in result.output
         assert "1 collection(s) checked, 0 with issues." in result.output

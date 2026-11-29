@@ -14,7 +14,7 @@ from photree.album.check.ios.sidecar import SidecarCheck, check_sidecars
 from photree.album.check.jpeg import JpegCheck, check_jpeg_dir
 from photree.album.live_photo import (
     compute_live_photo_videos,
-    detect_live_photo_keys,
+    find_lone_videos,
 )
 from photree.album.store.file_matching import ios_file_prefix, ios_is_media
 from photree.album.store.media_source import (
@@ -49,6 +49,14 @@ class MiscategorizedKind(StrEnum):
     EDITED_SIDECAR_IN_ORIG = "edited-sidecar-in-orig"  # IMG_O* in orig-*/
     ORIGINAL_IN_EDIT = "original-in-edit"  # IMG_XXXX media in edit-*/
     ORIGINAL_SIDECAR_IN_EDIT = "original-sidecar-in-edit"  # IMG_XXXX.AAE in edit-*/
+    # A video in orig-img/ with no image of its number: no Live Photo companion
+    # but a standalone video, which belongs in orig-vid/.
+    VIDEO_IN_IMG = "video-in-img"
+
+    @property
+    def is_fixable(self) -> bool:
+        """Return whether ``album fix-ios``'s miscategorized options handle it."""
+        return self != MiscategorizedKind.VIDEO_IN_IMG
 
 
 @dataclass(frozen=True)
@@ -185,26 +193,40 @@ def check_miscategorized_files(
     )
 
 
+def check_videos_in_img_dir(
+    album_dir: Path,
+    ms: MediaSource,
+) -> tuple[MiscategorizedFile, ...]:
+    """
+    Find the videos in ``orig-img/`` that are not Live Photo companions.
+
+    A video there with no image of its number is a standalone video, which
+    belongs in ``orig-vid/``; refresh does not place it in ``{name}-img/``.
+    """
+    orig_img_dir = album_dir / ms.orig_img_dir
+    return tuple(
+        MiscategorizedFile(f, orig_img_dir.name, MiscategorizedKind.VIDEO_IN_IMG)
+        for f in find_lone_videos(
+            orig_img_dir,
+            ms.img_extensions,
+            ms.vid_extensions,
+            ms.key_fn,
+        )
+    )
+
+
 def _detect_live_photo_vid_filenames(
     album_dir: Path,
     ms: MediaSource,
 ) -> frozenset[str]:
-    live_keys = detect_live_photo_keys(
+    videos = compute_live_photo_videos(
         album_dir / ms.orig_img_dir,
+        album_dir / ms.edit_img_dir,
         ms.img_extensions,
         ms.vid_extensions,
         ms.key_fn,
     )
-    if not live_keys:
-        return frozenset()
-    else:
-        videos = compute_live_photo_videos(
-            album_dir / ms.orig_img_dir,
-            album_dir / ms.edit_img_dir,
-            ms.vid_extensions,
-            ms.key_fn,
-        )
-        return frozenset(name for name, _ in videos)
+    return frozenset(name for name, _ in videos)
 
 
 def _check_browsable(
@@ -306,5 +328,6 @@ def check_ios_media_source_integrity(
                 album_dir / ms.orig_vid_dir,
                 album_dir / ms.edit_vid_dir,
             ),
+            *check_videos_in_img_dir(album_dir, ms),
         ),
     )

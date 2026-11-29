@@ -10,6 +10,40 @@ def display_path(path: Path, cwd: Path) -> Path:
     return path.relative_to(cwd) if path.is_relative_to(cwd) else path
 
 
+_TEMP_SUFFIX = ".tmp"
+
+
+def temp_path(path: Path) -> Path:
+    """
+    Return the hidden file beside *path* that a replacement of it is written to.
+
+    Writing the new content there, then renaming it over *path*, leaves the
+    old file whole when the write is interrupted.
+    """
+    return path.with_name(f".{path.name}{_TEMP_SUFFIX}")
+
+
+def find_temp_files(directory: Path) -> tuple[Path, ...]:
+    """
+    Return the temporary files in *directory*, which only a killed write leaves.
+
+    Matches every ``*.tmp`` file, hidden or not, so it covers both
+    :func:`temp_path` and writers that name their temporary file
+    ``<name>.tmp``. A missing *directory* has none.
+    """
+    return (
+        tuple(
+            sorted(
+                f
+                for f in directory.iterdir()
+                if f.name.endswith(_TEMP_SUFFIX) and f.is_file()
+            ),
+        )
+        if directory.is_dir()
+        else ()
+    )
+
+
 def list_files(directory: Path) -> list[str]:
     """
     Return regular filenames in *directory*, excluding dotfiles (e.g. .DS_Store).

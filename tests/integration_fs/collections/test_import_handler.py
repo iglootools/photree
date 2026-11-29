@@ -1,9 +1,12 @@
 from pathlib import Path
 
+import pytest
+
 from photree.collection.importer.import_members import (
     CollectionImportError,
     CollectionImportErrorKind,
 )
+from photree.collection.importer.member_rules import MemberRuleErrorKind
 from photree.collection.importer.resolve import GalleryIndex, scan_gallery
 from photree.collection.importer.selection import SELECTION_CSV
 from photree.collection.store.metadata import (
@@ -64,6 +67,34 @@ class TestBatchImport:
         loaded = load_collection_metadata(good)
         assert loaded is not None
         assert loaded.albums == [album_id]
+
+    @pytest.mark.parametrize("dry_run", [False, True])
+    def test_imports_that_together_close_a_cycle_refuse_the_second(
+        self,
+        tmp_path: Path,
+        *,
+        dry_run: bool,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        first = _setup_collection(gallery, "2024 - First", ["2024 - Second"])
+        second = _setup_collection(gallery, "2024 - Second", ["2024 - First"])
+        third = _setup_collection(gallery, "2024 - Third", ["2024 - First"])
+
+        result = batch_import([first, second, third], gallery, dry_run=dry_run)
+
+        assert [(o.collection_dir, o.success) for o in result.outcomes] == [
+            (first, True),
+            (second, False),
+            (third, True),
+        ]
+        [refused] = [o.result for o in result.outcomes if not o.success]
+        assert refused is not None
+        assert [(e.entry, e.kind) for e in refused.member_errors] == [
+            ("2024 - First", MemberRuleErrorKind.MEMBERSHIP_CYCLE),
+        ]
+        loaded = load_collection_metadata(second)
+        assert loaded is not None
+        assert loaded.collections == []
 
     def test_collection_level_error_is_captured(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

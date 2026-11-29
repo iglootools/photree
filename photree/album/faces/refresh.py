@@ -111,6 +111,10 @@ def refresh_face_data(
     is invoked lazily — only once a source actually has images to process —
     and may memoize its result to share one analyzer across albums.
 
+    *redetect* detects every image again, reusing each thumbnail whose
+    original is unchanged; *refresh_thumbs* regenerates every thumbnail from
+    its original and detects every image again.
+
     *make_thumbnail* writes the JPEG detection reads; tests pass one that
     needs no ``sips``.
     """
@@ -239,7 +243,9 @@ def _refresh_source(
         ms,
         model_name=model_name,
         model_version=model_version,
-        redetect=redetect,
+        # A regenerated thumbnail is only read by detection: without
+        # re-detecting, an unchanged image would keep its old thumbnail.
+        redetect=redetect or refresh_thumbs,
     )
     result = (
         _no_change_result(plan)

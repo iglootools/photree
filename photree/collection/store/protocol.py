@@ -68,6 +68,41 @@ def is_valid_collection_config(
     return (members, lifecycle, strategy) in _VALID_COMBINATIONS
 
 
+def default_members(lifecycle: CollectionLifecycle) -> CollectionMembers:
+    """
+    Return the members a collection converted to *lifecycle* takes by default.
+
+    Smart for an implicit collection, its only valid members; manual for an
+    explicit one, which keeps the members an implicit collection had as a
+    list the user then owns.
+    """
+    match lifecycle:
+        case CollectionLifecycle.IMPLICIT:
+            return CollectionMembers.SMART
+        case CollectionLifecycle.EXPLICIT:
+            return CollectionMembers.MANUAL
+
+
+def default_strategy(
+    members: CollectionMembers,
+    lifecycle: CollectionLifecycle,
+) -> CollectionStrategy:
+    """
+    Return the strategy a collection takes when none is asked for.
+
+    The one valid combination for an implicit collection (album-series),
+    date-range for a smart explicit one (chapter has to be asked for), and
+    import for a manual one.
+    """
+    match (members, lifecycle):
+        case (_, CollectionLifecycle.IMPLICIT):
+            return CollectionStrategy.ALBUM_SERIES
+        case (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT):
+            return CollectionStrategy.DATE_RANGE
+        case (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT):
+            return CollectionStrategy.IMPORT
+
+
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
@@ -85,3 +120,16 @@ class CollectionMetadata(PhotreeModel):
     )
     images: list[str] = Field(default_factory=list, description="Image internal UUIDs.")
     videos: list[str] = Field(default_factory=list, description="Video internal UUIDs.")
+    restoring_series: bool = Field(
+        default=False,
+        # Written only while true, so the collections that never need it keep
+        # the file they had.
+        exclude_if=lambda restoring: not restoring,
+        description=(
+            "Set by 'gallery refresh' while it adds this implicit collection's "
+            "title back to its members' names, and cleared once every member "
+            "carries it: a refresh interrupted part-way resumes the restore "
+            "instead of reading the members not yet renamed as taken out of "
+            "the series."
+        ),
+    )

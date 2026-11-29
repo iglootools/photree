@@ -32,7 +32,10 @@ organized album directory.
   else original)
 - Converts images to JPEG via macOS `sips` for `main-jpg/`
   (sharing/web-compatible)
-- Deduplicates format variants with quality priority: DNG > HEIC > JPG/PNG
+- Keeps one file of the format pairs Image Capture exports for one photo (a
+  DNG with its HEIC or JPEG, an edit as both HEIC and JPEG), preferring DNG,
+  then HEIC, and refuses any other image number holding several originals or
+  edits as a collision
 - Batch import across multiple albums (`albums import`)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
 - System dependencies (`sips`, `exiftool`) are probed before a batch starts, so
@@ -86,7 +89,8 @@ Validate that album directories are consistent and well-formed.
 - Hardlink/symlink-aware: skips the content comparison when link integrity is
   verified
 - Sidecar validation: detects orphan and missing AAE files
-- Detects miscategorized files (edits in orig dirs or vice versa)
+- Detects miscategorized files (edits in orig dirs or vice versa, and
+  standalone videos in `orig-img/`, which are not Live Photo companions)
 - Detects duplicate image numbers within the same prefix category
 - Std sources: detects stems shared within a directory (ignoring case) and
   edits with no original
@@ -118,7 +122,7 @@ Repair and maintain iOS album consistency with targeted fix commands.
 - **`--rm-orphan-sidecar`**: Remove AAE sidecar files with no matching media
   file
 - **`--prefer-higher-quality-when-dups`**: Keep only the highest-quality variant
-  of each image (DNG > HEIC > HEIF > JPG/PNG)
+  of each image that has a DNG or a HEIC (DNG > HEIC > the others)
 - **`--rm-miscategorized`** / **`--rm-miscategorized-safe`** /
   **`--mv-miscategorized`**: Fix files in the wrong directory
 - `fix` and `fix-ios` support dry-run mode (`-n`, `--dry-run`)
@@ -131,12 +135,13 @@ Batch operations across multiple albums under a directory.
   (date, title, series, location, media sources); supports human and CSV output
   formats
 - **`gallery check`**: Check all albums (integrity, naming conventions, EXIF
-  timestamps, cross-album date collisions)
+  timestamps, cross-album date collisions), collections and face clusters, and
+  report what an interrupted run left behind
 - **`gallery fix`**: Apply fixes to all albums
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
-  files (exported from `list-albums --output csv`); only title and location may
-  be changed
+  files (exported from `list-albums --output csv`); only the series, title and
+  location may be changed
 - **`gallery export`**: Batch export to a shared directory
 - Gallery commands find the gallery through `--gallery-dir`, or from the
   current directory via `.photree/gallery.yaml`; `gallery import-all` and
@@ -193,10 +198,17 @@ Detect faces in album photos and cluster them by identity across the gallery.
 - **Gallery import integration**: `gallery import` and `gallery import-all`
   automatically run face detection per album and gallery-wide clustering when
   `faces-enabled: true`
+- **Faces off per gallery**: `faces-enabled: false` keeps face detection, and
+  the model download, out of every refresh and import of the gallery's albums
+  (`album`, `albums` and `gallery refresh`, and the `import` commands), and
+  `gallery refresh` and `import` skip clustering; `album detect-faces`,
+  `albums detect-faces` and `gallery cluster-faces` still run when asked
 - CLI commands: `album detect-faces`, `albums detect-faces`,
   `gallery cluster-faces`
 - Refresh flags: `--redetect-faces` (re-run detection, reuse thumbnails),
-  `--refresh-face-thumbs` (regenerate thumbnails from originals)
+  `--refresh-face-thumbs` (regenerate every thumbnail from its original and
+  re-run detection; `gallery refresh` then re-clusters from scratch, as with
+  `--redetect-faces`)
 
 ## Album and Gallery Statistics
 

@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.album.output import format_naming_issue
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.runtime import runtime_of
@@ -12,13 +13,18 @@ from photree.clihelpers.usage import usage_error
 from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
-from photree.collection.init import CollectionAlreadyInitializedError, init_collection
+from photree.collection.init import (
+    CollectionAlreadyInitializedError,
+    InvalidCollectionNameError,
+    init_collection,
+)
 from photree.collection.output import format_invalid_collection_config
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
     CollectionLifecycle,
     CollectionMembers,
     CollectionStrategy,
+    default_strategy,
     is_valid_collection_config,
 )
 from photree.common.formatting import format_dry_run, indent
@@ -48,25 +54,31 @@ def init_cmd(
         ),
     ] = CollectionLifecycle.EXPLICIT,
     strategy: Annotated[
-        CollectionStrategy,
+        CollectionStrategy | None,
         typer.Option(
             "--strategy",
             help=(
                 "Rule for member selection: import, "
-                "date-range, album-series, or chapter."
+                "date-range, album-series, or chapter. "
+                "Default: import for manual members, date-range for smart "
+                "ones, album-series for an implicit collection."
             ),
+            show_default=False,
         ),
-    ] = CollectionStrategy.IMPORT,
+    ] = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
 ) -> None:
     """Initialize collection metadata (.photree/collection.yaml)."""
     cwd = runtime_of(ctx).cwd()
     collection_yaml = display_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
+    resolved_strategy = (
+        strategy if strategy is not None else default_strategy(members, lifecycle)
+    )
 
-    if not is_valid_collection_config(members, lifecycle, strategy):
+    if not is_valid_collection_config(members, lifecycle, resolved_strategy):
         raise usage_error(
-            format_invalid_collection_config(members, lifecycle, strategy),
+            format_invalid_collection_config(members, lifecycle, resolved_strategy),
             markup=False,
         )
 
@@ -75,7 +87,7 @@ def init_cmd(
             collection_dir,
             members=members,
             lifecycle=lifecycle,
-            strategy=strategy,
+            strategy=resolved_strategy,
             dry_run=dry_run,
         )
     except CollectionAlreadyInitializedError as exc:
@@ -88,6 +100,24 @@ def init_cmd(
             markup=False,
         )
         raise typer.Exit(code=1) from exc
+    except InvalidCollectionNameError as exc:
+        err_console.print(
+            "\n".join(
+                [
+                    (
+                        "Collection name breaks the naming convention: "
+                        f"{display_path(exc.collection_dir, cwd)}"
+                    ),
+                    *(indent(format_naming_issue(i)) for i in exc.issues),
+                    (
+                        "Rename the collection directory, then run "
+                        "'photree collection init' again."
+                    ),
+                ],
+            ),
+            markup=False,
+        )
+        raise typer.Exit(code=1) from exc
 
     if dry_run:
         typer.echo(format_dry_run(f"Would create {collection_yaml}", dry_run=dry_run))
@@ -95,5 +125,8 @@ def init_cmd(
         typer.echo(f"Created {collection_yaml}")
         typer.echo(f"Collection ID: {format_collection_external_id(metadata.id)}")
     typer.echo(
-        indent(f"members: {members}\nlifecycle: {lifecycle}\nstrategy: {strategy}"),
+        indent(
+            f"members: {members}\nlifecycle: {lifecycle}\n"
+            f"strategy: {resolved_strategy}",
+        ),
     )

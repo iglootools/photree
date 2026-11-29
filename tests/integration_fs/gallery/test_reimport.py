@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -157,8 +158,7 @@ class TestReimportAlbum:
         assert meta is not None
         assert meta.id == original_id
         assert (target / "ios-main/orig-img/IMG_0001.HEIC").is_file()
-        assert not (target.parent / ".2024-07-14 - Hiking.reimport").exists()
-        assert not (target.parent / ".2024-07-14 - Hiking.old").exists()
+        assert not (gallery / ".photree" / "staging").exists()
 
     def test_dry_run_mutates_nothing(self, tmp_path: Path) -> None:
         gallery, source, target = _first_import(tmp_path)
@@ -246,18 +246,44 @@ class TestReimportOverNonAlbum:
         assert _album_id(existing) == _album_id(source)
 
 
+_ROOT_DELETES_ANYWHERE = pytest.mark.skipif(
+    os.geteuid() == 0,
+    reason="root deletes whatever the permissions",
+)
+
+
 class TestSwapIntoPlace:
+    @_ROOT_DELETES_ANYWHERE
+    def test_returns_the_old_copy_it_cannot_delete(self, tmp_path: Path) -> None:
+        existing = tmp_path / "albums" / "2024" / "2024-07-14 - Hiking"
+        write_file(existing / "locked" / "live.txt", "live")
+        staging = tmp_path / ".photree" / "staging" / "reimport" / existing.name
+        write_file(staging / "new.txt", "new")
+        backup = tmp_path / ".photree" / "staging" / "replaced" / existing.name
+        # A directory without write permission keeps its files from deletion.
+        (existing / "locked").chmod(0o500)
+        try:
+            leftover = swap_into_place(tmp_path, existing, staging, existing)
+        finally:
+            (backup / "locked").chmod(0o700)
+
+        assert leftover is not None
+        assert (leftover.path, leftover.target_dir) == (backup, existing)
+        assert isinstance(leftover.error, PermissionError)
+        assert (existing / "new.txt").read_text(encoding="utf-8") == "new"
+
     def test_restores_live_album_when_final_rename_fails(self, tmp_path: Path) -> None:
         existing = tmp_path / "albums" / "2024" / "2024-07-14 - Hiking"
         write_file(existing / "live.txt", "live")
-        staging = tmp_path / "albums" / "2024" / ".2024-07-14 - Hiking.reimport"
+        staging = tmp_path / ".photree" / "staging" / "reimport" / existing.name
         write_file(staging / "new.txt", "new")
         # A non-empty directory at the target makes the final rename fail.
         target = tmp_path / "albums" / "2024" / "2024-07-14 - Renamed"
         write_file(target / "occupant.txt", "occupant")
 
         with pytest.raises(OSError):  # noqa: PT011 - rename's own error; errno and text vary by OS
-            swap_into_place(existing, staging, target)
+            swap_into_place(tmp_path, existing, staging, target)
 
         assert (existing / "live.txt").read_text(encoding="utf-8") == "live"
-        assert not (existing.parent / ".2024-07-14 - Hiking.old").exists()
+        replaced = tmp_path / ".photree" / "staging" / "replaced"
+        assert not (replaced / existing.name).exists()

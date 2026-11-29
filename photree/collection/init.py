@@ -3,7 +3,9 @@
 from collections.abc import Callable
 from pathlib import Path
 
+from photree.album.naming import NamingIssue
 from photree.collection.id import generate_collection_id
+from photree.collection.naming import check_collection_naming
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
@@ -26,6 +28,16 @@ class CollectionAlreadyInitializedError(Exception):
         super().__init__(f"Collection already initialized: {collection_dir}")
 
 
+class InvalidCollectionNameError(ValueError):
+    """The collection's folder name breaks the naming convention."""
+
+    def __init__(self, collection_dir: Path, issues: tuple[NamingIssue, ...]) -> None:
+        """Build the error from the collection's directory and its naming issues."""
+        self.collection_dir = collection_dir
+        self.issues = issues
+        super().__init__(f"Invalid collection name: {collection_dir.name}")
+
+
 def init_collection(
     collection_dir: Path,
     *,
@@ -40,11 +52,17 @@ def init_collection(
 
     With *dry_run*, check and build the metadata but write nothing.
 
-    Raises :class:`CollectionAlreadyInitializedError` when metadata exists,
+    Raises :class:`InvalidCollectionNameError` when the folder name breaks
+    the naming convention, since every command reading the collection would
+    then misread its date, title or private tag. Raises
+    :class:`CollectionAlreadyInitializedError` when metadata exists,
     and :class:`~photree.foundation.metadata_io.InvalidMetadataError` when it exists but
     is corrupt: overwriting either would mint a new ID and orphan every
     reference to the old one.
     """
+    issues = check_collection_naming(collection_dir.resolve().name)
+    if issues:
+        raise InvalidCollectionNameError(collection_dir, issues)
     existing = load_collection_metadata(collection_dir)
     if existing is not None:
         raise CollectionAlreadyInitializedError(collection_dir, existing.id)

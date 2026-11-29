@@ -33,7 +33,10 @@ class GalleryMetadata(PhotreeModel):
     )
     faces_enabled: bool = Field(
         default=True,
-        description="Enable face detection and clustering during gallery refresh.",
+        description=(
+            "Run face detection and clustering when refresh and import build "
+            "derived data. detect-faces and cluster-faces still run when asked."
+        ),
     )
     face_cluster_threshold: float | None = Field(
         default=None,
@@ -135,3 +138,14 @@ def resolve_link_mode(explicit: LinkMode | None, start_dir: Path) -> LinkMode:
         return explicit
     gallery = resolve_gallery_metadata(start_dir)
     return gallery.link_mode if gallery else LinkMode.HARDLINK
+
+
+def resolve_faces_enabled(start_dir: Path) -> bool:
+    """
+    Return whether refresh and import detect faces for albums under *start_dir*.
+
+    The gallery holding *start_dir* decides through ``faces-enabled``; an
+    album outside any gallery detects faces, the field's default.
+    """
+    gallery = resolve_gallery_metadata(start_dir)
+    return gallery.faces_enabled if gallery else True

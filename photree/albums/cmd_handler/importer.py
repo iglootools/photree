@@ -15,7 +15,9 @@ from photree.album.importer.album_import import (
     task_has_content,
     validate_album_import,
 )
+from photree.album.importer.archive_copy import clear_interrupted_import
 from photree.album.importer.naming_gate import ImportNamingCheck, check_import_naming
+from photree.album.importer.selection import SelectionCsvError
 from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.staging import ios_import_dir, std_import_dir
@@ -156,7 +158,13 @@ def scan_albums(albums_dir: Path) -> AlbumScan:
 
 
 def _album_has_content(album_dir: Path) -> bool:
-    return any(task_has_content(t) for t in discover_import_tasks(album_dir))
+    try:
+        return any(task_has_content(t) for t in discover_import_tasks(album_dir))
+    except SelectionCsvError:
+        # The CSV holds rows the user staged, unread: counted as content, the
+        # album reaches validation, which refuses the batch and names the
+        # file, rather than being skipped as if nothing were staged.
+        return True
 
 
 def _empty_task_reason(album_dir: Path) -> str:
@@ -184,7 +192,8 @@ def categorize_albums(album_dirs: Sequence[Path]) -> AlbumScan:
 
     - ``no_selection``: no ``to-import-*`` entry at all.
     - ``empty_selection``: has ``to-import-*`` entries but nothing to import.
-    - ``to_import``: has at least one non-empty task.
+    - ``to_import``: has at least one non-empty task, or a selection CSV
+      that cannot be read, which the validation reports.
     """
     with_tasks = {d for d in album_dirs if has_import_tasks(d)}
 
@@ -202,16 +211,22 @@ def categorize_albums(album_dirs: Sequence[Path]) -> AlbumScan:
 def validate_albums(
     albums: list[Path] | tuple[Path, ...],
     image_capture_files: list[str],
+    *,
+    image_capture_dir: Path,
 ) -> list[AlbumValidation]:
     """
     Validate the import tasks of each album in *albums*, one result per album.
 
-    *image_capture_files* are the file names in the Image Capture directory.
+    *image_capture_files* are the file names in *image_capture_dir*.
     """
     return [
         AlbumValidation(
             album_dir=album_dir,
-            errors=validate_album_import(album_dir, image_capture_files).errors,
+            errors=validate_album_import(
+                album_dir,
+                image_capture_files,
+                image_capture_dir=image_capture_dir,
+            ).errors,
         )
         for album_dir in albums
     ]
@@ -221,6 +236,7 @@ def validate_albums(
 class _ImportOptions:
     image_capture_dir: Path
     link_mode_for: Callable[[Path], LinkMode]
+    faces_enabled_for: Callable[[Path], bool]
     dry_run: bool
     convert_file: ConvertFile
     max_workers: int | None
@@ -243,6 +259,17 @@ def _scan(albums_dir: Path | None, album_dirs: Sequence[Path] | None) -> AlbumSc
             return categorize_albums(dirs)
         case _:
             raise AlbumSelectionError(("albums_dir", "album_dirs"))
+
+
+def _clear_interrupted_imports(scan: AlbumScan) -> None:
+    """
+    Clear every scanned album's leftover in-progress copies, before validation.
+
+    Albums with nothing staged too: their staging entries may have been
+    removed after an interrupted import left copies behind.
+    """
+    for album_dir in (*scan.no_selection, *scan.empty_selection, *scan.to_import):
+        clear_interrupted_import(album_dir)
 
 
 def _report_skips(scan: AlbumScan, on_skipped: OnSkipped | None) -> None:
@@ -293,7 +320,11 @@ def _import_one(
                 dry_run=options.dry_run,
                 convert_file=options.convert_file,
                 max_workers=options.max_workers,
-                analyzer_factory=options.analyzer_factory,
+                analyzer_factory=(
+                    options.analyzer_factory
+                    if options.faces_enabled_for(album_dir)
+                    else None
+                ),
                 exiftool=options.exiftool,
             ),
         )
@@ -320,6 +351,7 @@ def run_batch_import(
     album_dirs: Sequence[Path] | None = None,
     image_capture_dir: Path,
     link_mode_for: Callable[[Path], LinkMode] = lambda _: LinkMode.HARDLINK,
+    faces_enabled_for: Callable[[Path], bool] = lambda _: True,
     dry_run: bool = False,
     on_importing: Callable[[str], None] | None = None,
     on_imported: Callable[[str], None] | None = None,
@@ -341,7 +373,9 @@ def run_batch_import(
     and date collisions, see :mod:`photree.album.importer.naming_gate`), then
     the import tasks. If any album fails, no imports are performed and the
     failures are returned in :attr:`BatchResult.naming_check` or
-    :attr:`BatchResult.validation_failures`.
+    :attr:`BatchResult.validation_failures`. Before validating, a non-dry run
+    clears the copies an interrupted import left in each scanned album
+    (:func:`~photree.album.importer.archive_copy.clear_interrupted_import`).
 
     Callbacks are optional hooks for the CLI layer to print status:
 
@@ -354,9 +388,13 @@ def run_batch_import(
     *exiftool* is shared across the albums; ``None`` lets each album's EXIF
     cache refresh start its own. *link_mode_for* gives each album's link mode,
     since the albums may live in different galleries; an album whose link mode
-    cannot be resolved fails, and the batch carries on.
+    cannot be resolved fails, and the batch carries on. *faces_enabled_for*
+    says, the same way, whether an album detects faces with
+    *analyzer_factory* (its gallery's ``faces-enabled``).
     """
     scan = _scan(albums_dir, album_dirs)
+    if not dry_run:
+        _clear_interrupted_imports(scan)
     _report_skips(scan, on_skipped)
 
     naming_check = check_import_naming(scan.to_import)
@@ -365,7 +403,13 @@ def run_batch_import(
 
     ic_files = list_files(image_capture_dir) if scan.to_import else []
     validation_failures = tuple(
-        v for v in validate_albums(scan.to_import, ic_files) if not v.success
+        v
+        for v in validate_albums(
+            scan.to_import,
+            ic_files,
+            image_capture_dir=image_capture_dir,
+        )
+        if not v.success
     )
     if validation_failures:
         if on_validation_error:
@@ -376,6 +420,7 @@ def run_batch_import(
         options = _ImportOptions(
             image_capture_dir=image_capture_dir,
             link_mode_for=link_mode_for,
+            faces_enabled_for=faces_enabled_for,
             dry_run=dry_run,
             convert_file=convert_file,
             max_workers=max_workers,

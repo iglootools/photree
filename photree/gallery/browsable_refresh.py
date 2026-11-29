@@ -10,7 +10,7 @@ Called by ``gallery refresh`` after album and collection refresh.
 
 import os
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import groupby
@@ -49,6 +49,9 @@ class BrowsableRefreshErrorKind(StrEnum):
     COLLECTION_UNREADABLE_METADATA = "collection-unreadable-metadata"
     """``path``: collection whose ``collection.yaml`` cannot be read."""
 
+    DUPLICATE_COLLECTION_ID = "duplicate-collection-id"
+    """``collection_id``: an ID several collections share; ``collections``: those."""
+
     CYCLE = "cycle"
     """``path``: collection reached again through its own members."""
 
@@ -69,6 +72,7 @@ class BrowsableRefreshError:
     targets: tuple[Path, ...] = ()
     album_id: str | None = None
     albums: tuple[Path, ...] = ()
+    collections: tuple[Path, ...] = ()
     reason: str | None = None
 
 
@@ -252,17 +256,30 @@ def _scan_album_entries(
     return albums, media_locations, errors
 
 
+def _paths_by_shared_id(
+    ids_and_paths: Iterable[tuple[str, Path]],
+) -> dict[str, tuple[Path, ...]]:
+    """
+    Map each ID that several paths share to those paths, in the order given.
+
+    IDs held by a single path are left out.
+    """
+    paths_by_id = {
+        entity_id: tuple(path for _, path in group)
+        for entity_id, group in groupby(
+            sorted(ids_and_paths, key=itemgetter(0)),
+            key=itemgetter(0),
+        )
+    }
+    return {
+        entity_id: paths for entity_id, paths in paths_by_id.items() if len(paths) > 1
+    }
+
+
 def _duplicate_id_errors(
     entries: list[_AlbumEntry],
 ) -> tuple[BrowsableRefreshError, ...]:
     """Return one error per album ID that several of *entries* share."""
-    paths_by_id = {
-        album_id: tuple(entry.path for entry in group)
-        for album_id, group in groupby(
-            sorted(entries, key=attrgetter("album_id")),
-            key=attrgetter("album_id"),
-        )
-    }
     return tuple(
         BrowsableRefreshError(
             BrowsableRefreshErrorKind.DUPLICATE_ALBUM_ID,
@@ -270,8 +287,9 @@ def _duplicate_id_errors(
             album_id=album_id,
             albums=paths,
         )
-        for album_id, paths in paths_by_id.items()
-        if len(paths) > 1
+        for album_id, paths in _paths_by_shared_id(
+            (entry.album_id, entry.path) for entry in entries
+        ).items()
     )
 
 
@@ -293,23 +311,40 @@ def _collection_entry(col_dir: Path, meta: CollectionMetadata) -> _CollectionEnt
 def _scan_collection_entries(
     gallery_dir: Path,
 ) -> tuple[dict[str, _CollectionEntry], tuple[BrowsableRefreshError, ...]]:
+    """
+    Scan collections and index them by ID.
+
+    Collections that share an ID (a copied collection directory) are an
+    error, as albums sharing one are: only one of them could be rendered,
+    and members referring to the ID would pick one arbitrarily.
+    """
     loaded = [
         (col_dir, read_or_none(load_collection_metadata, col_dir))
         for col_dir in discover_collections(gallery_dir / COLLECTIONS_DIR)
     ]
+    readable = [(col_dir, meta) for col_dir, meta in loaded if meta is not None]
     return (
-        {
-            meta.id: _collection_entry(col_dir, meta)
-            for col_dir, meta in loaded
-            if meta is not None
-        },
-        tuple(
-            BrowsableRefreshError(
-                BrowsableRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
-                col_dir,
-            )
-            for col_dir, meta in loaded
-            if meta is None
+        {meta.id: _collection_entry(col_dir, meta) for col_dir, meta in readable},
+        (
+            *(
+                BrowsableRefreshError(
+                    BrowsableRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
+                    col_dir,
+                )
+                for col_dir, meta in loaded
+                if meta is None
+            ),
+            *(
+                BrowsableRefreshError(
+                    BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
+                    paths[0],
+                    collection_id=collection_id,
+                    collections=paths,
+                )
+                for collection_id, paths in _paths_by_shared_id(
+                    (meta.id, col_dir) for col_dir, meta in readable
+                ).items()
+            ),
         ),
     )
 
@@ -615,8 +650,8 @@ def refresh_browsable(
     4. Create the planned links (a write that fails stops here, reported as a
        ``FILESYSTEM_ERROR`` with the links created so far)
 
-    Unreadable albums or collections, albums sharing an ID, and links two
-    targets would claim, abort before anything is removed; dangling
+    Unreadable albums or collections, albums or collections sharing an ID,
+    and links two targets would claim, abort before anything is removed; dangling
     collection members are reported and skipped, and a member listed twice is
     rendered once.
     """
@@ -640,6 +675,7 @@ def refresh_browsable(
         return BrowsableRefreshResult(
             albums_rendered=len(albums),
             collections_rendered=len(collections),
+            errors=render_errors,
             dangling_members=dangling,
         )
 

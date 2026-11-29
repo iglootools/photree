@@ -1,618 +1,401 @@
 # Internals
 
-This document describes how photree implements its domain: the on-disk layout,
-metadata file formats, and the algorithms behind import, refresh, validation,
-and face clustering.
+How photree carries out its domain at runtime: what it writes where, the order
+it does things in, how it stays consistent when a run fails or is killed, and
+the external commands it runs, with the reasons behind each choice. For
+contributors changing that behavior, and for users who want to know exactly
+what photree does to their files.
 
-For the concepts themselves — galleries, albums, media sources, media items,
-collections, naming conventions, identifiers — see [domain.md](./domain.md).
+The concepts themselves (galleries, albums, media sources, collections, naming,
+identifiers) are in [domain.md](./domain.md); where the code for each piece
+lives is in [architecture.md](./architecture.md); every command and option is
+in the [CLI reference](./cli-reference.md).
 
 <!-- toc -->
 **On this page**
 
-- [Gallery Directory Layout](#gallery-directory-layout)
-  - [Gallery Import Behavior](#gallery-import-behavior)
-  - [Gallery Resolution](#gallery-resolution)
-- [Album On-Disk Layout](#album-on-disk-layout)
-  - [Album Detection](#album-detection)
-  - [Media Sources](#media-sources)
-  - [Directory Structure](#directory-structure)
-  - [Browsable Directories](#browsable-directories)
-- [Import Staging Directories](#import-staging-directories)
-  - [iOS staging (`to-import-ios-<name>/`, `to-import-ios-<name>.csv`)](#ios-staging-to-import-ios-name-to-import-ios-namecsv)
-  - [Std staging (`to-import-std-<name>/`)](#std-staging-to-import-std-name)
-- [Collections](#collections)
-  - [Collection Refresh](#collection-refresh)
-  - [Collection Directory Layout](#collection-directory-layout)
-- [Browsable Directory](#browsable-directory)
-  - [Structure](#structure)
-  - [Rendering Rules](#rendering-rules)
-  - [Refresh Strategy](#refresh-strategy)
-  - [Cycle Detection](#cycle-detection)
-- [Metadata Files](#metadata-files)
-  - [Album Metadata (`.photree/album.yaml`)](#album-metadata-photreealbumyaml)
-  - [Media Metadata (`.photree/media-ids/`)](#media-metadata-photreemedia-ids)
-  - [Collection Metadata (`.photree/collection.yaml`)](#collection-metadata-photreecollectionyaml)
-  - [Gallery Metadata (`.photree/gallery.yaml`)](#gallery-metadata-photreegalleryyaml)
-  - [Editing Metadata](#editing-metadata)
-  - [Absent vs Corrupt Metadata](#absent-vs-corrupt-metadata)
-- [EXIF Metadata](#exif-metadata)
-  - [Usage](#usage)
-  - [Why exiftool / PyExifTool](#why-exiftool--pyexiftool)
-  - [Supported File Formats](#supported-file-formats)
-- [System Dependencies](#system-dependencies)
-  - [Fail-fast gate](#fail-fast-gate)
-  - [Defense in depth](#defense-in-depth)
-- [Album Validation Levels](#album-validation-levels)
-  - [Light Check (naming + cross-album)](#light-check-naming--cross-album)
-  - [Full Check](#full-check)
-- [EXIF Timestamp Cache](#exif-timestamp-cache)
-  - [Storage Layout](#storage-layout)
-  - [Cache Schema](#cache-schema)
-  - [Cache Lifecycle](#cache-lifecycle)
-  - [Change Detection](#change-detection)
-- [Face Detection and Clustering Pipeline](#face-detection-and-clustering-pipeline)
-  - [Overview](#overview)
-  - [Model Download](#model-download)
-  - [InsightFace Pipeline (per image)](#insightface-pipeline-per-image)
-  - [Album-Level Storage](#album-level-storage)
-  - [Gallery-Level Storage](#gallery-level-storage)
-  - [CLI Commands](#cli-commands)
-  - [Gallery Configuration](#gallery-configuration)
+- [Staying Consistent When a Run Fails](#staying-consistent-when-a-run-fails)
+  - [Plan, then validate, then write](#plan-then-validate-then-write)
+  - [Build hidden, then rename into place](#build-hidden-then-rename-into-place)
+  - [Swap, with the old copy moved aside](#swap-with-the-old-copy-moved-aside)
+  - [Detect a hidden copy a killed run left behind](#detect-a-hidden-copy-a-killed-run-left-behind)
+  - [Copy into a staging area, then rename each file in](#copy-into-a-staging-area-then-rename-each-file-in)
+  - [Write a temporary file, then rename it over the original](#write-a-temporary-file-then-rename-it-over-the-original)
+  - [Mark a directory incomplete while rebuilding it](#mark-a-directory-incomplete-while-rebuilding-it)
+  - [Move back on failure](#move-back-on-failure)
+  - [Rebuild what is derived](#rebuild-what-is-derived)
+  - [Which operation uses which](#which-operation-uses-which)
+- [On-Disk Layout](#on-disk-layout)
+  - [Gallery](#gallery)
+  - [Album](#album)
+  - [Browsable directories](#browsable-directories)
+  - [Collection](#collection)
+  - [Metadata files](#metadata-files)
+  - [The `browsable/` tree](#the-browsable-tree)
+- [Processes](#processes)
+  - [Finding the gallery and the link mode](#finding-the-gallery-and-the-link-mode)
+  - [Album import](#album-import)
+  - [Gallery import](#gallery-import)
+  - [Album refresh](#album-refresh)
+  - [Collection refresh](#collection-refresh)
+  - [Refreshing the `browsable/` tree](#refreshing-the-browsable-tree)
+  - [Face detection](#face-detection)
+  - [Face clustering](#face-clustering)
+  - [Checks](#checks)
+  - [Export](#export)
+  - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
+  - [Collection import](#collection-import)
+  - [Moving and removing media](#moving-and-removing-media)
+  - [Format priority](#format-priority)
+- [External Tools](#external-tools)
+  - [System dependencies](#system-dependencies)
+  - [Commands photree runs](#commands-photree-runs)
+  - [Parallelism](#parallelism)
 <!-- tocstop -->
 
-## Gallery Directory Layout
+## Staying Consistent When a Run Fails
 
-A gallery is a directory containing `.photree/gallery.yaml` and an `albums/`
-subdirectory where imported albums are organized by year:
+photree rewrites directories that hold the only copy of someone's photos, and a
+run can stop anywhere: a full disk, a permission error, Ctrl-C, a closed laptop
+lid. Every operation that changes more than one file is built from a handful of
+techniques, described once here. The sections on each operation say which ones
+they use, and link back.
+
+The aim, in order of preference: undo the partial change; failing that, leave
+something the next run detects and refuses to build on; failing that, make the
+operation converge when it is simply run again.
+
+### Plan, then validate, then write
+
+The operation computes everything it will do (every copy, rename and delete)
+and checks the whole plan before the first write: name collisions, targets that
+already exist, two items claiming one target, files the plan would lose. Any
+problem refuses the whole run, so a batch of fifty albums with one bad name
+changes nothing.
+
+#### Why validate the whole plan first
+
+Most of photree's failures are predictable from the data (a date collision, a
+name two albums would share), and a refusal before the first write needs no
+rollback at all. Only filesystem errors are left to the techniques below.
+
+### Build hidden, then rename into place
+
+New content is built in a staging area inside a `.photree/`
+(`<gallery>/.photree/staging/import/<album>`,
+`<album>/.photree/import-in-progress/`), on the same filesystem as its target,
+then renamed to its real name once complete. A failure removes the hidden copy.
+A rename is atomic and does not fail for want of space, so the real name only
+ever holds complete content.
+
+Discovery never enters `.photree/`, so a hidden copy is never mistaken for an
+album or a collection, and the next run of the same operation removes what a
+killed run left there. Every directory an operation builds or moves aside lives
+under `<root>/.photree/staging/<kind>/`, *root* being the gallery (or, for an
+album rename outside any gallery, the albums' parent): one place to look, no
+hidden sibling in the user's directories. With `albums/` or `collections/` on a
+volume of its own, the first rename fails (`EXDEV`) before anything has moved.
+An operation removes the staging directories it leaves empty.
+
+### Swap, with the old copy moved aside
+
+Replacing an existing directory takes two renames and a delete: the old copy
+moves aside into the staging area, the new copy (built hidden, as above) moves
+to the real name, then the old copy is deleted, its `.photree/` last. If the
+second rename fails, the old copy moves back. A failure before the swap leaves
+the live copy untouched. A delete that fails once the new copy is in place is a
+warning: the operation succeeded, and the next run refuses until the user
+deletes the old copy.
+
+#### Why the old copy's `.photree/` is deleted last
+
+The next run tells a stale old copy from an album a killed swap hid by the ID in
+its `album.yaml`. A delete that stopped after removing `album.yaml` would leave
+a copy that reads as hidden, and the user would be told to rename it back.
+
+### Detect a hidden copy a killed run left behind
+
+A run killed between two renames leaves content only in the staging area, where
+discovery cannot see it. If the next run went ahead, it would plan that content
+as missing and mint fresh IDs for it. So each staged directory that can hold the
+only copy keeps its owner's name, and every run of the operation looks for it
+first and refuses to start while one exists, naming where it belongs.
+`gallery refresh` looks for the album leftovers too, since a refresh that could
+not see a hidden album would delete or shrink its implicit collection, and
+recreate it with a new ID once the album came back:
+
+| Leftover | Left by | The next run |
+|---|---|---|
+| `<gallery>/.photree/staging/replaced/<album>` | a gallery reimport killed mid-swap, or whose final delete failed | gallery import and `gallery refresh` refuse, and `gallery check` reports it. Each names the album to rename back to `albums/YYYY/<album>`, or, when another album already holds its ID (the swap finished), the stale copy to delete |
+| `<gallery>/.photree/staging/moving/<id>/<name>` | a collection refresh whose rollback failed, or that was killed | `gallery refresh` refuses until it is renamed back to `collections/<year>/<name>` |
+| `<root>/.photree/staging/renaming/<n>/<album>` | `rename-from-csv` whose rollback failed, or that was killed | `rename-from-csv` and `gallery refresh` refuse, and `gallery check` reports it, until it is renamed back to its album name (`albums/YYYY/<album>` in a gallery, `<root>/<album>` outside one) |
+| `<gallery>/.photree/staging/import/<album>`, `reimport/<album>` | a gallery import killed while building | nothing refuses: it is only ever a partial copy, and the next import of that album deletes it |
+| `<album>/.photree/import-in-progress/` | an album import killed while copying | nothing refuses: the next import of the album deletes it before validating, dry runs aside |
+
+### Copy into a staging area, then rename each file in
+
+When files join a directory that already holds others (an archive receiving an
+import), they are copied into `.photree/import-in-progress/` first, on the
+album's filesystem, then renamed into place one by one. If a rename fails, the
+files already renamed are removed again. The archive therefore gains all the
+files or none, and a retry imports them instead of reporting the first half as
+collisions.
+
+### Write a temporary file, then rename it over the original
+
+Every metadata file (`foundation.metadata_io.write_yaml`) and the gallery's face
+index files are written to a temporary name beside the original
+(`.<name>.tmp`), and the iOS selection CSV to one in its album's `.photree/`,
+flushed to disk, then renamed over it. A run
+killed mid-write leaves the old file whole; the next write overwrites the
+temporary file.
+
+When several files have to agree (the four gallery face files), each is written
+to its temporary name first, then all are renamed, the one that records what
+the others hold renamed last. A reader that still finds them disagreeing (a kill
+between two renames) rebuilds them rather than extending them.
+
+### Mark a directory incomplete while rebuilding it
+
+A refresh that empties a browsable directory and fills it again first creates
+an empty marker named after it in `.photree/incomplete/`
+(`.photree/incomplete/main-jpg`), and removes the marker only once every file is
+in place. The next refresh rebuilds a marked directory even when its files pass
+the check, and destructive fixes refuse to trust a marked directory. See
+[Browsable directories](#browsable-directories).
+
+#### Why the marker lives in `.photree/`
+
+The browsable directories are the user's to browse and share, so photree keeps
+its own files out of them. A marker inside the directory would also disappear
+with it if the user deleted the directory by hand.
+
+### Move back on failure
+
+An operation that moves existing files between albums (`album mv-media`)
+records each move and, if one fails or the run is interrupted, moves every file
+already moved back to where it was, deleting a partial cross-filesystem copy.
+Metadata that follows the files is written only once every file has arrived.
+
+### Rebuild what is derived
+
+Everything under `.photree/cache/`, the browsable and JPEG directories and the
+gallery's `browsable/` tree are derived from the archive and the metadata. They
+are rebuilt rather than repaired: a refresh rebuilds whatever its check finds
+stale, and deleting them is always safe.
+
+### Which operation uses which
+
+Each row says what happens when the operation fails partway (an error) or is
+killed partway (Ctrl-C, a crash, a power cut). *Undone*: the operation itself
+restores the previous state. *Detected*: the next run finds what was left and
+refuses until it is dealt with. *Converges*: running the command again finishes
+the job.
+
+| Operation | Techniques | Failed or killed partway |
+|---|---|---|
+| `album import`, `albums import`: copying into the archive | plan first; staging area | Undone on an error or Ctrl-C. Killed, the next import is refused as a collision, and says when the staged files are already in the archive |
+| `album import`: consuming the staging entry | temporary file (the CSV) | Detected: the next import reports the entries left behind as collisions |
+| `album import`: derived data | incomplete marker | Converges: `album check` reports it, `album refresh` rebuilds it |
+| `gallery import`: a new album | build hidden (`staging/import/<album>`) | Undone; a killed run's copy is deleted by the next import of that album |
+| `gallery import --reimport`, and moving a renamed source | build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back. Killed mid-swap, detected by gallery import, `gallery refresh` and `gallery check` |
+| `album refresh`: browsable and JPEG dirs | incomplete marker | Detected and converges: the next refresh rebuilds the marked dirs |
+| `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
+| `album refresh`: face data | temporary file (state), `.npz` before state | Converges; a truncated `.npz` is reported, and `--redetect-faces` replaces it |
+| `gallery refresh`: album renames (phase 2) | plan first; a marker (`restoring-series`) before restoring a series | Converges: the next refresh finishes the renames, a series restore included |
+| `gallery refresh`: implicit collections (phase 3) | plan first; staging area (`staging/moving/<id>/<name>`) | Moves undone; a stranded move detected. Other writes are listed, and the next refresh finishes them |
+| `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
+| `gallery refresh`: `browsable/` | plan first; rebuild | Converges: rebuilt whole by the next refresh |
+| Face clustering | temporary files, renamed together | Undone on an error. Killed between the renames, detected: the next run re-clusters in full |
+| `album mv-media` | plan first; move back | Undone on an error or Ctrl-C. **Killed, neither**: the item is split between the two albums and further moves are refused; a refresh then gives the moved files new IDs, orphaning the collection references to the old ones. `album check` reports the split |
+| `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | plan first (moves) | Converges: the re-run finds what is left by key |
+| `album fix --rm-upstream` | plan first; refuses marked dirs | Converges when run again first. A refresh in between restores the browsable file from the remaining original |
+| `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | temporary file | Converges, album by album. A re-run of `--new-id` gives the albums already done another new ID |
+| `album fix-exif` | one exiftool run, absolute per-file values | `--set-date` and `--set-date-time` converge. A shift reports exactly the files it could not write, and the command to re-run on them alone: re-running the whole shift would shift the written files twice |
+| `rename-from-csv` | plan first; staging area (`staging/renaming/<n>/<album>`) | Undone, on an error or Ctrl-C. Killed, detected by `rename-from-csv`, `gallery refresh` and `gallery check` |
+| Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
+| `collection import` | temporary file | Converges: entries already imported are not added twice |
+| Face model download | temporary file (`.part`); build hidden; marker last | Converges: the next run downloads or extracts again |
+
+## On-Disk Layout
+
+### Gallery
+
+A gallery is the directory holding `.photree/gallery.yaml`, created by
+`gallery init`. Everything else appears as it is used:
 
 ```text
-<Gallery Root>/
+<gallery>/
   .photree/
     gallery.yaml            gallery-wide settings
-    faces/                  gallery-level face clustering data
-      face-index.faiss      serialized FAISS index
-      face-manifest.yaml    maps index rows to face references
-      clusters.yaml         cluster UUIDs + member face indices
-      album-checksums.yaml  tracks ingested album face data
-  albums/
+    faces/                  face clustering data (see Face Clustering)
+    staging/                what an import, refresh or rename is building or
+                            moving (see Build hidden, then rename into place)
+  albums/                   created by the first gallery import
     2023/
       2023-12-25 - Christmas/
     2024/
-      2024-07-14 - Hiking the Rockies/
       2024-07-14 - 01 - Canada Trip - Hiking the Rockies/
+      2024-07-15 - 02 - Canada Trip - Lake Louise/
   collections/
     2024/
-      2024-07-14--2024-07-16 - Canada Trip/
+      2024-07-14--2024-07-15 - Canada Trip/
     Best of All Time/
+  browsable/                generated by gallery refresh
 ```
 
-A gallery has two top-level directories with a fixed structure:
+- **`albums/`** holds the albums. Gallery import places each one under the
+  start year of its date (`2024 - Family` and `2024-07 - Summer` both land in
+  `albums/2024/`). Discovery accepts an album at any depth under `albums/`, and
+  nothing checks the year directory: the layout is what import produces, not a
+  rule photree enforces.
+- **`collections/`** holds the collections. `gallery refresh` creates implicit
+  collections under the start year of their date range; explicit collections go
+  wherever the user creates them, by convention the same way, or directly under
+  `collections/` when dateless. Discovery is recursive here too.
+- **`browsable/`** is generated; see
+  [The `browsable/` tree](#the-browsable-tree).
 
-- **`albums/`** — albums organized by year (`albums/YYYY/<album-name>/`).
-  YYYY is extracted from the album name's date prefix.
-- **`collections/`** — collections organized by year
-  (`collections/YYYY/<collection-name>/`), or directly under `collections/`
-  for dateless collections. YYYY uses the start year for date ranges.
+Gallery commands find albums only under `albums/` and collections only under
+`collections/`. Anything elsewhere in the gallery is left alone.
 
-Gallery commands (`gallery check`, `gallery refresh`, `gallery show`, etc.)
-discover albums exclusively in `albums/` and collections exclusively in
-`collections/`. Content placed outside these directories is not managed by
-photree.
+### Album
 
-The `gallery import` and `gallery import-all` commands automate album
-placement into `albums/YYYY/`.
-
-### Gallery Import Behavior
-
-`gallery import` (single) and `gallery import-all` (batch) share one
-classification + validation pass, then copy each album to
-`albums/YYYY/<album-name>/`, generate a missing ID, and refresh derived data.
-
-A first import is built in a hidden sibling (`albums/YYYY/.<album-name>.import`)
-and renamed into place only once the copy and the derived-data refresh have
-succeeded; on any failure the staging directory is removed. A half-built album
-is therefore never left under its real name, where the next run would mistake it
-for an already-imported one.
-
-**Validation gate (all-or-nothing).** Before any filesystem mutation, every
-source album is validated: name (`check_album_naming`), cross-album date
-collisions across the batch **and** the existing gallery
-(`check_batch_date_collisions`), and the presence of at least one media
-source (`has_media_sources`). Duplicate IDs within the batch are also
-rejected, as is a source whose ID several gallery albums share: which of them
-it would replace cannot be told. If any album fails, the command reports all
-problems and imports nothing.
-
-**"Already imported" detection (hybrid).** Albums created by `album import`
-or `album init` already carry an ID in `.photree/album.yaml`, and gallery
-import preserves it on the copy — so the source and its gallery copy share
-the same ID. Detection matches on:
-
-1. **ID** — the source carries an ID already present in the gallery. This is
-   the normal path, and it also handles a renamed source: the gallery album
-   under its old name is matched and, on reimport, moved to the new name.
-2. **Target name** — fallback for an ID-less source (e.g. an album assembled
-   by hand without `album import`/`album init`): the target directory
-   `albums/YYYY/<name>/` already exists.
-
-**Default vs `--reimport`.** Without `--reimport`, already-imported albums are
-**skipped** with a warning; a run whose only non-imports are skips exits 0.
-With `--reimport`, the album's media is replaced:
-
-1. The existing gallery copy's `.photree/album.yaml` (ID) and
-   `.photree/media-ids/` (UUIDs) are preserved; `.photree/cache/` is dropped.
-2. The source media is staged into a hidden sibling directory, the preserved
-   metadata is restored over it, and derived data is rebuilt (browsable,
-   JPEG, EXIF cache, faces). Media IDs reconcile: surviving keys keep their
-   UUID, removed keys are pruned, new keys get fresh UUIDs.
-3. The staged copy is swapped into place with two renames (old aside → new
-   in place → delete old). If any step before the swap fails, the staging
-   directory is removed and the live copy is left untouched.
-
-`--reimport` on a not-yet-imported album is a normal import.
-
-**Placement.** The target year is the start year of the album date at any
-precision, so `2024 - Family` and `2024-07 - Summer` land in `albums/2024/`.
-
-**Derived-data failures fail the album.** If JPEG conversion or face detection
-fails for any image during the post-copy refresh, the album is imported but
-reported as failed, and the command exits 1 (as do `album import`,
-`albums import` and `albums refresh`).
-
-**Clobber guard.** If the target name exists but is occupied by a *different*
-album (the source carries an ID differing from the existing copy's), the
-import is refused even with `--reimport`. A source with an ID is refused the
-same way when the target name holds a directory without `album.yaml`: it is not
-the source's copy, and replacing it would drop the source's ID. This also
-applies when the source was matched by ID and renamed: the gallery copy is
-moved to the new name only if no other album holds it. An ID-less source
-cannot be distinguished, so `--reimport` proceeds in that case.
-
-**Swap rollback.** If the final rename of the reimport swap fails, the old copy
-is moved back from its aside name and the staging directory is removed, so the
-album never disappears from the gallery.
-
-**Interrupted swap guard.** The aside name is `.<album-name>.old`, beside the
-live album and named after it. A process that dies between the two renames
-leaves the album only under that hidden name, which album discovery skips, so
-the next import would plan its source as new and mint fresh media IDs. Every
-import therefore refuses to run while such a directory exists under
-`albums/YYYY/`: it names the album to rename it back to, or, when another
-gallery album already holds its ID (the swap finished), reports it as a stale
-copy to delete.
-
-**Caveat.** UUID preservation holds only when source keys (iOS image numbers,
-std filename stems) are stable; a re-export that renumbers files rotates the
-UUIDs and breaks collection references to those media items.
-
-### Gallery Resolution
-
-Commands that need a gallery directory resolve it in this order:
-
-1. Explicit `--gallery-dir` CLI option
-2. Walk up from the current working directory looking for
-   `.photree/gallery.yaml` — the directory containing it is the gallery root
-
-If no gallery metadata is found, the command exits with an error suggesting
-`photree gallery init`.
-
-## Album On-Disk Layout
-
-### Album Detection
-
-A directory is recognized as a photree album when it contains:
-
-1. A `.photree/album.yaml` file (album metadata), **and**
-2. At least one media source (iOS or std)
-
-The `.photree/` directory stores album metadata and configuration.
-
-### Media Sources
-
-See [domain.md — Media Source](./domain.md#media-source) for what a media
-source is and how iOS and std sources differ. A media source is detected by its
-archive directory — `ios-{name}/` or `std-{name}/` — containing `orig-img/` or
-`orig-vid/`. Browsable directories without a backing archive are not media
-sources.
-
-### Directory Structure
+A directory is an album when it holds `.photree/album.yaml` and at least one
+media source. A media source is an archive directory, `ios-<name>/` or
+`std-<name>/`, holding `orig-img/` or `orig-vid/`; a name backs one archive type
+only, and an album holding both `ios-X/` and `std-X/` is refused by every
+command that reads its media sources. What a media source is, and how iOS and
+std differ, is in [domain.md — Media Source](./domain.md#media-source).
 
 ```text
-<Album Title>/
-  .photree/               album metadata directory
-    album.yaml            album metadata (id)
-    media-ids/            per-source media ID mappings (image/video UUIDs)
+<album>/
+  .photree/
+    album.yaml              the album ID
+    media-ids/              one file per media source: item UUID → key
       main.yaml
-      bruno.yaml
-    incomplete/           browsable dirs the last refresh left incomplete
-      main-jpg            one empty file per marked dir, present only then
-    cache/                derived data (safely deletable, rebuilt by refresh)
-      exif/               cached EXIF timestamps per media source
-        main.yaml
-        bruno.yaml
-      faces/              face detection data per media source
-        main.npz          embeddings, bboxes, landmarks, scores
-        main.yaml         processing state (mtimes, model version)
-        main-thumbs/      resized 640px JPEGs for face detection
-        bruno.npz
-        bruno.yaml
-        bruno-thumbs/
-  to-import-ios-main/     iOS selection list for source "main" (workflow input)
-  to-import-ios-main.csv  alternative iOS selection list (one filename per row)
-  to-import-std-nelu/     std import staging for source "nelu"
-    orig/                 originals to import into std-nelu/orig-{img,vid}
-    edit/                 edited variants to import into std-nelu/edit-{img,vid}
+    incomplete/             markers for browsable dirs being rebuilt
+    cache/                  derived, safe to delete
+      exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
+      faces/main.npz        face data (see Face Detection)
+      faces/main.yaml
+      faces/main-thumbs/
+  to-import-ios-main/       iOS selection for media source "main" (input)
+  to-import-ios-main.csv    the same, as a CSV
+  to-import-std-nelu/       std files to import into "nelu" (input)
+    orig/
+    edit/
 
-  # iOS media source "main"
-  ios-main/               archive (iOS)
-    orig-img/             originals + AAE sidecars + Live Photo companion videos
-    edit-img/             edited variants (IMG_E*) + sidecars (IMG_O*)
-    orig-vid/             original standalone videos
-    edit-vid/             edited standalone videos
-  main-img/               browsable: best variant images + Live Photo videos
-  main-jpg/               browsable: JPEG for sharing/web/compatibility
-  main-vid/               browsable: best variant standalone video
+  ios-main/                 archive of iOS media source "main"
+    orig-img/               originals, AAE sidecars, Live Photo videos
+    edit-img/               edited images (IMG_E*) and their sidecars (IMG_O*)
+    orig-vid/               standalone videos
+    edit-vid/               edited standalone videos
+  main-img/                 browsable: best variant of each image, Live Photo videos
+  main-jpg/                 browsable: each image as JPEG
+  main-vid/                 browsable: best variant of each video
 
-  # iOS media source "bruno" (additional iOS source)
-  ios-bruno/              archive (iOS) from bruno
-    orig-img/
-    edit-img/
-    orig-vid/
-    edit-vid/
-  bruno-img/              browsable: best variant from bruno
-  bruno-jpg/              browsable: JPEG from bruno
-  bruno-vid/              browsable: best variant video from bruno
-
-  # Std media source "nelu" (non-iOS, with archive)
-  std-nelu/               archive (std) from nelu
-    orig-img/             originals
-    edit-img/             edited variants
-    orig-vid/             original videos
-    edit-vid/             edited videos
-  nelu-img/               browsable: best variant from nelu
-  nelu-jpg/               browsable: JPEG from nelu
-  nelu-vid/               browsable: best variant video from nelu
+  std-nelu/                 archive of std media source "nelu", same four dirs
+  nelu-img/
+  nelu-jpg/
+  nelu-vid/
 ```
 
-### Browsable Directories
+### Browsable directories
 
-For each media source, the `{name}-img/`, `{name}-vid/`, and `{name}-jpg/`
-directories at the top level are the browsable/shareable versions:
+For each media source, three directories at the album root hold the versions a
+person browses or shares. They are derived from the archive and rebuilt by
+`album refresh`:
 
-- **`{name}-img/`**: For iOS and std media sources, built from the best
-  available variant (edited if present, otherwise original). For iOS
-  sources, Live Photo companion videos (`.MOV` files with matching image
-  keys) are also included alongside their images.
-- **`{name}-vid/`**: Same logic as `{name}-img/` but for standalone videos
-  only. Live Photo companion videos live in `{name}-img/` instead.
-- **`{name}-jpg/`**: JPEG versions for sharing/web. Generated from `{name}-img/`
-  via HEIC/HEIF/DNG→JPEG conversion (sips). JPG/PNG files are copied as-is.
-  Live Photo companion videos are excluded (not convertible to JPEG).
+- **`<name>-img/`**: the best variant of each image, the edited one when there
+  is one, otherwise the original. For an iOS source, each Live Photo's video
+  (`.MOV` with the image's number) sits beside its image, the edited video when
+  there is one. A video in `orig-img/` with no image of its number is not a Live
+  Photo: it is left out, and the check reports it as a standalone video to move
+  to `orig-vid/`.
+- **`<name>-vid/`**: the same for standalone videos.
+- **`<name>-jpg/`**: each image of `<name>-img/` as a JPEG, converted by `sips`
+  from HEIC, HEIF and DNG, copied as-is from JPEG and PNG. Live Photo videos are
+  left out.
 
-A refresh empties each of these directories before filling it again. It first
-marks the directory incomplete, with an empty file named after it in
-`.photree/incomplete/` (such as `.photree/incomplete/main-jpg`), and clears the
-mark only once every file is in place: a refresh that is interrupted, fails to
-place a file, or fails to convert any JPEG leaves the mark behind. The next
-`album refresh` rebuilds a marked directory even when its files pass the check,
-and `album fix --rm-upstream` refuses a media source with a marked directory,
-even with `--force`, since the files missing from it were never written rather
-than deleted. The marks stay out of the browsable directories, which hold the
-user's content, and survive the user deleting one. A refresh drops the marks of
-directories no media source owns any more, and export leaves `incomplete/` out
-of the copied `.photree/`, as it does `cache/`.
+The files of `<name>-img/` and `<name>-vid/` are hardlinks, symlinks or copies
+of the archive's, as the [link mode](#link-modes) says. While a refresh rebuilds
+one of these directories it is
+[marked incomplete](#mark-a-directory-incomplete-while-rebuilding-it):
 
-## Import Staging Directories
+- `album refresh` rebuilds a marked directory even when its files pass the
+  check, and drops the markers of directories no media source owns any more.
+- `album fix --rm-upstream` refuses the whole run (nothing is deleted) when any
+  selected media source has a marked directory, even with `--force`: the files
+  missing from it were never written, not deleted by the user.
+- `album check` fails on a marked directory, naming the refresh that rebuilds
+  it. Only a refresh clears a marker.
+- Export leaves `incomplete/` out of the copied `.photree/`, as it does
+  `cache/`.
 
-An album is fed by one or more per-media-source staging entries, named
-`to-import-{ios,std}-<media-source>`. `album import` / `albums import`
-discover every staging entry in the album, validate them all, import each into
-its target media source, then refresh derived data once. Validation includes
-the archive collision checks (an incoming iOS image number or std stem that
-already exists in the target archive) and the media source name check (a name
-staged for one type while the album holds the other type's archive under it, or
-staged for both types), so a collision in any entry refuses the whole import
-before anything is copied. Each entry's files are copied into
-`.photree/import-in-progress/` first, then renamed into the archive, and
-removed from it again if a rename fails: an import interrupted part-way (a full
-disk, Ctrl-C) leaves that entry's archive and staging as they were, so
-re-running it imports the entry instead of reporting a collision. A single
-album can
-carry several (e.g. `to-import-ios-main/` plus `to-import-std-nelu/`).
+With `--skip-heic-to-jpeg`, no image is converted or copied: `<name>-jpg/` is
+left empty and unmarked.
 
-### iOS staging (`to-import-ios-<name>/`, `to-import-ios-<name>.csv`)
-
-For iOS sources the staging entry is a **selection** — a list of filenames
-that photree matches, by image number, against a macOS Image Capture source
-directory. The actual file contents are irrelevant; only the filenames matter
-(the image number is the digits extracted from the filename, e.g. `0410` from
-`IMG_0410.HEIC`). Two forms are supported and may be combined:
-
-- **`to-import-ios-<name>/` directory** — files exported from Apple Photos.
-  The files themselves are not used; only their names serve as the selection.
-- **`to-import-ios-<name>.csv`** — a one-column CSV file (no header) where
-  each row is a filename (e.g. `IMG_0410.HEIC`).
-
-When both forms exist, their entries are merged (union), deduplicated by image
-number. After a successful import, cleanup also works by image number: every
-directory entry and CSV row whose number was imported is removed — including
-the second half of a Live Photo export (`IMG_0410.HEIC` + `IMG_0410.MOV`). The
-directory is removed once nothing but hidden files (`.DS_Store`) is left in it;
-no other directory of the album is touched. A CSV
-is deleted once all its numbers are processed, and otherwise rewritten with only
-its remaining rows, through a temporary file renamed over it, so an interrupted
-write never loses the rows still to import. This
-decouples the selection from any specific tool: exporting from Apple Photos is
-the most common workflow, but the list can equally come from a phone, a custom
-CLI, an LLM, AppleScript, or anything that produces filenames.
-
-### Std staging (`to-import-std-<name>/`)
-
-For std (non-iOS) sources there is no selection list and no Image Capture
-source — the files themselves are imported. The staging directory contains
-`orig/` and (optionally) `edit/` subfolders; their files are copied into the
-std archive (`std-<name>/orig-{img,vid}` and `edit-{img,vid}`), split by
-extension. Files are matched across `orig`/`edit` by filename stem. On a
-successful import the copied files are removed from the staging directory,
-then `orig/`, `edit/` and `to-import-std-<name>/` themselves once they hold
-nothing else; hidden files such as `.DS_Store` are ignored and removed with
-them. Validation rejects anything the import would not copy (a file that is
-not an image or a video, a subdirectory, or an entry beside `orig/` and
-`edit/`), so the user moves it out rather than losing it. Duplicate stems
-within a folder are rejected, and so is an `edit/` file with no `orig/` file
-of the same stem and kind (image or video): the browsable directory would leave
-it out and `album fix --rm-orphan` would delete it, possibly the only copy of
-the photo. `album check` reports such an edit in an existing std archive.
-Duplicate stems and archive collisions are found ignoring case, in validation
-and in `album check`: on a case-insensitive filesystem, the macOS default,
-`Photo.HEIC` becomes `Photo.jpg` in the JPEG directory, the same file as the
-copied `photo.jpg`.
-
-## Collections
-
-See [domain.md — Collection](./domain.md#collection) for collection naming,
-the members/lifecycle/strategy axes, their valid combinations, and private tag
-virality.
-
-### Collection Refresh
-
-`gallery refresh` runs the following phases for collections, after the
-album media refresh. They are implemented in `photree/collection/refresh/`
-(one module per phase, orchestrated by `refresh_collections`). A write that
-fails while a phase applies its changes (a permission error, a full disk) stops
-the refresh with that error, and the changes already applied, album renames
-included, are still listed. The browsable step that follows stops the same way,
-leaving `browsable/` incomplete until the next refresh rebuilds it.
-
-#### Phase 1: Scan and Validate Albums
-
-Parses all album names (light check) and detects cross-album date
-collisions. If any album name is unparseable or date collisions are
-found, the refresh aborts before modifying anything.
-
-#### Phase 2: Album Title Sync
-
-Syncs album directory names with collection lifecycle state. This runs
-before implicit collection detection so that phase 3 sees the updated
-album names.
-
-- **Album has series + an explicit collection with that title lists the
-  album as a member** → strip the series from the album name. The explicit
-  collection owns the grouping, so the series is redundant. An explicit
-  collection never touches the names of albums it does not contain.
-- **Album has no series + a just-converted implicit collection contains
-  it** → add the collection title as series to the album name. An implicit
-  collection counts as just converted (from explicit) when none of its
-  members carries its title as series. Otherwise the series-less member was
-  taken out of the series by the user: its name is left alone and phase 3
-  drops it from the collection.
-
-See [domain.md — Lifecycle](./domain.md#lifecycle) for examples.
-
-All renames are planned and checked before any is applied: a target name that
-already exists, or two albums renaming to the same name, is reported as an
-error and nothing is renamed. The planned renames are applied to the in-memory
-album list (in both normal and dry-run mode), so phase 3 sees the post-sync
-names without re-reading the disk and a dry run predicts the real run.
-
-#### Phase 3: Implicit Collection Refresh
-
-Detects album series and creates/updates/renames/deletes implicit
-collections:
-
-1. **Group albums by contiguous series** — albums are sorted
-   chronologically (by directory name). Contiguous runs sharing the same
-   series form groups. Non-contiguous occurrences of the same series
-   produce separate groups. **Private albums are excluded** from implicit
-   collections (implicit collection names are built from the series title
-   without `[private]` tags, so they are always non-private). If all
-   albums in a series are private, no implicit collection is created.
-
-2. **Match each group to an existing implicit collection** — a three-tier
-   strategy preserves the collection ID across changes:
-   - **Exact name match**: the collection name (including date range) is
-     unchanged — fast path.
-   - **Title + member overlap**: the date range changed (albums added or
-     removed) but the series title is the same and the collection shares
-     at least one album with the group. The collection is renamed to
-     reflect the new date range and its members are updated.
-   - **Exact member match**: the series title changed but the album
-     members are identical — treated as a rename.
-
-3. **Create new** — groups with no matching collection get a new implicit
-   collection in `collections/YYYY/`.
-
-   Each existing collection is claimed by at most one group. Two runs of the
-   same series that would produce the same collection name (e.g. same date,
-   parts 01/02/03 with series A, B, A) are reported as a naming conflict and
-   nothing is written.
-
-4. **Delete orphaned** — implicit collections whose series no longer
-   appears in any album are removed: `gallery refresh` deletes their
-   `.photree/collection.yaml` (and `.photree/` once empty), then the
-   directory if nothing else is left in it (Finder's `.DS_Store` aside).
-   A directory that still holds other files, such as notes or a cover image,
-   is kept as a plain directory and reported as such.
-
-The whole stage is planned before anything is written. Every rename and
-creation target is checked first: a directory that already exists is
-reported as an error and nothing is changed, unless the plan itself moves
-that directory away or removes it. The check compares directories rather than
-names, so a case-only series rename (`Trip` to `trip`) on a case-insensitive
-filesystem does not find the collection in its own way. Renames go through a
-temporary name (`.photree-moving-<id>`, beside the collection), which makes
-both that case-only rename and one collection taking another's vacated name
-work. If a move fails, the moves already done are rolled back and the error
-lists any directory that could not be put back. Discovery skips dot
-directories, so a collection left under its temporary name (a rollback that
-failed, or a killed process) would be invisible and get a fresh ID on the
-next refresh: the scan reports any such directory and the refresh stops
-until it is renamed back.
-
-**Limitation**: changing the series title and adding/removing albums at the
-same time (before a refresh) causes the old collection to be deleted and a
-new one created — the collection ID is not preserved. Each tier handles one
-kind of change: title+overlap handles member changes, exact-member handles
-title changes, but neither covers both simultaneously. To preserve the ID,
-apply changes incrementally: rename the series in one refresh, then
-add/remove albums in a subsequent refresh.
-
-#### Phase 4: Smart Collection Refresh
-
-Materializes members for `members: smart` collections based on strict
-date range containment:
-
-- For each smart collection with a date, finds all albums and
-  sub-collections whose date ranges are **fully contained** within the
-  collection's range. Mere overlap is not sufficient — the member's
-  entire date range must fall within the collection's boundaries.
-- Private smart collections only include private members; non-private
-  smart collections exclude private members.
-- A collection never lists itself, nor another date-derived smart
-  collection (`date-range` or `chapter`) with exactly the same range: that
-  one would list this collection back, and the browsable refresh would
-  fail on the cycle.
-- Writes the matched IDs into `collection.yaml`, replacing the previous
-  album and collection member lists.
-- Smart collections do not support image or video members — these fields
-  are cleared on each refresh.
-
-Phase 4 works on the collections as phase 3 left them in memory rather than
-re-reading the disk, so a dry run sees the implicit collections phase 3 would
-create or rename, as the real run does.
-
-### Collection Directory Layout
+### Collection
 
 ```text
-<Collection Title>/
+<collection>/
   .photree/
     collection.yaml         collection metadata
-  to-import/                selection files (for collection import)
-  to-import.csv             alternative selection list
+  to-import/                selection for collection import (input)
+  to-import.csv             the same, as a CSV; both are read and merged
 ```
 
-## Browsable Directory
+### Metadata files
 
-`gallery refresh` generates a `browsable/` directory at the gallery root
-with relative symlinks that organize content for easy navigation.
+Every `.photree/*.yaml` file is read and written through
+`foundation.metadata_io`, which
+[writes atomically](#write-a-temporary-file-then-rename-it-over-the-original)
+and tells an absent file from an unusable one:
 
-### Structure
+- **Absent**, the file does not exist: commands that create metadata
+  (`album init`, `fix --id`, a refresh of media IDs) may write it.
+- **Present but unusable**, the file cannot be read (permissions, an I/O
+  error), or is empty, truncated, not UTF-8, not a YAML mapping, or fails
+  validation: `InvalidMetadataError`. A command on one album, collection or
+  gallery stops and prints the file and the reason. A batch or gallery-wide
+  scan reports it for that item, carries on with the others, and exits 1.
 
-```text
-browsable/
-  public/
-    albums/
-      by-year/<YYYY>/<album-name>/
-        main-jpg -> (relative symlink to album's main-jpg)
-        main-vid -> (relative symlink to album's main-vid)
-    collections/
-      by-year/<YYYY>/<collection-name>/
-        albums/<album rendering>
-        collections/<sub-collection rendering (recursive)>
-        images/<symlinks to individual JPG files>
-        videos/<symlinks to individual video files>
-      all-time/<dateless-collection-name>/...
-      by-chapter/<chapter-collection-name>/...
-  private/
-    (same structure as public/)
-```
+Unknown keys are ignored, and snake_case keys are accepted beside the kebab-case
+ones photree writes. The files are photree's: edit them through the commands
+([usage.md](./usage.md)), since a hand edit may be overwritten.
 
-### Rendering Rules
+#### Why a corrupt file is never regenerated
 
-- **Albums**: Each album gets a directory with symlinks to its `{name}-jpg`
-  and `{name}-vid` browsable dirs (main-img excluded — JPGs preferred for
-  browsability). One symlink per media source.
-- **Collections** (recursive):
-  - `albums/` — album members rendered as above
-  - `collections/` — sub-collection members rendered recursively
-  - `images/` — symlinks to individual JPG files, prefixed with
-    album name and media source to prevent collisions
-    (e.g. `2024-07-14 - Hiking - main - IMG_0001.jpg`)
-  - `videos/` — symlinks to individual video files, same naming
-- **Visibility**: Albums and collections with `[private]` tag go under
-  `private/`; all others under `public/`.
-- **Collection buckets**: `by-year/<YYYY>` for dated collections,
-  `all-time/` for dateless, `by-chapter/` for `strategy=chapter`.
+A fresh `album.yaml`, `media-ids/*.yaml`, `collection.yaml` or `clusters.yaml`
+would carry fresh IDs, and silently orphan every collection, face cluster or
+export that referred to the old ones. A truncated `album.yaml` once lost an
+album its ID this way.
 
-### Refresh Strategy
-
-The browsable directory is **deleted and recreated** on each
-`gallery refresh`. Before deletion, a safety check validates that
-the directory only contains directories and symlinks (no regular files
-that could be accidentally destroyed). Albums or collections whose metadata
-cannot be read, or whose name does not parse, abort the step before anything is
-deleted, as do albums that share an ID (a copied album directory): only one of
-them could be rendered. Every link is planned before the deletion too: a member
-listed twice is linked once, and a link two different targets would claim (two
-albums, or two collections, with the same name in the same place) aborts the
-step with both targets named. Collection members whose ID no longer resolves
-are rendered without that member and reported as warnings. All symlinks are
-relative for gallery portability.
-
-Collection `images/` and `videos/` entries are matched with the media source's
-own key rule (image number for iOS, filename stem for std), so a std source
-whose files happen to start with `IMG_` is linked correctly.
-
-### Cycle Detection
-
-During recursive collection rendering, visited collection IDs are
-tracked. If a collection references another that has already been
-rendered in the current path, a cycle is detected and the refresh
-reports an error.
-
-Collections are placed in `collections/YYYY/` within the gallery, using the
-start year of the date (or directly in `collections/` for dateless
-collections).
-
-## Metadata Files
-
-### Album Metadata (`.photree/album.yaml`)
-
-Each album has a `.photree/album.yaml` file with the following fields:
+#### `album.yaml`
 
 ```yaml
 id: 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1
 ```
 
-| Field | Type   | Description |
-|-------|--------|-------------|
-| `id`  | string | UUID v7 identifying the album. Generated at import time. |
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | UUID v7 identifying the album, generated by import or `album init` |
 
-The album ID is generated automatically during import. For existing albums
-without an ID, use `photree album fix --id` or `photree gallery fix --id`
-to generate missing IDs.
+`album fix --id` / `gallery fix --id` give an ID to albums without one.
+`album fix --new-id` gives a copied album a new one; since a new ID orphans
+every reference to the album, it runs only on albums named explicitly
+(`albums fix --new-id --album-dir <album>`), never on a `--dir` scan, and
+`gallery fix` does not offer it. It cannot repair a corrupt `album.yaml`, which
+it has to read first.
 
-### Media Metadata (`.photree/media-ids/`)
+#### `media-ids/<media source>.yaml`
 
-Each media source has a YAML file under ``.photree/media-ids/`` that assigns
-stable UUIDs to individual images and videos. Each media item is identified
-by its **key** (image number for iOS sources, filename stem for std sources)
-— one ID per key regardless of file variants (original, edited, browsable,
-JPEG).
+Each media source has a file assigning a UUID v7 to each media item, by key
+(image number for iOS, filename stem for std): one ID per item, whatever its
+variants.
 
 ```yaml
-# .photree/media-ids/main.yaml
 images:
   0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1: "0410"
   0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e2: "0411"
@@ -620,35 +403,25 @@ videos:
   0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e3: "0115"
 ```
 
-| Field    | Type                | Description |
-|----------|---------------------|-------------|
-| `images` | map[string, string] | UUID v7 → key (image number for iOS, stem for std). |
-| `videos` | map[string, string] | UUID v7 → key (image number for iOS, stem for std). |
+| Field | Type | Description |
+|---|---|---|
+| `images` | map[string, string] | UUID → key of each image |
+| `videos` | map[string, string] | UUID → key of each video |
 
-Media metadata is stored separately from `album.yaml` to keep album loading
-fast. Use `photree album refresh` (or `photree albums refresh` /
-`photree gallery refresh`) to generate and update media IDs. The `check`
-commands verify that `media-ids` is in sync with the directory structure, and
-that no two items of the album share an ID. Refresh gives a new ID to every
-item whose ID an earlier one holds, in media source order, images before
-videos, so the first keeps it.
+A refresh derives the keys from the archive (`orig-img/`, `orig-vid/`): a new
+key gets a new UUID, a key that disappeared loses its entry, and a surviving key
+keeps its UUID. Two items holding the same UUID (a copied file) are separated:
+the first, in media source order, images before videos, keeps it, the others
+get new ones. A refresh deletes the file of a media source that no longer
+exists, and its IDs with it. The check commands report a file out of sync with
+the archive, and IDs shared by two items.
 
-Media IDs are derived from archive directories (`orig-img/`, `orig-vid/`).
+##### Why a file of its own
 
-`photree album mv-media` moves the IDs of the media it moves into the
-destination album's file for the same media source, so collections that
-reference them still resolve after the next refresh. It reads both albums'
-`media-ids` before moving any file and refuses the move when either cannot be
-read. The move is all or nothing: when a file fails to move or the run is
-interrupted, every file already moved goes back to the source album (and a
-partial cross-filesystem copy is deleted), so no media is left split between
-the two. The IDs are written once every file is in the destination, the
-destination's first, so a run killed between the two writes leaves the moved
-IDs in both files, and the source's next refresh drops them as stale.
+Albums are loaded in bulk by every gallery command, and most only need the
+album ID: keeping the per-item IDs out of `album.yaml` keeps that load small.
 
-### Collection Metadata (`.photree/collection.yaml`)
-
-Each collection has a `.photree/collection.yaml` file:
+#### `collection.yaml`
 
 ```yaml
 id: 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1
@@ -657,29 +430,27 @@ lifecycle: implicit
 strategy: album-series
 albums:
 - 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e2
-- 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e3
 collections: []
 images: []
 videos: []
 ```
 
-| Field         | Type           | Description |
-|---------------|----------------|-------------|
-| `id`          | string         | UUID v7 identifying the collection. |
-| `members`     | string         | `smart` or `manual`. |
-| `lifecycle`   | string         | `implicit` or `explicit`. |
-| `strategy`    | string         | `import`, `date-range`, `album-series`, or `chapter`. |
-| `albums`      | list\[string\] | Album internal UUIDs. |
-| `collections` | list\[string\] | Collection internal UUIDs. |
-| `images`      | list\[string\] | Image internal UUIDs. |
-| `videos`      | list\[string\] | Video internal UUIDs. |
+| Field | Type | Description |
+|---|---|---|
+| `id` | string | UUID v7 identifying the collection |
+| `members` | string | `smart` or `manual` |
+| `lifecycle` | string | `implicit` or `explicit` |
+| `strategy` | string | `import`, `date-range`, `album-series` or `chapter` |
+| `albums` | list[string] | album IDs |
+| `collections` | list[string] | collection IDs |
+| `images` | list[string] | image IDs |
+| `videos` | list[string] | video IDs |
+| `restoring-series` | bool | written only while `true`: a refresh is restoring this collection's title to its members ([phase 2](#phase-2-album-title-sync)) |
 
-### Gallery Metadata (`.photree/gallery.yaml`)
+What each combination means is in
+[domain.md — Collection](./domain.md#collection).
 
-Gallery-wide configuration is stored in a `.photree/gallery.yaml` file
-placed in a parent directory above the albums. photree resolves the
-gallery metadata by walking up the directory hierarchy from the album
-(or batch base directory), using the first `.photree/gallery.yaml` found.
+#### `gallery.yaml`
 
 ```yaml
 link-mode: hardlink
@@ -687,402 +458,512 @@ faces-enabled: true
 face-cluster-threshold: 0.45
 ```
 
-| Field                    | Type           | Default    | Description |
-|--------------------------|----------------|------------|-------------|
-| `link-mode`              | string         | `hardlink` | Default link mode for refresh and other link-mode operations. Values: `hardlink`, `symlink`, `copy`. |
-| `faces-enabled`          | bool           | `true`     | Enable face detection and clustering during gallery refresh. |
-| `face-cluster-threshold` | float or null  | `null`     | Cosine distance threshold for face clustering, from 0.0 to 1.0 (0.0 is valid); a value outside that range makes the file invalid. When null, defaults to 0.45 at runtime. Lower = stricter (fewer merges). |
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `link-mode` | string | `hardlink` | How refresh and import build browsable dirs: `hardlink`, `symlink` or `copy` |
+| `faces-enabled` | bool | `true` | Whether refresh and import detect and cluster faces in this gallery |
+| `face-cluster-threshold` | float or null | `null` | Cosine distance threshold for clustering, 0.0 to 1.0; `null` means 0.45. Lower is stricter |
 
-The `--link-mode` CLI argument overrides the gallery-level setting.
-If no gallery.yaml is found and no CLI argument is given, the default
-is `hardlink`.
+`gallery metadata set` changes them; a threshold, once set, cannot be reset to
+`null` from the CLI.
 
-### Editing Metadata
+### The `browsable/` tree
 
-The `.photree/` directory and its YAML files are managed by photree and
-should not be edited directly. Use the provided CLI commands instead:
-
-- **Gallery settings**: `photree gallery metadata set --link-mode <value>`,
-  `--faces-enabled`/`--no-faces-enabled`, `--face-cluster-threshold`
-- **Album ID**: Generated automatically at import time; use
-  `photree album fix --id` or `photree gallery fix --id` to generate
-  missing IDs. To split albums that share an ID (a copied album directory),
-  give the copies new IDs with `photree album fix --new-id` or
-  `photree albums fix --new-id --album-dir <album>`. A new ID orphans every
-  collection and face reference to the album, so `--new-id` only runs on the
-  albums named: `albums fix` refuses it on a `--dir` scan, and `gallery fix`
-  does not offer it.
-- **Media IDs**: Use `photree album refresh` (or `photree albums refresh` /
-  `photree gallery refresh`) to generate and update media IDs.
-
-Direct edits may be silently overwritten or cause unexpected behavior.
-
-### Absent vs Corrupt Metadata
-
-Every `.photree/*.yaml` reader (`foundation.metadata_io.load_yaml_mapping` /
-`validate_metadata`) distinguishes two cases:
-
-- **Absent** — the file does not exist. Commands that create metadata
-  (`album init`, `fix --id`, refresh of media IDs) may write it.
-- **Present but unusable** — empty, truncated, not UTF-8, not a YAML mapping, or
-  failing validation. This raises `InvalidMetadataError` and the command stops,
-  printing the file and the reason. photree never regenerates such a file: a
-  fresh `album.yaml`, `media-ids/*.yaml`, `collection.yaml` or `clusters.yaml`
-  would carry fresh IDs and silently orphan every reference to the old ones.
-
-Every writer (`foundation.metadata_io.write_yaml`) writes the new content to a
-temporary `.<name>.tmp` beside the file, flushes it to disk and renames it over
-the file, so a command killed mid-write leaves the old file whole rather than a
-truncated one. A `.<name>.tmp` left behind by a crash is overwritten by the next
-write.
-
-## EXIF Metadata
-
-### Usage
-
-photree reads EXIF timestamps to validate that media files match the album's
-date-based name. This is a read-only, optional check — EXIF mismatches
-produce warnings, not errors.
-
-Tags are checked in priority order (first match wins):
-
-1. `CreationDate` — QuickTime tag with timezone info. Preferred for videos,
-   especially edited iOS videos (`IMG_E*.MOV`) where `CreateDate` reflects
-   the edit render date (UTC), not the original capture date.
-2. `DateTimeOriginal` — standard EXIF tag for photos (HEIC, JPEG, DNG).
-   Not present in QuickTime containers.
-3. `CreateDate` — fallback for videos without `CreationDate`, or photos
-   without `DateTimeOriginal`.
-
-For photos, `CreationDate` is simply absent (QuickTime-only tag), so the
-priority naturally falls through to `DateTimeOriginal`.
-
-Timestamps are **naive wall-clock** values. `DateTimeOriginal` carries no
-offset; when a tag does (`CreationDate` on videos), the offset is parsed and
-then dropped, so photos and videos compare on the same basis.
-
-`album fix-exif` writes all the files in one exiftool run, which carries on past
-a file it cannot write. The command then prints exiftool's diagnostics with the
-files concerned (for `--set-date`, exactly those that failed) and exits 1; the
-other files keep their new value. exiftool reads the file paths from an argfile
-on stdin (`-@ -`), as absolute paths, so no number of files exceeds the OS
-argument limit and no file name is read as an option. It writes each file in
-place
-(`-overwrite_original_in_place`), keeping its inode, so the browsable copies
-hardlinked to an archive file see the new dates at once. The JPEGs in
-`{name}-jpg/` are converted copies: `album refresh --refresh-browsable`
-regenerates them.
-
-During album and gallery checks, photree reads all media files from each
-album's browsable directories (`{name}-jpg/`, `{name}-vid/`) and compares
-their EXIF timestamps against the album date (`album/check/exif_date.py`,
-on top of the date arithmetic in `dates.py`). All ranges use an exclusive
-end boundary:
-
-- **Single-day albums** (`YYYY-MM-DD`): each file must fall in
-  `[album_date, album_date + 2 days)` — the next day is allowed for
-  timezone/midnight tolerance. Additionally, at least one file must match
-  the album date exactly (relaxed for part > 01, since continuation
-  albums may have all files from the next day).
-- **Date ranges** (`YYYY-MM-DD--YYYY-MM-DD`): each file must fall in
-  `[start, end + 1 day)` — strict, no extra tolerance.
-- **Lower precisions** (`YYYY`, `YYYY-MM`): each file must fall in
-  `[start, end + 1 day)` — e.g. `2024` means Jan 1 inclusive to
-  Jan 1 of the next year exclusive.
-
-### Why exiftool / PyExifTool
-
-photree uses [exiftool](https://exiftool.org/) via the
-[PyExifTool](https://pypi.org/project/PyExifTool/) Python wrapper. PyExifTool
-maintains a single persistent exiftool process using the `-stay_open` protocol,
-which avoids spawning a new subprocess for each album during gallery-wide
-operations.
-
-**Why not Pillow + pillow_heif:**
-
-- **No video support.** Pillow is an image library and cannot read metadata from
-  video files (MOV, MP4, etc.). photree reads `CreateDate` from videos, so a
-  second library (e.g. pymediainfo, ffprobe) would be needed, adding more
-  complexity than exiftool alone.
-- **No performance advantage.** For the small number of files sampled per album,
-  Pillow's per-file Python overhead is comparable to (or slower than) exiftool's
-  batch mode. exiftool reads only metadata headers without decoding pixel data,
-  and its batch/persistent-process modes amortize startup cost across many
-  files.
-- **Narrower format coverage.** exiftool handles HEIC, DNG, JPEG, PNG, MOV, MP4,
-  and dozens of other formats uniformly. Pillow requires format-specific plugins
-  (pillow_heif for HEIC) and still cannot match exiftool's breadth.
-
-**Why not other Python EXIF libraries** (exifread, plum, etc.):
-
-- Most pure-Python EXIF readers only support JPEG and TIFF-based formats. None
-  cover both images and videos in a single library the way exiftool does.
-
-### Supported File Formats
-
-See [domain.md — iOS Variants](./domain.md#ios-variants-image-capture).
-
-## System Dependencies
-
-photree shells out to two external binaries:
-
-| Binary | Used for |
-|---|---|
-| `sips` | HEIC/DNG-to-JPEG conversion, face detection thumbnails |
-| `exiftool` | reading and writing EXIF timestamps |
-
-`photree/common/sysdeps.py` owns the list, each entry's purpose, and its
-install hint. `photree/common/sysdeps_output.py` renders statuses and install
-instructions, and `photree/clihelpers/sysdeps.py` turns both into the CLI gate.
-
-### Fail-fast gate
-
-Commands that need a binary call `require_system_deps` **before** any
-filesystem mutation. A missing binary is a property of the machine, not of the
-album being processed, so retrying per album can only reproduce the same
-failure N times — worse, it does so after some albums have already been
-written. The gate prints a check line per dependency, then install
-instructions for whatever is missing, and exits 1 having modified nothing.
-
-Every lookup a command makes (the gate, the import preflight, each exiftool
-session) uses the `which` of the command's runtime
-(`photree/clihelpers/runtime.py`), so all of them agree on what is installed.
-The album check itself never probes: its caller's gate (the check commands', or
-the import gate before the gallery post-import checks) already required what it
-needs.
-
-| Command | Requires |
-|---|---|
-| `album import`, `albums import` | `sips` + `exiftool` (`sips` dropped by `--skip-heic-to-jpeg`) |
-| `gallery import`, `gallery import-all` | `sips` + `exiftool` |
-| `album refresh`, `albums refresh`, `gallery refresh` | `sips` + `exiftool` |
-| `collection import`, `collections import` | `exiftool` |
-| `album detect-faces`, `albums detect-faces` | `sips` |
-| `album check`, `albums check`, `gallery check` | `sips` (`CHECK_DEPS`); with `--refresh-exif-cache` also `exiftool` |
-| `gallery cluster-faces` | `sips`; also `exiftool` with `--redetect` / `--refresh-thumbs` |
-| `album fix-exif` | `exiftool` |
-| `check system` | reports both, exits 1 if any is missing |
-
-For `album import` / `albums import` the gate is folded into the existing
-import preflight block, so all preflight failures are reported together.
-
-The `check` commands are deliberately **not** gated on `exiftool`, unless
-`--refresh-exif-cache` asks for it: EXIF validation is optional there and
-degrades to a "checks skipped" line. Every scope is gated on `sips`, which the
-browsable/JPEG consistency checks need, so a machine without it fails `album
-check` up front exactly as it fails `albums check` and `gallery check`.
-
-### Defense in depth
-
-`common.exif.get_metadata` raises `MissingSystemDependencyError` when asked to
-start its own exiftool process on a machine that has none — otherwise
-PyExifTool surfaces a bare `FileNotFoundError` that reads like a missing media
-file. The CLI entry point catches that error and prints the same install
-instructions, so a code path not fronted by the gate still fails legibly
-instead of with a traceback.
-
-## Album Validation Levels
-
-photree has two levels of album validation, used in different contexts:
-
-### Light Check (naming + cross-album)
-
-Validates album directory names against the naming convention and detects
-cross-album date collisions. No media file access — only inspects names
-and album metadata. Fast, suitable as a pre-validation gate.
-
-Includes:
-
-- Per-album naming validation (parseability, valid calendar dates and
-  ranges, tags, part number rules, canonical spacing)
-- Cross-album date collision detection (multiple non-private single-day
-  albums on the same date without part numbers)
-
-Used by:
-
-- `gallery refresh` — ensures all album names are parsable and
-  collision-free before modifying any collections
-- `gallery import` / `gallery import-all` — validates naming before
-  importing an album into the gallery; collisions are checked against the
-  gallery's post-import albums
-- `album import` / `albums import` — validates naming before importing any
-  staged media (all-or-nothing for a batch); collisions are checked against
-  the albums being imported and their sibling album directories
-  (`album/importer/naming_gate.py`)
-
-The two import paths see different peers. An album already in the gallery has
-the gallery albums of its year as siblings — every album a single-day date can
-collide with — so both checks agree. An album filled in a staging directory
-outside the gallery cannot see the gallery's albums, so a collision with one of
-them is only reported by `gallery import`.
-
-### Full Check
-
-Includes the light check plus filesystem and media validation:
-
-- Directory structure (required/optional subdirectories)
-- Album ID and media metadata presence and sync
-- Per-media-source integrity (checksum verification, browsable/archive
-  consistency, JPEG completeness, duplicate detection)
-- EXIF timestamp validation (requires exiftool, reads media files)
-- EXIF cache state (cache file presence per media source, if cache exists)
-- Face detection state (model version, .npz/.yaml sync, if face data exists)
-- Cross-album checks (date collisions, duplicate IDs)
-
-Used by:
-
-- `album check` / `albums check` / `gallery check`
-- Post-import checks after `gallery import`
-
-The full check accepts flags to disable expensive operations:
-`--no-checksum` skips file checksums, `--no-check-exif-date-match`
-skips EXIF timestamp reading.
-
-## EXIF Timestamp Cache
-
-photree caches EXIF timestamps to speed up album checks. Without the
-cache, every `album check` reads EXIF metadata from all browsable files
-via exiftool. With the cache, checks only need `stat()` calls to verify
-mtimes — no exiftool process needed.
-
-### Storage Layout
+`gallery refresh` generates `browsable/` at the gallery root: a navigable view
+of the whole gallery, made of relative symlinks so the gallery can move.
 
 ```text
-<Album>/
-  .photree/
-    cache/
-      exif/
-        main.yaml        # cached timestamps for media source "main"
-        bruno.yaml        # cached timestamps for media source "bruno"
+browsable/
+  public/
+    albums/
+      by-year/<YYYY>/<album>/
+        main-jpg -> ../../../../../albums/<YYYY>/<album>/main-jpg
+        main-vid -> …
+    collections/
+      by-year/<YYYY>/<collection>/
+        albums/<album>/…            each album member, as above
+        collections/<collection>/…  each collection member, recursively
+        images/<album> - <media source> - <file>.jpg
+        videos/<album> - <media source> - <file>.mov
+      all-time/<dateless collection>/…
+      by-chapter/<chapter collection>/…
+  private/
+    (the same)
 ```
 
-### Cache Schema
+- **Albums** link each media source's `<name>-jpg/` and `<name>-vid/` that
+  exists: JPEGs rather than `<name>-img/`, since every viewer opens them.
+- **Collections** render their members inside them, and every album and
+  collection also appears at the top of its bucket, sub-collections included.
+- **Images and videos** of a collection are linked file by file from
+  `<name>-jpg/` and `<name>-vid/`, matched by the media source's own key rule
+  (image number for iOS, stem for std). The link name carries the album and the
+  media source, so two albums' `IMG_0001.jpg` do not collide. An ID that
+  resolves to a key with no file links nothing.
+- **Buckets**: `by-year/<start year>` for dated albums and collections,
+  `all-time/` for dateless collections, `by-chapter/` for chapter collections
+  whatever their date.
+- **Visibility** is decided per entry by its `[private]` tag. A public
+  collection listing a private album renders that album's links under
+  `public/`.
 
-```yaml
-version: 2
-files:
-  main-jpg/IMG_0410:
-    mtime: 1721008370.5
-    file-name: main-jpg/IMG_0410.jpg
-    timestamp: "2024-07-14T14:32:50"
-  main-vid/IMG_0115:
-    mtime: 1721010622.3
-    file-name: main-vid/IMG_0115.MOV
-    timestamp: null              # no EXIF timestamp found
-```
+## Processes
 
-Entries are keyed by `{browsable-dir}/{stem}` and store the album-relative
-path, so an image and a video sharing a stem (`clip.jpg`, `clip.mp4`) do not
-collide, and mismatches point at the right directory. A cache without the
-current `version` is treated as absent and rebuilt on the next refresh.
+### Finding the gallery and the link mode
 
-### Cache Lifecycle
+A command that needs a gallery takes `--gallery-dir`, which must hold
+`.photree/gallery.yaml` (no fallback), or walks up from the current directory
+to the first directory that does. Without one it exits, suggesting
+`photree gallery init`.
 
-- **Populated during** `album refresh` / `albums refresh` / `gallery refresh`
-- **Consumed during** `album check` / `albums check` / `gallery check`
-- **Falls back** to exiftool when cache is missing or stale
-- **Refreshable** via `album check --refresh-exif-cache`
+#### Link modes
 
-### Change Detection
+The link mode decides how a browsable file refers to its archive file:
 
-A file needs EXIF re-reading when:
+| Mode | Made with | Notes |
+|---|---|---|
+| `hardlink` | `os.link` | No extra space; survives moving the album. Fails across filesystems with an error suggesting `symlink`: photree never falls back to another mode |
+| `symlink` | a relative symlink | No extra space; works across filesystems |
+| `copy` | `shutil.copy` | Independent files, for destinations that hold neither |
 
-- Its key is not in the cache (new file)
-- Its mtime differs from cached mtime (file changed)
+Refresh and import resolve it per album: the `--link-mode` option where the
+command has one (the import commands), otherwise the `link-mode` of the
+`gallery.yaml` found by walking up from the album, otherwise `hardlink`. A batch
+resolves it for each album separately. The browsable check detects the mode a
+file was actually made with, and a refresh rebuilds a directory built with
+another mode, so changing `link-mode` rebuilds every browsable directory on the
+next refresh. A file that is a link to its archive file is trusted without
+reading it.
 
-Stale keys (files removed from disk) are pruned on refresh. The
-`cache/exif` directory is purely derived data and can be safely deleted. A
-cache file that exists but cannot be read is an error, never read as absent;
-`album refresh --refresh-exif-cache` replaces it without reading it.
+Export resolves its own link mode, used only to rebuild the `all` layout's
+browsable directories inside the share: see [Export](#export).
 
-## Face Detection and Clustering Pipeline
+### Album import
 
-photree includes a face detection and clustering pipeline built on
-[InsightFace](https://github.com/deepinsight/insightface) (detection +
-recognition) and [FAISS](https://github.com/facebookresearch/faiss)
-(similarity search + clustering).
+`album import` and `albums import` fill an album from its staging entries,
+`to-import-{ios,std}-<media source>`, one per media source the album receives
+(an album may have several, such as `to-import-ios-main/` and
+`to-import-std-nelu/`).
 
-### Overview
+1. **Validate everything.** Every staging entry of every album is
+   [validated before anything is copied](#plan-then-validate-then-write): the
+   album name (light check, with collisions against the other albums being
+   imported and the album's sibling directories, in
+   `album/importer/naming_gate.py`), the media source name (one staged for one
+   type while the album holds the other type's archive under that name, or
+   staged for both types), the archive collisions (an incoming iOS image number
+   already in the archive's original or edit dirs, an incoming std stem already
+   there, ignoring case), and the per-type rules below. Any problem refuses the
+   whole import.
+2. **Copy each entry into its archive**, [through a staging
+   area](#copy-into-a-staging-area-then-rename-each-file-in): all of the entry's
+   files arrive, or none.
+3. **Consume the staging entry**: remove what was imported from it.
+4. **Refresh derived data** once, for the whole album.
 
-The pipeline has two levels:
+A run killed between steps 2 and 3 leaves the files in the archive and still
+staged. The retry finds them as archive collisions, and tells the two cases
+apart: when every file the import would copy for the colliding keys is already
+in the archive under its name, byte for byte, it says an earlier import was
+interrupted and names the staged entries to remove. Any other collision is a
+real one, and the advice is to import into another media source. photree
+deletes no staged file itself. A non-dry run first deletes the
+`import-in-progress/` copies a killed run left.
 
-1. **Album-level**: Face detection runs per-album during `album refresh`,
-   extracting face bounding boxes, landmarks, and 512-dimensional
-   embedding vectors for each detected face.
-2. **Gallery-level**: Face clustering runs during `gallery refresh`,
-   collecting all album embeddings and grouping faces by identity using
-   agglomerative clustering.
+#### iOS selection
 
-### Model Download
+For an iOS media source, the staging entry is a **selection**: a list of
+filenames that photree matches, by image number, against a macOS Image Capture
+directory. Only the names matter; two forms can be combined:
 
-insightface fetches its models from a movable GitHub release tag and checks no
-hash, so photree downloads the model archive itself the first time a face is
-to be detected. `photree/album/faces/model.py` pins its URL and sha256: the
-archive is checked before it is extracted into `~/.insightface/models/<name>/`
-and handed to insightface, and a mismatch stops the run with both hashes and
-installs nothing. A download that cannot connect, gets an HTTP error, or
-receives nothing for 60 seconds stops the run the same way, naming the URL
-and the cause. A `.photree-sha256` file in the extracted directory records
-the hash it was verified as, so later runs skip the check; an archive
-insightface left in `~/.insightface/models/` is reused when its hash matches.
-Moving to a new archive means downloading it, reviewing it and pinning its
-`shasum -a 256`.
+- **`to-import-ios-<name>/`**: files exported from Apple Photos. Their content
+  is never read.
+- **`to-import-ios-<name>.csv`**: one filename per row, no header. Only the
+  first column is read, whitespace is stripped, blank rows are skipped and a
+  byte order mark is ignored. A header row would be read as a filename, and
+  refused. A CSV that is not UTF-8, or not valid CSV, refuses the import,
+  naming the file and the line.
 
-### InsightFace Pipeline (per image)
+Both are merged, deduplicated by image number (the directory entry wins). The
+list can come from Apple Photos, a phone, a script or an LLM: anything that
+produces filenames.
 
-The `buffalo_l` model bundles two neural networks:
+Matching:
 
-1. **RetinaFace** — detects face regions, producing bounding boxes,
-   detection scores, and 5-point landmarks (eyes, nose, mouth corners).
-2. **ArcFace** — produces a 512-dimensional L2-normalized embedding
-   vector that encodes facial identity. Similar people produce similar
-   vectors across photos, lighting, and expressions.
+- **Image numbers** are every digit of the filename (`IMG_0410.HEIC` → `0410`).
+  Only Image Capture files starting with `IMG_` are indexed.
+- **The selection entry's extension** says whether it is an image or a video;
+  any other extension (`.AAE`, `.txt`) matches nothing.
+- **Each number's files are classified** as originals, and renders (`IMG_E*`
+  media and `IMG_O*` sidecars).
+- **Two files of one capture are taken as one**, with a warning: an original
+  DNG with one HEIC, HEIF or JPEG (a RAW and its processed image) keeps the
+  DNG, and an edit saved as both HEIC and JPEG keeps the HEIC. Formats are
+  compared, not capture times, so an unrelated photo that happens to share a
+  DNG's number is also taken for its processed image.
+- **A Live Photo** is an image whose number also has a video original; the
+  video goes into `orig-img/` beside it.
 
-InsightFace internally resizes images to 640x640 for detection. On
-M-series Macs, the `CoreMLExecutionProvider` leverages the Neural Engine
-for acceleration.
+Refused, since importing would pick a file at random or lose one:
 
-### Album-Level Storage
+| Problem | Typical cause |
+|---|---|
+| no original for the number | a typo, a photo not yet downloaded |
+| several originals, other than a capture's pair | a number reused by the camera counter, an AirDropped JPG next to an iPhone HEIC |
+| several renders, or several Live Photo videos | the same |
+| a render sidecar with no render | an incomplete export |
 
-```text
-<Album>/
-  .photree/
-    cache/
-      faces/
-        main.npz           # face data (embeddings, bboxes, landmarks, scores)
-        main.yaml           # processing state (mtimes, model version)
-        main-thumbs/        # resized 640px JPEGs for face detection
-          0410.jpg
-          0411.jpg
-        bruno.npz
-        bruno.yaml
-        bruno-thumbs/
-```
+A missing `.AAE` sidecar is only a warning: the photo imports without its edit
+history.
 
-Per media source: one `.npz` (binary face data) + one `.yaml` (state) +
-one `-thumbs/` directory (resized JPEGs).
+After the copy, every directory entry and CSV row whose number was imported is
+removed, including the second half of a Live Photo export (`IMG_0410.HEIC` and
+`IMG_0410.MOV`). The directory is removed once only hidden files are left in
+it. The CSV is deleted once empty, otherwise
+[rewritten through a temporary file](#write-a-temporary-file-then-rename-it-over-the-original)
+with its remaining rows, sorted, first column only. A selection entry left for
+a number that was imported makes the import exit 1.
 
-#### .npz Schema
+#### Std staging
 
-| Array         | Shape        | Dtype    | Description |
-|--------------|-------------|----------|-------------|
-| `keys`       | `(N,)`      | unicode (`<U…`) | Media key per face |
-| `face_indices`| `(N,)`     | int32    | 0-based face index within image |
-| `det_scores` | `(N,)`      | float32  | Detection confidence |
-| `bboxes`     | `(N, 4)`    | float32  | Bounding boxes [x1, y1, x2, y2] |
-| `landmarks`  | `(N, 5, 2)` | float32  | 5-point landmarks |
-| `embeddings` | `(N, 512)`  | float32  | ArcFace embeddings |
+For a std media source, the files themselves are imported. The staging
+directory holds `orig/` and, optionally, `edit/`; their files go into the
+archive's `orig-{img,vid}/` and `edit-{img,vid}/` by extension, matched across
+`orig/` and `edit/` by stem. Refused:
 
-A face data or state file that exists but cannot be read is an error, never
-read as absent; `album refresh --redetect-faces` replaces it without reading it.
+- **anything the import would not copy**: a file that is neither an image nor a
+  video, a subdirectory, or an entry beside `orig/` and `edit/`, so the user
+  moves it out instead of losing it;
+- **two files of one folder with the same stem**, images and videos compared
+  together, ignoring case;
+- **an edit with no original** of the same stem and kind, compared exactly,
+  case included: the browsable directory would leave it out and
+  `album fix --rm-orphan` would delete it, possibly the only copy of the photo.
+  `album check` reports such an edit in an existing archive.
 
-photree reads the `.npz` with pickling disabled, since unpickling a crafted
-file runs its code, and an album can arrive from anywhere. Older photree saved
-`keys` as an object array, which only unpickling reads: such a file is never
-loaded. `album check` reports it, and the next refresh detects every image of
-the source again and rewrites it.
+After the copy, the copied files are removed from the staging directory, then
+`orig/`, `edit/` and the staging directory once only hidden files are left.
 
-#### Processing State (.yaml)
+##### Why std stems are compared ignoring case
+
+On a case-insensitive filesystem, the macOS default, `Photo.HEIC` becomes
+`Photo.jpg` in the JPEG directory: the same file as a copied `photo.jpg`.
+
+### Gallery import
+
+`gallery import` (one album) and `gallery import-all` (a batch) copy albums
+filled outside the gallery into `albums/YYYY/<album>/`.
+
+1. **Validate the batch** before anything is written: each album's name, its
+   date collisions against the batch and the albums the gallery will hold
+   afterwards, the presence of a media source, duplicate IDs within the batch,
+   and a source whose ID several gallery albums share (which of them it would
+   replace cannot be told). The run also refuses while a
+   [`staging/replaced/<album>` leftover](#detect-a-hidden-copy-a-killed-run-left-behind)
+   exists, dry runs included. Any problem refuses the whole run.
+2. **Decide what each album is**, new or already imported, by its ID, then by
+   its target name (below).
+3. **Place each album**: a new one is
+   [built hidden and renamed into place](#build-hidden-then-rename-into-place)
+   (`.photree/staging/import/<album>`); with `--reimport`, an imported one is
+   [swapped](#swap-with-the-old-copy-moved-aside). Derived data is refreshed in
+   the hidden copy, before the rename.
+4. **Check** each placed album with the full check, then cluster faces when the
+   gallery has `faces-enabled`.
+
+An album whose placement fails is reported and the batch carries on; the
+command exits 1. So does an album whose derived data partly failed (a JPEG
+conversion, a face detection): it is placed, reported as failed, and not
+checked.
+
+#### Already imported?
+
+Albums made by `album import` or `album init` carry an ID, and gallery import
+keeps it, so a source and its gallery copy share their ID:
+
+1. **By ID**: the source's ID is in the gallery. This also follows a renamed
+   source: on reimport, the gallery album moves to the new name, unless another
+   album holds it.
+2. **By target name**, for a source without an ID (an album assembled by hand):
+   `albums/YYYY/<name>/` exists. Any directory counts, even one that is not an
+   album.
+
+Without `--reimport`, an imported album is skipped with a warning, and a run
+whose only non-imports are skips exits 0. `--reimport` on a new album is a
+normal import.
+
+#### Reimport
+
+The gallery copy's `album.yaml` and `media-ids/` are kept; everything else in
+its `.photree/` (`cache/`, `incomplete/`) is dropped. The source's media is
+copied into the hidden `.photree/staging/reimport/<album>`, the kept metadata
+restored over it (the source's own, when the gallery copy has none), and derived
+data rebuilt: media IDs keep the UUID of every surviving key, drop removed keys,
+and give new keys fresh UUIDs. The result is swapped in.
+
+Refused even with `--reimport` (the **clobber guard**):
+
+- the target name holds a different album (the source's ID differs from the
+  copy's);
+- the source has an ID and the target holds a directory without `album.yaml`:
+  it is not the source's copy, and replacing it would delete what it holds;
+- the source was matched by ID and renamed, and another album already holds
+  the new name.
+
+Each of these would delete another album's or the user's files. A different
+album's metadata would also survive the reimport, leaving this source's photos
+under that album's ID.
+
+An ID-less source cannot be told apart from what it replaces, so `--reimport`
+proceeds.
+
+UUIDs survive a reimport only while the keys do: a re-export from Image Capture
+that renumbers the files gives every item a new UUID, and breaks the collection
+references to them.
+
+### Album refresh
+
+`album refresh` (and `albums refresh`, and the album step of `gallery refresh`)
+brings an album's derived data up to date. It runs five steps in order, each
+skipped when its check finds it fresh, each forced by an option:
+
+| Step | Rebuilt when | Forced by |
+|---|---|---|
+| 1. Browsable dirs (`<name>-img/`, `<name>-vid/`) | a file is missing, extra, or linked with another link mode; or the dir is marked incomplete | `--refresh-browsable` (also rebuilds the JPEGs) |
+| 2. JPEG dirs (`<name>-jpg/`) | a JPEG is missing or extra; the dir is marked incomplete; or step 1 rebuilt the source's `<name>-img/` | `--refresh-jpeg` |
+| 3. Media IDs | `media-ids` is out of sync with the archive | (none) |
+| 4. EXIF cache | per file: new, or its mtime changed | `--refresh-exif-cache` |
+| 5. Face detection | per image: new, its mtime changed, or the model changed | `--redetect-faces`, `--refresh-face-thumbs` |
+
+Before step 1, the markers of directories no media source owns are dropped.
+
+- **Step 2 follows step 1** because the JPEG check compares names only: it
+  cannot see an image whose content changed under the same name.
+- **Steps 4 and 5 compare mtimes per file**, unlike the check commands, which
+  trust the EXIF cache: a refresh is where correctness is bought, a check where
+  speed matters.
+- **A directory without `album.yaml` is refused**: it is not an album.
+- **A failed JPEG conversion or face detection** fails the album: the command
+  reports it and exits 1. The image is retried on the next refresh.
+
+### Collection refresh
+
+`gallery refresh` refreshes collection membership after the album refresh and
+face clustering, in four phases (`photree/collection/refresh/`, one module per
+phase). Each phase works on the previous one's result in memory, so a dry run
+predicts the real run.
+
+A filesystem error while a phase applies its changes stops the refresh with
+that error, listing the changes already applied, album renames included. The
+`browsable/` step is then not run.
+
+#### Phase 1: scan
+
+Reads every album and collection. The refresh stops before changing anything
+on:
+
+- an album name that does not parse, or, once all parse, two albums whose dates
+  collide;
+- an album without a readable `album.yaml`, or a collection without a readable
+  `collection.yaml`;
+- a [hidden leftover](#detect-a-hidden-copy-a-killed-run-left-behind) in the
+  gallery's staging area: a collection under `moving/`, or an album under
+  `replaced/` or `renaming/`;
+- a collection name that breaks the
+  [naming rules](./domain.md#collection-naming).
+
+#### Phase 2: album title sync
+
+Renames albums to follow their collections' lifecycle; see
+[domain.md — Lifecycle](./domain.md#lifecycle) for examples.
+
+- **An album with a series, listed by an explicit collection of that title**,
+  loses the series: the collection now owns the grouping. An explicit
+  collection never renames an album it does not list.
+- **An album without a series, in an implicit collection that was just
+  converted** from explicit, gains the collection's title as its series. An
+  implicit collection counts as just converted when none of its members carries
+  its title. Otherwise the user took the album out of the series, and phase 3
+  drops it from the collection.
+
+All renames are planned and checked first: a target that exists, or two albums
+renaming to one name, is an error and nothing is renamed.
+
+Before the first rename that restores a series, the collection is marked
+`restoring-series: true` in its `collection.yaml`, and phase 3 clears the mark
+when it rewrites the collection. A marked implicit collection gets its title
+restored to every member without a series, whatever the names say, so a refresh
+stopped partway finishes the restore on the next run.
+
+##### Why a marker rather than the names
+
+Once one member carries the title again, the names alone read as "the user took
+the others out of the series", and phase 3 would drop them from the
+collection.
+
+#### Phase 3: implicit collections
+
+Creates, updates, renames and deletes the implicit collections that album series
+imply.
+
+1. **Group albums into runs.** Albums sorted by directory name; each contiguous
+   run sharing a series is one group, so a series that reappears later forms a
+   second group. Private albums are then left out, since an implicit
+   collection's name carries no `[private]` tag; an all-private run makes no
+   collection. The date range comes from the public albums.
+2. **Match each run to an existing implicit collection**, keeping its ID:
+   - **same name**, date range included: nothing changed;
+   - **same title, sharing at least one album**: albums were added or removed.
+     The collection is renamed to the new range and its members updated (the one
+     sharing most albums wins);
+   - **same members, any title**: the series was renamed.
+
+   Each collection is claimed by one run at most. Two runs that would produce
+   one name (same date, parts 01/02/03 with series A, B, A) are a conflict, and
+   nothing is written. So is a run whose collection name would exceed 255 bytes
+   (a long series over a date range): the message names the series and its
+   albums, and how to shorten the series with `rename-from-csv`.
+3. **Create** a collection for each unmatched run, in `collections/<start
+   year>/`. An updated collection keeps its other fields; only `albums`,
+   `lifecycle` and `strategy` are rewritten.
+4. **Delete orphans**: implicit collections no run matched, whether the series
+   disappeared, became all-private, or lost every album it had. The
+   `collection.yaml` goes, then `.photree/` and the directory once nothing else
+   is in them (Finder's `.DS_Store` aside); a directory still holding notes or
+   a cover image stays as a plain directory, and is reported. An explicit
+   collection still listing an orphan's ID then reports a dangling member.
+
+The whole phase is planned and checked before anything is written. A rename or
+creation target that exists is an error, unless the plan itself moves that
+directory away; directories are compared rather than names, so a case-only
+rename (`Trip` to `trip`) does not collide with itself on a case-insensitive
+filesystem. Each move goes through the gallery's staging area,
+`.photree/staging/moving/<id>/<name>`, which makes case-only renames and one
+collection taking another's vacated name work; a failed move rolls back the
+moves already done and lists any directory it could not put back. A collection
+whose year changes moves to another `collections/YYYY/`, leaving the old year
+directory empty.
+
+**Limitation:** renaming a series and adding or removing albums before one
+refresh leaves no tier able to match, so the old collection is deleted and a new
+one created, with a new ID. Make the two changes in separate refreshes to keep
+it.
+
+#### Phase 4: smart collections
+
+Fills each smart collection with strategy `date-range` or `chapter`
+(`album-series` ones are phase 3's):
+
+- **Members are the albums and collections whose date range lies entirely
+  within the collection's**, bounds included. Overlap is not enough.
+- **Private ones list only private members**, public ones only public members.
+- **A collection never lists itself**, nor another date-derived smart
+  collection with exactly the same range, which would list it back, nor any
+  collection that already contains it, directly or through others: each would
+  close a cycle.
+- **Smart collections are settled widest range first** (then by start date,
+  then ID), each judging "contains it" on the manual and implicit lists and the
+  smart lists settled before it. Two smart collections cannot form a cycle on
+  their own, since containment between them is strict, so every cycle runs
+  through a manual or implicit list, and going widest first keeps the date
+  hierarchy between smart collections while dropping the link back up. The
+  result does not depend on the order collections are found in.
+- **The matched IDs replace `albums` and `collections`**; `images` and `videos`
+  are cleared.
+
+### Refreshing the `browsable/` tree
+
+The last step of `gallery refresh`
+[rebuilds `browsable/`](#rebuild-what-is-derived) from scratch:
+
+1. **Read and plan everything.** The step stops before deleting anything on: an
+   album or collection whose metadata cannot be read, an album name that does
+   not parse, two albums or two collections sharing an ID (a copied directory:
+   only one could be rendered), or two different targets claiming one link name
+   (two albums with one name in one place). A member listed twice is linked
+   once. A member ID that no longer resolves is left out and reported as a
+   warning.
+2. **Check `browsable/` holds only directories and symlinks**, so a file a user
+   saved there by mistake is never deleted.
+3. **Delete and recreate it.**
+
+A collection reached again while rendering its own members is a cycle: that
+branch is left out, the rest of the tree is built, and the command reports the
+cycle and exits 1. A dry run reports it the same way.
+
+### Face detection
+
+Faces are found per album during refresh and import
+([album refresh](#album-refresh), step 5), with
+[InsightFace](https://github.com/deepinsight/insightface), and grouped across
+the gallery by [face clustering](#face-clustering). A gallery with
+`faces-enabled: false` skips both; `album detect-faces`, `albums detect-faces`
+and `gallery cluster-faces` run whatever it says, since the user asked for them
+by name.
+
+#### The model
+
+InsightFace downloads its models from a GitHub release tag that can move, and
+checks no hash. photree downloads the `buffalo_l` archive itself, the first time
+a face is to be detected, from the URL and sha256 pinned in
+`photree/album/faces/model.py`:
+
+- **The archive is verified before it is extracted** into
+  `~/.insightface/models/<name>/`; a mismatch stops the run with both hashes
+  and installs nothing. A `.photree-sha256` file in the extracted directory
+  records the verified hash, so later runs skip the check. An archive already in
+  `~/.insightface/models/` is reused when its hash matches.
+- **A download that cannot connect, gets an HTTP error, or receives nothing for
+  60 seconds** stops the run, naming the URL and the cause. In a batch, the
+  failure is remembered: every later album fails with it, without downloading
+  again.
+- **Moving to a new archive** means downloading it, reviewing it and pinning
+  its `shasum -a 256`.
+
+#### Per image
+
+Detection runs on a thumbnail, not the original, since OpenCV cannot read HEIC
+or DNG: `sips` resizes each image of `orig-img/` (videos are never scanned) to
+640 pixels on its longest side, into `.photree/cache/faces/<name>-thumbs/`. The
+thumbnails are made in parallel, then each is analyzed in turn:
+
+1. **RetinaFace** finds each face: its bounding box, a detection score, and 5
+   landmarks (eyes, nose, mouth corners).
+2. **ArcFace** turns each face into a 512-dimensional, L2-normalized embedding:
+   faces of one person give nearby vectors.
+
+InsightFace runs on `CoreMLExecutionProvider` where it is available (Apple
+silicon), falling back to the CPU. Boxes and landmarks are in thumbnail pixels;
+the original's and the thumbnail's sizes are stored to scale them.
+
+Only the detection and recognition models of `buffalo_l` are loaded. Face data
+written before photree stored the detector's keypoints holds 5 contour points
+instead, until its images are detected again; nothing reads the landmarks yet.
+
+`--redetect-faces` (`--redetect` on the standalone commands) detects every image
+again, reusing the thumbnails. `--refresh-face-thumbs` (`--refresh-thumbs`)
+regenerates every thumbnail from its original, then detects every image again.
+A model change does both. A thumbnail or detection failure on one image is
+recorded and retried on the next refresh; any other exception is a bug, and
+propagates. Thumbnails of removed images are deleted.
+
+#### Album face data
+
+Per media source, `.photree/cache/faces/` holds `<name>.npz` (the faces),
+`<name>.yaml` (what was processed) and `<name>-thumbs/`.
+
+`.npz` arrays, one row per face:
+
+| Array | Shape | Dtype | Description |
+|---|---|---|---|
+| `keys` | `(N,)` | unicode (`<U…`) | media key of the face's image |
+| `face_indices` | `(N,)` | int32 | index of the face within its image |
+| `det_scores` | `(N,)` | float32 | detection confidence |
+| `bboxes` | `(N, 4)` | float32 | `[x1, y1, x2, y2]` |
+| `landmarks` | `(N, 5, 2)` | float32 | the 5 landmarks |
+| `embeddings` | `(N, 512)` | float32 | ArcFace embeddings |
+
+Processing state:
 
 ```yaml
 model-name: buffalo_l
@@ -1098,113 +979,389 @@ processed-keys:
     thumb-height: 480
 ```
 
-#### Thumbnail Generation
+A face data or state file that exists but cannot be read is an error, never
+read as absent; `--redetect-faces` replaces it without reading it.
 
-Since OpenCV cannot read HEIC/DNG natively, photree generates resized
-JPEG thumbnails (640px max dimension) from originals via macOS `sips`.
-These are cached in `-thumbs/` directories and reused for re-detection
-(e.g., model upgrades), making re-analysis fast (~100ms per image).
+##### Why the `.npz` is read with pickling disabled
 
-Thumbnail generation runs in parallel via `ThreadPoolExecutor`, and
-InsightFace inference uses `CoreMLExecutionProvider` on M-series Macs
-to overlap CPU-bound `sips` work with Neural Engine inference.
+Unpickling a crafted file runs its code, and an album can arrive from anywhere.
+Older photree saved `keys` as an object array, which only unpickling reads:
+such a file is never loaded. `album check` reports it, and the next refresh
+detects every image of the source again.
 
-#### Change Detection
+### Face clustering
 
-An image needs re-processing when:
+Clustering groups the faces of every album of the gallery by person. It runs in
+`gallery refresh` after the album refresh, after `gallery import`, and in
+`gallery cluster-faces`, in `.photree/faces/`:
 
-- Not yet in `processed-keys` (new image)
-- File modification time differs from stored `mtime`
-- Model name/version changed (only re-detection, thumbnails reused)
+| File | Holds |
+|---|---|
+| `face-index.faiss` | a FAISS `IndexFlatIP` of every embedding |
+| `face-manifest.yaml` | which album, media source and face each index row is |
+| `clusters.yaml` | each cluster's UUID and member rows, and the threshold used |
+| `album-checksums.yaml` | the checksum of each album `.npz` already ingested |
 
-### Gallery-Level Storage
+The four files are
+[saved together](#write-a-temporary-file-then-rename-it-over-the-original),
+checksums last.
 
-```text
-<Gallery>/
-  .photree/
-    faces/
-      face-index.faiss        # serialized FAISS IndexFlatIP
-      face-manifest.yaml      # maps index rows to face references
-      clusters.yaml           # cluster UUIDs + member face indices
-      album-checksums.yaml    # tracks ingested album face data
-```
+#### Full or incremental
 
-A refresh writes the four files beside their targets, then renames them into
-place, checksums last, so an interrupted save keeps the previous state. If the
-files still disagree (an interruption between the renames, or a gallery saved
-by an older photree), the next refresh re-clusters everything instead of
-adding faces to them.
+| Situation | What runs |
+|---|---|
+| Only new albums or media sources (no checksum recorded for them) | **Incremental**: each new face joins the cluster of its nearest existing face when it lies within the threshold, otherwise starts a cluster of its own |
+| An ingested album changed (its `.npz` checksum differs), or was removed | **Full** re-cluster |
+| The threshold differs from the one `clusters.yaml` records | **Full** |
+| No clusters yet, or clusters empty while checksums record data | **Full**, so new faces group with each other |
+| The four files disagree (an interrupted save, an older photree) | **Full** |
+| `--redetect-faces` or `--refresh-face-thumbs` (`gallery refresh`), `--redetect` or `--refresh-thumbs` (`cluster-faces`) | **Full** |
 
-#### Clustering Algorithm
+A new source with no faces records only its checksum. A full re-cluster reloads
+every album's `.npz` and rebuilds the index; removing every face leaves an empty
+index, never the old rows. `--dry-run` reports which mode would run and how many
+new faces it would add, writing nothing.
 
-Agglomerative clustering with cosine distance and average linkage:
+`gallery cluster-faces --threshold` overrides the threshold for that run, and
+`clusters.yaml` records it: the next `gallery refresh` sees `gallery.yaml`'s
+threshold differ and re-clusters back at it.
+
+#### The algorithm
+
+Agglomerative clustering, cosine distance, average linkage:
 
 ```python
 AgglomerativeClustering(
     n_clusters=None,
     metric="cosine",
     linkage="average",
-    distance_threshold=0.45,  # configurable via gallery.yaml
+    distance_threshold=0.45,  # face-cluster-threshold
 )
 ```
 
-For N > 10,000 faces, a sparse k-NN connectivity matrix (via FAISS)
-limits memory from O(N^2) to O(N*k).
+Above 10,000 faces, a sparse k-nearest-neighbour connectivity matrix (k = 50,
+from FAISS) keeps memory at O(N·k) instead of O(N²).
 
-#### FAISS Index
+`IndexFlatIP` is an exact inner-product search: on L2-normalized embeddings,
+inner product is cosine similarity, and at a personal library's scale exact
+search is fast enough that an approximate index would only add error.
 
-Uses `IndexFlatIP` (exact inner-product search). For L2-normalized
-InsightFace embeddings, inner product = cosine similarity. At personal
-library scale (<50k faces), exact search is instant (~1ms).
+#### Cluster UUIDs
 
-#### Incremental Updates
+Each cluster gets a UUID v7 when created. A full re-cluster keeps them by
+matching medoids (each cluster's face nearest its normalized centroid): a new
+cluster inherits the UUID of the old cluster whose medoid is nearest, within the
+threshold. Each old UUID goes to one new cluster at most; a new cluster whose
+nearest old one is taken inherits the next nearest still within the threshold.
 
-- **Adding photos**: New faces are assigned to nearest existing cluster
-  (or create singleton clusters). Cluster UUIDs are naturally stable.
-- **Removing photos**: Full rebuild of FAISS index + full re-cluster
-  with medoid-based UUID matching to preserve cluster identity.
-- **Threshold change**: Triggers full re-cluster (reuses existing
-  FAISS index).
-- **No clustered faces yet** (first run, or every face removed): Full
-  cluster, so the new faces are grouped with each other rather than each
-  starting its own cluster. Removing every face leaves an empty FAISS
-  index, never the old rows.
+### Checks
 
-#### Cluster UUID Stability
+photree validates albums at two levels.
 
-Each cluster receives a UUID v7 at creation. On full re-cluster,
-medoid matching preserves UUIDs: for each old/new cluster, the medoid
-(face nearest to centroid) is compared. If the old and new medoids are
-similar, the UUID is preserved. Each old UUID goes to one new cluster at
-most; a new cluster whose nearest old cluster is already taken inherits the
-next nearest one still within the threshold.
+**The light check** reads only names and `album.yaml`, so it is fast enough to
+gate anything that reorganizes the gallery:
 
-### CLI Commands
+- each album name: it parses, its dates and ranges are real, its tags, part
+  number and spacing are canonical;
+- date collisions: non-private single-day albums on one date that their part
+  numbers do not tell apart (one has none, or two share one).
 
-| Command | Scope | Description |
-|---------|-------|-------------|
-| `album refresh` | Single album | Includes face detection |
-| `albums refresh` | Batch | Shared FaceAnalysis instance |
-| `gallery refresh` | Gallery | Detection + clustering (gated by `faces-enabled`) |
-| `album detect-faces` | Single album | Standalone face detection |
-| `albums detect-faces` | Batch | Standalone batch face detection |
-| `gallery cluster-faces` | Gallery | Standalone detection + clustering |
+It runs before `gallery refresh` changes anything, before `gallery import`
+(collisions against the gallery as it will be), and before `album import`
+(collisions against the batch and the album's sibling directories). An album
+filled outside the gallery cannot see the gallery's albums, so a collision with
+one of them is only caught by `gallery import`.
 
-#### Force-Rebuild Flags
+**The full check** adds what needs the files. It runs in `album check`,
+`albums check`, `gallery check`, and after `gallery import`:
 
-| Context | Flag | Effect |
-|---------|------|--------|
-| `refresh` commands | `--redetect-faces` | Re-detect all (reuse thumbnails) |
-| `refresh` commands | `--refresh-face-thumbs` | Refresh thumbnails + re-detect |
-| Standalone commands | `--redetect` | Re-detect all (reuse thumbnails) |
-| Standalone commands | `--refresh-thumbs` | Refresh thumbnails + re-detect |
-| `gallery cluster-faces` | `--threshold N` | Override clustering threshold |
+- the directory structure;
+- the album ID and `media-ids`, in sync with the archive;
+- per media source: browsable dirs consistent with the archive, JPEGs complete,
+  duplicates;
+- [EXIF date matching](#exif-date-matching);
+- the EXIF cache and face data: present for each media source once the cache
+  exists, model version, legacy `.npz` files;
+- across albums: date collisions with sibling albums (`album check`), and
+  duplicate album and media IDs (`albums check`, `gallery check` only);
+- albums left in the
+  [staging area](#detect-a-hidden-copy-a-killed-run-left-behind)
+  (`gallery check` only).
 
-### Gallery Configuration
+A browsable file linked to its archive file is trusted. A copied one is compared
+by size, and, unless `--no-checksum`, byte by byte with `filecmp`, which stops
+at the first difference; nothing is stored. `--no-check-exif-date-match` skips
+EXIF reading, and `--no-check-naming` skips the name checks, EXIF date matching
+included.
+
+#### EXIF date matching
+
+The full check compares each file's capture time, from `<name>-jpg/` and
+`<name>-vid/`, with the album date (`album/check/exif_date.py`, on top of
+`dates.py`). Every range excludes its end:
+
+| Album date | Each file must fall in | Also |
+|---|---|---|
+| Single day (`YYYY-MM-DD`) | `[date, date + 2 days)`: the next day allows for time zones and midnight | at least one file on the date itself, unless the part is above 01 |
+| Range (`YYYY-MM-DD--YYYY-MM-DD`) | `[start, end + 1 day)` | |
+| Month or year (`YYYY-MM`, `YYYY`) | `[start, end + 1 day)`: `2024` is Jan 1 2024 to Jan 1 2025 | |
+
+Files without a readable timestamp are skipped, and an album where none has one
+skips the match. A mismatch is a warning, but the check commands treat it as
+fatal unless `--no-fatal-exif-date-match` is given; the check after
+`gallery import` never fails on it.
+
+Timestamps come from the first tag present and parsable, in this order:
+
+1. `CreationDate`: QuickTime, with a time zone. First, because an edited iOS
+   video's `CreateDate` (`IMG_E*.MOV`) is when the edit was rendered, in UTC.
+2. `DateTimeOriginal`: EXIF, on photos; absent from QuickTime files.
+3. `CreateDate`: the fallback for either.
+
+Timestamps are compared as naive wall-clock times: an offset (on
+`CreationDate`) is parsed and dropped, so photos and videos compare alike.
+
+#### EXIF timestamp cache
+
+Reading every file with exiftool is the slowest part of a check, so refresh
+caches the timestamps, per media source, in
+`.photree/cache/exif/<name>.yaml`:
 
 ```yaml
-# .photree/gallery.yaml
-link-mode: hardlink
-faces-enabled: true                # enable face pipeline (default: true)
-face-cluster-threshold: 0.45      # cosine distance threshold (optional, defaults to 0.45)
+version: 2
+files:
+  main-jpg/IMG_0410:
+    mtime: 1721008370.5
+    file-name: main-jpg/IMG_0410.jpg
+    timestamp: "2024-07-14T14:32:50"
+  main-vid/IMG_0115:
+    mtime: 1721010622.3
+    file-name: main-vid/IMG_0115.MOV
+    timestamp: null              # no timestamp found
 ```
+
+Entries are keyed by browsable directory and stem, so `clip.jpg` and `clip.mp4`
+do not collide, and store the album-relative path.
+
+- **Refresh** re-reads a file that is new or whose mtime changed, prunes files
+  that are gone, and rebuilds a cache without the current `version`.
+  `--refresh-exif-cache` re-reads everything, replacing a corrupt cache without
+  reading it. The cache of a removed media source is left behind.
+- **Checks** use the cache only when every media source has a current one, and
+  then **trust it without comparing mtimes**: a file edited since the last
+  refresh is checked against its old timestamp. Otherwise they read every file
+  with exiftool. Either way, the date match runs only when exiftool is
+  installed. `check --refresh-exif-cache` first refreshes the cache,
+  comparing mtimes, which revalidates it.
+- **A cache directory without a file for some media source** fails the check:
+  the cache is stale.
+- A cache file that exists but cannot be read is an error, never read as absent.
+
+### Export
+
+`album export`, `albums export` and `gallery export` copy albums to a **share
+directory** marked by a `.photree-share` file, shaped by an album layout and a
+share layout ([domain.md — Exporting](./domain.md#exporting)). An export mirrors
+the album: running it again brings the share up to date.
+
+1. **Plan every copy**: the files the album layout exports, plus `.photree/`
+   without `cache/`, `incomplete/` and dotfiles. A directory under `--dir` that
+   holds no album is exported whole, whatever the layout.
+2. **Find stale files**: those in the album's target directory that this export
+   would not write (media deleted since, a layout no longer exported).
+3. **Remove the stale files**, then empty directories.
+4. **Copy each file** with `shutil.copy2`, after unlinking the destination, so a
+   link an earlier export left is replaced, never written through to the file
+   it points to.
+5. **`all` layout**: rebuild `<name>-img/` and `<name>-vid/` inside the share
+   from the exported archive, Live Photo videos included, with the export's link
+   mode. The exported album then passes `album check`.
+
+Stale files go before the copies because step 5 rebuilds from the exported
+archive, which must no longer hold deleted media.
+
+A batch refuses albums that would share a target directory (compared ignoring
+case, for case-insensitive volumes): exporting either would delete the other's
+files as stale. A per-album filesystem error is reported and the batch carries
+on.
+
+The export's link mode is the `--link-mode` option, then the export profile's,
+then `hardlink`; `gallery.yaml` is not read, since the share is not part of the
+gallery. The `albums` share layout, which reproduces the gallery's
+`albums/YYYY/` tree, requires the `all` album layout, which exports complete
+albums; the settings are checked before anything is written.
+
+### Renaming albums from a CSV
+
+`albums rename-from-csv` and `gallery rename-from-csv` rename albums from a CSV
+of `id`, `series`, `title` and `location` (other columns ignored, a missing one
+refused):
+
+- **Only the series, title and location can change**; the date, part and tags
+  are kept from the current name. Fields are compared after NFC normalization,
+  so macOS's decomposed names do not read as changes.
+- **The new name must parse back to the same fields**, or the row is refused: a
+  title `Paris @ Night` would read back as a location, and `A - B` as a series
+  that refresh would turn into a collection.
+- **Swaps, chains and case-only renames are allowed**: collisions are checked
+  against the final names.
+
+Every album first moves to `<root>/.photree/staging/renaming/<n>/<album>`, then
+to its target, so a swap never meets its own target; *root* is the album's
+gallery, or its parent outside any gallery. An error or Ctrl-C rolls back every
+move done and lists any album it could not put back, with where it belongs.
+Before reading the CSV, the command looks in the staging area of every album
+(and, for `gallery rename-from-csv`, the gallery's), and refuses, dry runs
+included, while an album is left there.
+
+### Collection import
+
+`collection import` adds members to a collection from its `to-import/`
+directory and `to-import.csv` (`entry,date`), merged. Each entry is classified
+as an album or collection ID, an album directory name, or a media filename. A
+media filename is matched by key in every album of the gallery:
+
+- **One match**: imported. A date hint outside the album's date range warns.
+- **Several**: the date hint keeps the candidates whose album date range
+  contains it; without a hint the entry is ambiguous, and refused.
+- **Two entries resolving to one item** are a duplicate, and refused.
+- **A private member of a non-private collection**, and **a collection that
+  already contains the target** (or the target itself), are refused, all
+  before anything is written. In a `collections import` batch, each collection
+  sees the sub-collections the ones before it added, so two collections cannot
+  list each other in one run.
+
+The date hint comes from the staged file's EXIF for `to-import/`, and from the
+`date` column for the CSV. Entries are deduplicated on the value and the date
+hint together.
+
+#### Why the date hint is part of the deduplication
+
+Two different photos often share a filename across albums (`IMG_0001.jpg`).
+Deduplicating on the name alone dropped the second row, and then deleted the CSV
+as fully imported.
+
+### Moving and removing media
+
+`album mv-media` moves media items, with all their variants, between media
+sources of the same type, in one album or two:
+
+- **It reads both albums' `media-ids` before moving any file**, and refuses
+  when either cannot be read.
+- **It is all or nothing**: when a file fails to move or the run is
+  interrupted, every file already moved goes back
+  ([move back on failure](#move-back-on-failure)).
+- **The moved IDs follow the files** into the destination's `media-ids`, so
+  collections that reference them still resolve. They are written once every
+  file has arrived, the destination's first: a run killed between the two
+  writes leaves the IDs in both files, and the source's next refresh drops them.
+
+`album rm-media` removes items with all their variants. Both commands refuse a
+path that matches no file, and treat a Live Photo's video as part of its image.
+
+### Format priority
+
+When one key exists in several image formats (an iOS capture's pair, or std
+files), the browsable directory takes the DNG, then the HEIC; between the other
+formats (HEIF, JPEG, PNG) it takes the first by file name.
+`album fix-ios --prefer-higher-quality-when-dups` deletes the others only for
+keys that have a DNG or a HEIC.
+
+## External Tools
+
+### System dependencies
+
+photree runs two external programs:
+
+| Program | Used for |
+|---|---|
+| `sips` (macOS) | JPEG conversion, face detection thumbnails |
+| `exiftool` | reading and writing capture timestamps |
+
+`photree/common/sysdeps.py` declares them, with their purpose and install hint;
+`photree/clihelpers/sysdeps.py` turns them into the CLI gate.
+
+**The gate runs before the first change.** A missing program is a property of
+the machine, not of an album, so failing per album would only repeat the same
+failure, after some albums had been written. The gate prints a line per
+program, install instructions for what is missing, and exits 1 having changed
+nothing. Every lookup (the gate, the import preflight, each exiftool session)
+uses the command runtime's `which` (`photree/clihelpers/runtime.py`), so they
+agree on what is installed.
+
+| Command | Requires |
+|---|---|
+| `album import`, `albums import` | `sips`, `exiftool` (`sips` not with `--skip-heic-to-jpeg`) |
+| `album import-check`, `albums import-check` | `sips`, `exiftool` |
+| `gallery import`, `gallery import-all` | `sips`, `exiftool` |
+| `album refresh`, `albums refresh`, `gallery refresh` | `sips`, `exiftool` |
+| `collection import`, `collections import` | `exiftool` |
+| `album detect-faces`, `albums detect-faces` | `sips` |
+| `album check`, `albums check`, `gallery check` | `sips`; `exiftool` too with `--refresh-exif-cache` |
+| `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
+| `album fix-exif` | `exiftool` |
+| `check system` | reports both, exits 1 if either is missing |
+
+The check commands need `exiftool` only to refresh the cache: EXIF date matching
+is optional there, and prints a "skipped" line without it.
+
+**Defense in depth:** `common.exif.get_metadata` raises
+`MissingSystemDependencyError` when it has to start exiftool on a machine that
+has none, where PyExifTool would raise a bare `FileNotFoundError` that reads
+like a missing photo. The CLI entry point prints the same install instructions
+for it, so a path the gate does not cover still fails legibly.
+
+#### Why exiftool, through PyExifTool
+
+PyExifTool keeps one exiftool process running (`-stay_open`), so a gallery-wide
+check does not start one per album.
+
+- **Not Pillow with pillow_heif**: Pillow reads no video metadata, so a second
+  library (pymediainfo, ffprobe) would be needed for the videos; its per-file
+  Python overhead is no faster than exiftool's batch mode, which reads headers
+  without decoding pixels; and it needs a plugin per format.
+- **Not a pure-Python EXIF reader** (exifread, plum): they read JPEG and TIFF
+  families, not videos.
+
+### Commands photree runs
+
+Every external command, with its exact arguments. Paths are passed as
+arguments, never through a shell.
+
+| Command                                                                              | Purpose                                                                                                                 |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `sips -s format jpeg <src> --out <dst>`                                              | Convert a HEIC, HEIF or DNG image to JPEG for `<name>-jpg/`                                                             |
+| `sips -s format jpeg --resampleHeightWidthMax 640 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
+| `sips -g pixelWidth -g pixelHeight <path>`                                           | Read an image's size, to scale face boxes                                                                               |
+| `exiftool -stay_open True -@ - -common_args -G -n` (started by PyExifTool)           | Read capture timestamps during refresh and checks, one process for the whole run                                        |
+| `exiftool -json -<tag>… -@ -`                                                        | Read each file's timestamp for `fix-exif`'s plan                                                                        |
+| `exiftool -json -a -G1 -DateTimeOriginal -CreateDate -ModifyDate -CreationDate -@ -` | Read every copy of each date tag, by group, to plan a `fix-exif` shift                                                  |
+| `exiftool -@ - -common_args -q -overwrite_original_in_place`                         | Write `fix-exif`'s plan: one `-execute` block per file with its absolute values, `-echo3` reporting each file's outcome |
+
+exiftool reads its file list from an argfile on stdin (`-@ -`), one absolute
+path per line in `#[CSTR]` form, so no number of files exceeds the OS argument
+limit, no file name reads as an option, and a newline in a name survives.
+
+`fix-exif` plans each file's new values, then writes them as absolute values,
+never as a relative `+=`: writing the same plan twice gives the same result.
+It writes `DateTimeOriginal`, `CreateDate`, `ModifyDate` and `CreationDate`; a
+shift moves every copy of each tag (EXIF, XMP, QuickTime) from its own value,
+keeping its time zone and subseconds, and leaves a value it cannot parse
+alone. It writes in place, keeping each file's inode,
+so browsable files hardlinked to the archive see the new dates at once; the
+converted JPEGs in `<name>-jpg/` do not, and `album refresh
+--refresh-browsable` regenerates them. exiftool carries on past a file it
+cannot write: the command lists the files it wrote, then only those that
+failed, with exiftool's diagnostics and the command to re-run on them alone,
+and exits 1. Files with no date tag are left out. When exiftool's per-file
+report cannot be matched to the files, every file is reported as failed, and a
+shift's advice is to check the dates with `--dry-run` first, since some may
+already be shifted.
+
+### Parallelism
+
+Albums are processed one at a time; within an album, `sips` conversions and
+face thumbnails run on a thread pool (`photree/common/parallelism.py`) sized by
+the runtime's CPU count. Threads are enough, since the work happens in `sips`
+subprocesses. Callbacks such as progress updates run on the worker threads, so
+they must be thread-safe.

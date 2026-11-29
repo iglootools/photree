@@ -1,7 +1,7 @@
 """Batch album renaming from a CSV file."""
 
 import csv as csv_mod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,6 +14,7 @@ from photree.albums.renamer import (
     check_rename_collisions,
     execute_renames,
     plan_renames_from_csv,
+    require_no_stranded_renames,
     validate_rename_csv_columns,
 )
 
@@ -64,15 +65,26 @@ def batch_rename_from_csv(
     index: Mapping[str, Path],
     csv_file: Path,
     *,
+    staging_root_fn: Callable[[Path], Path],
+    staging_roots: Iterable[Path] = (),
     dry_run: bool = False,
 ) -> BatchRenameResult:
     """
     Plan and execute album renames from a CSV file.
 
-    Raises :class:`RenameCsvFormatError` when the file is not UTF-8 or not
-    valid CSV, :class:`RenameCsvColumnsError` when the CSV lacks a column a
-    rename needs, and :class:`RenameCollisionError` when renames would collide.
+    *staging_root_fn* gives the directory whose ``.photree/staging/`` an album
+    moves through (see :func:`~photree.albums.renamer.execute_renames`). The
+    staging area of every album of *index*, and of each of *staging_roots*,
+    is searched for albums an earlier run left there first.
+
+    Raises :class:`StrandedRenameError` when it finds one,
+    :class:`RenameCsvFormatError` when the file is not UTF-8 or not valid CSV,
+    :class:`RenameCsvColumnsError` when the CSV lacks a column a rename needs,
+    and :class:`RenameCollisionError` when renames would collide.
     """
+    require_no_stranded_renames(
+        {*(staging_root_fn(album) for album in index.values()), *staging_roots},
+    )
     rows, fieldnames = _read_csv(csv_file)
     validate_rename_csv_columns(fieldnames)
 
@@ -89,7 +101,7 @@ def batch_rename_from_csv(
     if dry_run:
         return BatchRenameResult(len(rows), actions, errors=(), renamed=0)
 
-    execution = execute_renames(actions)
+    execution = execute_renames(actions, staging_root_fn=staging_root_fn)
     return BatchRenameResult(
         row_count=len(rows),
         actions=actions,

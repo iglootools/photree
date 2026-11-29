@@ -99,6 +99,7 @@ def check_cmd(
 
     fatal_sidecar = fatal_warnings or fatal_sidecar_arg
     fatal_exif = fatal_warnings or fatal_exif_date_match
+    fatal_leftovers = fatal_warnings
     album_dir_display = str(display_path(album_dir, cwd))
 
     console.print(
@@ -106,6 +107,7 @@ def check_cmd(
             result,
             fatal_sidecar=fatal_sidecar,
             fatal_exif=fatal_exif,
+            fatal_leftovers=fatal_leftovers,
             album_dir=album_dir_display,
         ),
     )
@@ -116,7 +118,11 @@ def check_cmd(
     )
     if (
         not result.success
-        or result.has_fatal_warnings(fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif)
+        or result.has_fatal_warnings(
+            fatal_sidecar=fatal_sidecar,
+            fatal_exif=fatal_exif,
+            fatal_leftovers=fatal_leftovers,
+        )
         or not collisions_ok
     ):
         _print_troubleshooting(
@@ -124,6 +130,7 @@ def check_cmd(
             album_dir_display=album_dir_display,
             fatal_sidecar=fatal_sidecar,
             fatal_exif=fatal_exif,
+            fatal_leftovers=fatal_leftovers,
         )
         raise typer.Exit(code=1)
 
@@ -177,7 +184,12 @@ def _run_check(
         progress_cm as progress,
     ):
         if print_exiftool_status:
-            console.print(album_output.exiftool_check(available=exiftool is not None))
+            console.print(
+                album_output.exiftool_check(
+                    enabled=check_exif_date_match,
+                    available=exiftool is not None,
+                ),
+            )
         return album_check.run_album_check(
             album_dir,
             exiftool=exiftool,
@@ -206,6 +218,7 @@ def _print_troubleshooting(
     album_dir_display: str,
     fatal_sidecar: bool,
     fatal_exif: bool,
+    fatal_leftovers: bool,
 ) -> None:
     troubleshoot = troubleshoot_output.format_album_preflight_troubleshoot(
         result,
@@ -217,6 +230,7 @@ def _print_troubleshooting(
     if result.success and result.has_fatal_warnings(
         fatal_sidecar=fatal_sidecar,
         fatal_exif=fatal_exif,
+        fatal_leftovers=fatal_leftovers,
     ):
         typer.echo("")
         err_console.print(
@@ -224,5 +238,6 @@ def _print_troubleshooting(
                 result,
                 fatal_sidecar=fatal_sidecar,
                 fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
             ),
         )

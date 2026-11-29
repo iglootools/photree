@@ -74,7 +74,11 @@ def _prefer_higher_quality(flag: str) -> str:
           Use when multiple format variants exist for the same image number.""")
 
 
-def _ios_suggestions(integrity: IosMediaSourceIntegrityResult, flag: str) -> list[str]:
+def _ios_suggestions(
+    integrity: IosMediaSourceIntegrityResult,
+    flag: str,
+    ms: MediaSource,
+) -> list[str]:
     """Suggestions for the iOS-only checks (sidecars, numbers, categorization)."""
     return [
         *(
@@ -104,7 +108,19 @@ def _ios_suggestions(integrity: IosMediaSourceIntegrityResult, flag: str) -> lis
                       they are already in the correct directory, or
                       --mv-miscategorized to move them."""),
             ]
-            if integrity.miscategorized
+            if any(mf.kind.is_fixable for mf in integrity.miscategorized)
+            else []
+        ),
+        *(
+            [
+                dedent(f"""\
+                    Move each standalone video from {ms.orig_img_dir}/ to
+                    {ms.orig_vid_dir}/, with its edit (IMG_E*) from {ms.edit_img_dir}/
+                    to {ms.edit_vid_dir}/: a video with no image of its number is no
+                    Live Photo. Then run:
+                    photree album refresh {flag} --refresh-browsable --dry-run"""),
+            ]
+            if any(not mf.kind.is_fixable for mf in integrity.miscategorized)
             else []
         ),
     ]
@@ -159,7 +175,10 @@ def suggest_fixes(
     common = _common_suggestions(integrity, album_dir_flag, media_source)
     match integrity:
         case IosMediaSourceIntegrityResult():
-            return [*common, *_ios_suggestions(integrity, album_dir_flag)]
+            return [
+                *common,
+                *_ios_suggestions(integrity, album_dir_flag, media_source),
+            ]
         case StdMediaSourceIntegrityResult():
             return [
                 *common,

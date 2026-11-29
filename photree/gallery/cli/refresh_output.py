@@ -13,7 +13,9 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
-from photree.albums.output import format_duplicate_ids_report
+from photree.album.naming import MAX_NAME_BYTES
+from photree.album.output import format_naming_issue
+from photree.albums.output import format_duplicate_ids_report, format_stranded_album
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
 from photree.collection.refresh.result import (
@@ -65,7 +67,10 @@ def format_collection_refresh_error(
             return "\n".join(
                 [
                     f"album {_path(err.path, cwd)}: name breaks the naming convention",
-                    *(indent(issue.message) for issue in err.naming_issues),
+                    *(
+                        indent(format_naming_issue(issue))
+                        for issue in err.naming_issues
+                    ),
                     f"Rename the album; run {_album_check(err.path, cwd)} for details.",
                 ],
             )
@@ -73,6 +78,23 @@ def format_collection_refresh_error(
             return (
                 f"album {_path(err.path, cwd)}: album metadata cannot be read\n"
                 f"Run {_album_check(err.path, cwd)} to investigate."
+            )
+        case CollectionRefreshErrorKind.COLLECTION_NAMING:
+            return "\n".join(
+                [
+                    (
+                        f"collection {_path(err.path, cwd)}: name breaks the "
+                        "naming convention"
+                    ),
+                    *(
+                        indent(format_naming_issue(issue))
+                        for issue in err.naming_issues
+                    ),
+                    (
+                        "Rename the collection; run "
+                        f"{_collection_check(err.path, cwd, gallery_dir)} for details."
+                    ),
+                ],
             )
         case CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA:
             return (
@@ -117,33 +139,63 @@ def format_collection_refresh_error(
                 "runs of the same series on the same dates\n"
                 f"Give the runs distinct series names, then run {refresh}."
             )
+        case CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG:
+            list_csv = _gallery_command(
+                "list-albums --output csv --file albums.csv",
+                cwd,
+                gallery_dir,
+            )
+            rename = _gallery_command("rename-from-csv albums.csv", cwd, gallery_dir)
+            return "\n".join(
+                [
+                    (
+                        f"series '{err.name}': its implicit collection name (the "
+                        "albums' date range plus the series) would be over "
+                        f"{MAX_NAME_BYTES} bytes, in albums:"
+                    ),
+                    *(indent(name) for name in err.album_names),
+                    (
+                        "Shorten the series in these albums' names, e.g. edit the "
+                        f"series column of {list_csv} and apply it with {rename}, "
+                        f"then run {refresh}."
+                    ),
+                ],
+            )
         case CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED:
             failure = (
                 f"cannot rename {_path(err.path, cwd)} to "
                 f"{_path(err.target, cwd)}: {err.reason}"
             )
             fix = (
-                "Fix the cause, rename any directory left under a temporary "
-                "name back to its collection name, then run "
-                "'photree gallery refresh'."
+                "Fix the cause, rename each directory listed back to where it "
+                "belongs, then run 'photree gallery refresh'."
             )
             return "\n".join(
                 [
                     failure,
                     *(
-                        indent(f"left under a temporary name: {_path(p, cwd)}")
-                        for p in err.stranded
+                        indent(
+                            f"not moved back: {_path(left, cwd)} -> {_path(home, cwd)}",
+                        )
+                        for left, home in err.stranded
                     ),
                     fix,
                 ],
             )
         case CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE:
             return (
-                f"collection {_path(err.path, cwd)} was left under a temporary "
-                "name by an interrupted refresh\n"
-                "Rename it back to its collection name, then run "
+                f"collection {_path(err.path, cwd)} was left in the staging "
+                "area by an interrupted refresh\n"
+                f"Rename it back to {_path(err.target, cwd)}, then run "
                 "'photree gallery refresh'."
             )
+        case CollectionRefreshErrorKind.STRANDED_ALBUM:
+            stranded = (
+                format_stranded_album(err.stranded_album, cwd)
+                if err.stranded_album is not None
+                else f"album {_path(err.path, cwd)} is in the staging area"
+            )
+            return f"{stranded} Then run {refresh}."
 
 
 def format_collection_changes(result: CollectionRefreshResult) -> list[str]:
@@ -208,6 +260,8 @@ def format_browsable_error(
                 format_duplicate_ids_report({err.album_id or "?": err.albums}, cwd)
                 + f"\nThen run {refresh}."
             )
+        case BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID:
+            return _format_duplicate_collection_id(err, cwd, refresh)
         case BrowsableRefreshErrorKind.CYCLE:
             collection_id = (
                 format_collection_external_id(err.collection_id)
@@ -240,6 +294,29 @@ def format_browsable_error(
                     ),
                 ],
             )
+
+
+def _format_duplicate_collection_id(
+    err: BrowsableRefreshError,
+    cwd: Path,
+    refresh: str,
+) -> str:
+    collection_id = (
+        format_collection_external_id(err.collection_id)
+        if err.collection_id is not None
+        else "?"
+    )
+    return "\n".join(
+        [
+            "Duplicate collection IDs found:",
+            indent(f"{collection_id}:"),
+            *(indent(_path(p, cwd), 2) for p in err.collections),
+            (
+                "A copied collection directory keeps its original's ID: keep "
+                f"one of them and remove the others, then run {refresh}."
+            ),
+        ],
+    )
 
 
 def _member_external_id(member: DanglingMember) -> str:

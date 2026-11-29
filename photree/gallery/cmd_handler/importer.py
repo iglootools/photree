@@ -5,10 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.faces.detect import (
-    FaceAnalyzerFactory,
-    memoized_face_analyzer_factory,
-)
+from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.sysdeps import WhichFn
@@ -20,6 +17,7 @@ from photree.gallery.importer import (
     FaceFailures,
     ImportPipeline,
     JpegFailures,
+    LeftoverBackup,
 )
 
 
@@ -84,6 +82,7 @@ def run_single_import(
     link_mode: LinkMode,
     *,
     dry_run: bool,
+    analyzer_factory: FaceAnalyzerFactory | None,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
     max_workers: int | None = None,
@@ -93,9 +92,10 @@ def run_single_import(
     """
     Execute a single album import/reimport with optional stage callbacks.
 
-    Creates a shared exiftool and injects a memoized face analyzer factory
-    (loaded lazily, only if a source has images to detect). *refresh* builds
-    the album's derived data.
+    Creates a shared exiftool. The refresh detects faces with
+    *analyzer_factory*, called only if a source has images to detect, and
+    skips face detection when it is ``None`` (the gallery's
+    ``faces-enabled: false``). *refresh* builds the album's derived data.
     Raises :class:`ValueError` or :class:`OSError` on import errors.
     """
     with exiftool_session(which=which) as exiftool:
@@ -105,7 +105,7 @@ def run_single_import(
             link_mode,
             dry_run=dry_run,
             exiftool=exiftool,
-            analyzer_factory=memoized_face_analyzer_factory(),
+            analyzer_factory=analyzer_factory,
             max_workers=max_workers,
             on_stage_start=on_stage_start,
             on_stage_end=on_stage_end,
@@ -131,11 +131,32 @@ class AlbumImportFailure:
 
 
 @dataclass(frozen=True)
+class AlbumImportOutcome:
+    """
+    How one album of a batch went.
+
+    *failure* is ``None`` when it imported cleanly; *leftover_backup* names
+    the old copy a reimport placed the new one over but could not delete,
+    which does not make the album fail.
+    """
+
+    source: Path
+    failure: AlbumImportFailure | None = None
+    leftover_backup: LeftoverBackup | None = None
+
+
+@dataclass(frozen=True)
 class BatchImportResult:
-    """The outcome of a batch import: the sources imported cleanly and the failures."""
+    """
+    The outcome of a batch import: the sources imported cleanly and the failures.
+
+    *leftover_backups* are the old copies reimports could not delete, each of
+    an album now in the gallery.
+    """
 
     imported: tuple[Path, ...] = ()
     failures: tuple[AlbumImportFailure, ...] = ()
+    leftover_backups: tuple[LeftoverBackup, ...] = ()
 
     @property
     def placed(self) -> tuple[Path, ...]:
@@ -158,11 +179,11 @@ def _import_one(
     *,
     dry_run: bool,
     exiftool: ExifTagReader | None,
-    analyzer_factory: FaceAnalyzerFactory,
+    analyzer_factory: FaceAnalyzerFactory | None,
     max_workers: int | None,
     refresh: RefreshFn,
-) -> AlbumImportFailure | None:
-    """Import one album, returning its failure (``None`` on success)."""
+) -> AlbumImportOutcome:
+    """Import one album, returning how it went."""
     try:
         result = _execute_plan(
             plan,
@@ -175,8 +196,15 @@ def _import_one(
             refresh=refresh,
         )
     except (ValueError, OSError) as exc:
-        return AlbumImportFailure(source=plan.source, error=exc)
-    return import_failure_of(plan.source, result)
+        return AlbumImportOutcome(
+            plan.source,
+            failure=AlbumImportFailure(source=plan.source, error=exc),
+        )
+    return AlbumImportOutcome(
+        plan.source,
+        failure=import_failure_of(plan.source, result),
+        leftover_backup=result.leftover_backup,
+    )
 
 
 def import_failure_of(
@@ -206,8 +234,9 @@ def run_batch_import(
     link_mode: LinkMode,
     *,
     dry_run: bool,
+    analyzer_factory: FaceAnalyzerFactory | None,
     on_start: Callable[[str], None] | None = None,
-    on_end: Callable[[str, AlbumImportFailure | None], None] | None = None,
+    on_end: Callable[[str, AlbumImportOutcome], None] | None = None,
     max_workers: int | None = None,
     which: WhichFn = shutil.which,
     refresh: RefreshFn = refresh_album_derived_data,
@@ -215,13 +244,13 @@ def run_batch_import(
     """
     Import/reimport multiple albums into a gallery.
 
-    A shared exiftool and a memoized face analyzer factory are reused across
-    albums (the model loads once, on the first album with images to detect).
-    Calls ``on_start(name)`` before and ``on_end(name, failure_or_None)``
-    after each album. A single album's failure is reported and the batch
-    continues.
+    A shared exiftool and *analyzer_factory* are reused across albums: pass a
+    memoized factory, and the model loads once, on the first album with images
+    to detect; ``None`` skips face detection (the gallery's
+    ``faces-enabled: false``). Calls ``on_start(name)`` before and
+    ``on_end(name, outcome)`` after each album. A single album's failure is
+    reported and the batch continues.
     """
-    analyzer_factory = memoized_face_analyzer_factory()
     with exiftool_session(which=which) as exiftool:
         outcomes = [
             _notified(
@@ -242,20 +271,21 @@ def run_batch_import(
             for plan in plans
         ]
     return BatchImportResult(
-        imported=tuple(
-            plan.source for plan, o in zip(plans, outcomes, strict=True) if o is None
+        imported=tuple(o.source for o in outcomes if o.failure is None),
+        failures=tuple(o.failure for o in outcomes if o.failure is not None),
+        leftover_backups=tuple(
+            o.leftover_backup for o in outcomes if o.leftover_backup is not None
         ),
-        failures=tuple(o for o in outcomes if o is not None),
     )
 
 
 def _notified(
     name: str,
-    action: Callable[[], AlbumImportFailure | None],
+    action: Callable[[], AlbumImportOutcome],
     *,
     on_start: Callable[[str], None] | None,
-    on_end: Callable[[str, AlbumImportFailure | None], None] | None,
-) -> AlbumImportFailure | None:
+    on_end: Callable[[str, AlbumImportOutcome], None] | None,
+) -> AlbumImportOutcome:
     """Run *action* between the start and end notifications for *name*."""
     if on_start is not None:
         on_start(name)

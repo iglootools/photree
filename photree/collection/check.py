@@ -2,6 +2,7 @@
 Collection validation checks.
 
 Validates:
+- The collection's folder name follows the naming convention
 - The members/lifecycle/strategy combination is a valid one
 - All member IDs (album, collection, image, video) exist in the gallery
 - Date range covers the min/max dates of contained albums/collections
@@ -18,12 +19,17 @@ from datetime import date
 from enum import StrEnum
 from pathlib import Path
 
-from photree.album.naming import ParsedAlbumName, parse_album_name
+from photree.album.naming import NamingIssue, ParsedAlbumName, parse_album_name
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.collection.naming import ParsedCollectionName, parse_collection_name
+from photree.collection.membership import closes_cycle
+from photree.collection.naming import (
+    ParsedCollectionName,
+    check_collection_naming,
+    parse_collection_name,
+)
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
@@ -42,6 +48,7 @@ from photree.foundation.metadata_io import InvalidMetadataError
 class CollectionIssueCode(StrEnum):
     """Kind of a collection check issue (a StrEnum, so it compares to str)."""
 
+    NAMING = "naming"
     NO_METADATA = "no-metadata"
     INVALID_METADATA = "invalid-metadata"
     INVALID_COLLECTION_CONFIG = "invalid-collection-config"
@@ -79,6 +86,7 @@ class CollectionCheckIssue:
     - ``count`` for SMART_HAS_IMAGES and SMART_HAS_VIDEOS
     - ``reason`` for INVALID_METADATA
     - ``config`` (members, lifecycle, strategy) for INVALID_COLLECTION_CONFIG
+    - ``naming_issue`` for NAMING, one issue per problem with the folder name
 
     The message is rendered by :mod:`photree.collection.output`.
     """
@@ -95,6 +103,7 @@ class CollectionCheckIssue:
     config: tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy] | None = (
         None
     )
+    naming_issue: NamingIssue | None = None
 
 
 @dataclass(frozen=True)
@@ -456,26 +465,6 @@ def _check_chapter_no_overlap(
     )
 
 
-def _reachable_collections(
-    start: str,
-    members: Mapping[str, tuple[str, ...]],
-) -> frozenset[str]:
-    """Return *start* and every collection reachable from it through *members*."""
-
-    def walk(frontier: frozenset[str], seen: frozenset[str]) -> frozenset[str]:
-        new = frontier - seen
-        return (
-            walk(
-                frozenset(sub for cid in new for sub in members.get(cid, ())),
-                seen | new,
-            )
-            if new
-            else seen
-        )
-
-    return walk(frozenset({start}), frozenset())
-
-
 def _check_membership_cycle(
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
@@ -493,7 +482,7 @@ def _check_membership_cycle(
             member_id=cid,
         )
         for cid in dict.fromkeys(metadata.collections)
-        if metadata.id in _reachable_collections(cid, lookup.collection_members)
+        if closes_cycle(metadata.id, cid, lookup.collection_members)
     ]
 
 
@@ -633,13 +622,21 @@ def check_collection(
     Check one collection against the gallery indexed in *lookup*.
 
     A missing or unreadable metadata file is reported as an issue, not raised.
+    The folder name is checked either way.
     """
+    naming = tuple(
+        CollectionCheckIssue(CollectionIssueCode.NAMING, naming_issue=issue)
+        for issue in check_collection_naming(collection_dir.name)
+    )
     match _load_for_check(collection_dir):
         case CollectionCheckIssue() as issue:
             issues: tuple[CollectionCheckIssue, ...] = (issue,)
         case metadata:
             issues = _metadata_issues(collection_dir, metadata, lookup)
-    return CollectionCheckResult(collection_dir=collection_dir, issues=issues)
+    return CollectionCheckResult(
+        collection_dir=collection_dir,
+        issues=(*naming, *issues),
+    )
 
 
 def check_all_collections(

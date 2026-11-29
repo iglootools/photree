@@ -95,9 +95,10 @@ photree gallery init --link-mode symlink
 photree gallery init -g ~/Pictures/albums
 ```
 
-The `link-mode` setting in `gallery.yaml` is used as the default for `refresh`,
-`import`, `export`, and other commands that accept `--link-mode`. An explicit
-`--link-mode` CLI flag always overrides the gallery default.
+The `link-mode` setting in `gallery.yaml` decides how `refresh` and `import`
+build the browsable directories of the gallery's albums; the import commands'
+`--link-mode` overrides it. Export does not read it: its link mode comes from
+`--link-mode` or the export profile.
 
 See [internals.md](./internals.md) for the gallery metadata format and
 resolution rules.
@@ -159,7 +160,7 @@ is resolved in this order:
 3. Default: `~/Pictures/iPhone`
 
 See
-[internals.md — Import Staging Directories](./internals.md#import-staging-directories)
+[internals.md — Album Import](./internals.md#album-import)
 for the full details.
 
 ### Import Albums into Gallery
@@ -232,11 +233,15 @@ Validates all albums in the gallery. photree uses two validation levels:
   collisions. Used automatically as a gate before `gallery refresh`,
   `gallery import`, `album import` and `albums import`.
 - **Full check** — includes structure, integrity, checksums, EXIF dates,
-  and cross-album collision detection. Used by the `check` commands below.
+  cross-album collision detection, and what an interrupted run left behind: what
+  needs fixing (a directory a refresh left incomplete, a collection left in the
+  gallery's staging area, `.photree/staging/`) is an error, and a partial copy
+  or a temporary file, safe to delete, is a warning. Used by the `check`
+  commands below.
 
 Use `--no-checksum` or `--no-check-exif-date-match` to skip expensive
 operations. See
-[internals.md — Album Validation Levels](./internals.md#album-validation-levels)
+[internals.md — Checks](./internals.md#checks)
 for details.
 
 ```bash
@@ -261,7 +266,7 @@ is classified by its **members** (`manual` or `smart`), **lifecycle**
 `album-series`, or `chapter`). See
 [domain.md — Collection](./domain.md#collection) for what each means and which
 combinations are valid, and
-[internals.md — Collections](./internals.md#collections) for how
+[internals.md — Collection Refresh](./internals.md#collection-refresh) for how
 `gallery refresh` maintains them.
 
 **Initialize a collection:**
@@ -284,7 +289,7 @@ photree collection init -c "2024 - Best of 2024" --members smart --strategy date
 # so the same filename may appear on two rows with different dates
 echo "entry,date" > my-collection/to-import.csv
 echo "2024-07-14 - Hiking the Rockies," >> my-collection/to-import.csv
-echo "album_3K8vJxNm2cYpR7qWz5FhG," >> my-collection/to-import.csv
+echo "album_CGfDJFYCKgz6rNJ9eFo1i," >> my-collection/to-import.csv
 
 # Import members
 photree collection import -c my-collection/

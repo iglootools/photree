@@ -1,0 +1,97 @@
+"""
+Where photree keeps the directories an operation builds or moves aside.
+
+Every directory an operation builds before renaming it into place, or moves
+aside while it renames others, lives under ``<root>/.photree/staging/<kind>/``.
+*root* is the gallery, or, for an album rename outside any gallery, the
+albums' parent directory. One place, inside photree's own directory, leaves no
+hidden sibling in the user's directories, gives one place to look for what a
+killed run left, and one naming scheme for it. Discovery never descends into
+``.photree/``, so nothing staged is mistaken for an album or a collection.
+
+A staged directory is renamed into place, so the staging area has to be on the
+filesystem of ``albums/`` and ``collections/``: with either on a volume of its
+own, the operation's first rename fails (``EXDEV``) before anything has moved.
+"""
+
+from enum import StrEnum
+from pathlib import Path
+
+from photree.foundation.layout import PHOTREE_DIR
+
+STAGING_DIR = "staging"
+
+
+class StagingKind(StrEnum):
+    """What a staging directory holds, one subdirectory of ``staging/`` each."""
+
+    IMPORT = "import"
+    """A gallery import's new album, built under its name."""
+
+    REIMPORT = "reimport"
+    """A gallery reimport's new copy of an album, built under its name."""
+
+    REPLACED = "replaced"
+    """The album a reimport replaces, moved aside under its name during the swap."""
+
+    MOVING = "moving"
+    """A collection a refresh renames, under ``<id>/<its name>``."""
+
+    RENAMING = "renaming"
+    """An album ``rename-from-csv`` renames, under ``<index>/<its name>``."""
+
+
+def staging_dir(root: Path, kind: StagingKind) -> Path:
+    """Return the directory under *root*'s ``.photree/`` that holds *kind*."""
+    return root / PHOTREE_DIR / STAGING_DIR / kind
+
+
+def staged_dirs(root: Path, kind: StagingKind) -> tuple[Path, ...]:
+    """Return the directories in *root*'s *kind* staging directory, sorted."""
+    directory = staging_dir(root, kind)
+    return (
+        tuple(sorted(child for child in directory.iterdir() if child.is_dir()))
+        if directory.is_dir()
+        else ()
+    )
+
+
+def staged_nested_dirs(root: Path, kind: StagingKind) -> tuple[Path, ...]:
+    """
+    Return the directories one level down in *root*'s *kind* staging directory.
+
+    For the kinds keyed by something other than the name (:attr:`StagingKind.MOVING`,
+    :attr:`StagingKind.RENAMING`), whose directory keeps its own name inside its
+    key, so that what is left says where it belongs.
+    """
+    return tuple(
+        sorted(
+            staged
+            for key in staged_dirs(root, kind)
+            for staged in key.iterdir()
+            if staged.is_dir()
+        ),
+    )
+
+
+def _is_empty_dir(directory: Path) -> bool:
+    return directory.is_dir() and next(directory.iterdir(), None) is None
+
+
+def prune_staging_dir(root: Path, kind: StagingKind) -> None:
+    """
+    Remove what an operation leaves empty in *root*'s *kind* staging directory.
+
+    The empty key directories go, then the *kind* directory, ``staging/`` and
+    ``.photree/`` in turn while each is empty, so an album rename outside any
+    gallery leaves no ``.photree/`` behind in the albums' parent. Anything
+    still holding a directory is left for the check commands to report.
+    """
+    directory = staging_dir(root, kind)
+    for key in staged_dirs(root, kind):
+        if _is_empty_dir(key):
+            key.rmdir()
+    for level in (directory, directory.parent, directory.parent.parent):
+        if not _is_empty_dir(level):
+            return
+        level.rmdir()

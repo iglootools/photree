@@ -8,7 +8,9 @@ import typer
 
 from photree.album.cli.import_preflight import run_import_preflight
 from photree.album.importer.album_import import task_has_content
-from photree.album.importer.tasks import discover_import_tasks
+from photree.album.importer.output import format_selection_csv_problem
+from photree.album.importer.selection import SelectionCsvError, SelectionCsvProblem
+from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.albums.cli.app import app
 from photree.albums.cmd_handler.importer import scan_albums
 from photree.clihelpers.console import err_console
@@ -28,20 +30,35 @@ class NotReadyReason(StrEnum):
     EMPTY_STAGING = "empty-staging"
 
 
-def _format_not_ready_reason(reason: NotReadyReason) -> str:
+# Why an album is not ready: its staging, or a selection CSV it cannot read.
+type NotReady = NotReadyReason | SelectionCsvProblem
+
+
+def _format_not_ready_reason(reason: NotReady, cwd: Path) -> str:
     match reason:
         case NotReadyReason.NO_STAGING:
             return "no to-import-* staging entries"
         case NotReadyReason.EMPTY_STAGING:
             return "to-import-* staging entries are empty"
+        case SelectionCsvProblem() as problem:
+            return format_selection_csv_problem(problem, cwd)
 
 
-def _not_ready_reason(album_dir: Path) -> NotReadyReason | None:
+def _has_content(tasks: list[ImportTask]) -> bool | SelectionCsvProblem:
+    try:
+        return any(task_has_content(t) for t in tasks)
+    except SelectionCsvError as exc:
+        return exc.problem
+
+
+def _not_ready_reason(album_dir: Path) -> NotReady | None:
     tasks = discover_import_tasks(album_dir)
-    match tasks:
-        case []:
+    match (tasks, _has_content(tasks)):
+        case ([], _):
             return NotReadyReason.NO_STAGING
-        case _ if not any(task_has_content(t) for t in tasks):
+        case (_, SelectionCsvProblem() as problem):
+            return problem
+        case (_, False):
             return NotReadyReason.EMPTY_STAGING
         case _:
             return None
@@ -50,18 +67,21 @@ def _not_ready_reason(album_dir: Path) -> NotReadyReason | None:
 def _check_album(
     album_dir: Path,
     progress: BatchProgressBar,
-) -> tuple[Path, NotReadyReason | None]:
+    cwd: Path,
+) -> tuple[Path, NotReady | None]:
     progress.on_start(album_dir.name)
     reason = _not_ready_reason(album_dir)
     progress.on_end(
         album_dir.name,
         success=reason is None,
-        error_labels=(_format_not_ready_reason(reason),) if reason is not None else (),
+        error_labels=(
+            (_format_not_ready_reason(reason, cwd),) if reason is not None else ()
+        ),
     )
     return album_dir, reason
 
 
-def _report_not_ready(not_ready: list[tuple[Path, NotReadyReason]], cwd: Path) -> None:
+def _report_not_ready(not_ready: list[tuple[Path, NotReady]], cwd: Path) -> None:
     err_console.print(
         "\n".join(
             [
@@ -69,15 +89,11 @@ def _report_not_ready(not_ready: list[tuple[Path, NotReadyReason]], cwd: Path) -
                 *(
                     indent(
                         f"{display_path(album, cwd)}\n"
-                        f"{indent(_format_not_ready_reason(reason))}",
+                        f"{indent(_format_not_ready_reason(reason, cwd))}",
                     )
                     for album, reason in not_ready
                 ),
-                (
-                    "\nAdd a to-import-ios-<name>/ (or .csv) or "
-                    "to-import-std-<name>/ staging entry to each album, then "
-                    "re-run, e.g.:"
-                ),
+                _fix_hint([reason for _, reason in not_ready]),
                 *(
                     indent(
                         f"photree album import-check --album-dir "
@@ -89,6 +105,28 @@ def _report_not_ready(not_ready: list[tuple[Path, NotReadyReason]], cwd: Path) -
         ),
         markup=False,
     )
+
+
+def _fix_hint(reasons: list[NotReady]) -> str:
+    """Return how to make the albums ready: staging entries, CSVs, or both."""
+    fixes = [
+        *(
+            [
+                (
+                    "Add a to-import-ios-<name>/ (or .csv) or "
+                    "to-import-std-<name>/ staging entry to each album"
+                ),
+            ]
+            if any(isinstance(r, NotReadyReason) for r in reasons)
+            else []
+        ),
+        *(
+            ["Fix each selection CSV named above"]
+            if any(isinstance(r, SelectionCsvProblem) for r in reasons)
+            else []
+        ),
+    ]
+    return f"\n{'; '.join(fixes)}, then re-run, e.g.:"
 
 
 def _resolve_candidates(
@@ -187,14 +225,14 @@ def import_check_cmd(
         description="Checking",
         done_description="check",
     ) as progress:
-        results = [_check_album(album_dir, progress) for album_dir in albums]
+        results = [_check_album(album_dir, progress, cwd) for album_dir in albums]
 
     _summarize(len(albums), results, cwd)
 
 
 def _summarize(
     total: int,
-    results: list[tuple[Path, NotReadyReason | None]],
+    results: list[tuple[Path, NotReady | None]],
     cwd: Path,
 ) -> None:
     """Print the ready/not-ready counts; exit 1 with reasons if any is not ready."""
