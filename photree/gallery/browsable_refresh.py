@@ -10,7 +10,7 @@ Called by ``gallery refresh`` after album and collection refresh.
 
 import os
 import shutil
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from itertools import groupby
@@ -252,17 +252,30 @@ def _scan_album_entries(
     return albums, media_locations, errors
 
 
+def _paths_by_shared_id(
+    ids_and_paths: Iterable[tuple[str, Path]],
+) -> dict[str, tuple[Path, ...]]:
+    """
+    Map each ID that several paths share to those paths, in the order given.
+
+    IDs held by a single path are left out.
+    """
+    paths_by_id = {
+        entity_id: tuple(path for _, path in group)
+        for entity_id, group in groupby(
+            sorted(ids_and_paths, key=itemgetter(0)),
+            key=itemgetter(0),
+        )
+    }
+    return {
+        entity_id: paths for entity_id, paths in paths_by_id.items() if len(paths) > 1
+    }
+
+
 def _duplicate_id_errors(
     entries: list[_AlbumEntry],
 ) -> tuple[BrowsableRefreshError, ...]:
     """Return one error per album ID that several of *entries* share."""
-    paths_by_id = {
-        album_id: tuple(entry.path for entry in group)
-        for album_id, group in groupby(
-            sorted(entries, key=attrgetter("album_id")),
-            key=attrgetter("album_id"),
-        )
-    }
     return tuple(
         BrowsableRefreshError(
             BrowsableRefreshErrorKind.DUPLICATE_ALBUM_ID,
@@ -270,8 +283,9 @@ def _duplicate_id_errors(
             album_id=album_id,
             albums=paths,
         )
-        for album_id, paths in paths_by_id.items()
-        if len(paths) > 1
+        for album_id, paths in _paths_by_shared_id(
+            (entry.album_id, entry.path) for entry in entries
+        ).items()
     )
 
 
