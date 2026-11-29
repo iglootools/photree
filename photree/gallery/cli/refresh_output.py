@@ -13,6 +13,7 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
+from photree.album.naming import MAX_NAME_BYTES
 from photree.album.output import format_naming_issue
 from photree.albums.output import format_duplicate_ids_report, format_stranded_album
 from photree.clihelpers.resolution import format_gallery_flag
@@ -137,6 +138,28 @@ def format_collection_refresh_error(
                 f"implicit collection '{err.name}' is claimed by two separate "
                 "runs of the same series on the same dates\n"
                 f"Give the runs distinct series names, then run {refresh}."
+            )
+        case CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG:
+            list_csv = _gallery_command(
+                "list-albums --output csv --file albums.csv",
+                cwd,
+                gallery_dir,
+            )
+            rename = _gallery_command("rename-from-csv albums.csv", cwd, gallery_dir)
+            return "\n".join(
+                [
+                    (
+                        f"series '{err.name}': its implicit collection name (the "
+                        "albums' date range plus the series) would be over "
+                        f"{MAX_NAME_BYTES} bytes, in albums:"
+                    ),
+                    *(indent(name) for name in err.album_names),
+                    (
+                        "Shorten the series in these albums' names, e.g. edit the "
+                        f"series column of {list_csv} and apply it with {rename}, "
+                        f"then run {refresh}."
+                    ),
+                ],
             )
         case CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED:
             failure = (

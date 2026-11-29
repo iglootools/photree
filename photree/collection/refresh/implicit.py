@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.album.naming import MAX_NAME_BYTES
 from photree.collection.naming import collection_target_dir
 from photree.collection.refresh.implicit_match import (
     GroupMatch,
@@ -489,6 +490,27 @@ def _changes(
     )
 
 
+def _too_long_errors(
+    targets: list[SeriesTarget],
+) -> tuple[CollectionRefreshError, ...]:
+    """
+    Return an error for each series whose collection name the filesystem refuses.
+
+    The name adds the run's date or date range to the series, so a series
+    that fits in its albums' names can still overflow it; caught here, it
+    stops the stage before anything is written rather than midway.
+    """
+    return tuple(
+        CollectionRefreshError(
+            CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
+            name=t.series_title,
+            album_names=t.album_names,
+        )
+        for t in targets
+        if len(t.collection_name.encode("utf-8")) > MAX_NAME_BYTES
+    )
+
+
 def refresh_implicit_collections(
     gallery_dir: Path,
     albums: tuple[AlbumInfo, ...],
@@ -500,21 +522,26 @@ def refresh_implicit_collections(
     """
     Create, update, rename, and delete implicit collections from album series.
 
-    Nothing is written when the plan has an error: series name conflicts and
-    occupied target directories are detected on the whole plan first, taking
-    into account the directories the plan itself moves away or removes. A
-    write that fails while applying the plan stops it, and is returned as an
-    error along with the changes written before it.
+    Nothing is written when the plan has an error: series name conflicts,
+    collection names over the filesystem's limit, and occupied target
+    directories are detected on the whole plan first, taking into account the
+    directories the plan itself moves away or removes. A write that fails
+    while applying the plan stops it, and is returned as an error along with
+    the changes written before it.
     """
     index = ImplicitIndex.build(existing)
-    matches = match_groups(series_targets(albums), index)
-    conflicts = tuple(
-        CollectionRefreshError(
-            CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
-            name=m.target.collection_name,
-        )
-        for m in matches
-        if m.conflict
+    targets = series_targets(albums)
+    matches = match_groups(targets, index)
+    conflicts = (
+        *_too_long_errors(targets),
+        *(
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
+                name=m.target.collection_name,
+            )
+            for m in matches
+            if m.conflict
+        ),
     )
     if conflicts:
         return ImplicitChanges(errors=conflicts)

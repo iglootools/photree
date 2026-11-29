@@ -192,6 +192,24 @@ class TestFormatCollectionRefreshError:
             "'photree gallery refresh'."
         )
 
+    def test_series_name_too_long_names_the_series_and_albums(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
+            name="Trip",
+            album_names=("2024-07-14 - Trip - A", "2024-07-15 - Trip - B"),
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "series 'Trip': its implicit collection name (the albums' date "
+            "range plus the series) would be over 255 bytes, in albums:\n"
+            "  2024-07-14 - Trip - A\n"
+            "  2024-07-15 - Trip - B\n"
+            "Shorten the series in these albums' names, e.g. edit the series "
+            "column of 'photree gallery list-albums --output csv --file "
+            "albums.csv' and apply it with 'photree gallery rename-from-csv "
+            "albums.csv', then run 'photree gallery refresh'."
+        )
+
     def test_collection_move_failed_lists_what_is_stranded(self) -> None:
         stranded = CWD / ".photree" / "staging" / "moving" / "x" / COLLECTION.name
         error = CollectionRefreshError(

@@ -67,6 +67,7 @@ class SeriesTarget:
     series_title: str
     collection_name: str
     album_ids: tuple[str, ...]
+    album_names: tuple[str, ...] = ()
 
 
 def series_targets(albums: tuple[AlbumInfo, ...]) -> list[SeriesTarget]:
@@ -79,6 +80,7 @@ def series_targets(albums: tuple[AlbumInfo, ...]) -> list[SeriesTarget]:
                 [a.parsed.date for a in public],
             ),
             album_ids=tuple(sorted(a.album_id for a in public)),
+            album_names=tuple(a.path.name for a in public),
         )
         for group in _group_contiguous_series(albums)
         for public in [[a for a in group.albums if not a.parsed.private]]

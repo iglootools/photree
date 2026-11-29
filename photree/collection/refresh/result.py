@@ -35,6 +35,13 @@ class CollectionRefreshErrorKind(StrEnum):
     SERIES_NAME_CONFLICT = "series-name-conflict"
     """``name``: implicit collection name claimed by two album series runs."""
 
+    SERIES_NAME_TOO_LONG = "series-name-too-long"
+    """
+    ``name``: series whose implicit collection name, the run's date or date
+    range plus the series, is over the filesystem's name limit;
+    ``album_names``: the run's albums.
+    """
+
     COLLECTION_MOVE_FAILED = "collection-move-failed"
     """
     ``path``: collection being renamed; ``target``; ``reason``.

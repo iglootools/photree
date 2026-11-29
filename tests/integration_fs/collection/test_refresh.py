@@ -874,6 +874,35 @@ class TestRefreshErrors:
         # Nothing was written: conflicts are detected on the whole plan.
         assert discover_collections(gallery) == []
 
+    def test_series_too_long_for_a_collection_name_is_reported_with_conflicts(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        # Each album name fits in 255 bytes; the date range pushes the
+        # collection name over it.
+        series = "S" * 232
+        gallery = make_gallery(tmp_path)
+        first, _ = make_gallery_album(gallery, f"2024-07-14 - 01 - {series} - A")
+        second, _ = make_gallery_album(gallery, f"2024-07-15 - 01 - {series} - B")
+        make_gallery_album(gallery, "2024-08-14 - 01 - Trip - Morning")
+        make_gallery_album(gallery, "2024-08-14 - 02 - Other - Noon")
+        make_gallery_album(gallery, "2024-08-14 - 03 - Trip - Evening")
+
+        result = refresh_collections(gallery)
+
+        assert result.errors == (
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
+                name=series,
+                album_names=(first.name, second.name),
+            ),
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
+                name="2024-08-14 - Trip",
+            ),
+        )
+        assert discover_collections(gallery) == []
+
     def test_occupied_target_stops_the_whole_stage(self, tmp_path: Path) -> None:
         """Regression: earlier groups were created and orphans deleted anyway."""
         gallery = make_gallery(tmp_path)
