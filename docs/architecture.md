@@ -80,6 +80,7 @@ graph TD
     demo --> albums
     demo --> clihelpers
     demo --> common
+    foundation --> common
     gallery --> album
     gallery --> albums
     gallery --> clihelpers

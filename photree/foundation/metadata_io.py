@@ -16,6 +16,8 @@ from typing import cast
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from photree.common.fs import temp_path
+
 # libyaml's safe loader and dumper when PyYAML was built with it (its
 # wheels are): as safe as the pure-Python ones, about eight times faster on
 # the media-ids and EXIF cache files gallery-wide passes read for every album.
@@ -98,7 +100,7 @@ def write_yaml(path: Path, data: object) -> None:
         default_flow_style=False,
         sort_keys=False,
     )
-    tmp_path = path.with_name(f".{path.name}.tmp")
+    tmp_path = temp_path(path)
     try:
         with tmp_path.open("w", encoding="utf-8") as f:
             f.write(text)

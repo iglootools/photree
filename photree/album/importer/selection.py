@@ -13,7 +13,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from photree.album.store.media_source import ios_img_number
-from photree.common.fs import list_files
+from photree.common.fs import list_files, temp_path
 from photree.foundation.layout import PHOTREE_DIR
 
 
@@ -111,7 +111,7 @@ def write_selection_csv(csv_path: Path, filenames: list[str]) -> None:
     temporary file is photree's, so it stays out of the album directory,
     which is the user's.
     """
-    tmp_path = csv_path.parent / PHOTREE_DIR / f".{csv_path.name}.tmp"
+    tmp_path = temp_path(csv_path.parent / PHOTREE_DIR / csv_path.name)
     try:
         tmp_path.parent.mkdir(exist_ok=True)
         with tmp_path.open("w", encoding="utf-8", newline="") as f:
