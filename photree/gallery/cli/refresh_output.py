@@ -13,6 +13,7 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
+from photree.album.output import format_naming_issue
 from photree.albums.output import format_duplicate_ids_report, format_stranded_album
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
@@ -65,7 +66,10 @@ def format_collection_refresh_error(
             return "\n".join(
                 [
                     f"album {_path(err.path, cwd)}: name breaks the naming convention",
-                    *(indent(issue.message) for issue in err.naming_issues),
+                    *(
+                        indent(format_naming_issue(issue))
+                        for issue in err.naming_issues
+                    ),
                     f"Rename the album; run {_album_check(err.path, cwd)} for details.",
                 ],
             )

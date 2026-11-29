@@ -48,6 +48,7 @@ from photree.album.check.troubleshoot import suggest_exif_fixes
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.id import format_album_external_id
 from photree.album.naming import BatchNamingResult
+from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource
 from photree.common.formatting import (
     CHECK,
@@ -309,7 +310,10 @@ def _format_naming_line(result: AlbumNamingResult) -> list[str]:
     if result.issues:
         return [
             f"{CROSS} naming: {len(result.issues)} issue(s)",
-            *[indent(markup_escape(issue.message), 2) for issue in result.issues],
+            *[
+                indent(markup_escape(format_naming_issue(issue)), 2)
+                for issue in result.issues
+            ],
         ]
     else:
         return [f"{CHECK} naming"]

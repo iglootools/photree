@@ -1,0 +1,49 @@
+"""
+Text rendering for album naming issues.
+
+Formatters return plain, unindented text: callers indent it, and escape it
+when they print with Rich markup on.
+"""
+
+from photree.album.naming import (
+    MAX_NAME_BYTES,
+    VALID_TAGS,
+    NamingIssue,
+    NamingIssueCode,
+)
+
+
+def format_naming_issue(issue: NamingIssue) -> str:
+    """Return the sentence describing *issue* to the user."""
+    match issue.code:
+        case NamingIssueCode.NAME_TOO_LONG:
+            return f"name is {issue.name_bytes} bytes (max {MAX_NAME_BYTES})"
+        case NamingIssueCode.INVALID_DATE_FORMAT:
+            return (
+                "legacy date format; use YYYY, YYYY-MM, YYYY-MM-DD, "
+                "or ranges with -- (e.g. YYYY-MM-DD--YYYY-MM-DD)"
+            )
+        case NamingIssueCode.INVALID_DATE:
+            return (
+                f'date "{issue.text}" is not a valid calendar date '
+                "or its range ends before it starts"
+            )
+        case NamingIssueCode.UNPARSEABLE:
+            return "name does not match expected format"
+        case NamingIssueCode.INVALID_TAG_FORMAT:
+            return f'tag "{issue.text}" is not a valid kebab-case slug'
+        case NamingIssueCode.INVALID_TAG:
+            allowed = ", ".join(sorted(VALID_TAGS))
+            return f'tag "{issue.text}" is not allowed (allowed: {allowed})'
+        case NamingIssueCode.PART_REQUIRES_DAY_DATE:
+            return (
+                "part number is only allowed for single-day dates "
+                f'(YYYY-MM-DD), got date "{issue.text}"'
+            )
+        case NamingIssueCode.NON_CANONICAL_SPACING:
+            return f'name is not in canonical form (expected "{issue.text}")'
+        case NamingIssueCode.MALFORMED_SEPARATOR:
+            return (
+                f'"{issue.text}" looks like a " - " separator missing a space '
+                "(part number or series would be read as title text)"
+            )

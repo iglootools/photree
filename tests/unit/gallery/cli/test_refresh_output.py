@@ -72,13 +72,14 @@ class TestFormatCollectionRefreshError:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.ALBUM_NAMING,
             path=ALBUM,
-            naming_issues=(NamingIssue(NamingIssueCode.INVALID_DATE, "invalid date"),),
+            naming_issues=(NamingIssue(NamingIssueCode.INVALID_DATE, "2024-02-30"),),
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
             "album albums/2024/2024-07-14 - Trip: name breaks the naming "
             "convention\n"
-            "  invalid date\n"
+            '  date "2024-02-30" is not a valid calendar date or its range ends '
+            "before it starts\n"
             f"Rename the album; run {ALBUM_CHECK} for details."
         )
 

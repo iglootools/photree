@@ -48,6 +48,7 @@ from photree.album.importer.preflight import (
 )
 from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
+from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
@@ -495,7 +496,10 @@ def naming_check_errors(check: ImportNamingCheck, cwd: Path) -> str:
                     f"{CROSS} {markup_escape(display_path(album, cwd))} — naming: "
                     f"{len(issues)} issue(s)"
                 ),
-                *(indent(markup_escape(issue.message), 2) for issue in issues),
+                *(
+                    indent(markup_escape(format_naming_issue(issue)), 2)
+                    for issue in issues
+                ),
             )
         ),
         *(

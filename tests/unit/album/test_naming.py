@@ -381,8 +381,9 @@ class TestCheckAlbumNaming:
     def test_separator_missing_space_after_series(self) -> None:
         # Parses as title "Rockies- Hike" with no series.
         issues = check_album_naming("2024-06-15 - 01 - Rockies- Hike")
-        assert [i.code for i in issues] == ["malformed-separator"]
-        assert '"Rockies- Hike"' in issues[0].message
+        assert [(i.code, i.text) for i in issues] == [
+            ("malformed-separator", "Rockies- Hike"),
+        ]
 
     def test_hyphenated_words_are_fine(self) -> None:
         assert check_album_naming("2024-06-15 - Saint-Jean - Hike") == ()

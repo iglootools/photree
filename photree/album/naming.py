@@ -86,10 +86,23 @@ class NamingIssueCode(StrEnum):
 
 @dataclass(frozen=True)
 class NamingIssue:
-    """One problem found in an album name, with its message for the user."""
+    """
+    One problem found in an album name: its kind and the fields describing it.
+
+    Fields beyond ``code`` are only set for some codes:
+
+    - ``name_bytes`` for NAME_TOO_LONG
+    - ``text`` for INVALID_TAG_FORMAT and INVALID_TAG (the tag), INVALID_DATE
+      and PART_REQUIRES_DAY_DATE (the date), NON_CANONICAL_SPACING (the
+      canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
+      words around it)
+
+    The message is rendered by :func:`photree.album.output.format_naming_issue`.
+    """
 
     code: NamingIssueCode
-    message: str
+    text: str = ""
+    name_bytes: int = 0
 
 
 @dataclass(frozen=True)
@@ -195,10 +208,7 @@ def _length_issues(album_name: str) -> list[NamingIssue]:
     name_bytes = len(album_name.encode("utf-8"))
     return (
         [
-            NamingIssue(
-                NamingIssueCode.NAME_TOO_LONG,
-                f"name is {name_bytes} bytes (max {MAX_NAME_BYTES})",
-            ),
+            NamingIssue(NamingIssueCode.NAME_TOO_LONG, name_bytes=name_bytes),
         ]
         if name_bytes > MAX_NAME_BYTES
         else []
@@ -208,31 +218,17 @@ def _length_issues(album_name: str) -> list[NamingIssue]:
 def _unparseable_issue(album_name: str) -> NamingIssue:
     """Explain why a name failed to parse, recognizing legacy date formats."""
     return (
-        NamingIssue(
-            NamingIssueCode.INVALID_DATE_FORMAT,
-            "legacy date format; use YYYY, YYYY-MM, YYYY-MM-DD, "
-            "or ranges with -- (e.g. YYYY-MM-DD--YYYY-MM-DD)",
-        )
+        NamingIssue(NamingIssueCode.INVALID_DATE_FORMAT)
         if _LEGACY_DATE_RE.match(album_name)
-        else NamingIssue(
-            NamingIssueCode.UNPARSEABLE,
-            "name does not match expected format",
-        )
+        else NamingIssue(NamingIssueCode.UNPARSEABLE)
     )
 
 
 def _tag_issue(tag: str) -> NamingIssue | None:
     if not _KEBAB_SLUG_RE.match(tag):
-        return NamingIssue(
-            NamingIssueCode.INVALID_TAG_FORMAT,
-            f'tag "{tag}" is not a valid kebab-case slug',
-        )
+        return NamingIssue(NamingIssueCode.INVALID_TAG_FORMAT, tag)
     elif tag not in VALID_TAGS:
-        allowed = ", ".join(sorted(VALID_TAGS))
-        return NamingIssue(
-            NamingIssueCode.INVALID_TAG,
-            f'tag "{tag}" is not allowed (allowed: {allowed})',
-        )
+        return NamingIssue(NamingIssueCode.INVALID_TAG, tag)
     else:
         return None
 
@@ -242,22 +238,14 @@ def _date_issues(parsed: ParsedAlbumName) -> list[NamingIssue]:
     return [
         *(
             [
-                NamingIssue(
-                    NamingIssueCode.INVALID_DATE,
-                    f'date "{parsed.date}" is not a valid calendar date '
-                    "or its range ends before it starts",
-                ),
+                NamingIssue(NamingIssueCode.INVALID_DATE, parsed.date),
             ]
             if not is_valid_date(parsed.date)
             else []
         ),
         *(
             [
-                NamingIssue(
-                    NamingIssueCode.PART_REQUIRES_DAY_DATE,
-                    "part number is only allowed for single-day dates "
-                    f'(YYYY-MM-DD), got date "{parsed.date}"',
-                ),
+                NamingIssue(NamingIssueCode.PART_REQUIRES_DAY_DATE, parsed.date),
             ]
             if parsed.part is not None and not is_day_precision(parsed.date)
             else []
@@ -270,10 +258,7 @@ def _spacing_issues(album_name: str, parsed: ParsedAlbumName) -> list[NamingIssu
     canonical = reconstruct_name(parsed)
     return (
         [
-            NamingIssue(
-                NamingIssueCode.NON_CANONICAL_SPACING,
-                f'name is not in canonical form (expected "{canonical}")',
-            ),
+            NamingIssue(NamingIssueCode.NON_CANONICAL_SPACING, canonical),
         ]
         if album_name != canonical
         else []
@@ -284,11 +269,7 @@ def _separator_issues(album_name: str) -> list[NamingIssue]:
     """Find a `` - `` separator missing a space, e.g. ``01- Title``."""
     without_tags, _ = _split_tags(album_name)
     return [
-        NamingIssue(
-            NamingIssueCode.MALFORMED_SEPARATOR,
-            f'"{m.group(0)}" looks like a " - " separator missing a space '
-            "(part number or series would be read as title text)",
-        )
+        NamingIssue(NamingIssueCode.MALFORMED_SEPARATOR, m.group(0))
         for m in _LOPSIDED_SEPARATOR_RE.finditer(without_tags)
     ]
 

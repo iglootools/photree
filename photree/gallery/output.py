@@ -13,6 +13,7 @@ from pathlib import Path
 from photree.album.faces.failures import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue
+from photree.album.output import format_naming_issue
 from photree.common.formatting import CROSS, WARNING, indent, markup_escape
 from photree.common.fs import display_path
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
@@ -35,7 +36,7 @@ def _shown(path: Path, cwd: Path) -> str:
 def _naming_block(album: Path, issues: tuple[NamingIssue, ...], cwd: Path) -> list[str]:
     return [
         f"{CROSS} {_shown(album, cwd)} — naming: {len(issues)} issue(s)",
-        *(indent(markup_escape(issue.message), 2) for issue in issues),
+        *(indent(markup_escape(format_naming_issue(issue)), 2) for issue in issues),
     ]
 
 

@@ -1,0 +1,63 @@
+import pytest
+
+from photree.album.naming import NamingIssue, NamingIssueCode, check_album_naming
+from photree.album.output import format_naming_issue
+
+
+class TestFormatNamingIssue:
+    @pytest.mark.parametrize(
+        ("name", "message"),
+        [
+            (
+                "2024-06-15 - Beach [My Tag]",
+                'tag "My Tag" is not a valid kebab-case slug',
+            ),
+            (
+                "2024-06-15 - Beach [public]",
+                'tag "public" is not allowed (allowed: private)',
+            ),
+            (
+                "2024-02-30 - Beach",
+                (
+                    'date "2024-02-30" is not a valid calendar date '
+                    "or its range ends before it starts"
+                ),
+            ),
+            (
+                "2024-06 - 01 - Beach",
+                (
+                    "part number is only allowed for single-day dates "
+                    '(YYYY-MM-DD), got date "2024-06"'
+                ),
+            ),
+            (
+                "2024-06-15 - Trip - Sub - Title",
+                (
+                    "name is not in canonical form "
+                    '(expected "2024-06-15 - Trip - Sub Title")'
+                ),
+            ),
+            (
+                "2024-06-15 - 01- Hike",
+                (
+                    '"01- Hike" looks like a " - " separator missing a space '
+                    "(part number or series would be read as title text)"
+                ),
+            ),
+            ("Beach", "name does not match expected format"),
+            (
+                "2024-06-15-16 - Beach",
+                (
+                    "legacy date format; use YYYY, YYYY-MM, YYYY-MM-DD, "
+                    "or ranges with -- (e.g. YYYY-MM-DD--YYYY-MM-DD)"
+                ),
+            ),
+        ],
+    )
+    def test_issue_of_a_name_renders_its_fields(self, name: str, message: str) -> None:
+        assert format_naming_issue(check_album_naming(name)[0]) == message
+
+    def test_name_too_long_renders_its_byte_count(self) -> None:
+        issue = NamingIssue(NamingIssueCode.NAME_TOO_LONG, name_bytes=300)
+
+        assert format_naming_issue(issue) == "name is 300 bytes (max 255)"

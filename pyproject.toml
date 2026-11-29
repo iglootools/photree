@@ -257,6 +257,7 @@ source_modules = [
   "photree.album.live_photo",
   "photree.album.media",
   "photree.album.naming",
+  "photree.album.output",
   "photree.album.refresh",
   "photree.album.staging",
   "photree.album.stats",
