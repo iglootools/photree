@@ -51,7 +51,7 @@ jobs:
     # records the demo with `mise run ci-demo-record` and keeps the cast as the
     # demo-recording artifact. Publishing from CI stays off, because GitHub-hosted runners
     # cannot reach asciinema.org; publish with `mise run demo-upload-latest`.
-    uses: iglootools/common/.github/workflows/reusable-demo.yml@a56f722d9e346b142458a92c16a3d8907bdc61a7 # v4.2.1
+    uses: iglootools/common/.github/workflows/reusable-demo.yml@a4c90f01f2f3a0bfd02c564b28d16562f655f885 # v4.3.0
     with:
       # Pinned here, matching the version mise.lock was generated with; the custom manager in
       # the iglootools/common Renovate presets that renovate.json extends keeps it current.
