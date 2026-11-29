@@ -126,11 +126,13 @@ def _read_csv_rows(csv_path: Path) -> tuple[list[_CsvRow], list[SelectionError]]
             try:
                 return _rows_of(reader, csv_path)
             except csv.Error as exc:
+                # The inner reader's count: DictReader updates its own only
+                # after a row parses, so it names the line before the bad one.
                 return [], [
                     SelectionError(
                         SelectionErrorKind.MALFORMED_CSV,
                         csv_path,
-                        reader.line_num,
+                        reader.reader.line_num,
                         value=str(exc),
                     ),
                 ]

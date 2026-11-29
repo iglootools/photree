@@ -269,7 +269,7 @@ TOML-based configuration with platform-aware search paths.
 | Format | Type | Notes |
 |--------|------|-------|
 | HEIC | Image | Native iPhone format (High Efficiency) |
-| HEIF | Image | High Efficiency images from other devices |
+| HEIF | Image | HEIC's container under its generic extension |
 | DNG | Image | Apple ProRAW |
 | JPEG/JPG | Image | Most Compatible mode, front camera, ProRAW edits |
 | PNG | Image | Screenshots |
