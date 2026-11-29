@@ -1,11 +1,12 @@
 """``albums rename-from-csv`` / ``gallery rename-from-csv`` wrapper."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import typer
 
 from photree.albums.cmd_handler.rename import BatchRenameResult, batch_rename_from_csv
+from photree.albums.output import format_stranded_album
 from photree.albums.renamer import (
     RENAME_CSV_COLUMNS,
     RenameCollisionError,
@@ -16,6 +17,7 @@ from photree.albums.renamer import (
     RenamePhase,
     RenamePlanError,
     RenamePlanErrorKind,
+    StrandedRenameError,
 )
 from photree.clihelpers.console import err_console
 from photree.common.formatting import format_dry_run, indent
@@ -109,12 +111,29 @@ def format_rename_csv_format_error(
             )
 
 
-type _Refusal = RenameCsvFormatError | RenameCsvColumnsError | RenameCollisionError
+def format_stranded_renames(error: StrandedRenameError, cwd: Path) -> str:
+    """Describe the albums an earlier run left in its staging area, and the fix."""
+    return "\n".join(
+        [
+            *(format_stranded_album(album, cwd) for album in error.albums),
+            "Then re-run the rename.",
+        ],
+    )
+
+
+type _Refusal = (
+    StrandedRenameError
+    | RenameCsvFormatError
+    | RenameCsvColumnsError
+    | RenameCollisionError
+)
 
 
 def _format_refusal(error: _Refusal, csv_file: Path, cwd: Path) -> str:
     """Describe why the rename run refused to start, and the fix."""
     match error:
+        case StrandedRenameError():
+            return format_stranded_renames(error, cwd)
         case RenameCsvFormatError():
             return format_rename_csv_format_error(error, csv_file, cwd)
         case RenameCsvColumnsError():
@@ -137,6 +156,7 @@ def run_batch_rename_from_csv(
     csv_file: Path,
     *,
     staging_root_fn: Callable[[Path], Path],
+    staging_roots: Iterable[Path] = (),
     dry_run: bool = False,
     cwd: Path,
 ) -> None:
@@ -144,16 +164,20 @@ def run_batch_rename_from_csv(
     Shared implementation for gallery rename-from-csv / albums rename-from-csv.
 
     *staging_root_fn* gives the directory whose ``.photree/staging/`` an album
-    moves through: its gallery, or its parent outside any gallery.
+    moves through: its gallery, or its parent outside any gallery. The staging
+    areas of *staging_roots* are searched for albums an earlier run left
+    there too, besides those of the albums of *index*.
     """
     try:
         result = batch_rename_from_csv(
             index,
             csv_file,
             staging_root_fn=staging_root_fn,
+            staging_roots=staging_roots,
             dry_run=dry_run,
         )
     except (
+        StrandedRenameError,
         RenameCsvFormatError,
         RenameCsvColumnsError,
         RenameCollisionError,

@@ -51,7 +51,8 @@ def rename_from_csv_cmd(
     The CSV needs the id, series, title and location columns; other columns
     are ignored. A missing column, an album ID on more than one row, or a
     field that would not read back from the new name (one holding '/', ' - ',
-    ' @ ' or a '[tag]') stops the run before anything is renamed.
+    ' @ ' or a '[tag]') stops the run before anything is renamed, as does an
+    album an interrupted run left in its staging area.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()

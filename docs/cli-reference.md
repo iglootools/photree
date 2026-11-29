@@ -737,7 +737,8 @@ tags) are preserved from the current on-disk album name.
 The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
-&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed.
+&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
+album an interrupted run left in its staging area.
 
 **Usage**:
 
@@ -1338,7 +1339,8 @@ tags) are preserved from the current on-disk album name.
 The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
-&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed.
+&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
+album an interrupted run left in its staging area.
 
 **Usage**:
 

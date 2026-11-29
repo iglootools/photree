@@ -2,14 +2,19 @@
 
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
 from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_external_id
 from photree.album.naming import ParsedAlbumName, parse_album_name, reconstruct_name
-from photree.album.store.hidden_names import rename_staging_dir, staged_rename_home
+from photree.album.store.hidden_names import (
+    StrandedAlbum,
+    find_stranded_renames,
+    rename_staging_dir,
+    staged_rename_home,
+)
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
@@ -307,6 +312,32 @@ def check_rename_collisions(actions: tuple[RenameAction, ...]) -> None:
 # ---------------------------------------------------------------------------
 # Execution (two-phase, so swaps and chains cannot trip over each other)
 # ---------------------------------------------------------------------------
+
+
+class StrandedRenameError(ValueError):
+    """
+    An earlier rename run left albums in its staging area.
+
+    Album discovery skips them, so a new run would not find them by ID, and
+    could take the staging paths they hold.
+    """
+
+    def __init__(self, albums: tuple[StrandedAlbum, ...]) -> None:
+        """Build the error from the albums found, each with where it belongs."""
+        self.albums = albums
+        super().__init__(f"Albums left in the staging area: {len(albums)}")
+
+
+def require_no_stranded_renames(roots: Iterable[Path]) -> None:
+    """
+    Refuse to rename while an earlier run left albums in its staging area.
+
+    Raises :class:`StrandedRenameError` naming every album found in the
+    staging area of *roots*.
+    """
+    stranded = find_stranded_renames(roots)
+    if stranded:
+        raise StrandedRenameError(stranded)
 
 
 class RenamePhase(StrEnum):
