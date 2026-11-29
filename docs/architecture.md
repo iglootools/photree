@@ -49,7 +49,6 @@ graph TD
     albums --> clihelpers
     albums --> common
     albums --> config
-    albums --> dates
     albums --> foundation
     check --> clihelpers
     check --> common
@@ -86,7 +85,6 @@ graph TD
     gallery --> clihelpers
     gallery --> collection
     gallery --> common
-    gallery --> dates
     gallery --> foundation
 ```
 <!-- END MODULE OVERVIEW -->

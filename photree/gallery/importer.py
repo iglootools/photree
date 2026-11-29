@@ -27,17 +27,16 @@ from photree.album.refresh import (
     RefreshFn,
     refresh_album_derived_data,
 )
+from photree.album.store.hidden_names import gallery_album_dir, reimport_backup_dir
 from photree.album.store.media_metadata import load_media_metadata, save_media_metadata
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.exif import ExifTagReader
-from photree.dates import parse_year_prefix
-from photree.foundation.layout import ALBUMS_DIR, PHOTREE_DIR
+from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import (
     StagingKind,
     prune_staging_dir,
-    staged_dirs,
     staging_dir,
 )
 
@@ -69,8 +68,8 @@ class LeftoverBackup:
 
     The new copy is in place at *target_dir*; *path* is a stale duplicate of
     it, which the next import refuses to run past (see
-    :func:`find_reimport_backups`) until it is deleted. *error* is why the
-    deletion failed.
+    :func:`~photree.album.store.hidden_names.find_reimport_backups`) until it is
+    deleted. *error* is why the deletion failed.
     """
 
     path: Path
@@ -107,26 +106,7 @@ def _notify(callback: Callable[[str], None] | None, stage: str) -> None:
 
 def compute_target_dir(gallery_dir: Path, album_name: str) -> Path:
     """Compute the target path: ``<gallery_dir>/albums/YYYY/<album_name>``."""
-    year = parse_year_prefix(album_name)
-    return gallery_dir / ALBUMS_DIR / year / album_name
-
-
-def find_reimport_backups(gallery_dir: Path) -> tuple[Path, ...]:
-    """
-    Return the gallery albums a reimport moved aside and never removed.
-
-    A reimport moves the live album to ``.photree/staging/replaced/<name>``
-    while it swaps the rebuilt copy in. One that is still there means the
-    process died during the swap, or the final delete failed: either the album
-    exists only as that copy, which album discovery skips, or the copy is a
-    stale duplicate.
-    """
-    return staged_dirs(gallery_dir, StagingKind.REPLACED)
-
-
-def backed_up_album_dir(gallery_dir: Path, backup: Path) -> Path:
-    """Return where the album moved aside to *backup* belongs in the gallery."""
-    return compute_target_dir(gallery_dir, backup.name)
+    return gallery_album_dir(gallery_dir, album_name)
 
 
 @dataclass(frozen=True)
@@ -312,14 +292,15 @@ def swap_into_place(
 
     The aside copy goes to the gallery's ``.photree/staging/replaced/``, under
     *existing_dir*'s name, so a process that dies between the renames leaves a
-    copy whose name says where it belongs (see :func:`find_reimport_backups`).
+    copy whose name says where it belongs (see
+    :func:`~photree.album.store.hidden_names.find_reimport_backups`).
     With ``albums/`` on another filesystem, that first rename fails, and
     nothing has moved.
 
     Returns the old copy when deleting it fails, ``None`` otherwise: the swap
     has succeeded by then, so raising would report the new copy as not placed.
     """
-    backup = staging_dir(gallery_dir, StagingKind.REPLACED) / existing_dir.name
+    backup = reimport_backup_dir(gallery_dir, existing_dir)
     if backup.exists():
         shutil.rmtree(backup)
     backup.parent.mkdir(parents=True, exist_ok=True)
@@ -343,8 +324,10 @@ def _remove_aside_copy(backup: Path) -> None:
 
     A deletion that fails partway then leaves a copy that still has its album
     ID, by which the next import tells it for a stale duplicate of the live
-    album (see :func:`find_reimport_backups`). With the ID deleted first, it
-    would read as an album the swap left hidden, to be renamed back.
+    album (see
+    :func:`~photree.album.store.hidden_names.find_reimport_backups`). With the
+    ID deleted first, it would read as an album the swap left hidden, to be
+    renamed back.
     """
     photree_dir = backup / PHOTREE_DIR
     for entry in [e for e in backup.iterdir() if e != photree_dir]:

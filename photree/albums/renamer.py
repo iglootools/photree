@@ -9,10 +9,8 @@ from pathlib import Path
 
 from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_external_id
 from photree.album.naming import ParsedAlbumName, parse_album_name, reconstruct_name
-from photree.dates import parse_year_prefix
-from photree.foundation.gallery_metadata import GALLERY_YAML
-from photree.foundation.layout import ALBUMS_DIR, PHOTREE_DIR
-from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
+from photree.album.store.hidden_names import rename_staging_dir, staged_rename_home
+from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
 @dataclass(frozen=True)
@@ -416,31 +414,6 @@ def _failed_finalizing(
     )
     failure = RenameFailure(actions[done], RenamePhase.FINALIZE, _reason(exc), stranded)
     return RenameExecution(renamed=0, failure=failure)
-
-
-def rename_staging_dir(root: Path, index: int, album_dir: Path) -> Path:
-    """
-    Return where a rename moves *album_dir*, the *index*-th album it renames.
-
-    *root* is the gallery, or the album's parent outside any gallery. The
-    album keeps its name under its index, so one a killed run leaves there
-    says where it belongs.
-    """
-    return staging_dir(root, StagingKind.RENAMING) / str(index) / album_dir.name
-
-
-def staged_rename_home(root: Path, staged: Path) -> Path:
-    """
-    Return where the album a rename left at *staged*, under *root*, belongs.
-
-    In a gallery, that is its name under its year in ``albums/``; outside
-    one, *root* is the directory the album was renamed in.
-    """
-    return (
-        root / ALBUMS_DIR / parse_year_prefix(staged.name) / staged.name
-        if (root / PHOTREE_DIR / GALLERY_YAML).is_file()
-        else root / staged.name
-    )
 
 
 def execute_renames(

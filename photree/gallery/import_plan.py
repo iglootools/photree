@@ -23,14 +23,11 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import has_media_sources
+from photree.album.store.hidden_names import backed_up_album_dir, find_reimport_backups
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
-from photree.gallery.importer import (
-    backed_up_album_dir,
-    compute_target_dir,
-    find_reimport_backups,
-)
+from photree.gallery.importer import compute_target_dir
 
 
 class ImportAction(StrEnum):
