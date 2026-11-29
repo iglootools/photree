@@ -15,7 +15,8 @@ from photree.albums.cmd_handler import importer as batch
 from photree.albums.cmd_handler.importer import ImportFailureStage
 from photree.albums.output import importer as batch_import_output
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import DRY_RUN_OPTION, LINK_MODE_OPTION
+from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_OPTION
+from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import mutually_exclusive_error
@@ -152,9 +153,8 @@ def import_cmd(
             "--dir",
             "-d",
             help="Parent directory containing album subdirectories.",
-            exists=True,
             file_okay=False,
-            resolve_path=True,
+            callback=expand_user_path(exists=True),
         ),
     ] = None,
     album_dirs: Annotated[
@@ -163,9 +163,8 @@ def import_cmd(
             "--album-dir",
             "-a",
             help="Album directory to import (repeatable).",
-            exists=True,
             file_okay=False,
-            resolve_path=True,
+            callback=expand_user_paths(exists=True),
         ),
     ] = None,
     source: Annotated[
@@ -175,17 +174,10 @@ def import_cmd(
             "-s",
             help="Image Capture output directory. Overrides config and default.",
             file_okay=False,
-            resolve_path=True,
+            callback=expand_user_path(),
         ),
     ] = None,
-    config: Annotated[
-        str | None,
-        typer.Option(
-            "--config",
-            "-c",
-            help="Path to config file.",
-        ),
-    ] = None,
+    config: CONFIG_OPTION = None,
     link_mode: LINK_MODE_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     force: Annotated[

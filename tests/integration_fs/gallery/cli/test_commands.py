@@ -186,7 +186,7 @@ class TestListCollections:
         chdir(tmp_path)
 
         result = invoke_cli(
-            ["gallery", "list-collections", "-g", str(gallery), "--format", "csv"],
+            ["gallery", "list-collections", "-g", str(gallery), "--output", "csv"],
         )
 
         assert result.exit_code == 0
@@ -196,10 +196,24 @@ class TestListCollections:
         gallery = make_gallery(tmp_path, faces_enabled=False)
 
         result = invoke_cli(
-            ["gallery", "list-collections", "-g", str(gallery), "--format", "json"],
+            ["gallery", "list-collections", "-g", str(gallery), "--output", "json"],
         )
 
         assert result.exit_code == 2
+
+    def test_human_output_is_written_to_the_file(self, tmp_path: Path) -> None:
+        # Regression: the human format printed to stdout and ignored --file.
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        col_dir = _dangling_collection(gallery)
+        out = tmp_path / "out.txt"
+
+        result = invoke_cli(
+            ["gallery", "list-collections", "-g", str(gallery), "-f", str(out)],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert col_dir.name in out.read_text(encoding="utf-8")
+        assert col_dir.name not in result.output
 
 
 class TestGalleryAlbumDiscovery:
@@ -212,7 +226,7 @@ class TestGalleryAlbumDiscovery:
         save_album_metadata(stray, AlbumMetadata(id=generate_album_id()))
 
         result = invoke_cli(
-            ["gallery", "list-albums", "-g", str(gallery), "--format", "csv"],
+            ["gallery", "list-albums", "-g", str(gallery), "--output", "csv"],
         )
 
         assert result.exit_code == 0

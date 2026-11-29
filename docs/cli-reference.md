@@ -136,7 +136,7 @@ $ photree album export [OPTIONS]
 * `-a, --album-dir <directory>`: Album directory to export.  [default: .]
 * `-s, --share-dir <directory>`: Base directory to export into (subdirectories with album names are created).
 * `-p, --profile <str>`: Exporter profile name from config.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--share-layout <flat|albums|by-month>`: Share layout: flat (default), albums (by year), or by-month (by month).
 * `--album-layout <browsable-jpg|browsable|all|archive>`: Export layout: browsable-jpg (default), browsable, all, or archive (originals + edits + .photree metadata only).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files in all layout: hardlink (default), symlink, or copy.
@@ -272,7 +272,7 @@ $ photree album import-check [OPTIONS]
 
 * `-a, --album-dir <directory>`: Album directory (with to-import-{ios,std}-&lt;name&gt; staging dirs).  [default: .]
 * `-s, --source <directory>`: Image Capture output directory. Overrides config and default.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--help`: Show this message and exit.
 
 ### `photree album import`
@@ -302,7 +302,7 @@ $ photree album import [OPTIONS]
 
 * `-a, --album-dir <directory>`: Album directory (with to-import-{ios,std}-&lt;name&gt; staging dirs).  [default: .]
 * `-s, --source <directory>`: Image Capture output directory. Overrides config and default.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `-f, --force`: Skip preflight checks on the source directory.
@@ -338,8 +338,8 @@ $ photree album list-media [OPTIONS]
 **Options**:
 
 * `-a, --album-dir <directory>`: Album directory.  [default: .]
-* `--format <text|csv>`: Output format.  [default: text]
-* `-o, --output <file>`: Write output to a file instead of stdout.
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree album mv-media`
@@ -534,7 +534,7 @@ $ photree albums export [OPTIONS]
 * `-a, --album-dir <directory>`: Album directory (repeatable).
 * `-s, --share-dir <directory>`: Base directory to export into (subdirectories with album names are created).
 * `-p, --profile <str>`: Exporter profile name from config.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--share-layout <flat|albums|by-month>`: Share layout: flat (default), albums (by year), or by-month (by month).
 * `--album-layout <browsable-jpg|browsable|all|archive>`: Export layout: browsable-jpg (default), browsable, all, or archive (originals + edits + .photree metadata only).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files in all layout: hardlink (default), symlink, or copy.
@@ -609,7 +609,7 @@ $ photree albums import-check [OPTIONS]
 * `-d, --dir <directory>`: Parent directory containing album subdirectories.
 * `-a, --album-dir <directory>`: Album directory (repeatable).
 * `-s, --source <directory>`: Image Capture output directory. Overrides config and default.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--help`: Show this message and exit.
 
 ### `photree albums import`
@@ -633,7 +633,7 @@ $ photree albums import [OPTIONS]
 * `-d, --dir <directory>`: Parent directory containing album subdirectories.
 * `-a, --album-dir <directory>`: Album directory to import (repeatable).
 * `-s, --source <directory>`: Image Capture output directory. Overrides config and default.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `-f, --force`: Skip preflight checks on the source directory.
@@ -675,8 +675,8 @@ $ photree albums list [OPTIONS]
 * `-d, --dir <directory>`: Base directory to recursively scan for albums.
 * `-a, --album-dir <directory>`: Album directory (repeatable).
 * `--metadata / --no-metadata`: Show parsed album metadata and media sources (default: enabled).  [default: metadata]
-* `--format <text|csv>`: Output format.  [default: text]
-* `-o, --output <file>`: Write output to a file instead of stdout.
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree albums list-media`
@@ -693,8 +693,8 @@ $ photree albums list-media [OPTIONS]
 
 * `-d, --dir <directory>`: Base directory to recursively scan for albums.
 * `-a, --album-dir <directory>`: Album directory (repeatable).
-* `--format <text|csv>`: Output format.  [default: text]
-* `-o, --output <file>`: Write output to a file instead of stdout.
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree albums refresh`
@@ -721,7 +721,7 @@ $ photree albums refresh [OPTIONS]
 
 ### `photree albums rename-from-csv`
 
-Rename albums from a CSV file (from list --format csv, edited).
+Rename albums from a CSV file (from list --output csv, edited).
 
 Uses the album ID to look up each album, then compares the
 current series, title, and location against the CSV values. Only albums
@@ -741,7 +741,7 @@ $ photree albums rename-from-csv [OPTIONS] {csv_file}
 
 **Arguments**:
 
-* `csv_file`: CSV with desired album state (from list --format csv, edited).  [required]
+* `csv_file`: CSV with desired album state (from list --output csv, edited).  [required]
 
 **Options**:
 
@@ -869,6 +869,7 @@ $ photree collection init [OPTIONS]
 * `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.  [default: manual]
 * `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).  [default: explicit]
 * `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.  [default: import]
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree collection show`
@@ -921,6 +922,7 @@ $ photree collection metadata set [OPTIONS]
 * `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).
 * `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.
 * `--force`: Switch a collection holding images or videos to smart members, which the next &#x27;gallery refresh&#x27; drops.
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ## `photree collections`
@@ -1125,7 +1127,7 @@ $ photree gallery export [OPTIONS]
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-s, --share-dir <directory>`: Base directory to export into (subdirectories with album names are created).
 * `-p, --profile <str>`: Exporter profile name from config.
-* `-c, --config <str>`: Path to config file.
+* `--config <path>`: Path to config file.
 * `--share-layout <flat|albums|by-month>`: Share layout: flat (default), albums (by year), or by-month (by month).
 * `--album-layout <browsable-jpg|browsable|all|archive>`: Export layout: browsable-jpg (default), browsable, all, or archive (originals + edits + .photree metadata only).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files in all layout: hardlink (default), symlink, or copy.
@@ -1236,6 +1238,7 @@ $ photree gallery init [OPTIONS]
 
 * `-g, --gallery-dir <directory>`: Gallery root directory.  [default: .]
 * `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.  [default: hardlink]
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree gallery list-albums`
@@ -1252,8 +1255,8 @@ $ photree gallery list-albums [OPTIONS]
 
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--metadata / --no-metadata`: Show parsed album metadata and media sources (default: enabled).  [default: metadata]
-* `--format <text|csv>`: Output format.  [default: text]
-* `-o, --output <file>`: Write output to a file instead of stdout.
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree gallery list-collections`
@@ -1270,8 +1273,8 @@ $ photree gallery list-collections [OPTIONS]
 
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--metadata / --no-metadata`: Show parsed collection metadata (default: enabled).  [default: metadata]
-* `--format <text|csv>`: Output format.  [default: text]
-* `-o, --output <file>`: Write output to a file instead of stdout.
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree gallery list-media`
@@ -1287,8 +1290,8 @@ $ photree gallery list-media [OPTIONS]
 **Options**:
 
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
-* `--format <text|csv>`: Output format.  [default: text]
-* `-o, --output <file>`: Write output to a file instead of stdout.
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree gallery refresh`
@@ -1314,7 +1317,7 @@ $ photree gallery refresh [OPTIONS]
 
 ### `photree gallery rename-from-csv`
 
-Rename albums from a CSV file (from list-albums --format csv, edited).
+Rename albums from a CSV file (from list-albums --output csv, edited).
 
 Uses the album ID to look up each album in the gallery, then compares the
 current series, title, and location against the CSV values. Only albums
@@ -1334,7 +1337,7 @@ $ photree gallery rename-from-csv [OPTIONS] {csv_file}
 
 **Arguments**:
 
-* `csv_file`: CSV with desired album state (from list-albums --format csv, edited).  [required]
+* `csv_file`: CSV with desired album state (from list-albums --output csv, edited).  [required]
 
 **Options**:
 
@@ -1406,4 +1409,5 @@ $ photree gallery metadata set [OPTIONS]
 * `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.
 * `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering during gallery refresh.
 * `--face-cluster-threshold <float>`: Cosine distance threshold for face clustering (0.0-1.0).
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
