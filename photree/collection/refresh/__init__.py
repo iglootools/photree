@@ -106,7 +106,7 @@ def refresh_collections(
         implicit = refresh_implicit_collections(
             gallery_dir,
             sync.albums,
-            scan.collections,
+            sync.collections,
             dry_run=dry_run,
             new_id=new_id,
         )

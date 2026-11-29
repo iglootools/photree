@@ -6,6 +6,12 @@ series of its member albums. An implicit collection just converted from
 explicit gets its title added back as the series of its series-less members;
 once any member carries the series again, a member without it is one the user
 took out of the series, and phase 3 drops it from the collection.
+
+Telling the two apart from the names alone fails when a restore stops
+part-way: the members already renamed carry the series, so the others would
+read as taken out. The collection is therefore marked ``restoring-series``
+before its first member is renamed, and phase 3 clears the mark when it
+rewrites the collection's metadata, so an interrupted restore resumes.
 """
 
 from dataclasses import dataclass, replace
@@ -18,6 +24,7 @@ from photree.collection.refresh.result import (
     filesystem_error,
 )
 from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
+from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import CollectionLifecycle
 
 
@@ -27,6 +34,9 @@ class TitleSync:
 
     albums: tuple[AlbumInfo, ...]
     """Albums as they are after the sync (renames applied, even on dry run)."""
+
+    collections: tuple[ExistingCollection, ...]
+    """Collections as they are after the sync (restores marked, even on dry run)."""
 
     renames: tuple[tuple[str, str], ...] = ()
     errors: tuple[CollectionRefreshError, ...] = ()
@@ -75,27 +85,29 @@ def _explicit_titles_by_album(
     }
 
 
-def _converted_titles_by_album(
+def _restoring_collections(
     albums: tuple[AlbumInfo, ...],
     existing: tuple[ExistingCollection, ...],
-) -> dict[str, str]:
+) -> tuple[ExistingCollection, ...]:
     """
-    Map each member of a just-converted implicit collection to its title.
+    Return the implicit collections whose title goes back into their members' names.
 
     An implicit collection counts as just converted from explicit when none of
     its members carries its title as their series: the explicit collection had
     them stripped. Phase 3 writes the series into every member's name, so once
-    one member carries it, a member without it was taken out by the user.
+    one member carries it, a member without it was taken out by the user,
+    unless the collection is marked as part-way through its restore.
     """
     series_by_id = {album.album_id: album.parsed.series for album in albums}
-    return {
-        album_id: title
+    return tuple(
+        col
         for col in existing
         if col.metadata.lifecycle == CollectionLifecycle.IMPLICIT
-        for title in [_title(col)]
-        if not any(series_by_id.get(a) == title for a in col.metadata.albums)
-        for album_id in col.metadata.albums
-    }
+        and (
+            col.metadata.restoring_series
+            or not any(series_by_id.get(a) == _title(col) for a in col.metadata.albums)
+        )
+    )
 
 
 def _plan_title_sync(
@@ -104,7 +116,11 @@ def _plan_title_sync(
 ) -> list[tuple[AlbumInfo, AlbumInfo]]:
     """Pair each album whose name must change with its renamed self."""
     explicit_titles = _explicit_titles_by_album(existing)
-    converted_titles = _converted_titles_by_album(albums, existing)
+    converted_titles = {
+        album_id: _title(col)
+        for col in _restoring_collections(albums, existing)
+        for album_id in col.metadata.albums
+    }
     return [
         (album, replace(album, path=album.path.parent / new_name, parsed=new_parsed))
         for album in albums
@@ -151,14 +167,62 @@ def sync_album_titles(
     plan = _plan_title_sync(albums, existing)
     conflicts = _rename_conflicts(plan)
     if conflicts:
-        return TitleSync(albums=albums, errors=conflicts)
+        return TitleSync(albums=albums, collections=existing, errors=conflicts)
+    to_mark = _unmarked_restores(albums, existing, plan)
+    try:
+        if not dry_run:
+            _mark_restoring(to_mark)
+    except OSError as exc:
+        return TitleSync(
+            albums=albums,
+            collections=existing,
+            errors=(filesystem_error(exc),),
+        )
+    marked = {col.path: _marked(col) for col in to_mark}
     applied, error = (plan, None) if dry_run else _apply_renames(plan)
     renamed = {old.path: new for old, new in applied}
     return TitleSync(
         albums=tuple(renamed.get(a.path, a) for a in albums),
+        collections=tuple(marked.get(col.path, col) for col in existing),
         renames=tuple((old.path.name, new.path.name) for old, new in applied),
         errors=(error,) if error is not None else (),
     )
+
+
+def _unmarked_restores(
+    albums: tuple[AlbumInfo, ...],
+    existing: tuple[ExistingCollection, ...],
+    plan: list[tuple[AlbumInfo, AlbumInfo]],
+) -> tuple[ExistingCollection, ...]:
+    """Return the unmarked restoring collections *plan* renames a member of."""
+    restored_ids = {
+        old.album_id
+        for old, new in plan
+        if old.parsed.series is None and new.parsed.series is not None
+    }
+    return tuple(
+        col
+        for col in _restoring_collections(albums, existing)
+        if not col.metadata.restoring_series
+        and restored_ids.intersection(col.metadata.albums)
+    )
+
+
+def _marked(col: ExistingCollection) -> ExistingCollection:
+    return replace(
+        col,
+        metadata=col.metadata.model_copy(update={"restoring_series": True}),
+    )
+
+
+def _mark_restoring(collections: tuple[ExistingCollection, ...]) -> None:
+    """
+    Record on disk that each collection's restore has begun, before any rename.
+
+    Raises :class:`OSError` when a metadata file cannot be written.
+    """
+    for col in collections:
+        save_collection_metadata(col.path, _marked(col).metadata)
 
 
 def _apply_renames(

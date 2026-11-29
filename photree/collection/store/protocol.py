@@ -85,3 +85,16 @@ class CollectionMetadata(PhotreeModel):
     )
     images: list[str] = Field(default_factory=list, description="Image internal UUIDs.")
     videos: list[str] = Field(default_factory=list, description="Video internal UUIDs.")
+    restoring_series: bool = Field(
+        default=False,
+        # Written only while true, so the collections that never need it keep
+        # the file they had.
+        exclude_if=lambda restoring: not restoring,
+        description=(
+            "Set by 'gallery refresh' while it adds this implicit collection's "
+            "title back to its members' names, and cleared once every member "
+            "carries it: a refresh interrupted part-way resumes the restore "
+            "instead of reading the members not yet renamed as taken out of "
+            "the series."
+        ),
+    )

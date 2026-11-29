@@ -439,6 +439,31 @@ class TestSmartCollectionRefresh:
         assert _load_metadata(smart_dir).collections == [manual_id]
 
 
+def _strip_series_then_convert_back(gallery: Path) -> tuple[Path, CollectionMetadata]:
+    """
+    Make the gallery's one implicit collection explicit, refresh, then make it implicit.
+
+    Returns the collection and its implicit metadata: the next refresh is the
+    one that adds its title back to its members.
+    """
+    refresh_collections(gallery)
+    [col_dir] = discover_collections(gallery)
+    implicit = _load_metadata(col_dir)
+    save_collection_metadata(
+        col_dir,
+        implicit.model_copy(
+            update={
+                "members": CollectionMembers.MANUAL,
+                "lifecycle": CollectionLifecycle.EXPLICIT,
+                "strategy": CollectionStrategy.IMPORT,
+            },
+        ),
+    )
+    assert refresh_collections(gallery).success
+    save_collection_metadata(col_dir, implicit)
+    return col_dir, implicit
+
+
 class TestAlbumTitleSync:
     def test_removes_series_from_explicit_collection_members(
         self,
@@ -532,6 +557,21 @@ class TestAlbumTitleSync:
         )
         assert _load_metadata(col_dir) == implicit
         assert sorted(implicit.albums) == sorted([aid1, aid2])
+
+    def test_dry_run_of_a_restore_leaves_the_collection_unmarked(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
+        col_dir, implicit = _strip_series_then_convert_back(gallery)
+
+        result = refresh_collections(gallery, dry_run=True)
+
+        assert result.album_renames == (
+            ("2024-07-14 - 01 - Hiking", "2024-07-14 - 01 - Trip - Hiking"),
+        )
+        assert _load_metadata(col_dir) == implicit
 
 
 class TestDryRun:
@@ -801,6 +841,40 @@ class TestRefreshFilesystemErrors:
         assert error.kind is CollectionRefreshErrorKind.FILESYSTEM_ERROR
         assert error.path == stuck
         assert error.reason
+
+    @_ROOT_WRITES_ANYWHERE
+    def test_series_restore_stopped_part_way_resumes_on_the_next_refresh(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the next refresh dropped the members not yet renamed."""
+        gallery = make_gallery(tmp_path)
+        first, aid1 = make_gallery_album(gallery, "2023-07-14 - 01 - Trip - Hiking")
+        second, aid2 = make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Diving")
+        col_dir, implicit = _strip_series_then_convert_back(gallery)
+        stuck_year = second.parent
+        stuck_year.chmod(0o500)
+        try:
+            stopped = refresh_collections(gallery)
+        finally:
+            stuck_year.chmod(0o700)
+        assert stopped.album_renames == (("2023-07-14 - 01 - Hiking", first.name),)
+        assert [e.kind for e in stopped.errors] == [
+            CollectionRefreshErrorKind.FILESYSTEM_ERROR,
+        ]
+        assert _load_metadata(col_dir).restoring_series
+
+        resumed = refresh_collections(gallery)
+
+        assert resumed.success
+        assert resumed.album_renames == (("2024-07-14 - 01 - Diving", second.name),)
+        assert first.is_dir()
+        assert second.is_dir()
+        [col_dir] = discover_collections(gallery)
+        restored = _load_metadata(col_dir)
+        assert sorted(restored.albums) == sorted([aid1, aid2])
+        assert restored.id == implicit.id
+        assert not restored.restoring_series
 
     @_ROOT_WRITES_ANYWHERE
     def test_failed_implicit_collection_creation_reports_the_changes_already_done(
