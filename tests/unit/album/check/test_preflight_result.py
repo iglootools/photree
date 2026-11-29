@@ -103,13 +103,21 @@ class TestFailures:
         assert {kind for kind, _ in _FAILING_CHECKS} == set(AlbumCheckFailureKind)
 
 
+_LEFTOVER_WARNING = replace(
+    PREFLIGHT_OK,
+    leftovers_check=AlbumLeftoversCheck(
+        interrupted_import=".photree/import-in-progress",
+    ),
+)
+
+
 class TestWarnings:
     def test_clean_album_has_no_warnings(self) -> None:
         assert not PREFLIGHT_OK.has_warnings
 
     @pytest.mark.parametrize(
         "result",
-        [PREFLIGHT_SIDECAR_WARNING, PREFLIGHT_EXIF_WARNING],
+        [PREFLIGHT_SIDECAR_WARNING, PREFLIGHT_EXIF_WARNING, _LEFTOVER_WARNING],
     )
     def test_warnings_do_not_fail_the_check(self, result: AlbumPreflightResult) -> None:
         assert result.success
@@ -118,15 +126,18 @@ class TestWarnings:
 
 class TestFatalWarnings:
     @pytest.mark.parametrize(
-        ("result", "fatal_sidecar", "fatal_exif", "expected"),
+        ("result", "fatal_sidecar", "fatal_exif", "fatal_leftovers", "expected"),
         [
-            (PREFLIGHT_OK, True, True, False),
-            (PREFLIGHT_SIDECAR_WARNING, False, False, False),
-            (PREFLIGHT_SIDECAR_WARNING, True, False, True),
-            (PREFLIGHT_SIDECAR_WARNING, False, True, False),
-            (PREFLIGHT_EXIF_WARNING, False, False, False),
-            (PREFLIGHT_EXIF_WARNING, False, True, True),
-            (PREFLIGHT_EXIF_WARNING, True, False, False),
+            (PREFLIGHT_OK, True, True, True, False),
+            (PREFLIGHT_SIDECAR_WARNING, False, False, False, False),
+            (PREFLIGHT_SIDECAR_WARNING, True, False, False, True),
+            (PREFLIGHT_SIDECAR_WARNING, False, True, True, False),
+            (PREFLIGHT_EXIF_WARNING, False, False, False, False),
+            (PREFLIGHT_EXIF_WARNING, False, True, False, True),
+            (PREFLIGHT_EXIF_WARNING, True, False, True, False),
+            (_LEFTOVER_WARNING, False, False, False, False),
+            (_LEFTOVER_WARNING, False, False, True, True),
+            (_LEFTOVER_WARNING, True, True, False, False),
         ],
     )
     def test_a_warning_is_fatal_only_under_its_own_flag(
@@ -135,12 +146,14 @@ class TestFatalWarnings:
         *,
         fatal_sidecar: bool,
         fatal_exif: bool,
+        fatal_leftovers: bool,
         expected: bool,
     ) -> None:
         assert (
             result.has_fatal_warnings(
                 fatal_sidecar=fatal_sidecar,
                 fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
             )
             is expected
         )
@@ -150,6 +163,7 @@ class TestFatalWarnings:
         [
             (PREFLIGHT_SIDECAR_WARNING, AlbumCheckWarningKind.MISSING_SIDECARS),
             (PREFLIGHT_EXIF_WARNING, AlbumCheckWarningKind.EXIF_DATE_MISMATCH),
+            (_LEFTOVER_WARNING, AlbumCheckWarningKind.INTERRUPTED_IMPORT),
         ],
     )
     def test_fatal_flags_move_a_warning_to_the_fatal_list(
@@ -157,9 +171,10 @@ class TestFatalWarnings:
         result: AlbumPreflightResult,
         warning: AlbumCheckWarningKind,
     ) -> None:
-        assert result.fatal_warnings(fatal_sidecar=True, fatal_exif=True) == (warning,)
-        assert result.non_fatal_warnings(fatal_sidecar=True, fatal_exif=True) == ()
-        assert result.fatal_warnings(fatal_sidecar=False, fatal_exif=False) == ()
-        assert result.non_fatal_warnings(fatal_sidecar=False, fatal_exif=False) == (
-            warning,
-        )
+        all_fatal = {"fatal_sidecar": True, "fatal_exif": True, "fatal_leftovers": True}
+        none_fatal = dict.fromkeys(all_fatal, False)
+
+        assert result.fatal_warnings(**all_fatal) == (warning,)
+        assert result.non_fatal_warnings(**all_fatal) == ()
+        assert result.fatal_warnings(**none_fatal) == ()
+        assert result.non_fatal_warnings(**none_fatal) == (warning,)

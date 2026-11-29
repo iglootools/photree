@@ -1,10 +1,16 @@
+from dataclasses import replace
+
+import pytest
+
 from photree.album.check import AlbumCheckFailureKind, AlbumCheckWarningKind
 from photree.album.check.leftovers import AlbumLeftoversCheck
 from photree.album.check.output.album import (
     format_check_label,
     format_check_labels,
+    format_fatal_warnings,
     format_leftovers_check,
 )
+from photree.album.check.testkit import PREFLIGHT_OK
 
 
 class TestFormatCheckLabel:
@@ -44,4 +50,41 @@ class TestFormatLeftoversCheck:
                 "    Run 'photree album refresh --album-dir \"2024/Trip\"' "
                 "to rebuild them."
             ),
+        ]
+
+    @pytest.mark.parametrize(
+        ("fatal_leftovers", "icon"),
+        [(False, "[dark_orange]✓[/dark_orange]"), (True, "[red]✗[/red]")],
+    )
+    def test_interrupted_import_is_a_warning_unless_leftovers_are_fatal(
+        self,
+        *,
+        fatal_leftovers: bool,
+        icon: str,
+    ) -> None:
+        check = AlbumLeftoversCheck(interrupted_import=".photree/import-in-progress")
+
+        assert format_leftovers_check(
+            check,
+            album_dir="a",
+            fatal_leftovers=fatal_leftovers,
+        ).splitlines() == [
+            f"{icon} interrupted import: .photree/import-in-progress/",
+            "    copies an album import killed while copying left",
+            "    Delete it, or leave it: the next import of this album deletes it.",
+        ]
+
+
+class TestFormatFatalWarnings:
+    def test_fatal_leftovers_are_listed(self) -> None:
+        result = replace(
+            PREFLIGHT_OK,
+            leftovers_check=AlbumLeftoversCheck(
+                interrupted_import=".photree/import-in-progress",
+            ),
+        )
+
+        assert format_fatal_warnings(result).splitlines() == [
+            "Failed due to fatal warning flags:",
+            "  [red]✗[/red] leftovers: .photree/import-in-progress/",
         ]

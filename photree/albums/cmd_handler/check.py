@@ -44,6 +44,7 @@ class CheckOptions:
     checksum: bool = True
     fatal_sidecar: bool = False
     fatal_exif: bool = True
+    fatal_leftovers: bool = False
     check_naming: bool = True
 
 
@@ -77,7 +78,11 @@ def _check_one(
         checksum=opts.checksum,
         check_naming_flag=opts.check_naming,
     )
-    fatal = {"fatal_sidecar": opts.fatal_sidecar, "fatal_exif": opts.fatal_exif}
+    fatal = {
+        "fatal_sidecar": opts.fatal_sidecar,
+        "fatal_exif": opts.fatal_exif,
+        "fatal_leftovers": opts.fatal_leftovers,
+    }
     ok = result.success and not result.has_fatal_warnings(**fatal)
     err_labels = (
         ()
@@ -127,6 +132,7 @@ def batch_check(
     checksum: bool = True,
     fatal_sidecar: bool = False,
     fatal_exif: bool = True,
+    fatal_leftovers: bool = False,
     check_naming: bool = True,
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_start: Callable[[str], None] | None = None,
@@ -150,6 +156,7 @@ def batch_check(
         checksum=checksum,
         fatal_sidecar=fatal_sidecar,
         fatal_exif=fatal_exif,
+        fatal_leftovers=fatal_leftovers,
         check_naming=check_naming,
     )
     outcomes = [

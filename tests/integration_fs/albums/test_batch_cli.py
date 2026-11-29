@@ -287,6 +287,23 @@ class TestBatchCheckExifDateMatch:
         assert "exif date mismatch" in result.output
 
 
+class TestBatchCheckLeftovers:
+    def test_copies_a_killed_import_left_are_a_warning_label(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = _gallery_album(tmp_path, "2024-07-14 - Hiking", LinkMode.COPY)
+        (album / PHOTREE_DIR / "import-in-progress").mkdir()
+
+        result = invoke_cli(
+            ["albums", "check", "-a", str(album), "--no-check-exif-date-match"],
+        )
+
+        assert result.exit_code == 0, result.output
+        # Rich wraps the album's line at the terminal width.
+        assert "interrupted import" in " ".join(result.output.split())
+
+
 class TestBatchCheckExiftoolLine:
     def test_disabled_date_match_is_named_rather_than_a_missing_exiftool(
         self,

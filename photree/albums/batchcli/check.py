@@ -78,6 +78,10 @@ class _CheckFlags:
     def fatal_exif(self) -> bool:
         return self.fatal_warnings or self.fatal_exif_date_match
 
+    @property
+    def fatal_leftovers(self) -> bool:
+        return self.fatal_warnings
+
     def retry_flags(self) -> str:
         return format_flags(
             check_retry_flags(
@@ -242,6 +246,7 @@ def _check_albums(
             checksum=flags.checksum,
             fatal_sidecar=flags.fatal_sidecar,
             fatal_exif=flags.fatal_exif,
+            fatal_leftovers=flags.fatal_leftovers,
             check_naming=flags.check_naming,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,

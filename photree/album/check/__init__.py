@@ -67,6 +67,7 @@ class AlbumCheckWarningKind(StrEnum):
 
     MISSING_SIDECARS = "missing-sidecars"
     EXIF_DATE_MISMATCH = "exif-date-mismatch"
+    INTERRUPTED_IMPORT = "interrupted-import"
 
 
 @dataclass(frozen=True)
@@ -240,8 +241,8 @@ class AlbumPreflightResult:
 
     @property
     def has_warnings(self) -> bool:
-        """Return whether the album has sidecar or EXIF date warnings."""
-        return self.has_sidecar_warnings or self.has_exif_warnings
+        """Return whether the album has any warning."""
+        return bool(self.warnings)
 
     @property
     def has_sidecar_warnings(self) -> bool:
@@ -254,6 +255,14 @@ class AlbumPreflightResult:
         return self.naming is not None and self.naming.has_warnings
 
     @property
+    def has_interrupted_import(self) -> bool:
+        """Return whether an album import killed while copying left its copies."""
+        return (
+            self.leftovers_check is not None
+            and self.leftovers_check.interrupted_import is not None
+        )
+
+    @property
     def warnings(self) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings the album's checks raised."""
         return tuple(
@@ -261,6 +270,7 @@ class AlbumPreflightResult:
             for kind, present in (
                 (AlbumCheckWarningKind.MISSING_SIDECARS, self.has_sidecar_warnings),
                 (AlbumCheckWarningKind.EXIF_DATE_MISMATCH, self.has_exif_warnings),
+                (AlbumCheckWarningKind.INTERRUPTED_IMPORT, self.has_interrupted_import),
             )
             if present
         )
@@ -270,12 +280,18 @@ class AlbumPreflightResult:
         *,
         fatal_sidecar: bool,
         fatal_exif: bool,
+        fatal_leftovers: bool,
     ) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings the fatal flags promote to failures."""
         return tuple(
             kind
             for kind in self.warnings
-            if _is_fatal(kind, fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif)
+            if _is_fatal(
+                kind,
+                fatal_sidecar=fatal_sidecar,
+                fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
+            )
         )
 
     def non_fatal_warnings(
@@ -283,18 +299,34 @@ class AlbumPreflightResult:
         *,
         fatal_sidecar: bool,
         fatal_exif: bool,
+        fatal_leftovers: bool,
     ) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings that stay warnings under the fatal flags."""
         return tuple(
             kind
             for kind in self.warnings
-            if not _is_fatal(kind, fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif)
+            if not _is_fatal(
+                kind,
+                fatal_sidecar=fatal_sidecar,
+                fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
+            )
         )
 
-    def has_fatal_warnings(self, *, fatal_sidecar: bool, fatal_exif: bool) -> bool:
+    def has_fatal_warnings(
+        self,
+        *,
+        fatal_sidecar: bool,
+        fatal_exif: bool,
+        fatal_leftovers: bool,
+    ) -> bool:
         """Return whether a warning the fatal flags promote to an error is present."""
         return bool(
-            self.fatal_warnings(fatal_sidecar=fatal_sidecar, fatal_exif=fatal_exif),
+            self.fatal_warnings(
+                fatal_sidecar=fatal_sidecar,
+                fatal_exif=fatal_exif,
+                fatal_leftovers=fatal_leftovers,
+            ),
         )
 
 
@@ -303,12 +335,15 @@ def _is_fatal(
     *,
     fatal_sidecar: bool,
     fatal_exif: bool,
+    fatal_leftovers: bool,
 ) -> bool:
     match kind:
         case AlbumCheckWarningKind.MISSING_SIDECARS:
             return fatal_sidecar
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
             return fatal_exif
+        case AlbumCheckWarningKind.INTERRUPTED_IMPORT:
+            return fatal_leftovers
 
 
 def check_album_integrity(

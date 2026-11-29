@@ -21,6 +21,17 @@ def _in_progress_dir(album_dir: Path) -> Path:
     return album_dir / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR
 
 
+def find_interrupted_import(album_dir: Path) -> Path | None:
+    """
+    Return the in-progress dir an import killed while copying left, if any.
+
+    Only copies the import made are there, so it is safe to delete, and the
+    next import of the album deletes it (:func:`clear_interrupted_import`).
+    """
+    in_progress = _in_progress_dir(album_dir)
+    return in_progress if in_progress.is_dir() else None
+
+
 def _copy_to_in_progress(
     album_dir: Path,
     src: Path,

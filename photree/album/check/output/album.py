@@ -88,6 +88,8 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "missing sidecars"
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
             return "exif date mismatch"
+        case AlbumCheckWarningKind.INTERRUPTED_IMPORT:
+            return "interrupted import"
 
 
 def format_check_labels(
@@ -193,18 +195,26 @@ def _leftover_lines(icon: str, heading: str, details: Sequence[str]) -> list[str
     ]
 
 
-def format_leftovers_check(check: AlbumLeftoversCheck, *, album_dir: str) -> str:
+def format_leftovers_check(
+    check: AlbumLeftoversCheck,
+    *,
+    album_dir: str,
+    fatal_leftovers: bool = False,
+) -> str:
     """
     Format what interrupted runs left in the album, as Rich markup.
 
     *album_dir* is the album as the user would type it, quoted into the
-    suggested fix so it targets this album from any working directory.
+    suggested fix so it targets this album from any working directory. The
+    leftovers that are safe to delete are warnings, shown as failures under
+    *fatal_leftovers*.
     """
     flag = f'--album-dir "{album_dir}"'
+    warning = CROSS if fatal_leftovers else WARNING
     incomplete = check.incomplete_dirs
     return (
         f"{CHECK} no leftovers of interrupted runs"
-        if check.success
+        if check.is_clean
         else "\n".join(
             [
                 *(
@@ -221,6 +231,21 @@ def format_leftovers_check(check: AlbumLeftoversCheck, *, album_dir: str) -> str
                         ),
                     )
                     if incomplete
+                    else []
+                ),
+                *(
+                    _leftover_lines(
+                        warning,
+                        f"interrupted import: {check.interrupted_import}/",
+                        (
+                            "copies an album import killed while copying left",
+                            (
+                                "Delete it, or leave it: the next import of this "
+                                "album deletes it."
+                            ),
+                        ),
+                    )
+                    if check.interrupted_import is not None
                     else []
                 ),
             ],
@@ -696,6 +721,7 @@ def format_album_preflight_checks(
     *,
     fatal_sidecar: bool = False,
     fatal_exif: bool = False,
+    fatal_leftovers: bool = False,
     album_dir: str,
 ) -> str:
     """
@@ -705,7 +731,11 @@ def format_album_preflight_checks(
     the working directory), which the suggested fixes target.
     """
     sections = [
-        _format_structure_section(result, album_dir=album_dir),
+        _format_structure_section(
+            result,
+            album_dir=album_dir,
+            fatal_leftovers=fatal_leftovers,
+        ),
         _format_media_section(result, fatal_sidecar=fatal_sidecar),
         _format_naming_section(result, fatal_exif=fatal_exif, album_dir=album_dir),
         _format_cache_section(result, album_dir=album_dir),
@@ -713,7 +743,12 @@ def format_album_preflight_checks(
     return "\n\n".join(s for s in sections if s)
 
 
-def _format_structure_section(result: AlbumPreflightResult, *, album_dir: str) -> str:
+def _format_structure_section(
+    result: AlbumPreflightResult,
+    *,
+    album_dir: str,
+    fatal_leftovers: bool,
+) -> str:
     id_check = result.album_id_check
     return "\n".join(
         [
@@ -749,7 +784,13 @@ def _format_structure_section(result: AlbumPreflightResult, *, album_dir: str) -
                 else []
             ),
             *(
-                [format_leftovers_check(result.leftovers_check, album_dir=album_dir)]
+                [
+                    format_leftovers_check(
+                        result.leftovers_check,
+                        album_dir=album_dir,
+                        fatal_leftovers=fatal_leftovers,
+                    ),
+                ]
                 if result.leftovers_check is not None
                 else []
             ),
@@ -875,6 +916,7 @@ def format_fatal_warnings(
     *,
     fatal_sidecar: bool = True,
     fatal_exif: bool = True,
+    fatal_leftovers: bool = True,
 ) -> str:
     """Format the warnings that caused failure due to fatal-warning flags."""
     sidecar_issues = (
@@ -905,6 +947,14 @@ def format_fatal_warnings(
                     f"{CROSS} exif: {markup_escape(f'{m.file_name}  {m.timestamp}')}",
                 )
                 for m in exif_mismatches
+            ),
+            *(
+                indent(f"{CROSS} leftovers: {markup_escape(path)}")
+                for path in (
+                    result.leftovers_check.warning_paths
+                    if fatal_leftovers and result.leftovers_check is not None
+                    else ()
+                )
             ),
         ],
     )

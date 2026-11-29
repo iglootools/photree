@@ -126,6 +126,24 @@ class TestAlbumCheckLeftovers:
         assert "incomplete directories: main-jpg" in result.output
         assert "photree album refresh --album-dir" in result.output
 
+    @pytest.mark.parametrize(
+        ("flags", "exit_code"),
+        [((), 0), (("--fatal-warnings",), 1)],
+    )
+    def test_copies_a_killed_import_left_are_a_warning(
+        self,
+        tmp_path: Path,
+        flags: tuple[str, ...],
+        exit_code: int,
+    ) -> None:
+        album = _passing_std_album(tmp_path, "2024-07-14 - Hike")
+        write_file(album / ".photree" / "import-in-progress" / "x.jpg")
+
+        result = invoke_cli(["album", "check", "-a", str(album), *self._ARGS, *flags])
+
+        assert result.exit_code == exit_code, result.output
+        assert "interrupted import: .photree/import-in-progress/" in result.output
+
 
 class TestAlbumCheckExiftoolLine:
     def test_disabled_date_match_is_named_rather_than_a_missing_exiftool(

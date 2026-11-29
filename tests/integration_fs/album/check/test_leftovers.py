@@ -2,7 +2,8 @@ from pathlib import Path
 
 from photree.album.check.leftovers import AlbumLeftoversCheck, check_album_leftovers
 from photree.album.store.incomplete import mark_incomplete
-from tests.testkit import make_album
+from photree.foundation.layout import PHOTREE_DIR
+from tests.testkit import make_album, write_file
 
 
 class TestCheckAlbumLeftovers:
@@ -33,3 +34,13 @@ class TestCheckAlbumLeftovers:
         mark_incomplete(album, "gone-jpg")
 
         assert check_album_leftovers(album).incomplete_dirs == ("gone-jpg",)
+
+    def test_copies_a_killed_import_left_are_a_warning(self, tmp_path: Path) -> None:
+        album, _ = make_album(tmp_path, "2024-07-14 - Trip")
+        write_file(album / PHOTREE_DIR / "import-in-progress/std-main/orig-img/x.jpg")
+
+        result = check_album_leftovers(album)
+
+        assert result.interrupted_import == ".photree/import-in-progress"
+        assert result.success
+        assert result.warning_paths == (".photree/import-in-progress/",)
