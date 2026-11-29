@@ -3,12 +3,14 @@ from pathlib import Path
 import pytest
 import typer
 
+from photree.album.faces.failures import FaceFailure, FaceFailureStage
 from photree.album.id import format_album_external_id
-from photree.album.importer.batch import AlbumFailure, ImportFailureStage
+from photree.album.jpeg import JpegConversionFailure
 from photree.album.refresh import refresh_album_derived_data
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.cli.import_cmd import retry_commands
 from photree.albums.cmd_handler import AlbumStepError, run_album_step
+from photree.albums.cmd_handler.importer import AlbumFailure, ImportFailureStage
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
@@ -186,6 +188,7 @@ class TestRunBatchCheck:
         assert "Done." in result.output
         investigate = result.output.split("To investigate failures:")[1]
         assert "2024-07-14 - Hiking" in investigate
+        assert "--no-checksum" in investigate, "the retry reproduces the run"
 
     def test_no_albums_returns_true_without_exit(self, tmp_path: Path) -> None:
         assert (
@@ -333,7 +336,7 @@ class TestImportCheck:
 
 class TestBatchImportRetryCommands:
     def test_failed_import_is_retried_with_import(self, tmp_path: Path) -> None:
-        failure = AlbumFailure(tmp_path / "A", "copy failed")
+        failure = AlbumFailure(tmp_path / "A", error=OSError("copy failed"))
 
         assert retry_commands(failure, tmp_path) == [
             'photree album import --album-dir "A"',
@@ -344,9 +347,13 @@ class TestBatchImportRetryCommands:
         # would only report that there is nothing to import.
         failure = AlbumFailure(
             tmp_path / "A",
-            "jpeg conversion failed: ...; face detection failed: ...",
-            frozenset({ImportFailureStage.JPEG, ImportFailureStage.FACES}),
+            jpeg_failures=(("main", JpegConversionFailure("IMG_0001.HEIC", "bad")),),
+            face_failures=(
+                ("main", FaceFailure("0001", FaceFailureStage.DETECTION, "boom")),
+            ),
         )
+
+        assert failure.stages == {ImportFailureStage.JPEG, ImportFailureStage.FACES}
 
         assert retry_commands(failure, tmp_path) == [
             'photree album refresh --refresh-jpeg --album-dir "A"',
