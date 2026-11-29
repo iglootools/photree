@@ -1,9 +1,11 @@
 """
 Where albums are staged while an operation moves them, hidden from discovery.
 
-A gallery reimport moves the live album aside to
-``<gallery>/.photree/staging/replaced/<name>`` while it swaps the rebuilt copy
-in, and ``rename-from-csv`` moves every album it renames to
+A gallery import builds an album under
+``<gallery>/.photree/staging/import/<name>`` (``reimport/<name>`` for a
+reimport) before renaming it into place, a gallery reimport moves the live album
+aside to ``<gallery>/.photree/staging/replaced/<name>`` while it swaps the
+rebuilt copy in, and ``rename-from-csv`` moves every album it renames to
 ``<root>/.photree/staging/renaming/<i>/<name>`` first. Album discovery never
 enters ``.photree/``, so an album an interrupted operation left there is
 invisible to every command: the paths are defined here, below every package
@@ -39,6 +41,16 @@ def gallery_album_dir(gallery_dir: Path, album_name: str) -> Path:
     :class:`ValueError`) if the name has no year prefix.
     """
     return gallery_dir / ALBUMS_DIR / parse_year_prefix(album_name) / album_name
+
+
+def import_staging_dir(gallery_dir: Path, album_dir: Path) -> Path:
+    """Return where a gallery import builds *album_dir* before renaming it in."""
+    return staging_dir(gallery_dir, StagingKind.IMPORT) / album_dir.name
+
+
+def reimport_staging_dir(gallery_dir: Path, album_dir: Path) -> Path:
+    """Return where a gallery reimport builds the new copy of *album_dir*."""
+    return staging_dir(gallery_dir, StagingKind.REIMPORT) / album_dir.name
 
 
 def reimport_backup_dir(gallery_dir: Path, album_dir: Path) -> Path:

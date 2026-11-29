@@ -27,7 +27,12 @@ from photree.album.refresh import (
     RefreshFn,
     refresh_album_derived_data,
 )
-from photree.album.store.hidden_names import gallery_album_dir, reimport_backup_dir
+from photree.album.store.hidden_names import (
+    gallery_album_dir,
+    import_staging_dir,
+    reimport_backup_dir,
+    reimport_staging_dir,
+)
 from photree.album.store.media_metadata import load_media_metadata, save_media_metadata
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -37,7 +42,6 @@ from photree.foundation.linking import LinkMode
 from photree.foundation.staging import (
     StagingKind,
     prune_staging_dir,
-    staging_dir,
 )
 
 STAGE_COPY = "copy"
@@ -369,7 +373,7 @@ def import_album(
     if dry_run:
         return pipeline.dry_run(source_dir, target_dir)
 
-    staging = staging_dir(gallery_dir, StagingKind.IMPORT) / target_dir.name
+    staging = import_staging_dir(gallery_dir, target_dir)
     with _removed_on_failure(gallery_dir, StagingKind.IMPORT, staging):
         id_generated, refreshed = pipeline.build(
             source_dir,
@@ -416,7 +420,7 @@ def reimport_album(
         # Nothing is generated on a reimport: the existing ID is preserved.
         return replace(pipeline.dry_run(source_dir, target_dir), id_generated=False)
 
-    staging = staging_dir(gallery_dir, StagingKind.REIMPORT) / target_dir.name
+    staging = reimport_staging_dir(gallery_dir, target_dir)
     with _removed_on_failure(gallery_dir, StagingKind.REIMPORT, staging):
         id_generated, refreshed = pipeline.build(
             source_dir,
