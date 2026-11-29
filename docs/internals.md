@@ -120,8 +120,9 @@ source album is validated: name (`check_album_naming`), cross-album date
 collisions across the batch **and** the existing gallery
 (`check_batch_date_collisions`), and the presence of at least one media
 source (`has_media_sources`). Duplicate IDs within the batch are also
-rejected. If any album fails, the command reports all problems and imports
-nothing.
+rejected, as is a source whose ID several gallery albums share: which of them
+it would replace cannot be told. If any album fails, the command reports all
+problems and imports nothing.
 
 **"Already imported" detection (hybrid).** Albums created by `album import`
 or `album init` already carry an ID in `.photree/album.yaml`, and gallery
@@ -161,14 +162,25 @@ reported as failed, and the command exits 1 (as do `album import`,
 
 **Clobber guard.** If the target name exists but is occupied by a *different*
 album (the source carries an ID differing from the existing copy's), the
-import is refused even with `--reimport`. This also applies when the source
-was matched by ID and renamed: the gallery copy is moved to the new name only
-if no other album holds it. An ID-less source cannot be distinguished, so
-`--reimport` proceeds in that case.
+import is refused even with `--reimport`. A source with an ID is refused the
+same way when the target name holds a directory without `album.yaml`: it is not
+the source's copy, and replacing it would drop the source's ID. This also
+applies when the source was matched by ID and renamed: the gallery copy is
+moved to the new name only if no other album holds it. An ID-less source
+cannot be distinguished, so `--reimport` proceeds in that case.
 
 **Swap rollback.** If the final rename of the reimport swap fails, the old copy
 is moved back from its aside name and the staging directory is removed, so the
 album never disappears from the gallery.
+
+**Interrupted swap guard.** The aside name is `.<album-name>.old`, beside the
+live album and named after it. A process that dies between the two renames
+leaves the album only under that hidden name, which album discovery skips, so
+the next import would plan its source as new and mint fresh media IDs. Every
+import therefore refuses to run while such a directory exists under
+`albums/YYYY/`: it names the album to rename it back to, or, when another
+gallery album already holds its ID (the swap finished), reports it as a stale
+copy to delete.
 
 **Caveat.** UUID preservation holds only when source keys (iOS image numbers,
 std filename stems) are stable; a re-export that renumbers files rotates the
@@ -367,7 +379,11 @@ virality.
 
 `gallery refresh` runs the following phases for collections, after the
 album media refresh. They are implemented in `photree/collection/refresh/`
-(one module per phase, orchestrated by `refresh_collections`):
+(one module per phase, orchestrated by `refresh_collections`). A write that
+fails while a phase applies its changes (a permission error, a full disk) stops
+the refresh with that error, and the changes already applied, album renames
+included, are still listed. The browsable step that follows stops the same way,
+leaving `browsable/` incomplete until the next refresh rebuilds it.
 
 #### Phase 1: Scan and Validate Albums
 
@@ -546,12 +562,13 @@ The browsable directory is **deleted and recreated** on each
 the directory only contains directories and symlinks (no regular files
 that could be accidentally destroyed). Albums or collections whose metadata
 cannot be read, or whose name does not parse, abort the step before anything is
-deleted. Every link is planned before the deletion too: a member listed twice
-is linked once, and a link two different targets would claim (two albums, or
-two collections, with the same name in the same place) aborts the step with
-both targets named. Collection members whose ID no longer resolves are rendered
-without that member and reported as warnings. All symlinks are relative for
-gallery portability.
+deleted, as do albums that share an ID (a copied album directory): only one of
+them could be rendered. Every link is planned before the deletion too: a member
+listed twice is linked once, and a link two different targets would claim (two
+albums, or two collections, with the same name in the same place) aborts the
+step with both targets named. Collection members whose ID no longer resolves
+are rendered without that member and reported as warnings. All symlinks are
+relative for gallery portability.
 
 Collection `images/` and `videos/` entries are matched with the media source's
 own key rule (image number for iOS, filename stem for std), so a std source
