@@ -193,6 +193,11 @@ Detect faces in album photos and cluster them by identity across the gallery.
 - **Gallery import integration**: `gallery import` and `gallery import-all`
   automatically run face detection per album and gallery-wide clustering when
   `faces-enabled: true`
+- **Faces off per gallery**: `faces-enabled: false` keeps face detection, and
+  the model download, out of every refresh and import of the gallery's albums
+  (`album`, `albums` and `gallery refresh`, and the `import` commands), and
+  `gallery refresh` and `import` skip clustering; `album detect-faces`,
+  `albums detect-faces` and `gallery cluster-faces` still run when asked
 - CLI commands: `album detect-faces`, `albums detect-faces`,
   `gallery cluster-faces`
 - Refresh flags: `--redetect-faces` (re-run detection, reuse thumbnails),

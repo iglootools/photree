@@ -8,7 +8,7 @@ import typer
 from photree.album.check.output.derived import derived_failures_report
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
-from photree.album.faces.detect import memoized_face_analyzer_factory
+from photree.album.cli.runtime import album_runtime_of
 from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
 from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.metadata import album_metadata_path
@@ -16,12 +16,14 @@ from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import run_with_spinner
-from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 from photree.common.exif import exiftool_session
 from photree.common.formatting import CHECK, format_dry_run
 from photree.common.fs import display_path
-from photree.foundation.gallery_metadata import resolve_link_mode
+from photree.foundation.gallery_metadata import (
+    resolve_faces_enabled,
+    resolve_link_mode,
+)
 
 
 @app.command("refresh")
@@ -76,7 +78,7 @@ def refresh_cmd(
     ] = False,
 ) -> None:
     """Refresh derived album data (browsable, JPEG, media IDs, EXIF cache, faces)."""
-    runtime = runtime_of(ctx)
+    runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
     _require_album(album_dir, cwd)
@@ -89,7 +91,11 @@ def refresh_cmd(
                 album_dir,
                 link_mode=resolve_link_mode(None, album_dir),
                 exiftool=exiftool,
-                analyzer_factory=memoized_face_analyzer_factory(),
+                analyzer_factory=(
+                    runtime.face_analyzer_factory
+                    if resolve_faces_enabled(album_dir)
+                    else None
+                ),
                 force_browsable=refresh_browsable,
                 force_jpeg=refresh_jpeg,
                 force_exif_cache=refresh_exif_cache,

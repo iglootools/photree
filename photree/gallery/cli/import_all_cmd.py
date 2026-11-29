@@ -20,7 +20,10 @@ from photree.clihelpers.usage import mutually_exclusive_error
 from photree.common.formatting import format_dry_run, indent, markup_escape
 from photree.common.fs import display_path
 from photree.common.sysdeps import WhichFn
-from photree.foundation.gallery_metadata import resolve_link_mode
+from photree.foundation.gallery_metadata import (
+    resolve_faces_enabled,
+    resolve_link_mode,
+)
 from photree.foundation.linking import LinkMode
 from photree.gallery.cli.app import app
 from photree.gallery.cli.face_ops import cluster_faces_if_enabled
@@ -109,6 +112,11 @@ def import_all_cmd(
         resolved_gallery,
         resolved_lm,
         dry_run=dry_run,
+        analyzer_factory=(
+            runtime.face_analyzer_factory
+            if resolve_faces_enabled(resolved_gallery)
+            else None
+        ),
         max_workers=runtime.cpu_count(),
         which=which,
         refresh=runtime.refresh,

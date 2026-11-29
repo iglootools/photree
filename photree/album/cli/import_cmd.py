@@ -11,7 +11,7 @@ from photree.album.cli.app import app
 from photree.album.cli.import_preflight import run_import_preflight
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import RunImportFn, album_runtime_of
-from photree.album.faces.detect import memoized_face_analyzer_factory
+from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.importer import output as importer_output
 from photree.album.importer.album_import import (
     AlbumImportResult,
@@ -38,6 +38,7 @@ from photree.common.formatting import format_dry_run
 from photree.common.fs import display_path, list_files
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
+    resolve_faces_enabled,
     resolve_gallery_metadata,
     resolve_link_mode,
 )
@@ -134,6 +135,11 @@ def import_cmd(
             max_workers=runtime.cpu_count(),
             cwd=cwd,
             run_import=runtime.run_import,
+            analyzer_factory=(
+                runtime.face_analyzer_factory
+                if resolve_faces_enabled(album_dir)
+                else None
+            ),
         )
 
     problems = importer_output.import_problems(result, str(album_display))
@@ -215,6 +221,7 @@ def _run_import(
     max_workers: int | None,
     cwd: Path,
     run_import: RunImportFn,
+    analyzer_factory: FaceAnalyzerFactory | None,
 ) -> AlbumImportResult:
     labels = import_stage_labels(discover_import_tasks(album_dir))
     with StageProgressBar(total=len(labels), labels=labels) as progress:
@@ -231,7 +238,7 @@ def _run_import(
                 ),
                 max_workers=max_workers,
                 exiftool=exiftool,
-                analyzer_factory=memoized_face_analyzer_factory(),
+                analyzer_factory=analyzer_factory,
             )
         # The pre-validation above makes these unlikely, but run_import
         # re-checks them itself (the Image Capture directory may have emptied,

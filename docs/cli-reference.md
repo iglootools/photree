@@ -84,6 +84,9 @@ $ photree album check [OPTIONS]
 
 Run face detection on album images.
 
+Runs even in a gallery with faces-enabled: false, which only keeps face
+detection out of refresh and import.
+
 **Usage**:
 
 ```console
@@ -499,6 +502,9 @@ $ photree albums check [OPTIONS]
 ### `photree albums detect-faces`
 
 Run face detection on images in multiple albums.
+
+Runs even in a gallery with faces-enabled: false, which only keeps face
+detection out of refresh and import.
 
 **Usage**:
 
@@ -1091,6 +1097,9 @@ $ photree gallery check [OPTIONS]
 
 Run face detection and clustering on all albums in the gallery.
 
+Runs even with faces-enabled: false in gallery.yaml, which only keeps
+faces out of refresh and import.
+
 **Usage**:
 
 ```console
@@ -1408,7 +1417,7 @@ $ photree gallery metadata set [OPTIONS]
 
 * `-g, --gallery-dir <directory>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.
-* `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering during gallery refresh.
+* `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering when refresh and import build an album&#x27;s derived data. detect-faces and cluster-faces still run when asked.
 * `--face-cluster-threshold <float>`: Cosine distance threshold for face clustering (0.0-1.0).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.

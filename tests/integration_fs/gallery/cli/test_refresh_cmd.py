@@ -9,7 +9,7 @@ from photree.collection.store.metadata import (
 )
 from photree.foundation.layout import BROWSABLE_DIR, PHOTREE_DIR
 from tests.fakes import invoke_cli
-from tests.testkit import make_gallery, make_gallery_collection
+from tests.testkit import make_gallery, make_gallery_collection, write_file
 
 
 def _setup_album(gallery: Path, name: str = "2024-07-14 - Trip") -> Path:
@@ -115,3 +115,58 @@ class TestGalleryRefreshStages:
         assert exit_code == 1
         assert "browsable/ contains a regular file" in output
         assert stray.read_text(encoding="utf-8") == "keep me"
+
+
+def _setup_album_with_images(gallery: Path) -> Path:
+    """
+    Create an album whose image face detection would fail on its fake media.
+
+    The failure makes it visible whether a command ran face detection.
+    """
+    album_dir = _setup_album(gallery)
+    original = album_dir / "ios-main" / "orig-img" / "IMG_0410.HEIC"
+    write_file(original)
+    # In sync with the gallery's hardlink mode, so refresh converts nothing.
+    (album_dir / "main-img").mkdir()
+    (album_dir / "main-img" / "IMG_0410.HEIC").hardlink_to(original)
+    write_file(album_dir / "main-jpg" / "IMG_0410.jpg")
+    return album_dir
+
+
+class TestGalleryRefreshFaces:
+    def test_faces_disabled_skips_face_detection(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album_dir = _setup_album_with_images(gallery)
+
+        exit_code, output = _refresh(gallery)
+
+        assert exit_code == 0, output
+        assert "face detection failed" not in output
+        assert not (album_dir / PHOTREE_DIR / "faces").exists()
+        assert "Face clustering:" not in output
+
+    def test_faces_enabled_runs_face_detection(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=True)
+        _setup_album_with_images(gallery)
+
+        exit_code, output = _refresh(gallery)
+
+        assert exit_code == 1
+        assert "face detection failed" in output
+
+
+class TestClusterFacesRedetect:
+    def test_redetect_runs_face_detection_when_faces_are_disabled(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Asked for by name, detection runs whatever ``faces-enabled`` says."""
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _setup_album_with_images(gallery)
+
+        result = invoke_cli(
+            ["gallery", "cluster-faces", "-g", str(gallery), "--redetect"],
+        )
+
+        assert result.exit_code == 1
+        assert "face detection failed" in result.output

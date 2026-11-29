@@ -4,8 +4,9 @@ from photree.album.id import generate_album_id
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.foundation.linking import LinkMode
 from tests.fakes import invoke_cli
-from tests.testkit import write_file
+from tests.testkit import make_gallery, write_file
 
 
 def _setup_album(album_dir: Path, *, images: bool = True) -> None:
@@ -89,6 +90,32 @@ class TestAlbumRefresh:
         assert "photree album detect-faces --album-dir" in result.output
         # The other steps still ran
         assert load_media_metadata(album) is not None
+
+
+class TestRefreshInAGalleryWithFacesDisabled:
+    """``faces-enabled: false`` keeps face detection out of every refresh."""
+
+    def test_album_refresh_skips_face_detection(self, tmp_path: Path) -> None:
+        # Copy mode keeps the album's separate browsable files in sync.
+        gallery = make_gallery(tmp_path, link_mode=LinkMode.COPY, faces_enabled=False)
+        album = gallery / "albums" / "2024" / "2024-07-14 - Trip"
+        _setup_album(album)
+
+        result = invoke_cli(["album", "refresh", "-a", str(album)])
+
+        assert result.exit_code == 0, result.output
+        assert "face detection failed" not in result.output
+
+    def test_albums_refresh_skips_face_detection(self, tmp_path: Path) -> None:
+        # Copy mode keeps the album's separate browsable files in sync.
+        gallery = make_gallery(tmp_path, link_mode=LinkMode.COPY, faces_enabled=False)
+        album = gallery / "albums" / "2024" / "2024-07-14 - Trip"
+        _setup_album(album)
+
+        result = invoke_cli(["albums", "refresh", "-a", str(album)])
+
+        assert result.exit_code == 0, result.output
+        assert "face detection failed" not in result.output
 
 
 class TestAlbumRefreshOfANonAlbum:

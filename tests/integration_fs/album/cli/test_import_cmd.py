@@ -6,7 +6,7 @@ from photree.album.importer.album_import import AlbumImportResult
 from photree.album.importer.image_capture import ImportPlan, IosSourceImportResult
 from photree.common.sysdeps import SystemDependency
 from tests.fakes import fake_album_runtime, invoke_cli
-from tests.testkit import write_file
+from tests.testkit import make_gallery, write_file
 
 
 def _std_staged_album(tmp_path: Path, *files: str) -> Path:
@@ -96,3 +96,37 @@ class TestAlbumImport:
         assert "- Found 1 subdirectory(ies): backup." in invoked.output
         assert "--force to the import command" in invoked.output
         assert "Nothing was imported." in invoked.output
+
+
+class TestAlbumImportFaces:
+    @staticmethod
+    def _analyzer_factory_passed(album: Path, source: Path) -> object:
+        """Run ``album import``; return the analyzer factory the import got."""
+        passed: dict[str, object] = {}
+
+        def _run_import(**kwargs: object) -> AlbumImportResult:
+            passed.update(kwargs)
+            return AlbumImportResult()
+
+        invoked = invoke_cli(
+            ["album", "import", "-a", str(album), "-s", str(source), "--force"],
+            runtime=fake_album_runtime(*SystemDependency, run_import=_run_import),
+        )
+        assert invoked.exit_code == 0, invoked.output
+        return passed["analyzer_factory"]
+
+    def test_gallery_with_faces_disabled_skips_face_detection(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album = _std_staged_album(gallery / "albums" / "2024", "DSC_0001.JPG")
+        (tmp_path / "ic").mkdir()
+
+        assert self._analyzer_factory_passed(album, tmp_path / "ic") is None
+
+    def test_album_outside_a_gallery_detects_faces(self, tmp_path: Path) -> None:
+        album = _std_staged_album(tmp_path, "DSC_0001.JPG")
+        (tmp_path / "ic").mkdir()
+
+        assert self._analyzer_factory_passed(album, tmp_path / "ic") is not None

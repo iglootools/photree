@@ -221,6 +221,7 @@ def validate_albums(
 class _ImportOptions:
     image_capture_dir: Path
     link_mode_for: Callable[[Path], LinkMode]
+    faces_enabled_for: Callable[[Path], bool]
     dry_run: bool
     convert_file: ConvertFile
     max_workers: int | None
@@ -293,7 +294,11 @@ def _import_one(
                 dry_run=options.dry_run,
                 convert_file=options.convert_file,
                 max_workers=options.max_workers,
-                analyzer_factory=options.analyzer_factory,
+                analyzer_factory=(
+                    options.analyzer_factory
+                    if options.faces_enabled_for(album_dir)
+                    else None
+                ),
                 exiftool=options.exiftool,
             ),
         )
@@ -320,6 +325,7 @@ def run_batch_import(
     album_dirs: Sequence[Path] | None = None,
     image_capture_dir: Path,
     link_mode_for: Callable[[Path], LinkMode] = lambda _: LinkMode.HARDLINK,
+    faces_enabled_for: Callable[[Path], bool] = lambda _: True,
     dry_run: bool = False,
     on_importing: Callable[[str], None] | None = None,
     on_imported: Callable[[str], None] | None = None,
@@ -354,7 +360,9 @@ def run_batch_import(
     *exiftool* is shared across the albums; ``None`` lets each album's EXIF
     cache refresh start its own. *link_mode_for* gives each album's link mode,
     since the albums may live in different galleries; an album whose link mode
-    cannot be resolved fails, and the batch carries on.
+    cannot be resolved fails, and the batch carries on. *faces_enabled_for*
+    says, the same way, whether an album detects faces with
+    *analyzer_factory* (its gallery's ``faces-enabled``).
     """
     scan = _scan(albums_dir, album_dirs)
     _report_skips(scan, on_skipped)
@@ -376,6 +384,7 @@ def run_batch_import(
         options = _ImportOptions(
             image_capture_dir=image_capture_dir,
             link_mode_for=link_mode_for,
+            faces_enabled_for=faces_enabled_for,
             dry_run=dry_run,
             convert_file=convert_file,
             max_workers=max_workers,

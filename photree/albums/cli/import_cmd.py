@@ -25,6 +25,7 @@ from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
+    resolve_faces_enabled,
     resolve_gallery_metadata,
     resolve_link_mode,
 )
@@ -80,6 +81,7 @@ def _run_import(
             album_dirs=album_dirs,
             image_capture_dir=ic_dir,
             link_mode_for=lambda album_dir: resolve_link_mode(link_mode, album_dir),
+            faces_enabled_for=resolve_faces_enabled,
             dry_run=dry_run,
             on_importing=progress.on_start,
             on_imported=lambda name: progress.on_end(name, success=True),

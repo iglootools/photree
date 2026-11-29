@@ -35,7 +35,12 @@ def detect_faces_cmd(
         ),
     ] = False,
 ) -> None:
-    """Run face detection on images in multiple albums."""
+    """
+    Run face detection on images in multiple albums.
+
+    Runs even in a gallery with faces-enabled: false, which only keeps face
+    detection out of refresh and import.
+    """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
     require_system_deps(FACE_DETECTION_DEPS, which=runtime.which)

@@ -5,10 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.faces.detect import (
-    FaceAnalyzerFactory,
-    memoized_face_analyzer_factory,
-)
+from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.sysdeps import WhichFn
@@ -84,6 +81,7 @@ def run_single_import(
     link_mode: LinkMode,
     *,
     dry_run: bool,
+    analyzer_factory: FaceAnalyzerFactory | None,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
     max_workers: int | None = None,
@@ -93,9 +91,10 @@ def run_single_import(
     """
     Execute a single album import/reimport with optional stage callbacks.
 
-    Creates a shared exiftool and injects a memoized face analyzer factory
-    (loaded lazily, only if a source has images to detect). *refresh* builds
-    the album's derived data.
+    Creates a shared exiftool. The refresh detects faces with
+    *analyzer_factory*, called only if a source has images to detect, and
+    skips face detection when it is ``None`` (the gallery's
+    ``faces-enabled: false``). *refresh* builds the album's derived data.
     Raises :class:`ValueError` or :class:`OSError` on import errors.
     """
     with exiftool_session(which=which) as exiftool:
@@ -105,7 +104,7 @@ def run_single_import(
             link_mode,
             dry_run=dry_run,
             exiftool=exiftool,
-            analyzer_factory=memoized_face_analyzer_factory(),
+            analyzer_factory=analyzer_factory,
             max_workers=max_workers,
             on_stage_start=on_stage_start,
             on_stage_end=on_stage_end,
@@ -158,7 +157,7 @@ def _import_one(
     *,
     dry_run: bool,
     exiftool: ExifTagReader | None,
-    analyzer_factory: FaceAnalyzerFactory,
+    analyzer_factory: FaceAnalyzerFactory | None,
     max_workers: int | None,
     refresh: RefreshFn,
 ) -> AlbumImportFailure | None:
@@ -206,6 +205,7 @@ def run_batch_import(
     link_mode: LinkMode,
     *,
     dry_run: bool,
+    analyzer_factory: FaceAnalyzerFactory | None,
     on_start: Callable[[str], None] | None = None,
     on_end: Callable[[str, AlbumImportFailure | None], None] | None = None,
     max_workers: int | None = None,
@@ -215,13 +215,13 @@ def run_batch_import(
     """
     Import/reimport multiple albums into a gallery.
 
-    A shared exiftool and a memoized face analyzer factory are reused across
-    albums (the model loads once, on the first album with images to detect).
-    Calls ``on_start(name)`` before and ``on_end(name, failure_or_None)``
-    after each album. A single album's failure is reported and the batch
-    continues.
+    A shared exiftool and *analyzer_factory* are reused across albums: pass a
+    memoized factory, and the model loads once, on the first album with images
+    to detect; ``None`` skips face detection (the gallery's
+    ``faces-enabled: false``). Calls ``on_start(name)`` before and
+    ``on_end(name, failure_or_None)`` after each album. A single album's
+    failure is reported and the batch continues.
     """
-    analyzer_factory = memoized_face_analyzer_factory()
     with exiftool_session(which=which) as exiftool:
         outcomes = [
             _notified(

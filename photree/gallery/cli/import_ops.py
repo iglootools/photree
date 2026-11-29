@@ -11,6 +11,7 @@ import typer
 
 from photree.album import check as album_check
 from photree.album.check.output import album as album_output, derived as derived_output
+from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.id import format_album_external_id
 from photree.album.refresh import RefreshFn
 from photree.album.store.album_discovery import discover_potential_albums
@@ -87,6 +88,7 @@ def run_single_import(
     link_mode: LinkMode,
     *,
     dry_run: bool,
+    analyzer_factory: FaceAnalyzerFactory | None,
     max_workers: int | None = None,
     which: WhichFn,
     refresh: RefreshFn,
@@ -106,6 +108,7 @@ def run_single_import(
                 gallery_dir,
                 link_mode,
                 dry_run=dry_run,
+                analyzer_factory=analyzer_factory,
                 on_stage_start=progress.on_start,
                 on_stage_end=progress.on_end,
                 max_workers=max_workers,
@@ -208,6 +211,7 @@ def run_batch_import(
     link_mode: LinkMode,
     *,
     dry_run: bool,
+    analyzer_factory: FaceAnalyzerFactory | None,
     max_workers: int | None = None,
     which: WhichFn,
     refresh: RefreshFn,
@@ -224,6 +228,7 @@ def run_batch_import(
             gallery_dir,
             link_mode,
             dry_run=dry_run,
+            analyzer_factory=analyzer_factory,
             max_workers=max_workers,
             which=which,
             refresh=refresh,

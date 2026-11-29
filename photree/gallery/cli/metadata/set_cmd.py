@@ -36,8 +36,9 @@ def set_cmd(
         typer.Option(
             "--faces-enabled/--no-faces-enabled",
             help=(
-                "Enable or disable face detection and clustering during "
-                "gallery refresh."
+                "Enable or disable face detection and clustering when refresh "
+                "and import build an album's derived data. detect-faces and "
+                "cluster-faces still run when asked."
             ),
         ),
     ] = None,

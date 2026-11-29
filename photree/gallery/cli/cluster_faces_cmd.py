@@ -51,7 +51,12 @@ def cluster_faces_cmd(
         ),
     ] = None,
 ) -> None:
-    """Run face detection and clustering on all albums in the gallery."""
+    """
+    Run face detection and clustering on all albums in the gallery.
+
+    Runs even with faces-enabled: false in gallery.yaml, which only keeps
+    faces out of refresh and import.
+    """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
@@ -73,6 +78,8 @@ def cluster_faces_cmd(
             dry_run=dry_run,
             redetect_faces=redetect,
             refresh_face_thumbs=refresh_thumbs,
+            # Asked for by name: detect even when the gallery disables faces.
+            faces_enabled_for=lambda _: True,
             runtime=runtime,
         )
 

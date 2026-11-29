@@ -425,3 +425,88 @@ class TestImportAll:
 
         assert result.exit_code == 0, result.output
         assert "Done. 1 album(s) imported, 0 failed." in result.output
+
+
+class TestFaceDetection:
+    """Whether the import's refresh detects faces follows ``faces-enabled``."""
+
+    @staticmethod
+    def _analyzer_factories_passed(gallery: Path, *args: str) -> list[object]:
+        passed: list[object] = []
+
+        def _recording_refresh(
+            album_dir: Path,
+            *,
+            link_mode: LinkMode,
+            max_workers: int | None,
+            exiftool: ExifTagReader | None,
+            dry_run: bool,
+            analyzer_factory: object,
+            **_converter: object,
+        ) -> AlbumRefreshResult:
+            passed.append(analyzer_factory)
+            return _copy_refresh(
+                album_dir,
+                link_mode=link_mode,
+                max_workers=max_workers,
+                exiftool=exiftool,
+                dry_run=dry_run,
+            )
+
+        result = invoke_cli(
+            [*args, "-g", str(gallery)],
+            runtime=_runtime_refreshing_with(_recording_refresh),
+        )
+        assert result.exit_code == 0, result.output
+        return passed
+
+    def test_import_skips_detection_when_faces_are_disabled(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        source = _make_source(tmp_path / "src", "2024-07-14 - Hiking")
+
+        passed = self._analyzer_factories_passed(
+            gallery,
+            "gallery",
+            "import",
+            "-a",
+            str(source),
+        )
+
+        assert passed == [None]
+
+    def test_import_all_skips_detection_when_faces_are_disabled(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        base = tmp_path / "incoming"
+        _make_source(base, "2024-07-14 - Hiking")
+        _make_source(base, "2024-07-15 - Beach")
+
+        passed = self._analyzer_factories_passed(
+            gallery,
+            "gallery",
+            "import-all",
+            "-d",
+            str(base),
+        )
+
+        assert passed == [None, None]
+
+    def test_import_detects_when_faces_are_enabled(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=True)
+        source = _make_source(tmp_path / "src", "2024-07-14 - Hiking")
+
+        passed = self._analyzer_factories_passed(
+            gallery,
+            "gallery",
+            "import",
+            "-a",
+            str(source),
+        )
+
+        assert len(passed) == 1
+        assert passed[0] is not None
