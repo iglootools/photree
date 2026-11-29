@@ -1,5 +1,9 @@
 name: check-links
 
+# Checks the links in the documentation weekly, with the shared link checker, and files an
+# issue listing the broken ones. Scheduled rather than run on pull requests, because a link
+# breaks when another site changes, not when this repository does.
+
 on:
   # Manually trigger the workflow using
   # gh workflow run check-links.yml # --ref <branch>

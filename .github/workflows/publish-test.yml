@@ -1,6 +1,7 @@
 name: publish-test
 
-# This workflow is used to test the publish workflow without actually publishing to PyPI.
+# Builds the dispatched ref under a throwaway dev version and publishes it to Test PyPI, when
+# dispatched by hand, to rehearse the publish workflow without publishing to PyPI.
 
 # Differences with the publish workflow:
 # - It is triggered manually instead of being triggered by the release workflow and/or tags.

@@ -6,8 +6,9 @@
   — follow to set up the toolchain, the editor, and the iglootools Claude Code
   plugin
 - [docs/building-and-testing.md](docs/building-and-testing.md) — follow to run
-  the unit and integration tests, format and lint, and look up the checks CI
-  runs and the GitHub settings the repository depends on
+  the unit and integration tests, format and lint
+- [docs/continuous-integration.md](docs/continuous-integration.md) — look up
+  what each workflow runs, and the GitHub settings the repository depends on
 - [docs/releasing-and-publishing.md](docs/releasing-and-publishing.md) — follow
   to cut a release and publish it to PyPI
 

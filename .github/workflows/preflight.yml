@@ -1,5 +1,8 @@
 name: preflight
 
+# Runs every lint and test on each pull request, push to main and tag, and checks that the
+# package builds with a real version. The main ruleset requires both jobs before a merge.
+
 on:
   # Manually trigger the workflow using
   # gh workflow run preflight.yml # --ref <branch>

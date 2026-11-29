@@ -25,18 +25,12 @@ That is also why the publish workflows check out with `fetch-depth: 0` and
    introduced to `demo/demo.sh`, so the demo keeps showing what the tool is
    for. Nothing else prompts this.
 2. Trigger the `release` workflow: `gh workflow run release.yml`.
-3. The workflows take care of the rest:
-   - `release` bumps the version according to conventional commits, pushes the
-     tag and creates the GitHub release, with the
-     [github-tag](https://github.com/marketplace/actions/github-tag) action.
-   - `publish` starts when `release` completes and publishes the new version to
-     PyPI with the
-     [pypa/gh-action-pypi-publish](https://github.com/pypa/gh-action-pypi-publish)
-     action. Re-run it if needed with
-     `gh workflow run publish.yml -f tag=<tag>`.
-   - `demo` starts when `release` completes, records the demo and keeps it as
-     the `demo-recording` artifact. Re-run it with
-     `gh workflow run demo.yml -f tag=<tag>`.
+3. The workflows take care of the rest, as
+   [Continuous Integration › Workflows](continuous-integration.md#workflows)
+   details: `release` pushes the tag and creates the GitHub release, then
+   `publish` (to PyPI) and `demo` start when it completes. Re-run either with
+   `gh workflow run publish.yml -f tag=<tag>` or
+   `gh workflow run demo.yml -f tag=<tag>`.
 4. When this is a major release, once its `demo` workflow has succeeded, run
    `mise run demo-upload-latest`. It uploads that recording to asciinema.org,
    repoints the asciicast embed at the top of `README.md` at it, and commits
