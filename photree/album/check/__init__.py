@@ -68,6 +68,7 @@ class AlbumCheckWarningKind(StrEnum):
     MISSING_SIDECARS = "missing-sidecars"
     EXIF_DATE_MISMATCH = "exif-date-mismatch"
     INTERRUPTED_IMPORT = "interrupted-import"
+    TEMP_FILES = "temp-files"
 
 
 @dataclass(frozen=True)
@@ -263,6 +264,13 @@ class AlbumPreflightResult:
         )
 
     @property
+    def has_temp_files(self) -> bool:
+        """Return whether a write killed before its rename left its temporary file."""
+        return self.leftovers_check is not None and bool(
+            self.leftovers_check.temp_files,
+        )
+
+    @property
     def warnings(self) -> tuple[AlbumCheckWarningKind, ...]:
         """Return the warnings the album's checks raised."""
         return tuple(
@@ -271,6 +279,7 @@ class AlbumPreflightResult:
                 (AlbumCheckWarningKind.MISSING_SIDECARS, self.has_sidecar_warnings),
                 (AlbumCheckWarningKind.EXIF_DATE_MISMATCH, self.has_exif_warnings),
                 (AlbumCheckWarningKind.INTERRUPTED_IMPORT, self.has_interrupted_import),
+                (AlbumCheckWarningKind.TEMP_FILES, self.has_temp_files),
             )
             if present
         )
@@ -342,7 +351,9 @@ def _is_fatal(
             return fatal_sidecar
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
             return fatal_exif
-        case AlbumCheckWarningKind.INTERRUPTED_IMPORT:
+        case (
+            AlbumCheckWarningKind.INTERRUPTED_IMPORT | AlbumCheckWarningKind.TEMP_FILES
+        ):
             return fatal_leftovers
 
 

@@ -110,6 +110,11 @@ _LEFTOVER_WARNING = replace(
     ),
 )
 
+_TEMP_FILES_WARNING = replace(
+    PREFLIGHT_OK,
+    leftovers_check=AlbumLeftoversCheck(temp_files=(".photree/.album.yaml.tmp",)),
+)
+
 
 class TestWarnings:
     def test_clean_album_has_no_warnings(self) -> None:
@@ -117,7 +122,12 @@ class TestWarnings:
 
     @pytest.mark.parametrize(
         "result",
-        [PREFLIGHT_SIDECAR_WARNING, PREFLIGHT_EXIF_WARNING, _LEFTOVER_WARNING],
+        [
+            PREFLIGHT_SIDECAR_WARNING,
+            PREFLIGHT_EXIF_WARNING,
+            _LEFTOVER_WARNING,
+            _TEMP_FILES_WARNING,
+        ],
     )
     def test_warnings_do_not_fail_the_check(self, result: AlbumPreflightResult) -> None:
         assert result.success
@@ -138,6 +148,8 @@ class TestFatalWarnings:
             (_LEFTOVER_WARNING, False, False, False, False),
             (_LEFTOVER_WARNING, False, False, True, True),
             (_LEFTOVER_WARNING, True, True, False, False),
+            (_TEMP_FILES_WARNING, False, False, True, True),
+            (_TEMP_FILES_WARNING, True, True, False, False),
         ],
     )
     def test_a_warning_is_fatal_only_under_its_own_flag(
@@ -164,6 +176,7 @@ class TestFatalWarnings:
             (PREFLIGHT_SIDECAR_WARNING, AlbumCheckWarningKind.MISSING_SIDECARS),
             (PREFLIGHT_EXIF_WARNING, AlbumCheckWarningKind.EXIF_DATE_MISMATCH),
             (_LEFTOVER_WARNING, AlbumCheckWarningKind.INTERRUPTED_IMPORT),
+            (_TEMP_FILES_WARNING, AlbumCheckWarningKind.TEMP_FILES),
         ],
     )
     def test_fatal_flags_move_a_warning_to_the_fatal_list(

@@ -90,6 +90,8 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "exif date mismatch"
         case AlbumCheckWarningKind.INTERRUPTED_IMPORT:
             return "interrupted import"
+        case AlbumCheckWarningKind.TEMP_FILES:
+            return "temporary files"
 
 
 def format_check_labels(
@@ -246,6 +248,21 @@ def format_leftovers_check(
                         ),
                     )
                     if check.interrupted_import is not None
+                    else []
+                ),
+                *(
+                    _leftover_lines(
+                        warning,
+                        f"temporary files: {', '.join(check.temp_files)}",
+                        (
+                            "left by interrupted writes",
+                            (
+                                "Delete them: photree never reads them, and the "
+                                "next write of each file replaces it."
+                            ),
+                        ),
+                    )
+                    if check.temp_files
                     else []
                 ),
             ],

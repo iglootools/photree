@@ -74,6 +74,26 @@ class TestFormatLeftoversCheck:
             "    Delete it, or leave it: the next import of this album deletes it.",
         ]
 
+    def test_temp_files_are_safe_to_delete(self) -> None:
+        check = AlbumLeftoversCheck(
+            temp_files=(
+                ".photree/.album.yaml.tmp",
+                ".photree/.to-import-ios-main.csv.tmp",
+            ),
+        )
+
+        assert format_leftovers_check(check, album_dir="a").splitlines() == [
+            (
+                "[dark_orange]✓[/dark_orange] temporary files: "
+                ".photree/.album.yaml.tmp, .photree/.to-import-ios-main.csv.tmp"
+            ),
+            "    left by interrupted writes",
+            (
+                "    Delete them: photree never reads them, and the next write of "
+                "each file replaces it."
+            ),
+        ]
+
 
 class TestFormatFatalWarnings:
     def test_fatal_leftovers_are_listed(self) -> None:
