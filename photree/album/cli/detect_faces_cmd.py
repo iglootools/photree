@@ -43,7 +43,10 @@ def detect_faces_cmd(
         bool,
         typer.Option(
             "--refresh-thumbs",
-            help="Refresh face detection thumbnails from originals.",
+            help=(
+                "Regenerate every face thumbnail from its original and re-run "
+                "face detection on all images."
+            ),
         ),
     ] = False,
 ) -> None:

@@ -37,7 +37,10 @@ def cluster_faces_cmd(
         bool,
         typer.Option(
             "--refresh-thumbs",
-            help="Refresh face detection thumbnails from originals.",
+            help=(
+                "Regenerate every face thumbnail from its original and re-run "
+                "face detection on all images."
+            ),
         ),
     ] = False,
     threshold: Annotated[
@@ -91,5 +94,6 @@ def cluster_faces_cmd(
             gallery_meta.face_cluster_threshold if threshold is None else threshold
         ),
         dry_run=dry_run,
-        force_full=redetect,
+        # Every album was detected again: re-cluster from scratch.
+        force_full=redetect or refresh_thumbs,
     )

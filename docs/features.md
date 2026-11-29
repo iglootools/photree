@@ -201,7 +201,9 @@ Detect faces in album photos and cluster them by identity across the gallery.
 - CLI commands: `album detect-faces`, `albums detect-faces`,
   `gallery cluster-faces`
 - Refresh flags: `--redetect-faces` (re-run detection, reuse thumbnails),
-  `--refresh-face-thumbs` (regenerate thumbnails from originals)
+  `--refresh-face-thumbs` (regenerate every thumbnail from its original and
+  re-run detection; `gallery refresh` then re-clusters from scratch, as with
+  `--redetect-faces`)
 
 ## Album and Gallery Statistics
 

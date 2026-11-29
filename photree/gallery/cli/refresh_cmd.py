@@ -72,7 +72,10 @@ def refresh_cmd(
         bool,
         typer.Option(
             "--refresh-face-thumbs",
-            help="Refresh face detection thumbnails from originals.",
+            help=(
+                "Regenerate every face thumbnail from its original and re-run "
+                "face detection on all images."
+            ),
         ),
     ] = False,
 ) -> None:
@@ -97,7 +100,11 @@ def refresh_cmd(
     )
     # Face clustering runs before the collection refresh so cluster data is
     # available to it.
-    cluster_faces_if_enabled(resolved, dry_run=dry_run, force_full=redetect_faces)
+    cluster_faces_if_enabled(
+        resolved,
+        dry_run=dry_run,
+        force_full=redetect_faces or refresh_face_thumbs,
+    )
     _refresh_collections(resolved, cwd, dry_run=dry_run)
     _refresh_browsable(resolved, cwd, dry_run=dry_run)
 
