@@ -165,6 +165,24 @@ class TestInterruptedImport:
         (tmp_path / "ic").mkdir()
         return album
 
+    def test_refusal_says_the_files_are_already_imported(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = self._interrupted(tmp_path)
+
+        invoked = invoke_cli(
+            ["album", "import", "-a", str(album), "-s", str(tmp_path / "ic")],
+            runtime=fake_album_runtime(*SystemDependency, run_import=_unreachable),
+        )
+
+        assert invoked.exit_code == 1
+        assert "already in media source 'nelu', byte for byte: DSC_0001" in (
+            invoked.output
+        )
+        assert "Rename" not in invoked.output
+        assert (album / "to-import-std-nelu/orig/DSC_0001.JPG").is_file()
+
     def test_import_clears_what_the_interrupted_import_left(
         self,
         tmp_path: Path,

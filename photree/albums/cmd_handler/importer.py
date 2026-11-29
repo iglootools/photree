@@ -211,16 +211,22 @@ def categorize_albums(album_dirs: Sequence[Path]) -> AlbumScan:
 def validate_albums(
     albums: list[Path] | tuple[Path, ...],
     image_capture_files: list[str],
+    *,
+    image_capture_dir: Path,
 ) -> list[AlbumValidation]:
     """
     Validate the import tasks of each album in *albums*, one result per album.
 
-    *image_capture_files* are the file names in the Image Capture directory.
+    *image_capture_files* are the file names in *image_capture_dir*.
     """
     return [
         AlbumValidation(
             album_dir=album_dir,
-            errors=validate_album_import(album_dir, image_capture_files).errors,
+            errors=validate_album_import(
+                album_dir,
+                image_capture_files,
+                image_capture_dir=image_capture_dir,
+            ).errors,
         )
         for album_dir in albums
     ]
@@ -397,7 +403,13 @@ def run_batch_import(
 
     ic_files = list_files(image_capture_dir) if scan.to_import else []
     validation_failures = tuple(
-        v for v in validate_albums(scan.to_import, ic_files) if not v.success
+        v
+        for v in validate_albums(
+            scan.to_import,
+            ic_files,
+            image_capture_dir=image_capture_dir,
+        )
+        if not v.success
     )
     if validation_failures:
         if on_validation_error:

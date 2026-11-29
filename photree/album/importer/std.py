@@ -23,7 +23,7 @@ from photree.album.check.std import (
 )
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
 from photree.album.importer.archive_copy import copy_into_archive
-from photree.album.importer.collision import ArchiveCollision
+from photree.album.importer.collision import ArchiveCollision, build_archive_collision
 from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_files
 from photree.album.importer.tasks import ImportTask
 from photree.album.store.media_source import MediaSource
@@ -214,14 +214,22 @@ def find_std_collision(album_dir: Path, task: ImportTask) -> ArchiveCollision | 
 
     Matched by stem regardless of extension and of case (see
     :func:`~photree.album.check.std.folded_stem`), across the four archive
-    dirs. The keys are the staged files' stems as they are written.
+    dirs. The keys are the staged files' stems as they are written. The
+    collision tells apart staged files an interrupted import already copied
+    (:func:`~photree.album.importer.collision.build_archive_collision`).
     """
     ms = task.media_source
     existing = _existing_archive_stems(album_dir, ms)
-    collisions = sorted(
-        {Path(f).stem for f in _staged_media(task) if folded_stem(f) in existing},
+    colliding = [
+        (src, dst)
+        for src, dst in _plan_copies(album_dir, _staging_dir(task), ms)
+        if folded_stem(src.name) in existing
+    ]
+    return build_archive_collision(
+        ms,
+        sorted({src.stem for src, _ in colliding}),
+        colliding,
     )
-    return ArchiveCollision(ms, tuple(collisions)) if collisions else None
 
 
 def _archive_target(

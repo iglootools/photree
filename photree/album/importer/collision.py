@@ -8,9 +8,16 @@ browsable directories and media IDs. The checks run before any mutation —
 during validation and again at the start of
 :func:`photree.album.importer.album_import.run_import` — so a collision in one
 media source can never leave another source half-imported.
+
+A collision whose staged files are all already in the archive, byte for
+byte, is told apart: it is what an import leaves when it is interrupted after
+copying into the archive and before consuming its staging entry, and the way
+out is to remove the staged entries, not to import them a second time under
+another media source.
 """
 
-from collections.abc import Collection
+import filecmp
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -24,6 +31,16 @@ from photree.album.store.media_source import (
 from photree.album.store.media_sources_discovery import has_media_source_archive
 
 
+class ArchiveCollisionErrorKind(StrEnum):
+    """What the archive holds under an import task's colliding keys."""
+
+    # Other media, or not every staged file of the keys.
+    CONFLICTING = "conflicting"
+    # Every staged file of the keys, byte for byte: an earlier import of them
+    # was interrupted before it consumed the staging entry.
+    ALREADY_IMPORTED = "already-imported"
+
+
 @dataclass(frozen=True)
 class ArchiveCollision:
     """
@@ -34,24 +51,50 @@ class ArchiveCollision:
 
     media_source: MediaSource
     keys: tuple[str, ...]
+    kind: ArchiveCollisionErrorKind
 
 
 class ImportCollisionError(ValueError):
     """Raised when an import would copy keys that *media_source*'s archive holds."""
 
-    def __init__(self, media_source: MediaSource, keys: tuple[str, ...]) -> None:
-        """Build the error from the target media source and its colliding keys."""
-        self.media_source = media_source
-        self.keys = keys
+    def __init__(self, collision: ArchiveCollision) -> None:
+        """Build the error from the collision found."""
+        self.collision = collision
+        self.media_source = collision.media_source
+        self.keys = collision.keys
         super().__init__(
-            f"import would conflict with {len(keys)} existing key(s) "
-            f"in media source '{media_source.name}'",
+            f"import would conflict with {len(collision.keys)} existing key(s) "
+            f"in media source '{collision.media_source.name}' ({collision.kind})",
         )
 
-    @classmethod
-    def from_collision(cls, collision: ArchiveCollision) -> ImportCollisionError:
-        """Build the error from a collision found during validation."""
-        return cls(collision.media_source, collision.keys)
+
+def build_archive_collision(
+    ms: MediaSource,
+    keys: Sequence[str],
+    copies: Sequence[tuple[Path, Path]],
+) -> ArchiveCollision | None:
+    """
+    Return the collision of *keys* in *ms*'s archive, or ``None`` when there are none.
+
+    *copies* are the ``(staged file, archive dir)`` pairs the import would
+    make for the colliding *keys*. The collision is
+    :attr:`~ArchiveCollisionErrorKind.ALREADY_IMPORTED` when each of them is
+    already in its archive dir under the same name, byte for byte.
+    """
+    already_imported = bool(copies) and all(
+        _is_already_copied(src, dst_dir) for src, dst_dir in copies
+    )
+    kind = (
+        ArchiveCollisionErrorKind.ALREADY_IMPORTED
+        if already_imported
+        else ArchiveCollisionErrorKind.CONFLICTING
+    )
+    return ArchiveCollision(ms, tuple(keys), kind) if keys else None
+
+
+def _is_already_copied(src: Path, dst_dir: Path) -> bool:
+    dst = dst_dir / src.name
+    return src.is_file() and dst.is_file() and filecmp.cmp(src, dst, shallow=False)
 
 
 class MediaSourceClashErrorKind(StrEnum):

@@ -10,7 +10,11 @@ from photree.album.importer.album_import import (
     run_import,
     validate_album_import,
 )
-from photree.album.importer.collision import ArchiveCollision, ImportCollisionError
+from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
+    ImportCollisionError,
+)
 from photree.album.importer.image_capture import (
     DedupWarning,
     ValidationErrorKind,
@@ -708,10 +712,18 @@ class TestCollisionBeforeMutation:
     def test_validation_reports_collision(self, tmp_path: Path) -> None:
         album, ic_dir = self._album_with_colliding_std_task(tmp_path)
 
-        validation = validate_album_import(album, list_files(ic_dir))
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
 
         assert [i.detail for i in validation.errors] == [
-            ArchiveCollision(std_media_source("nelu"), ("a",)),
+            ArchiveCollision(
+                std_media_source("nelu"),
+                ("a",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
         ]
 
     def test_run_import_leaves_earlier_task_untouched(self, tmp_path: Path) -> None:
@@ -738,8 +750,67 @@ class TestCollisionBeforeMutation:
         ic_dir = _setup_image_capture_dir(tmp_path, ["IMG_0001.HEIC", "IMG_0001.AAE"])
         write_file(album / MAIN_MEDIA_SOURCE.edit_img_dir / "IMG_E0001.HEIC", "edit")
 
-        validation = validate_album_import(album, list_files(ic_dir))
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
 
         assert [i.detail for i in validation.errors] == [
-            ArchiveCollision(MAIN_MEDIA_SOURCE, ("0001",)),
+            ArchiveCollision(
+                MAIN_MEDIA_SOURCE,
+                ("0001",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
+        ]
+
+
+class TestInterruptedImportCollision:
+    def _imported_then_restaged(self, tmp_path: Path) -> tuple[Path, Path]:
+        """Import IMG_0001, then restage it: the import stopped before consuming it."""
+        album = _setup_album(tmp_path, ["IMG_0001.HEIC"])
+        ic_dir = _setup_image_capture_dir(tmp_path, ["IMG_0001.HEIC", "IMG_0001.AAE"])
+        run_import(album_dir=album, image_capture_dir=ic_dir, convert_file=noop_convert)
+        write_file(album / SEL_DIR / "IMG_0001.HEIC")
+        return album, ic_dir
+
+    def test_numbers_already_in_the_archive_are_already_imported(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, ic_dir = self._imported_then_restaged(tmp_path)
+
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
+
+        assert [i.detail for i in validation.errors] == [
+            ArchiveCollision(
+                MAIN_MEDIA_SOURCE,
+                ("0001",),
+                ArchiveCollisionErrorKind.ALREADY_IMPORTED,
+            ),
+        ]
+
+    def test_an_image_capture_file_differing_from_the_archive_is_a_conflict(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, ic_dir = self._imported_then_restaged(tmp_path)
+        (ic_dir / "IMG_0001.AAE").write_text("another adjustment")
+
+        validation = validate_album_import(
+            album,
+            list_files(ic_dir),
+            image_capture_dir=ic_dir,
+        )
+
+        assert [i.detail for i in validation.errors] == [
+            ArchiveCollision(
+                MAIN_MEDIA_SOURCE,
+                ("0001",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
         ]

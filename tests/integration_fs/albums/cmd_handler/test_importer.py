@@ -77,7 +77,11 @@ class TestValidateAlbums:
         ic_files = ["IMG_0001.HEIC", "IMG_0001.AAE"]
 
         scan = scan_albums(albums_dir)
-        validations = validate_albums(scan.to_import, ic_files)
+        validations = validate_albums(
+            scan.to_import,
+            ic_files,
+            image_capture_dir=tmp_path / "ic",
+        )
         assert len(validations) == 1
         assert all(v.success for v in validations)
 
@@ -88,7 +92,11 @@ class TestValidateAlbums:
         ic_files = ["IMG_0001.HEIC"]
 
         scan = scan_albums(albums_dir)
-        validations = validate_albums(scan.to_import, ic_files)
+        validations = validate_albums(
+            scan.to_import,
+            ic_files,
+            image_capture_dir=tmp_path / "ic",
+        )
         failed = [v for v in validations if not v.success]
         assert len(failed) == 1
         assert failed[0].album_dir.name == "2024-07-01 - Trip"

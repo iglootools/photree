@@ -14,6 +14,8 @@ from photree.album.importer.album_import import (
     EmptyImageCaptureDirError,
 )
 from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
     ImportCollisionError,
     MediaSourceClash,
     MediaSourceClashError,
@@ -60,7 +62,13 @@ _IMPORT_REFUSALS: list[tuple[Callable[[Path], Exception], str]] = [
         "Could not find any image capture files",
     ),
     (
-        lambda _album: ImportCollisionError(std_media_source("nelu"), ("DSC_0001",)),
+        lambda _album: ImportCollisionError(
+            ArchiveCollision(
+                std_media_source("nelu"),
+                ("DSC_0001",),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            ),
+        ),
         "Rename to-import-std-nelu",
     ),
     (

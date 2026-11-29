@@ -22,7 +22,6 @@ from photree.album.importer.album_import import (
 )
 from photree.album.importer.archive_copy import clear_interrupted_import
 from photree.album.importer.collision import (
-    ArchiveCollision,
     ImportCollisionError,
     MediaSourceClashError,
 )
@@ -202,7 +201,11 @@ def _require_valid_tasks(
         )
         raise typer.Exit(code=1)
 
-    validation = validate_album_import(album_dir, list_files(image_capture_dir))
+    validation = validate_album_import(
+        album_dir,
+        list_files(image_capture_dir),
+        image_capture_dir=image_capture_dir,
+    )
     # Dedup warnings and warnings are informational and do not block import.
     warnings = importer_output.validation_warnings(validation)
     if warnings is not None:
@@ -258,9 +261,7 @@ def _run_import(
             raise typer.Exit(code=1) from exc
         except ImportCollisionError as exc:
             err_console.print(
-                importer_output.format_archive_collision(
-                    ArchiveCollision(exc.media_source, exc.keys),
-                ),
+                importer_output.format_archive_collision(exc.collision),
                 markup=False,
             )
             raise typer.Exit(code=1) from exc

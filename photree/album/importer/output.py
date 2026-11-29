@@ -28,6 +28,7 @@ from photree.album.importer.album_import import (
 )
 from photree.album.importer.collision import (
     ArchiveCollision,
+    ArchiveCollisionErrorKind,
     MediaSourceClash,
     MediaSourceClashErrorKind,
 )
@@ -47,6 +48,7 @@ from photree.album.importer.preflight import (
 )
 from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
+from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
 from photree.common.sysdeps_output import format_missing_troubleshoot, format_statuses
@@ -392,11 +394,32 @@ def format_archive_collision(collision: ArchiveCollision) -> str:
     ms = collision.media_source
     keys = collision.keys
     staging = f"to-import-{ms.media_source_type}-{ms.name}"
-    return (
-        f"import would conflict with {len(keys)} existing key(s) in media source "
-        f"'{ms.name}': {_first_shown(keys)}. Rename {staging} to import into a "
-        "different media source."
-    )
+    match collision.kind:
+        case ArchiveCollisionErrorKind.CONFLICTING:
+            return (
+                f"import would conflict with {len(keys)} existing key(s) in media "
+                f"source '{ms.name}': {_first_shown(keys)}. Rename {staging} to "
+                "import into a different media source."
+            )
+        case ArchiveCollisionErrorKind.ALREADY_IMPORTED:
+            return (
+                f"{len(keys)} staged key(s) are already in media source "
+                f"'{ms.name}', byte for byte: {_first_shown(keys)}. An earlier "
+                "import was interrupted before it removed them from staging: "
+                f"{_already_imported_way_out(ms, staging)}, then import again."
+            )
+
+
+def _already_imported_way_out(ms: MediaSource, staging: str) -> str:
+    """Return what to remove once an interrupted import already copied the keys."""
+    match ms.media_source_type:
+        case MediaSourceType.IOS:
+            return (
+                "remove the selection entries of those image numbers from "
+                f"{staging}/ or {staging}.csv"
+            )
+        case MediaSourceType.STD:
+            return f"remove the files with those stems from {staging}/"
 
 
 def format_media_source_clash(clash: MediaSourceClash) -> str:

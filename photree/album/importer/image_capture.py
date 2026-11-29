@@ -19,7 +19,7 @@ from photree.album.formats import (
     IOS_VID_EXTENSIONS,
 )
 from photree.album.importer.archive_copy import copy_into_archive
-from photree.album.importer.collision import ArchiveCollision
+from photree.album.importer.collision import ArchiveCollision, build_archive_collision
 from photree.album.importer.selection import (
     SelectionSources,
     read_selection,
@@ -458,6 +458,7 @@ def find_ios_collision(
     album_dir: Path,
     ms: MediaSource,
     plan: ImportPlan,
+    image_capture_dir: Path,
 ) -> ArchiveCollision | None:
     """
     Find a selected image number the archive already holds.
@@ -466,6 +467,9 @@ def find_ios_collision(
     edit dirs alike: an edit left without its original would otherwise be
     overwritten by the copy, and deleted by its rollback. Live Photos are
     checked against the image dirs since both of their files land there.
+    The collision tells apart numbers whose Image Capture files an
+    interrupted import already copied
+    (:func:`~photree.album.importer.collision.build_archive_collision`).
     """
     incoming_img = {m.img_number for m in plan.matches if m.routes_to_images}
     incoming_vid = {m.img_number for m in plan.matches if not m.routes_to_images}
@@ -476,7 +480,16 @@ def find_ios_collision(
         album_dir / ms.edit_vid_dir,
     )
     collisions = sorted((incoming_img & archive_img) | (incoming_vid & archive_vid))
-    return ArchiveCollision(ms, tuple(collisions)) if collisions else None
+    return build_archive_collision(
+        ms,
+        collisions,
+        [
+            copy
+            for match in plan.matches
+            if match.img_number in collisions
+            for copy in _match_copies(album_dir, ms, image_capture_dir, match)
+        ],
+    )
 
 
 def plan_ios_task(task: ImportTask, image_capture_files: list[str]) -> ImportPlan:
