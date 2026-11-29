@@ -94,7 +94,7 @@ def check_cmd(
     results = [
         albums_ok,
         _check_stranded_albums(resolved, cwd),
-        _check_leftovers(resolved, cwd),
+        _check_leftovers(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
         _check_faces(resolved, cwd),
     ]
@@ -126,23 +126,25 @@ def _check_stranded_albums(gallery_dir: Path, cwd: Path) -> bool:
     return False
 
 
-def _check_leftovers(gallery_dir: Path, cwd: Path) -> bool:
+def _check_leftovers(gallery_dir: Path, cwd: Path, *, fatal_warnings: bool) -> bool:
     """
     Report what interrupted runs left outside the albums. Returns whether none fails.
 
     Discovery never enters the staging area they are in, so no other phase
-    sees them.
+    sees them. The leftovers that are safe to delete are warnings, which fail
+    the phase only under *fatal_warnings*.
     """
     leftovers = find_gallery_leftovers(gallery_dir)
     report = format_gallery_leftovers(
         leftovers,
         cwd,
         gallery_flag=format_gallery_flag(gallery_dir, cwd),
+        fatal_warnings=fatal_warnings,
     )
     if report:
         typer.echo("\nLeft by interrupted runs:")
         console.print(report)
-    return not leftovers.has_errors
+    return not (leftovers.has_errors or (fatal_warnings and leftovers.has_warnings))
 
 
 def _check_collections(gallery_dir: Path, cwd: Path) -> bool:

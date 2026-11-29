@@ -101,6 +101,24 @@ def staged_rename_home(root: Path, staged: Path) -> Path:
     )
 
 
+def find_interrupted_imports(gallery_dir: Path) -> tuple[Path, ...]:
+    """
+    Return the copies a killed gallery import left in the staging area.
+
+    An import that fails deletes the copy it was building; one still there
+    means the process was killed. It is only ever a partial copy, never the
+    album itself, and the next import of that album deletes it.
+    """
+    return tuple(
+        sorted(
+            (
+                *staged_dirs(gallery_dir, StagingKind.IMPORT),
+                *staged_dirs(gallery_dir, StagingKind.REIMPORT),
+            ),
+        ),
+    )
+
+
 class StrandedAlbumKind(StrEnum):
     """Why an album is in the gallery's staging area."""
 

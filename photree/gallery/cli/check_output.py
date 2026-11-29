@@ -7,7 +7,7 @@ the caller prints them with markup on.
 
 from pathlib import Path
 
-from photree.common.formatting import CROSS, indent, markup_escape
+from photree.common.formatting import CROSS, WARNING, indent, markup_escape
 from photree.common.fs import display_path
 from photree.gallery.leftovers import GalleryLeftovers
 
@@ -23,23 +23,41 @@ def format_gallery_leftovers(
     cwd: Path,
     *,
     gallery_flag: str,
+    fatal_warnings: bool,
 ) -> str:
     """
     Describe each leftover, with what to do about it, as Rich markup.
 
     *gallery_flag* is the ``--gallery-dir`` flag a suggested command needs
-    (see :func:`~photree.clihelpers.resolution.format_gallery_flag`).
+    (see :func:`~photree.clihelpers.resolution.format_gallery_flag`). The
+    warnings are marked as failures under *fatal_warnings*.
     """
+    warning = CROSS if fatal_warnings else WARNING
     return "\n".join(
-        line
-        for stranded in leftovers.stranded_collection_moves
-        for line in _problem(
-            CROSS,
-            stranded.path,
-            cwd,
-            "an interrupted 'gallery refresh' left this collection in the "
-            "staging area, hidden from the gallery",
-            f"Rename it back to {display_path(stranded.target, cwd)}, then run "
-            f"'photree gallery refresh{gallery_flag}'.",
-        )
+        [
+            *(
+                line
+                for stranded in leftovers.stranded_collection_moves
+                for line in _problem(
+                    CROSS,
+                    stranded.path,
+                    cwd,
+                    "an interrupted 'gallery refresh' left this collection in "
+                    "the staging area, hidden from the gallery",
+                    f"Rename it back to {display_path(stranded.target, cwd)}, "
+                    f"then run 'photree gallery refresh{gallery_flag}'.",
+                )
+            ),
+            *(
+                line
+                for path in leftovers.interrupted_imports
+                for line in _problem(
+                    warning,
+                    path,
+                    cwd,
+                    "a partial album copy an interrupted 'gallery import' left",
+                    "Delete it, or leave it: the next import of this album deletes it.",
+                )
+            ),
+        ],
     )

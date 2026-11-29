@@ -110,6 +110,27 @@ class TestGalleryCheckPhases:
         assert "left this collection in the staging area" in result.output
         assert f"Rename it back to {col_dir}" in result.output
 
+    @pytest.mark.parametrize(
+        ("flags", "exit_code"),
+        [([], 0), (["--fatal-warnings"], 1)],
+    )
+    def test_copy_a_killed_import_left_is_a_warning(
+        self,
+        tmp_path: Path,
+        flags: list[str],
+        exit_code: int,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        staging = gallery / ".photree" / "staging" / "import" / "2024-07-14 - Trip"
+        staging.mkdir(parents=True)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery), *flags])
+
+        assert result.exit_code == exit_code
+        assert "a partial album copy an interrupted 'gallery import' left" in (
+            result.output
+        )
+
 
 class TestFaceClusterThreshold:
     @pytest.mark.parametrize("value", ["-0.1", "1.5"])

@@ -4,9 +4,12 @@ from pathlib import Path
 from photree.album.store.hidden_names import (
     StrandedAlbum,
     StrandedAlbumKind,
+    find_interrupted_imports,
     find_stranded_albums,
     find_stranded_renames,
+    import_staging_dir,
     reimport_backup_dir,
+    reimport_staging_dir,
     rename_staging_dir,
 )
 from tests.testkit import make_gallery, make_gallery_album
@@ -91,3 +94,27 @@ class TestFindStrandedRenames:
 
     def test_missing_root_has_none(self, tmp_path: Path) -> None:
         assert find_stranded_renames([tmp_path / "gone"]) == ()
+
+
+class TestFindInterruptedImports:
+    def test_finds_the_import_and_reimport_build_dirs(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        imported = import_staging_dir(gallery, album.with_name("2024-08-01 - Beach"))
+        reimported = reimport_staging_dir(gallery, album)
+        imported.mkdir(parents=True)
+        reimported.mkdir(parents=True)
+
+        assert find_interrupted_imports(gallery) == tuple(
+            sorted((imported, reimported)),
+        )
+
+    def test_reimport_backup_is_not_an_interrupted_import(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        _move(album, reimport_backup_dir(gallery, album))
+
+        assert find_interrupted_imports(gallery) == ()

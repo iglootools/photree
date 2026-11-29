@@ -13,6 +13,7 @@ the user's call, or the next run's.
 from dataclasses import dataclass
 from pathlib import Path
 
+from photree.album.store.hidden_names import find_interrupted_imports
 from photree.collection.store.hidden_names import (
     StrandedCollectionMove,
     find_stranded_collection_moves,
@@ -31,14 +32,27 @@ class GalleryLeftovers:
     until it is renamed back to where it belongs.
     """
 
+    interrupted_imports: tuple[Path, ...] = ()
+    """
+    Partial album copies a killed gallery import left: warnings.
+
+    The next import of the album deletes its copy, and the user may.
+    """
+
     @property
     def has_errors(self) -> bool:
         """Return whether a leftover needs fixing before the gallery is sound."""
         return bool(self.stranded_collection_moves)
+
+    @property
+    def has_warnings(self) -> bool:
+        """Return whether a leftover is safe to delete, or to leave to the next run."""
+        return bool(self.interrupted_imports)
 
 
 def find_gallery_leftovers(gallery_dir: Path) -> GalleryLeftovers:
     """Return what interrupted runs left in *gallery_dir*, outside its albums."""
     return GalleryLeftovers(
         stranded_collection_moves=find_stranded_collection_moves(gallery_dir),
+        interrupted_imports=find_interrupted_imports(gallery_dir),
     )
