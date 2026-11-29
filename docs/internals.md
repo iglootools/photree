@@ -717,7 +717,10 @@ then dropped, so photos and videos compare on the same basis.
 `album fix-exif` writes all the files in one exiftool run, which carries on past
 a file it cannot write. The command then prints exiftool's diagnostics with the
 files concerned (for `--set-date`, exactly those that failed) and exits 1; the
-other files keep their new value. It writes each file in place
+other files keep their new value. exiftool reads the file paths from an argfile
+on stdin (`-@ -`), as absolute paths, so no number of files exceeds the OS
+argument limit and no file name is read as an option. It writes each file in
+place
 (`-overwrite_original_in_place`), keeping its inode, so the browsable copies
 hardlinked to an archive file see the new dates at once. The JPEGs in
 `{name}-jpg/` are converted copies: `album refresh --refresh-browsable`
@@ -970,7 +973,9 @@ hash, so photree downloads the model archive itself the first time a face is
 to be detected. `photree/album/faces/model.py` pins its URL and sha256: the
 archive is checked before it is extracted into `~/.insightface/models/<name>/`
 and handed to insightface, and a mismatch stops the run with both hashes and
-installs nothing. A `.photree-sha256` file in the extracted directory records
+installs nothing. A download that cannot connect, gets an HTTP error, or
+receives nothing for 60 seconds stops the run the same way, naming the URL
+and the cause. A `.photree-sha256` file in the extracted directory records
 the hash it was verified as, so later runs skip the check; an archive
 insightface left in `~/.insightface/models/` is reused when its hash matches.
 Moving to a new archive means downloading it, reviewing it and pinning its
