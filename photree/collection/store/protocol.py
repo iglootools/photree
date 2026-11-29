@@ -68,6 +68,21 @@ def is_valid_collection_config(
     return (members, lifecycle, strategy) in _VALID_COMBINATIONS
 
 
+def default_members(lifecycle: CollectionLifecycle) -> CollectionMembers:
+    """
+    Return the members a collection converted to *lifecycle* takes by default.
+
+    Smart for an implicit collection, its only valid members; manual for an
+    explicit one, which keeps the members an implicit collection had as a
+    list the user then owns.
+    """
+    match lifecycle:
+        case CollectionLifecycle.IMPLICIT:
+            return CollectionMembers.SMART
+        case CollectionLifecycle.EXPLICIT:
+            return CollectionMembers.MANUAL
+
+
 def default_strategy(
     members: CollectionMembers,
     lifecycle: CollectionLifecycle,

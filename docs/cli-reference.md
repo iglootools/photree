@@ -926,7 +926,7 @@ $ photree collection metadata set [OPTIONS]
 
 * `-c, -d, --collection-dir, --dir <directory>`: Collection directory.  [default: .]
 * `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.
-* `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).
+* `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series). Converting infers the members and strategy not given: smart and album-series for implicit, manual and import for explicit, keeping the current members.
 * `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.
 * `--force`: Switch a collection holding images or videos to smart members, which the next &#x27;gallery refresh&#x27; drops.
 * `-n, --dry-run`: Print what would happen without modifying files.

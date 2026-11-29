@@ -3,6 +3,8 @@ from pathlib import Path
 from typer.testing import Result
 
 from photree.collection.id import generate_collection_id
+from photree.collection.refresh import refresh_collections
+from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
@@ -14,6 +16,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from tests.fakes import invoke_cli
+from tests.testkit import make_gallery, make_gallery_album
 
 
 def _init_collection(
@@ -31,6 +34,20 @@ def _init_collection(
             strategy=strategy,
         ),
     )
+
+
+def _set(collection_dir: Path, *options: str) -> Result:
+    return invoke_cli(
+        ["collection", "metadata", "set", "-d", str(collection_dir), *options],
+    )
+
+
+def _settings(
+    collection_dir: Path,
+) -> tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy]:
+    loaded = load_collection_metadata(collection_dir)
+    assert loaded is not None
+    return (loaded.members, loaded.lifecycle, loaded.strategy)
 
 
 class TestCollectionMetadataSet:
@@ -79,20 +96,67 @@ class TestCollectionMetadataSet:
         assert "members: manual -> smart" in result.output
         assert load_collection_metadata(tmp_path) == before
 
-    def test_updates_lifecycle_to_implicit_requires_smart(self, tmp_path: Path) -> None:
-        """Setting lifecycle=implicit on a manual collection is rejected."""
-        _init_collection(tmp_path, lifecycle=CollectionLifecycle.EXPLICIT)
-        result = invoke_cli(
-            [
-                "collection",
-                "metadata",
-                "set",
-                "-d",
-                str(tmp_path),
-                "--lifecycle",
-                "implicit",
-            ],
+    def test_lifecycle_implicit_alone_infers_smart_album_series(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        _init_collection(tmp_path)
+
+        result = _set(tmp_path, "--lifecycle", "implicit")
+
+        assert result.exit_code == 0, result.output
+        assert "members: manual -> smart (inferred from --lifecycle)" in result.output
+        assert (
+            "strategy: import -> album-series (inferred from --lifecycle)"
+            in result.output
         )
+        assert _settings(tmp_path) == (
+            CollectionMembers.SMART,
+            CollectionLifecycle.IMPLICIT,
+            CollectionStrategy.ALBUM_SERIES,
+        )
+
+    def test_lifecycle_explicit_alone_keeps_the_members_as_a_manual_list(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        save_collection_metadata(
+            tmp_path,
+            CollectionMetadata(
+                id=generate_collection_id(),
+                members=CollectionMembers.SMART,
+                lifecycle=CollectionLifecycle.IMPLICIT,
+                strategy=CollectionStrategy.ALBUM_SERIES,
+                albums=["album-1", "album-2"],
+            ),
+        )
+
+        result = _set(tmp_path, "--lifecycle", "explicit")
+
+        assert result.exit_code == 0, result.output
+        assert _settings(tmp_path) == (
+            CollectionMembers.MANUAL,
+            CollectionLifecycle.EXPLICIT,
+            CollectionStrategy.IMPORT,
+        )
+        loaded = load_collection_metadata(tmp_path)
+        assert loaded is not None
+        assert loaded.albums == ["album-1", "album-2"]
+
+    def test_dry_run_shows_the_inferred_values(self, tmp_path: Path) -> None:
+        _init_collection(tmp_path)
+
+        result = _set(tmp_path, "--lifecycle", "implicit", "--dry-run")
+
+        assert result.exit_code == 0, result.output
+        assert "members: manual -> smart (inferred from --lifecycle)" in result.output
+        assert _settings(tmp_path)[1] == CollectionLifecycle.EXPLICIT
+
+    def test_given_members_override_the_inferred_ones(self, tmp_path: Path) -> None:
+        _init_collection(tmp_path)
+
+        result = _set(tmp_path, "--lifecycle", "implicit", "--members", "manual")
+
         assert result.exit_code == 2
         assert "invalid combination" in result.output
 
@@ -254,3 +318,43 @@ class TestSwitchToSmartWithMedia:
         loaded = load_collection_metadata(tmp_path)
         assert loaded is not None
         assert loaded.members == CollectionMembers.SMART
+
+    def test_lifecycle_implicit_alone_still_needs_force_to_drop_media(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        self._setup(tmp_path)
+
+        result = _set(tmp_path, "--lifecycle", "implicit")
+
+        assert result.exit_code == 1
+        assert "--force" in result.output
+        assert _settings(tmp_path)[1] == CollectionLifecycle.EXPLICIT
+
+
+class TestLifecycleConversionRoundTrip:
+    def test_lifecycle_alone_strips_then_restores_the_series(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album1, _ = make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
+        album2, _ = make_gallery_album(gallery, "2024-07-15 - 02 - Trip - Kayaking")
+        refresh_collections(gallery)
+        [col_dir] = discover_collections(gallery)
+
+        assert _set(col_dir, "--lifecycle", "explicit").exit_code == 0
+        stripped = refresh_collections(gallery)
+        assert stripped.album_renames == (
+            (album1.name, "2024-07-14 - 01 - Hiking"),
+            (album2.name, "2024-07-15 - 02 - Kayaking"),
+        )
+
+        assert _set(col_dir, "--lifecycle", "implicit").exit_code == 0
+        restored = refresh_collections(gallery)
+        assert restored.success
+        assert restored.album_renames == (
+            ("2024-07-14 - 01 - Hiking", album1.name),
+            ("2024-07-15 - 02 - Kayaking", album2.name),
+        )
+        assert discover_collections(gallery) == [col_dir]

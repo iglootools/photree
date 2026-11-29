@@ -276,6 +276,7 @@ source_modules = [
   "photree.collection.naming",
   "photree.collection.output",
   "photree.collection.refresh",
+  "photree.collection.settings",
   "photree.collection.stats",
   "photree.collection.store",
   "photree.gallery.browsable_refresh",
