@@ -2,13 +2,17 @@
 
 import unicodedata
 from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
 from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_external_id
 from photree.album.naming import ParsedAlbumName, parse_album_name, reconstruct_name
+from photree.dates import parse_year_prefix
+from photree.foundation.gallery_metadata import GALLERY_YAML
+from photree.foundation.layout import ALBUMS_DIR, PHOTREE_DIR
+from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 
 
 @dataclass(frozen=True)
@@ -306,8 +310,6 @@ def check_rename_collisions(actions: tuple[RenameAction, ...]) -> None:
 # Execution (two-phase, so swaps and chains cannot trip over each other)
 # ---------------------------------------------------------------------------
 
-_STAGING_PREFIX = ".photree-renaming-"
-
 
 class RenamePhase(StrEnum):
     """Where a rename run failed."""
@@ -323,14 +325,15 @@ class RenameFailure:
     Why a rename run stopped.
 
     Every rename done before the failure is rolled back (best effort);
-    ``stranded`` lists the paths that could not be put back and need manual
-    attention (empty when the rollback was complete).
+    ``stranded`` lists the directories that could not be put back, each with
+    the path it belongs at, and needs manual attention (empty when the
+    rollback was complete).
     """
 
     action: RenameAction
     phase: RenamePhase
     reason: str
-    stranded: tuple[Path, ...] = ()
+    stranded: tuple[tuple[Path, Path], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -355,15 +358,23 @@ def _rename_all(moves: list[tuple[Path, Path]]) -> tuple[int, OSError | None]:
     # A per-item try/except that must stop the run cannot be a comprehension.
     for done, (src, dst) in enumerate(moves):
         try:
+            dst.parent.mkdir(parents=True, exist_ok=True)
             src.rename(dst)
         except OSError as exc:
             return done, exc
     return len(moves), None
 
 
-def _undo(moves: list[tuple[Path, Path]]) -> tuple[Path, ...]:
-    """Reverse each ``(src, dst)`` move; return the ``dst`` paths left behind."""
-    return tuple(dst for src, dst in moves if _rename_all([(dst, src)])[1] is not None)
+def _undo(moves: list[tuple[Path, Path]]) -> tuple[tuple[Path, Path], ...]:
+    """
+    Reverse each ``(src, dst)`` move; return those that could not be reversed.
+
+    Each is returned as ``(dst, src)``: where the directory is, then where it
+    belongs.
+    """
+    return tuple(
+        (dst, src) for src, dst in moves if _rename_all([(dst, src)])[1] is not None
+    )
 
 
 def _reason(exc: OSError) -> str:
@@ -389,37 +400,90 @@ def _failed_finalizing(
     exc: OSError,
 ) -> RenameExecution:
     finals = [a.target for a in actions]
-    unrestored = _undo(list(zip(temps[:done], finals[:done], strict=True)))
-    # Albums whose final name could not be undone are not in staging either.
+    unrestored = {
+        final for final, _ in _undo(list(zip(temps[:done], finals[:done], strict=True)))
+    }
+    # Albums whose final name could not be undone are not in staging either:
+    # they are left at their new name, and belong back at their old one.
     restorable = [
         (a.album_path, temp)
         for a, temp, final in zip(actions, temps, finals, strict=True)
         if final not in unrestored
     ]
-    stranded = (*unrestored, *_undo(restorable))
+    stranded = (
+        *((a.target, a.album_path) for a in actions if a.target in unrestored),
+        *_undo(restorable),
+    )
     failure = RenameFailure(actions[done], RenamePhase.FINALIZE, _reason(exc), stranded)
     return RenameExecution(renamed=0, failure=failure)
 
 
-def execute_renames(actions: tuple[RenameAction, ...]) -> RenameExecution:
+def rename_staging_dir(root: Path, index: int, album_dir: Path) -> Path:
+    """
+    Return where a rename moves *album_dir*, the *index*-th album it renames.
+
+    *root* is the gallery, or the album's parent outside any gallery. The
+    album keeps its name under its index, so one a killed run leaves there
+    says where it belongs.
+    """
+    return staging_dir(root, StagingKind.RENAMING) / str(index) / album_dir.name
+
+
+def staged_rename_home(root: Path, staged: Path) -> Path:
+    """
+    Return where the album a rename left at *staged*, under *root*, belongs.
+
+    In a gallery, that is its name under its year in ``albums/``; outside
+    one, *root* is the directory the album was renamed in.
+    """
+    return (
+        root / ALBUMS_DIR / parse_year_prefix(staged.name) / staged.name
+        if (root / PHOTREE_DIR / GALLERY_YAML).is_file()
+        else root / staged.name
+    )
+
+
+def execute_renames(
+    actions: tuple[RenameAction, ...],
+    *,
+    staging_root_fn: Callable[[Path], Path],
+) -> RenameExecution:
     """
     Execute planned renames, all or nothing (best effort).
 
-    Every album is first moved to a hidden staging name in its own parent,
+    Every album is first moved to the staging area (see
+    :func:`rename_staging_dir`) of the root *staging_root_fn* gives for it,
     then to its new name. Renaming in place would fail on a swap (A↔B) or a
     chain (A→B, B→C) as soon as a target is still occupied by an album that
-    has not moved yet, leaving the gallery half-renamed.
+    has not moved yet, leaving the gallery half-renamed. With the albums on
+    another filesystem than the staging area, the first move fails, and is
+    the only one rolled back.
     """
+    roots = [staging_root_fn(a.album_path) for a in actions]
     temps = [
-        a.album_path.parent / f"{_STAGING_PREFIX}{i}" for i, a in enumerate(actions)
+        rename_staging_dir(root, i, a.album_path)
+        for i, (a, root) in enumerate(zip(actions, roots, strict=True))
     ]
+    try:
+        return _staged_and_renamed(actions, roots, temps)
+    finally:
+        for root in set(roots):
+            prune_staging_dir(root, StagingKind.RENAMING)
+
+
+def _staged_and_renamed(
+    actions: tuple[RenameAction, ...],
+    roots: list[Path],
+    temps: list[Path],
+) -> RenameExecution:
     occupied = next((i for i, t in enumerate(temps) if t.exists()), None)
     if occupied is not None:
+        temp = temps[occupied]
         failure = RenameFailure(
             actions[occupied],
             RenamePhase.PREFLIGHT,
             "staging path already exists",
-            (temps[occupied],),
+            ((temp, staged_rename_home(roots[occupied], temp)),),
         )
         return RenameExecution(renamed=0, failure=failure)
 

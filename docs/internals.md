@@ -75,6 +75,8 @@ subdirectory where imported albums are organized by year:
       face-manifest.yaml    maps index rows to face references
       clusters.yaml         cluster UUIDs + member face indices
       album-checksums.yaml  tracks ingested album face data
+    staging/                albums and collections an import, refresh or
+                            rename is building or moving (empty dirs removed)
   albums/
     2023/
       2023-12-25 - Christmas/
@@ -109,11 +111,11 @@ placement into `albums/YYYY/`.
 classification + validation pass, then copy each album to
 `albums/YYYY/<album-name>/`, generate a missing ID, and refresh derived data.
 
-A first import is built in a hidden sibling (`albums/YYYY/.<album-name>.import`)
-and renamed into place only once the copy and the derived-data refresh have
-succeeded; on any failure the staging directory is removed. A half-built album
-is therefore never left under its real name, where the next run would mistake it
-for an already-imported one.
+A first import is built in the gallery's staging area
+(`.photree/staging/import/<album-name>`) and renamed into place only once the
+copy and the derived-data refresh have succeeded; on any failure the staging
+directory is removed. A half-built album is therefore never left under its real
+name, where the next run would mistake it for an already-imported one.
 
 **Validation gate (all-or-nothing).** Before any filesystem mutation, every
 source album is validated: name (`check_album_naming`), cross-album date
@@ -142,10 +144,10 @@ With `--reimport`, the album's media is replaced:
 
 1. The existing gallery copy's `.photree/album.yaml` (ID) and
    `.photree/media-ids/` (UUIDs) are preserved; `.photree/cache/` is dropped.
-2. The source media is staged into a hidden sibling directory, the preserved
-   metadata is restored over it, and derived data is rebuilt (browsable,
-   JPEG, EXIF cache, faces). Media IDs reconcile: surviving keys keep their
-   UUID, removed keys are pruned, new keys get fresh UUIDs.
+2. The source media is staged into `.photree/staging/reimport/<album-name>`, the
+   preserved metadata is restored over it, and derived data is rebuilt
+   (browsable, JPEG, EXIF cache, faces). Media IDs reconcile: surviving keys
+   keep their UUID, removed keys are pruned, new keys get fresh UUIDs.
 3. The staged copy is swapped into place with two renames (old aside → new
    in place → delete old). If any step before the swap fails, the staging
    directory is removed and the live copy is left untouched.
@@ -173,14 +175,14 @@ cannot be distinguished, so `--reimport` proceeds in that case.
 is moved back from its aside name and the staging directory is removed, so the
 album never disappears from the gallery.
 
-**Interrupted swap guard.** The aside name is `.<album-name>.old`, beside the
-live album and named after it. A process that dies between the two renames
-leaves the album only under that hidden name, which album discovery skips, so
-the next import would plan its source as new and mint fresh media IDs. Every
-import therefore refuses to run while such a directory exists under
-`albums/YYYY/`: it names the album to rename it back to, or, when another
-gallery album already holds its ID (the swap finished), reports it as a stale
-copy to delete.
+**Interrupted swap guard.** The old copy is moved aside to
+`.photree/staging/replaced/<album-name>`, named after the live album. A process
+that dies between the two renames leaves the album only there, where album
+discovery never looks, so the next import would plan its source as new and mint
+fresh media IDs. Every import therefore refuses to run while such a directory
+exists: it names the album to rename it back to (`albums/YYYY/<album-name>`),
+or, when another gallery album already holds its ID (the swap finished),
+reports it as a stale copy to delete.
 
 **Caveat.** UUID preservation holds only when source keys (iOS image numbers,
 std filename stems) are stable; a re-export that renumbers files rotates the
@@ -341,7 +343,8 @@ the second half of a Live Photo export (`IMG_0410.HEIC` + `IMG_0410.MOV`). The
 directory is removed once nothing but hidden files (`.DS_Store`) is left in it;
 no other directory of the album is touched. A CSV
 is deleted once all its numbers are processed, and otherwise rewritten with only
-its remaining rows, through a temporary file renamed over it, so an interrupted
+its remaining rows, through a temporary file in the album's `.photree/` renamed
+over it, so an interrupted
 write never loses the rows still to import. This
 decouples the selection from any specific tool: exporting from Apple Photos is
 the most common workflow, but the list can equally come from a phone, a custom
@@ -460,15 +463,16 @@ creation target is checked first: a directory that already exists is
 reported as an error and nothing is changed, unless the plan itself moves
 that directory away or removes it. The check compares directories rather than
 names, so a case-only series rename (`Trip` to `trip`) on a case-insensitive
-filesystem does not find the collection in its own way. Renames go through a
-temporary name (`.photree-moving-<id>`, beside the collection), which makes
-both that case-only rename and one collection taking another's vacated name
-work. If a move fails, the moves already done are rolled back and the error
-lists any directory that could not be put back. Discovery skips dot
-directories, so a collection left under its temporary name (a rollback that
-failed, or a killed process) would be invisible and get a fresh ID on the
-next refresh: the scan reports any such directory and the refresh stops
-until it is renamed back.
+filesystem does not find the collection in its own way. Renames go through the
+gallery's staging area (`.photree/staging/moving/<id>/<collection-name>`),
+which makes both that case-only rename and one collection taking another's
+vacated name work. If a move fails, the moves already done are rolled back and
+the error lists any directory that could not be put back, with where it
+belongs. Discovery never looks in `.photree/`, so a collection left in the
+staging area (a rollback that failed, or a killed process) would be invisible
+and get a fresh ID on the next refresh: the scan reports any such directory
+and the refresh stops until it is renamed back to
+`collections/<year>/<collection-name>`.
 
 **Limitation**: changing the series title and adding/removing albums at the
 same time (before a refresh) causes the old collection to be deleted and a

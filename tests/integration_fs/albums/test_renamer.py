@@ -24,6 +24,10 @@ def _action(path: Path, new_name: str) -> RenameAction:
     return RenameAction(album_path=path, current_name=path.name, new_name=new_name)
 
 
+def _parent(album_dir: Path) -> Path:
+    return album_dir.parent
+
+
 def _marker(path: Path) -> str:
     return (path / "marker.txt").read_text(encoding="utf-8")
 
@@ -37,7 +41,7 @@ class TestExecuteRenames:
         actions = (_action(a, b.name), _action(b, a.name))
         check_rename_collisions(actions)
 
-        result = execute_renames(actions)
+        result = execute_renames(actions, staging_root_fn=_parent)
 
         assert result.failure is None
         assert result.renamed == 2
@@ -50,7 +54,7 @@ class TestExecuteRenames:
         actions = (_action(a, "2024-01-01 - B"), _action(b, "2024-01-01 - C"))
         check_rename_collisions(actions)
 
-        result = execute_renames(actions)
+        result = execute_renames(actions, staging_root_fn=_parent)
 
         assert result.failure is None
         assert sorted(p.name for p in tmp_path.iterdir()) == [
@@ -68,7 +72,7 @@ class TestExecuteRenames:
         _album(tmp_path, "2024-01-01 - Taken")
         actions = (_action(a, "2024-01-01 - A2"), _action(b, "2024-01-01 - Taken"))
 
-        result = execute_renames(actions)
+        result = execute_renames(actions, staging_root_fn=_parent)
 
         assert result.renamed == 0
         assert result.failure is not None
@@ -104,7 +108,7 @@ class TestCheckRenameCollisions:
         action = _action(a, "2024-01-01 - Trip")
         check_rename_collisions((action,))
 
-        result = execute_renames((action,))
+        result = execute_renames((action,), staging_root_fn=_parent)
 
         assert result.failure is None
         assert [p.name for p in tmp_path.iterdir()] == ["2024-01-01 - Trip"]

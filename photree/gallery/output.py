@@ -182,9 +182,15 @@ def format_import_error(exc: ValueError | OSError, cwd: Path) -> str:
                 "album with the same name is already in the gallery."
             )
         case OSError(filename=str() | Path() as filename):
-            return f"{exc.strerror or type(exc).__name__}: " + str(
-                display_path(Path(filename), cwd),
+            # A rename names its destination too: with albums/ on a volume of
+            # its own, the move out of the staging area fails with EXDEV, and
+            # the two paths say which filesystems differ.
+            paths = " -> ".join(
+                str(display_path(Path(path), cwd))
+                for path in (filename, exc.filename2)
+                if path is not None
             )
+            return f"{exc.strerror or type(exc).__name__}: {paths}"
         case _:
             return str(exc)
 

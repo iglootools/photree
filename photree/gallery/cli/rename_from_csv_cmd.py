@@ -59,4 +59,10 @@ def rename_from_csv_cmd(
         )
         raise typer.Exit(code=1)
 
-    run_batch_rename_from_csv(index.id_to_path, csv_file, dry_run=dry_run, cwd=cwd)
+    run_batch_rename_from_csv(
+        index.id_to_path,
+        csv_file,
+        staging_root_fn=lambda _album: resolved,
+        dry_run=dry_run,
+        cwd=cwd,
+    )

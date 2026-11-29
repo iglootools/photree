@@ -11,7 +11,13 @@ from photree.cli import main
 from photree.common.fs import delete_files
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import invoke_cli
-from tests.testkit import add_ios_media_source, make_album, write_file
+from tests.testkit import (
+    add_ios_media_source,
+    make_album,
+    make_gallery,
+    make_gallery_album,
+    write_file,
+)
 
 
 def _write_csv(path: Path, rows: list[dict[str, str]]) -> None:
@@ -59,6 +65,37 @@ class TestAlbumsRenameFromCsv:
         assert "Renamed 1 album(s)" in result.output
         assert (tmp_path / "2024-06-15 - New Title").is_dir()
         assert not (tmp_path / "2024-06-15 - Old Title").exists()
+        # Staged in the albums' parent, which is no gallery: nothing is left.
+        assert not (tmp_path / ".photree").exists()
+
+    def test_albums_of_a_gallery_are_staged_in_the_gallery(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album, aid = make_gallery_album(gallery, "2024-06-15 - Old Title")
+        staged = gallery / ".photree" / "staging" / "renaming" / "0" / album.name
+        staged.mkdir(parents=True)
+        csv_file = tmp_path / "rename.csv"
+        _write_csv(
+            csv_file,
+            [
+                {
+                    "id": format_album_external_id(aid),
+                    "series": "",
+                    "title": "New Title",
+                    "location": "",
+                },
+            ],
+        )
+
+        result = invoke_cli(
+            ["albums", "rename-from-csv", str(csv_file), "-a", str(album)],
+        )
+
+        assert result.exit_code == 1, result.output
+        assert f"{staged} → {album}" in result.output
+        assert album.is_dir()
 
     def test_dry_run(self, tmp_path: Path) -> None:
         _, aid = make_album(tmp_path, "2024-06-15 - Trip")

@@ -167,13 +167,13 @@ class TestFormatCollectionRefreshError:
         )
 
     def test_collection_move_failed_lists_what_is_stranded(self) -> None:
-        stranded = COLLECTION.with_name(".photree-moving-x")
+        stranded = CWD / ".photree" / "staging" / "moving" / "x" / COLLECTION.name
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED,
             path=COLLECTION,
             target=CWD / "collections" / "2025" / "2025-07 - Summer",
             reason="File exists",
-            stranded=(stranded,),
+            stranded=((stranded, COLLECTION),),
         )
 
         failure = (
@@ -182,18 +182,24 @@ class TestFormatCollectionRefreshError:
         )
         assert format_collection_refresh_error(error, CWD, CWD).split("\n")[:2] == [
             failure,
-            "  left under a temporary name: collections/2024/.photree-moving-x",
+            (
+                "  not moved back: .photree/staging/moving/x/2024-07 - Summer -> "
+                "collections/2024/2024-07 - Summer"
+            ),
         ]
 
     def test_stranded_collection_move(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE,
-            path=COLLECTION.with_name(".photree-moving-x"),
+            path=CWD / ".photree" / "staging" / "moving" / "x" / COLLECTION.name,
+            target=COLLECTION,
         )
 
-        assert format_collection_refresh_error(error, CWD, CWD).startswith(
-            "collection collections/2024/.photree-moving-x was left under a "
-            "temporary name by an interrupted refresh\n",
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "collection .photree/staging/moving/x/2024-07 - Summer was left in "
+            "the staging area by an interrupted refresh\n"
+            "Rename it back to collections/2024/2024-07 - Summer, then run "
+            "'photree gallery refresh'."
         )
 
 

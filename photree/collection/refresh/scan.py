@@ -18,6 +18,7 @@ from photree.album.naming import (
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.naming import parse_collection_year
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -27,9 +28,16 @@ from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
+from photree.foundation.staging import StagingKind, staged_nested_dirs
 
-MOVING_PREFIX = ".photree-moving-"
-"""Prefix of the temporary name an implicit collection is moved through."""
+
+def collection_target_dir(gallery_dir: Path, name: str) -> Path:
+    """Return where a collection named *name* goes: under its start year, if any."""
+    match parse_collection_year(name):
+        case None:
+            return gallery_dir / COLLECTIONS_DIR / name
+        case year:
+            return gallery_dir / COLLECTIONS_DIR / year / name
 
 
 @dataclass(frozen=True)
@@ -113,33 +121,21 @@ def scan_existing_collections(
 
 def _stranded_move_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ...]:
     """
-    Report each collection still under its temporary name from an earlier run.
+    Report each collection an earlier run left in the staging area.
 
-    Discovery skips dot directories, so such a collection is invisible:
-    planning without it would mint a new ID for its series and orphan every
-    reference to the old one.
+    A refresh moves each collection it renames through
+    ``.photree/staging/moving/<id>/<name>``, which discovery never enters, so
+    such a collection is invisible: planning without it would mint a new ID
+    for its series and orphan every reference to the old one. Its name says
+    where it belongs.
     """
-    collections_dir = gallery_dir / COLLECTIONS_DIR
-    candidates = (
-        [
-            *(child for child in collections_dir.iterdir() if child.is_dir()),
-            *(
-                grandchild
-                for child in collections_dir.iterdir()
-                if child.is_dir() and not child.name.startswith(MOVING_PREFIX)
-                for grandchild in child.iterdir()
-            ),
-        ]
-        if collections_dir.is_dir()
-        else []
-    )
     return tuple(
         CollectionRefreshError(
             CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE,
-            path=path,
+            path=staged,
+            target=collection_target_dir(gallery_dir, staged.name),
         )
-        for path in sorted(candidates)
-        if path.is_dir() and path.name.startswith(MOVING_PREFIX)
+        for staged in staged_nested_dirs(gallery_dir, StagingKind.MOVING)
     )
 
 

@@ -66,3 +66,21 @@ class TestGalleryRenameFromCsv:
         assert "Duplicate album IDs found:" in result.output
         assert "albums fix --new-id" in result.output
         assert _album_names(gallery) == ["2024-06-15 - Trip", "2024-06-16 - Trip copy"]
+
+    def test_album_left_at_its_staging_path_stops_the_rename(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album, aid = make_gallery_album(gallery, "2024-06-15 - Old Title")
+        staged = gallery / ".photree" / "staging" / "renaming" / "0" / album.name
+        staged.mkdir(parents=True)
+        csv_file = _rename_csv(tmp_path, aid, "New Title")
+
+        result = invoke_cli(
+            ["gallery", "rename-from-csv", str(csv_file), "-g", str(gallery)],
+        )
+
+        assert result.exit_code == 1, result.output
+        assert f"{staged} → {album}" in result.output
+        assert _album_names(gallery) == ["2024-06-15 - Old Title"]

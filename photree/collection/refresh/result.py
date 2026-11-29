@@ -36,11 +36,15 @@ class CollectionRefreshErrorKind(StrEnum):
     ``path``: collection being renamed; ``target``; ``reason``.
 
     The moves done before the failure are rolled back; ``stranded`` lists
-    the directories that could not be put back.
+    the directories that could not be put back, each with where it belongs.
     """
 
     STRANDED_COLLECTION_MOVE = "stranded-collection-move"
-    """``path``: a collection left under its temporary name by an earlier run."""
+    """
+    ``path``: a collection an earlier run left in the staging area;
+    ``target``: where it belongs.
+    """
+
     FILESYSTEM_ERROR = "filesystem-error"
     """``path`` (and ``target``): what a failed write named; ``reason``: why."""
 
@@ -62,7 +66,8 @@ class CollectionRefreshError:
     naming_issues: tuple[NamingIssue, ...] = ()
     album_names: tuple[str, ...] = ()
     reason: str | None = None
-    stranded: tuple[Path, ...] = ()
+    stranded: tuple[tuple[Path, Path], ...] = ()
+    """Each directory a failed move left out of place, then where it belongs."""
 
 
 def filesystem_error(exc: OSError) -> CollectionRefreshError:

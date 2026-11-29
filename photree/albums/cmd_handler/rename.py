@@ -1,7 +1,7 @@
 """Batch album renaming from a CSV file."""
 
 import csv as csv_mod
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -64,10 +64,14 @@ def batch_rename_from_csv(
     index: Mapping[str, Path],
     csv_file: Path,
     *,
+    staging_root_fn: Callable[[Path], Path],
     dry_run: bool = False,
 ) -> BatchRenameResult:
     """
     Plan and execute album renames from a CSV file.
+
+    *staging_root_fn* gives the directory whose ``.photree/staging/`` an album
+    moves through (see :func:`~photree.albums.renamer.execute_renames`).
 
     Raises :class:`RenameCsvFormatError` when the file is not UTF-8 or not
     valid CSV, :class:`RenameCsvColumnsError` when the CSV lacks a column a
@@ -89,7 +93,7 @@ def batch_rename_from_csv(
     if dry_run:
         return BatchRenameResult(len(rows), actions, errors=(), renamed=0)
 
-    execution = execute_renames(actions)
+    execution = execute_renames(actions, staging_root_fn=staging_root_fn)
     return BatchRenameResult(
         row_count=len(rows),
         actions=actions,

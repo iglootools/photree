@@ -632,15 +632,27 @@ class TestImplicitCollectionMoveFailure:
         gallery = make_gallery(tmp_path)
         _move_series_to_2025(gallery)
         [col_dir] = discover_collections(gallery)
-        stranded = col_dir.with_name(f".photree-moving-{_load_metadata(col_dir).id}")
+        moving = gallery / ".photree" / "staging" / "moving"
+        stranded = moving / _load_metadata(col_dir).id / col_dir.name
+        stranded.parent.mkdir(parents=True)
         col_dir.rename(stranded)
 
         result = refresh_collections(gallery)
 
-        assert [(e.kind, e.path) for e in result.errors] == [
-            (CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE, stranded),
+        assert [(e.kind, e.path, e.target) for e in result.errors] == [
+            (CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE, stranded, col_dir),
         ]
         assert discover_collections(gallery) == []
+
+    def test_moves_leave_no_staging_directory_behind(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _move_series_to_2025(gallery)
+
+        result = refresh_collections(gallery)
+
+        assert result.errors == ()
+        assert result.renamed
+        assert not (gallery / ".photree" / "staging").exists()
 
 
 class TestRefreshErrors:

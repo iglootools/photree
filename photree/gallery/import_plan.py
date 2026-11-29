@@ -246,7 +246,7 @@ def _find_interrupted_reimports(
     return tuple(
         InterruptedReimport(
             backup=backup,
-            album_dir=backed_up_album_dir(backup),
+            album_dir=backed_up_album_dir(gallery_dir, backup),
             live=index.id_to_path.get(meta.id) if meta is not None else None,
         )
         for backup in find_reimport_backups(gallery_dir)

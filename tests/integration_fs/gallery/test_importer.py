@@ -228,8 +228,8 @@ class TestImportAlbum:
                 ),
             )
 
-        year_dir = gallery / "albums" / "2024"
-        assert list(year_dir.iterdir()) == []
+        assert not (gallery / "albums" / "2024" / album.name).exists()
+        assert not (gallery / ".photree" / "staging").exists()
 
     def test_uses_injected_id(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

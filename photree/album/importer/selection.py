@@ -13,6 +13,7 @@ from pathlib import Path
 
 from photree.album.store.media_source import ios_img_number
 from photree.common.fs import list_files
+from photree.foundation.layout import PHOTREE_DIR
 
 
 @dataclass(frozen=True)
@@ -47,13 +48,16 @@ def write_selection_csv(csv_path: Path, filenames: list[str]) -> None:
     """
     Write *filenames* as a one-column, no-header CSV (the format read back).
 
-    The rows go to a hidden temporary file beside *csv_path*, flushed to
-    disk, then renamed over it, so a reader sees either the old selection or
-    the new one whole. Writing in place truncates first: a kill or a full
-    disk mid-write lost the rows the user still had to import.
+    The rows go to a temporary file in the album's ``.photree/``, flushed to
+    disk, then renamed over *csv_path*, so a reader sees either the old
+    selection or the new one whole. Writing in place truncates first: a kill
+    or a full disk mid-write lost the rows the user still had to import. The
+    temporary file is photree's, so it stays out of the album directory,
+    which is the user's.
     """
-    tmp_path = csv_path.with_name(f".{csv_path.name}.tmp")
+    tmp_path = csv_path.parent / PHOTREE_DIR / f".{csv_path.name}.tmp"
     try:
+        tmp_path.parent.mkdir(exist_ok=True)
         with tmp_path.open("w", encoding="utf-8", newline="") as f:
             csv.writer(f).writerows([name] for name in filenames)
             f.flush()

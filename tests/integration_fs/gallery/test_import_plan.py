@@ -268,8 +268,8 @@ class TestPlanImportsInterruptedReimport:
         gallery = tmp_path / "gallery"
         album_id = generate_album_id()
         backup = _make_source(
-            gallery / "albums" / "2024",
-            ".2024-07-14 - Hiking.old",
+            gallery / ".photree" / "staging" / "replaced",
+            "2024-07-14 - Hiking",
             album_id=album_id,
         )
         source = _make_source(
@@ -293,8 +293,8 @@ class TestPlanImportsInterruptedReimport:
         gallery = tmp_path / "gallery"
         album_id = generate_album_id()
         backup = _make_source(
-            gallery / "albums" / "2024",
-            ".2024-07-14 - Hiking.old",
+            gallery / ".photree" / "staging" / "replaced",
+            "2024-07-14 - Hiking",
             album_id=album_id,
         )
         live = gallery / "albums" / "2024" / "2024-07-14 - Hiking the Rockies"

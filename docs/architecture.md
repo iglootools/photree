@@ -49,6 +49,7 @@ graph TD
     albums --> clihelpers
     albums --> common
     albums --> config
+    albums --> dates
     albums --> foundation
     check --> clihelpers
     check --> common

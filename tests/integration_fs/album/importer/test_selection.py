@@ -61,7 +61,8 @@ class TestWriteSelectionCsv:
         csv_path = tmp_path / SEL_CSV
         write_selection_csv(csv_path, ["IMG_0001.HEIC", "IMG_0002.HEIC"])
         assert read_selection_csv(csv_path) == ["IMG_0001.HEIC", "IMG_0002.HEIC"]
-        assert [p.name for p in tmp_path.iterdir()] == [SEL_CSV]
+        assert sorted(p.name for p in tmp_path.iterdir()) == [".photree", SEL_CSV]
+        assert list((tmp_path / ".photree").iterdir()) == []
 
     def test_failed_write_keeps_the_previous_selection(self, tmp_path: Path) -> None:
         csv_path = tmp_path / SEL_CSV
@@ -71,7 +72,24 @@ class TestWriteSelectionCsv:
             write_selection_csv(csv_path, _FailingAfterFirst(["IMG_0003.HEIC"]))
 
         assert read_selection_csv(csv_path) == ["IMG_0001.HEIC", "IMG_0002.HEIC"]
-        assert [p.name for p in tmp_path.iterdir()] == [SEL_CSV]
+        assert sorted(p.name for p in tmp_path.iterdir()) == [".photree", SEL_CSV]
+        assert list((tmp_path / ".photree").iterdir()) == []
+
+    def test_temporary_file_is_written_in_the_album_photree_dir(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        csv_path = tmp_path / SEL_CSV
+        written: list[Path] = []
+
+        class _RecordingRows(list[str]):
+            def __iter__(self) -> Iterator[str]:
+                written.extend((tmp_path / ".photree").iterdir())
+                return super().__iter__()
+
+        write_selection_csv(csv_path, _RecordingRows(["IMG_0001.HEIC"]))
+
+        assert written == [tmp_path / ".photree" / f".{SEL_CSV}.tmp"]
 
 
 class TestReadSelection:

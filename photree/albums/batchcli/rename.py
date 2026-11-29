@@ -1,6 +1,6 @@
 """``albums rename-from-csv`` / ``gallery rename-from-csv`` wrapper."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import typer
@@ -66,7 +66,10 @@ def format_rename_failure(failure: RenameFailure, cwd: Path) -> str:
     stranded = (
         [
             "These directories could not be restored; rename them back by hand:",
-            *(indent(str(display_path(p, cwd))) for p in failure.stranded),
+            *(
+                indent(f"{display_path(left, cwd)} → {display_path(home, cwd)}")
+                for left, home in failure.stranded
+            ),
         ]
         if failure.stranded
         else ["All renames were rolled back. Nothing was changed."]
@@ -119,12 +122,23 @@ def run_batch_rename_from_csv(
     index: Mapping[str, Path],
     csv_file: Path,
     *,
+    staging_root_fn: Callable[[Path], Path],
     dry_run: bool = False,
     cwd: Path,
 ) -> None:
-    """Shared implementation for gallery rename-from-csv / albums rename-from-csv."""
+    """
+    Shared implementation for gallery rename-from-csv / albums rename-from-csv.
+
+    *staging_root_fn* gives the directory whose ``.photree/staging/`` an album
+    moves through: its gallery, or its parent outside any gallery.
+    """
     try:
-        result = batch_rename_from_csv(index, csv_file, dry_run=dry_run)
+        result = batch_rename_from_csv(
+            index,
+            csv_file,
+            staging_root_fn=staging_root_fn,
+            dry_run=dry_run,
+        )
     except RenameCsvFormatError as exc:
         err_console.print(
             format_rename_csv_format_error(exc, csv_file, cwd),

@@ -5,10 +5,11 @@ Copies an album directory into the gallery's ``albums/YYYY/`` structure,
 then ensures it has an ID, up-to-date JPEGs, optimized links, and passes
 integrity checks.
 
-Both a first import and a reimport build the new copy in a hidden sibling
-directory (skipped by album discovery) and only move it into place once every
-stage has succeeded. A failure therefore never leaves a half-built album at the
-target name, where the next run would mistake it for an imported one.
+Both a first import and a reimport build the new copy in the gallery's staging
+area (``.photree/staging/``, which album discovery never enters) and only move
+it into place once every stage has succeeded. A failure therefore never leaves
+a half-built album at the target name, where the next run would mistake it for
+an imported one.
 """
 
 import shutil
@@ -33,6 +34,12 @@ from photree.common.exif import ExifTagReader
 from photree.dates import parse_year_prefix
 from photree.foundation.layout import ALBUMS_DIR, PHOTREE_DIR
 from photree.foundation.linking import LinkMode
+from photree.foundation.staging import (
+    StagingKind,
+    prune_staging_dir,
+    staged_dirs,
+    staging_dir,
+)
 
 STAGE_COPY = "copy"
 STAGE_ID = "id"
@@ -82,39 +89,22 @@ def compute_target_dir(gallery_dir: Path, album_name: str) -> Path:
     return gallery_dir / ALBUMS_DIR / year / album_name
 
 
-_BACKUP_SUFFIX = "old"
-
-
-def _hidden_sibling(target_dir: Path, suffix: str) -> Path:
-    """Return a dot-prefixed sibling of *target_dir*, invisible to album discovery."""
-    return target_dir.parent / f".{target_dir.name}.{suffix}"
-
-
 def find_reimport_backups(gallery_dir: Path) -> tuple[Path, ...]:
     """
     Return the gallery albums a reimport moved aside and never removed.
 
-    A reimport moves the live album to a hidden ``.<name>.old`` sibling while
-    it swaps the rebuilt copy in. One that is still there means the process
-    died during the swap: either the album exists only as that hidden copy,
-    which album discovery skips, or the copy is a stale duplicate.
+    A reimport moves the live album to ``.photree/staging/replaced/<name>``
+    while it swaps the rebuilt copy in. One that is still there means the
+    process died during the swap, or the final delete failed: either the album
+    exists only as that copy, which album discovery skips, or the copy is a
+    stale duplicate.
     """
-    albums_dir = gallery_dir / ALBUMS_DIR
-    return tuple(
-        sorted(
-            backup
-            for year_dir in (albums_dir.iterdir() if albums_dir.is_dir() else ())
-            if year_dir.is_dir()
-            for backup in year_dir.glob(f".*.{_BACKUP_SUFFIX}")
-            if backup.is_dir()
-        ),
-    )
+    return staged_dirs(gallery_dir, StagingKind.REPLACED)
 
 
-def backed_up_album_dir(backup: Path) -> Path:
-    """Return where the album moved aside to *backup* lived before the swap."""
-    name = backup.name.removeprefix(".").removesuffix(f".{_BACKUP_SUFFIX}")
-    return backup.with_name(name)
+def backed_up_album_dir(gallery_dir: Path, backup: Path) -> Path:
+    """Return where the album moved aside to *backup* belongs in the gallery."""
+    return compute_target_dir(gallery_dir, backup.name)
 
 
 @dataclass(frozen=True)
@@ -237,14 +227,25 @@ class _StageScope:
 
 
 @contextmanager
-def _removed_on_failure(staging: Path) -> Generator[None]:
-    """Delete *staging* if the block raises, then re-raise."""
+def _removed_on_failure(
+    gallery_dir: Path,
+    kind: StagingKind,
+    staging: Path,
+) -> Generator[None]:
+    """
+    Delete *staging* if the block raises, then re-raise.
+
+    Either way, the staging directories the block leaves empty are removed.
+    """
     try:
         yield
     except BaseException:
         # Best-effort cleanup: a second failure here must not mask the first.
         shutil.rmtree(staging, ignore_errors=True)
         raise
+    finally:
+        prune_staging_dir(gallery_dir, kind)
+        prune_staging_dir(gallery_dir, StagingKind.REPLACED)
 
 
 def _restore_photree(metadata_src: Path, dst: Path) -> None:
@@ -272,7 +273,12 @@ def _restore_photree(metadata_src: Path, dst: Path) -> None:
         save_media_metadata(dst, media_meta)
 
 
-def swap_into_place(existing_dir: Path, staging: Path, target_dir: Path) -> None:
+def swap_into_place(
+    gallery_dir: Path,
+    existing_dir: Path,
+    staging: Path,
+    target_dir: Path,
+) -> None:
     """
     Replace the gallery album with the staged rebuild.
 
@@ -282,13 +288,16 @@ def swap_into_place(existing_dir: Path, staging: Path, target_dir: Path) -> None
     If the second rename fails, the live album is moved back before the error
     propagates, so a failed swap never loses the gallery copy.
 
-    The aside copy sits beside *existing_dir* and is named after it, so a
-    process that dies between the renames leaves a copy whose name says where
-    it belongs (see :func:`find_reimport_backups`).
+    The aside copy goes to the gallery's ``.photree/staging/replaced/``, under
+    *existing_dir*'s name, so a process that dies between the renames leaves a
+    copy whose name says where it belongs (see :func:`find_reimport_backups`).
+    With ``albums/`` on another filesystem, that first rename fails, and
+    nothing has moved.
     """
-    backup = _hidden_sibling(existing_dir, _BACKUP_SUFFIX)
+    backup = staging_dir(gallery_dir, StagingKind.REPLACED) / existing_dir.name
     if backup.exists():
         shutil.rmtree(backup)
+    backup.parent.mkdir(parents=True, exist_ok=True)
     existing_dir.rename(backup)
     try:
         target_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -312,10 +321,10 @@ def import_album(
     """
     Import an album directory into a gallery.
 
-    1. Copy the album next to ``<gallery_dir>/albums/YYYY/<album_name>/``
+    1. Copy the album to ``<gallery_dir>/.photree/staging/import/<album_name>/``
     2. Generate album ID if missing
     3. Refresh derived data (browsable, JPEG, media IDs, EXIF cache, faces)
-    4. Move the finished copy into place
+    4. Move the finished copy into ``<gallery_dir>/albums/YYYY/<album_name>/``
 
     The browsable refresh in step 3 detects that copied files use the
     wrong link mode and rebuilds them as hardlinks/symlinks.
@@ -330,13 +339,14 @@ def import_album(
     if dry_run:
         return pipeline.dry_run(source_dir, target_dir)
 
-    staging = _hidden_sibling(target_dir, "import")
-    with _removed_on_failure(staging):
+    staging = staging_dir(gallery_dir, StagingKind.IMPORT) / target_dir.name
+    with _removed_on_failure(gallery_dir, StagingKind.IMPORT, staging):
         id_generated, refreshed = pipeline.build(
             source_dir,
             staging,
             preserve_from=None,
         )
+        target_dir.parent.mkdir(parents=True, exist_ok=True)
         staging.rename(target_dir)
     return _import_result(
         source_dir,
@@ -374,14 +384,14 @@ def reimport_album(
         # Nothing is generated on a reimport: the existing ID is preserved.
         return replace(pipeline.dry_run(source_dir, target_dir), id_generated=False)
 
-    staging = _hidden_sibling(target_dir, "reimport")
-    with _removed_on_failure(staging):
+    staging = staging_dir(gallery_dir, StagingKind.REIMPORT) / target_dir.name
+    with _removed_on_failure(gallery_dir, StagingKind.REIMPORT, staging):
         id_generated, refreshed = pipeline.build(
             source_dir,
             staging,
             preserve_from=existing_dir,
         )
-        swap_into_place(existing_dir, staging, target_dir)
+        swap_into_place(gallery_dir, existing_dir, staging, target_dir)
     return _import_result(
         source_dir,
         target_dir,

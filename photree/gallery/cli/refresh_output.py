@@ -123,25 +123,26 @@ def format_collection_refresh_error(
                 f"{_path(err.target, cwd)}: {err.reason}"
             )
             fix = (
-                "Fix the cause, rename any directory left under a temporary "
-                "name back to its collection name, then run "
-                "'photree gallery refresh'."
+                "Fix the cause, rename each directory listed back to where it "
+                "belongs, then run 'photree gallery refresh'."
             )
             return "\n".join(
                 [
                     failure,
                     *(
-                        indent(f"left under a temporary name: {_path(p, cwd)}")
-                        for p in err.stranded
+                        indent(
+                            f"not moved back: {_path(left, cwd)} -> {_path(home, cwd)}",
+                        )
+                        for left, home in err.stranded
                     ),
                     fix,
                 ],
             )
         case CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE:
             return (
-                f"collection {_path(err.path, cwd)} was left under a temporary "
-                "name by an interrupted refresh\n"
-                "Rename it back to its collection name, then run "
+                f"collection {_path(err.path, cwd)} was left in the staging "
+                "area by an interrupted refresh\n"
+                f"Rename it back to {_path(err.target, cwd)}, then run "
                 "'photree gallery refresh'."
             )
 

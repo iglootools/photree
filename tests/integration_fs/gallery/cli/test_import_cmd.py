@@ -221,7 +221,9 @@ class TestInterruptedReimport:
             "2024-07-14 - Hiking",
             album_id=album_id,
         )
-        album.rename(album.with_name(f".{album.name}.old"))
+        replaced = gallery / ".photree" / "staging" / "replaced"
+        replaced.mkdir(parents=True)
+        album.rename(replaced / album.name)
         source = _make_source(
             tmp_path / "src",
             "2024-07-14 - Hiking",
@@ -234,6 +236,7 @@ class TestInterruptedReimport:
 
         assert result.exit_code == 1
         assert "an interrupted reimport left this album hidden" in result.output
+        assert str(replaced / album.name) in result.output
         assert f"Rename it back to {album}" in result.output
         assert not album.exists()
 
