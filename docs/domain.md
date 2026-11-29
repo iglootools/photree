@@ -277,7 +277,7 @@ An item may exist as several files:
 | JPEG | the browsable image converted to JPEG, in `<name>-jpg/` |
 
 When the same key exists in several image formats, the higher quality wins:
-DNG > HEIC > HEIF > JPG/PNG.
+DNG, then HEIC; between the others (HEIF, JPEG, PNG), the first by file name.
 
 An edited variant needs an original of the same key and kind (image or video):
 an edit without one is left out of the browsable directory, and `album fix
@@ -540,7 +540,9 @@ photree detects faces in each album (**face detection**) and groups them by
 identity across the gallery (**face clustering**). A **cluster** is a set of
 faces believed to belong to the same person; it has a stable UUID that survives
 re-clustering. Detection data is a per-album cache; clusters are gallery-level.
-Both can be disabled per gallery (`faces-enabled`). See
+A gallery can turn both off (`faces-enabled`) for its refreshes and imports;
+the face commands themselves (`detect-faces`, `cluster-faces`) still run when
+asked. See
 [internals.md — Face Detection](./internals.md#face-detection).
 
 ## Validation
@@ -561,7 +563,8 @@ See
 ### EXIF Date Matching
 
 The full check compares each file's EXIF capture timestamp against the album
-date. Mismatches are warnings, not errors:
+date. A mismatch is a warning, which the check commands treat as fatal unless
+told otherwise:
 
 - **Single day**: files must fall on the album date or the next day (timezone
   and midnight tolerance), and at least one must fall on the album date itself
@@ -575,13 +578,16 @@ See [internals.md — EXIF Date Matching](./internals.md#exif-date-matching).
 ### Link Mode
 
 Wherever photree materializes a file that already exists elsewhere (browsable
-directories, exports), it uses a **link mode**:
+directories, and the browsable directories an `all` export rebuilds in the
+share), it uses a **link mode**:
 
 - **`hardlink`** (default) — no extra disk space; survives moving the source.
 - **`symlink`** — no extra disk space; works across volumes.
 - **`copy`** — independent files, for destinations that support neither.
 
-The gallery sets the default (`gallery.yaml`); `--link-mode` overrides it.
+For browsable directories, the gallery sets the default (`gallery.yaml`), and
+the import commands' `--link-mode` overrides it. An export takes its own, from
+`--link-mode` or the export profile, and copies every other file.
 
 ### Share Directory and Export Profiles
 

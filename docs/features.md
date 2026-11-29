@@ -32,7 +32,7 @@ organized album directory.
   else original)
 - Converts images to JPEG via macOS `sips` for `main-jpg/`
   (sharing/web-compatible)
-- Deduplicates format variants with quality priority: DNG > HEIC > JPG/PNG
+- Deduplicates format variants with quality priority: DNG, then HEIC
 - Batch import across multiple albums (`albums import`)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
 - System dependencies (`sips`, `exiftool`) are probed before a batch starts, so
@@ -118,7 +118,7 @@ Repair and maintain iOS album consistency with targeted fix commands.
 - **`--rm-orphan-sidecar`**: Remove AAE sidecar files with no matching media
   file
 - **`--prefer-higher-quality-when-dups`**: Keep only the highest-quality variant
-  of each image (DNG > HEIC > HEIF > JPG/PNG)
+  of each image that has a DNG or a HEIC (DNG > HEIC > the others)
 - **`--rm-miscategorized`** / **`--rm-miscategorized-safe`** /
   **`--mv-miscategorized`**: Fix files in the wrong directory
 - `fix` and `fix-ios` support dry-run mode (`-n`, `--dry-run`)

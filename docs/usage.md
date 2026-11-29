@@ -95,9 +95,10 @@ photree gallery init --link-mode symlink
 photree gallery init -g ~/Pictures/albums
 ```
 
-The `link-mode` setting in `gallery.yaml` is used as the default for `refresh`,
-`import`, `export`, and other commands that accept `--link-mode`. An explicit
-`--link-mode` CLI flag always overrides the gallery default.
+The `link-mode` setting in `gallery.yaml` decides how `refresh` and `import`
+build the browsable directories of the gallery's albums; the import commands'
+`--link-mode` overrides it. Export does not read it: its link mode comes from
+`--link-mode` or the export profile.
 
 See [internals.md](./internals.md) for the gallery metadata format and
 resolution rules.
