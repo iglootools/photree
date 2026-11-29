@@ -10,6 +10,11 @@ proprietary database. Python, uv, Typer; tasks run through mise.
 - `mise run preflight`: every lint and test CI runs, every few commits and
   before review.
 - `mise tasks` lists the rest.
+- `uv run --no-sync iglootools --help` lists the shared commands for the jobs
+  every iglootools project has, such as merging a pull request once green or
+  adopting a release of common;
+  [iglootools-usage.md](https://github.com/iglootools/common/blob/main/guidelines/iglootools-usage.md)
+  says what each does.
 - `mise run fmt` after editing any file.
 - Run a mise task when one does the job, and `uv run --no-sync <tool>`
   otherwise, never a bare tool.
