@@ -32,7 +32,10 @@ organized album directory.
   else original)
 - Converts images to JPEG via macOS `sips` for `main-jpg/`
   (sharing/web-compatible)
-- Deduplicates format variants with quality priority: DNG, then HEIC
+- Keeps one file of the format pairs Image Capture exports for one photo (a
+  DNG with its HEIC or JPEG, an edit as both HEIC and JPEG), preferring DNG,
+  then HEIC, and refuses any other image number holding several originals or
+  edits as a collision
 - Batch import across multiple albums (`albums import`)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
 - System dependencies (`sips`, `exiftool`) are probed before a batch starts, so

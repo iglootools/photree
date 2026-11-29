@@ -83,6 +83,24 @@ class TestAlbumImport:
         )
         assert (album / "to-import-std-nelu/orig/DSC_0001.CR2").is_file()
 
+    def test_colliding_originals_refuse_the_import(self, tmp_path: Path) -> None:
+        album = tmp_path / "2024-07-14 - Trip"
+        write_file(album / "to-import-ios-main/IMG_0410.HEIC")
+        write_file(tmp_path / "ic/IMG_0410.HEIC")
+        write_file(tmp_path / "ic/IMG_0410.JPG")
+
+        invoked = invoke_cli(
+            ["album", "import", "-a", str(album), "-s", str(tmp_path / "ic")],
+            runtime=fake_album_runtime(*SystemDependency, run_import=_unreachable),
+        )
+
+        assert invoked.exit_code == 1
+        assert (
+            "expected 1 original media file for number 0410 but found 2: "
+            "IMG_0410.HEIC, IMG_0410.JPG"
+        ) in " ".join(invoked.output.split())
+        assert not (album / "ios-main").exists()
+
     def test_failed_image_capture_check_points_to_force(self, tmp_path: Path) -> None:
         album = tmp_path / "2024-07-14 - Trip"
         write_file(album / "to-import-ios-main/IMG_0001.HEIC")
