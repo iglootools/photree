@@ -811,6 +811,7 @@ imply.
    second group. Private albums are then left out, since an implicit
    collection's name carries no `[private]` tag; an all-private run makes no
    collection. The date range comes from the public albums.
+
 2. **Match each run to an existing implicit collection**, keeping its ID:
    - **same name**, date range included: nothing changed;
    - **same title, sharing at least one album**: albums were added or removed.
@@ -823,9 +824,11 @@ imply.
    nothing is written. So is a run whose collection name would exceed 255 bytes
    (a long series over a date range): the message names the series and its
    albums, and how to shorten the series with `rename-from-csv`.
+
 3. **Create** a collection for each unmatched run, in `collections/<start
    year>/`. An updated collection keeps its other fields; only `albums`,
    `lifecycle` and `strategy` are rewritten.
+
 4. **Delete orphans**: implicit collections no run matched, whether the series
    disappeared, became all-private, or lost every album it had. The
    `collection.yaml` goes, then `.photree/` and the directory once nothing else

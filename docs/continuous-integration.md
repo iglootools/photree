@@ -94,6 +94,7 @@ How to cut a release with them, and re-run one, is in
 
   `preflight` and `build` must keep running on every pull request (no `paths`
   filter on their workflow), or a pull request they skip can never be merged.
+
 - **Keep the dependency graph on.** Dependabot security updates (below) read it
   to find vulnerable dependencies. GitHub enables it on every public repository
   and offers no switch to turn it off there, so there is nothing to apply while
@@ -109,6 +110,7 @@ How to cut a release with them, and re-run one, is in
   and the PyPI trusted publishers name, are release configuration: they are
   recorded, with the publisher settings that must match them, in
   [Releasing and Publishing › PyPI Config](releasing-and-publishing.md#pypi-config).
+
 - **Enable Dependabot security updates.** These are *repository settings*, and
   [.github/dependabot.yml](../.github/dependabot.yml) cannot switch them on —
   that file only shapes the resulting PRs and restricts Dependabot to the
@@ -138,6 +140,7 @@ How to cut a release with them, and re-run one, is in
   with the same two URLs and `-X DELETE`. Needs admin on the repository; the
   dependency graph is a prerequisite and is on by default for public
   repositories.
+
 - **Give Renovate access.** Added the
   [iglootools](https://github.com/iglootools) org to
   [developer.mend.io](https://developer.mend.io/), which is what lets Renovate
