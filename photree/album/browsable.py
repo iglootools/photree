@@ -105,7 +105,6 @@ def refresh_browsable_dir(
     media_extensions: frozenset[str],
     key_fn: KeyFn,
     link_mode: LinkMode = LinkMode.HARDLINK,
-    dry_run: bool = False,
     on_file_start: Callable[[str], None] | None = None,
     on_file_end: FileEnd | None = None,
 ) -> RefreshBrowsableDirResult:
@@ -122,15 +121,13 @@ def refresh_browsable_dir(
         key_fn,
     )
 
-    if not dry_run:
-        _clear_browsable_dir(browsable_dir, create=bool(files_to_copy))
+    _clear_browsable_dir(browsable_dir, create=bool(files_to_copy))
 
     for filename, source_dir in files_to_copy:
         if on_file_start:
             on_file_start(filename)
 
-        if not dry_run:
-            place_file(source_dir / filename, browsable_dir / filename, link_mode)
+        place_file(source_dir / filename, browsable_dir / filename, link_mode)
 
         if on_file_end:
             on_file_end(filename, success=True)

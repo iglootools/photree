@@ -125,7 +125,6 @@ def augment_browsable_img_with_live_photo_videos(
     vid_extensions: frozenset[str],
     key_fn: KeyFn,
     link_mode: LinkMode,
-    dry_run: bool,
 ) -> int:
     """Place Live Photo videos in the browsable img dir, returning how many."""
     videos = compute_live_photo_videos(
@@ -139,7 +138,6 @@ def augment_browsable_img_with_live_photo_videos(
         return 0
 
     for filename, source_dir in videos:
-        if not dry_run:
-            place_file(source_dir / filename, browsable_img_dir / filename, link_mode)
+        place_file(source_dir / filename, browsable_img_dir / filename, link_mode)
 
     return len(videos)

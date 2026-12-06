@@ -739,6 +739,9 @@ Before step 1, the markers of directories no media source owns are dropped.
 
 - **Step 2 follows step 1** because the JPEG check compares names only: it
   cannot see an image whose content changed under the same name.
+- **Steps 1 to 3 are decided before any runs** (`plan_album_refresh`), and a
+  `--dry-run` stops at that plan. Steps 4 and 5 always run, choosing their
+  files as they go: the rebuilds before them change the mtimes they compare.
 - **Steps 4 and 5 compare mtimes per file**, unlike the check commands, which
   trust the EXIF cache: a refresh is where correctness is bought, a check where
   speed matters.

@@ -40,7 +40,11 @@ from photree.album.importer.std import (
 )
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
-from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
+from photree.album.refresh import (
+    AlbumRefreshResult,
+    plan_album_refresh,
+    refresh_album_derived_data,
+)
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
@@ -533,14 +537,17 @@ def _refresh_derived(
     detection failures the import surfaces.
     """
     _notify(on_stage_start, STAGE_REFRESH_DERIVED)
-    refresh_result = refresh_album_derived_data(
-        album_dir,
-        link_mode=link_mode,
-        max_workers=max_workers,
-        convert_file=convert_file,
-        exiftool=exiftool,
-        analyzer_factory=analyzer_factory,
-        dry_run=dry_run,
+    refresh_result = (
+        AlbumRefreshResult(plan=plan_album_refresh(album_dir, link_mode=link_mode))
+        if dry_run
+        else refresh_album_derived_data(
+            album_dir,
+            link_mode=link_mode,
+            max_workers=max_workers,
+            convert_file=convert_file,
+            exiftool=exiftool,
+            analyzer_factory=analyzer_factory,
+        )
     )
     _notify(on_stage_end, STAGE_REFRESH_DERIVED)
     return refresh_result

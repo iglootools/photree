@@ -9,7 +9,13 @@ from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import album_runtime_of
 from photree.album.faces.output import format_face_failures
-from photree.album.faces.refresh import FaceSourceRefreshResult, refresh_face_data
+from photree.album.faces.refresh import (
+    FaceRefreshResult,
+    FaceSourceRefreshResult,
+    plan_face_refresh,
+    planned_result,
+    refresh_face_data,
+)
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
@@ -60,14 +66,17 @@ def detect_faces_cmd(
     require_system_deps(FACE_DETECTION_DEPS, which=runtime.which)
 
     with exit_on_media_source_conflict(runtime.cwd()):
-        result = refresh_face_data(
-            album_dir,
-            analyzer_factory=runtime.face_analyzer_factory,
-            redetect=redetect,
-            refresh_thumbs=refresh_thumbs,
-            dry_run=dry_run,
-            max_workers=runtime.cpu_count(),
-            make_thumbnail=runtime.make_face_thumbnail,
+        result = (
+            _planned(album_dir, redetect=redetect, refresh_thumbs=refresh_thumbs)
+            if dry_run
+            else refresh_face_data(
+                album_dir,
+                analyzer_factory=runtime.face_analyzer_factory,
+                redetect=redetect,
+                refresh_thumbs=refresh_thumbs,
+                max_workers=runtime.cpu_count(),
+                make_thumbnail=runtime.make_face_thumbnail,
+            )
         )
 
     if not result.by_media_source:
@@ -89,6 +98,25 @@ def detect_faces_cmd(
         for line in format_face_failures(result.failures):
             err_console.print(indent(line), markup=False)
         raise typer.Exit(code=1)
+
+
+def _planned(
+    album_dir: Path,
+    *,
+    redetect: bool,
+    refresh_thumbs: bool,
+) -> FaceRefreshResult:
+    """Return the counts a refresh would report, from its plan: a dry run."""
+    plan = plan_face_refresh(
+        album_dir,
+        redetect=redetect,
+        refresh_thumbs=refresh_thumbs,
+    )
+    return FaceRefreshResult(
+        by_media_source=tuple(
+            (name, planned_result(source)) for name, source in plan.by_media_source
+        ),
+    )
 
 
 def _source_summary(ms_result: FaceSourceRefreshResult, *, dry_run: bool) -> str:

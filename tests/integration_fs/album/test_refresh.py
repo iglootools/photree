@@ -2,13 +2,18 @@ from pathlib import Path
 
 from photree.album.check.media_metadata import check_media_metadata
 from photree.album.id import generate_album_id
-from photree.album.refresh import refresh_album_derived_data, refresh_media_metadata
+from photree.album.refresh import (
+    AlbumRefreshPlan,
+    plan_album_refresh,
+    refresh_album_derived_data,
+    refresh_media_metadata,
+)
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.foundation.linking import LinkMode
-from tests.fakes import FakeExifTool
+from tests.fakes import FakeExifTool, copy_convert_single
 from tests.testkit import file_names, mark_album, write_file
 
 
@@ -177,17 +182,6 @@ class TestRefreshMixed:
         assert result.changed
 
 
-class TestRefreshDryRun:
-    def test_dry_run_does_not_write(self, tmp_path: Path) -> None:
-        album = tmp_path / "album"
-        _setup_ios_album(album)
-
-        result = refresh_media_metadata(album, dry_run=True)
-
-        assert result.total_new == 3
-        assert load_media_metadata(album) is None
-
-
 class TestRefreshMultipleSources:
     def test_ios_and_std(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
@@ -219,31 +213,75 @@ def _snapshot(album: Path) -> dict[str, tuple[str, float]]:
     }
 
 
-class TestRefreshDerivedDataDryRun:
-    def test_dry_run_leaves_every_derived_file_alone(self, tmp_path: Path) -> None:
-        # Every step has work to do: a Live Photo missing from main-img/, a
-        # JPEG dir with a stale file, no media IDs and no EXIF cache, which
-        # the std source, with no browsable files to read, would only create.
+def _album_with_work_for_every_step(album: Path) -> None:
+    """
+    Give every step of a refresh work to do.
+
+    A Live Photo missing from main-img/, a JPEG dir with a stale file, a
+    std source with no browsable dirs, no media IDs and no EXIF cache.
+    """
+    write_file(album / "std-nelu" / "orig-img" / "DSC_0001.JPG")
+    write_file(album / "ios-main" / "orig-img" / "IMG_0001.JPG")
+    write_file(album / "ios-main" / "orig-img" / "IMG_0002.JPG")
+    write_file(album / "ios-main" / "orig-img" / "IMG_0002.MOV")
+    write_file(album / "main-img" / "IMG_0001.JPG")
+    write_file(album / "main-jpg" / "IMG_0001.JPG")
+    write_file(album / "main-jpg" / "IMG_9999.JPG")
+    mark_album(album)
+
+
+class TestPlanAlbumRefresh:
+    def test_plan_leaves_every_file_alone(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
-        write_file(album / "std-nelu" / "orig-img" / "DSC_0001.JPG")
-        write_file(album / "ios-main" / "orig-img" / "IMG_0001.JPG")
-        write_file(album / "ios-main" / "orig-img" / "IMG_0002.JPG")
-        write_file(album / "ios-main" / "orig-img" / "IMG_0002.MOV")
-        write_file(album / "main-img" / "IMG_0001.JPG")
-        write_file(album / "main-jpg" / "IMG_0001.JPG")
-        write_file(album / "main-jpg" / "IMG_9999.JPG")
-        mark_album(album)
+        _album_with_work_for_every_step(album)
         before = _snapshot(album)
 
+        plan_album_refresh(album, link_mode=LinkMode.COPY)
+
+        assert _snapshot(album) == before
+        assert not (album / "main-vid").exists()
+
+    def test_plan_names_each_stale_directory(self, tmp_path: Path) -> None:
+        album = tmp_path / "album"
+        _album_with_work_for_every_step(album)
+
+        plan = plan_album_refresh(album, link_mode=LinkMode.COPY)
+
+        assert plan == AlbumRefreshPlan(
+            browsable_img=("main", "nelu"),
+            browsable_vid=(),
+            jpeg=("main", "nelu"),
+            media_ids=True,
+        )
+
+    def test_real_run_carries_out_the_plan_a_dry_run_reports(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = tmp_path / "album"
+        _album_with_work_for_every_step(album)
+
+        planned = plan_album_refresh(album, link_mode=LinkMode.COPY)
+        result = refresh_album_derived_data(
+            album,
+            link_mode=LinkMode.COPY,
+            exiftool=FakeExifTool({}),
+            convert_file=copy_convert_single,
+        )
+
+        assert result.plan == planned
+
+    def test_refreshed_album_plans_nothing(self, tmp_path: Path) -> None:
+        album = tmp_path / "album"
+        _album_with_work_for_every_step(album)
         refresh_album_derived_data(
             album,
             link_mode=LinkMode.COPY,
             exiftool=FakeExifTool({}),
-            dry_run=True,
+            convert_file=copy_convert_single,
         )
 
-        assert _snapshot(album) == before
-        assert not (album / "main-vid").exists()
+        assert plan_album_refresh(album, link_mode=LinkMode.COPY) == AlbumRefreshPlan()
 
 
 class TestRefreshDerivedDataJpeg:

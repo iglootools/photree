@@ -15,18 +15,16 @@ from photree.common.sips import SipsError
 from tests.testkit import file_names, write_file
 
 
-def _fake_convert(src: Path, dst_dir: Path, *, dry_run: bool) -> Path | None:
+def _fake_convert(src: Path, dst_dir: Path) -> Path | None:
     """Test converter that creates a .jpg file by copying (no sips needed)."""
     ext = src.suffix.lower()
     if ext == ".heic":
         dst = dst_dir / Path(src.name).with_suffix(".jpg").name
-        if not dry_run:
-            dst.write_text(src.read_text(encoding="utf-8"))
+        dst.write_text(src.read_text(encoding="utf-8"))
         return dst
     elif ext in {".jpg", ".jpeg"}:
         dst = dst_dir / src.name
-        if not dry_run:
-            dst.write_text(src.read_text(encoding="utf-8"))
+        dst.write_text(src.read_text(encoding="utf-8"))
         return dst
     else:
         return None
@@ -36,7 +34,7 @@ class TestConvertSingleFile:
     def test_noop_returns_none(self, tmp_path: Path) -> None:
         src = tmp_path / "IMG_0001.HEIC"
         src.write_text("data")
-        result = noop_convert_single(src, tmp_path, dry_run=False)
+        result = noop_convert_single(src, tmp_path)
         assert result is None
 
     def test_copies_png(self, tmp_path: Path) -> None:
@@ -44,7 +42,7 @@ class TestConvertSingleFile:
         src.write_text("data")
         dst_dir = tmp_path / "out"
         dst_dir.mkdir()
-        result = convert_single_file(src, dst_dir, dry_run=False)
+        result = convert_single_file(src, dst_dir)
         assert result == dst_dir / "IMG_0001.PNG"
         assert (dst_dir / "IMG_0001.PNG").exists()
 
@@ -123,7 +121,7 @@ class TestJpegRefresh:
         src, dst = tmp_path / "img", tmp_path / "jpg"
         write_file(src / "IMG_0001.HEIC")
 
-        def failing_sips(s: Path, _d: Path, *, dry_run: bool) -> Path | None:  # noqa: ARG001 - ConvertFile's signature
+        def failing_sips(s: Path, _d: Path) -> Path | None:
             raise SipsError(path=s, returncode=1, stderr="not an image")
 
         result = refresh_jpeg_dir(src, dst, convert_file=failing_sips)
@@ -167,7 +165,7 @@ class TestJpegRefresh:
         write_file(src / "b.jpg")
         calls: list[str] = []
 
-        def recording(s: Path, d: Path, *, dry_run: bool) -> Path | None:  # noqa: ARG001 - ConvertFile's signature
+        def recording(s: Path, d: Path) -> Path | None:
             calls.append(s.name)
             return d / s.name
 

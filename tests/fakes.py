@@ -201,12 +201,12 @@ class FakeExifTool:
         ]
 
 
-def noop_convert(_src: Path, _dst_dir: Path, *, dry_run: bool) -> Path | None:  # noqa: ARG001 - ConvertFile's signature
+def noop_convert(_src: Path, _dst_dir: Path) -> Path | None:
     """Convert nothing: a ``ConvertFile`` that keeps ``sips`` off fake HEIC files."""
     return None
 
 
-def copy_convert_single(src: Path, dst_dir: Path, *, dry_run: bool) -> Path | None:
+def copy_convert_single(src: Path, dst_dir: Path) -> Path | None:
     """
     Copy each file as-is under its JPEG name, as a ``ConvertFile`` without ``sips``.
 
@@ -217,6 +217,5 @@ def copy_convert_single(src: Path, dst_dir: Path, *, dry_run: bool) -> Path | No
     if target is None:
         return None
     dst = dst_dir / target
-    if not dry_run:
-        shutil.copy(src, dst)
+    shutil.copy(src, dst)
     return dst

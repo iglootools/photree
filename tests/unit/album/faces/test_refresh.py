@@ -17,6 +17,7 @@ from photree.album.faces.refresh import (
     detect_single,
     keys_needing_processing,
     needs_processing,
+    plan_face_refresh,
     refresh_face_data,
     reuse_thumbnail,
 )
@@ -616,14 +617,10 @@ class TestCorruptOrLegacyCache:
         _save_processed_state(tmp_path)
         write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
 
-        result = refresh_face_data(
-            tmp_path,
-            analyzer_factory=_never_invoked_factory,
-            dry_run=True,
-        )
+        plan = plan_face_refresh(tmp_path)
 
-        ((_, source),) = result.by_media_source
-        assert (source.processed, source.skipped) == (1, 0)
+        ((_, source),) = plan.by_media_source
+        assert (len(source.keys_to_process), source.rebuild) == (1, True)
 
     def test_legacy_data_is_replaced(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)

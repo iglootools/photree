@@ -12,7 +12,9 @@ from photree.album.faces.detect import (
 )
 from photree.album.refresh import (
     AlbumRefreshResult,
+    FaceRefreshStep,
     RefreshFn,
+    plan_album_refresh,
     refresh_album_derived_data,
 )
 from photree.albums.cmd_handler import (
@@ -70,17 +72,37 @@ def _refresh_one(
     faces_enabled_for: Callable[[Path], bool],
     refresh: RefreshFn,
 ) -> None:
+    link_mode = link_mode_for(album_dir)
+    faces_enabled = faces_enabled_for(album_dir)
+    if opts.dry_run:
+        # Plan only, which also stops on what would stop the real run, such as
+        # a media source conflict.
+        plan_album_refresh(
+            album_dir,
+            link_mode=link_mode,
+            force_browsable=opts.force_browsable,
+            force_jpeg=opts.force_jpeg,
+            force_exif_cache=opts.force_exif_cache,
+            faces=(
+                FaceRefreshStep(
+                    redetect=opts.redetect_faces,
+                    refresh_thumbs=opts.refresh_face_thumbs,
+                )
+                if faces_enabled
+                else None
+            ),
+        )
+        return
     result = refresh(
         album_dir,
-        link_mode=link_mode_for(album_dir),
+        link_mode=link_mode,
         exiftool=exiftool,
-        analyzer_factory=analyzer_factory if faces_enabled_for(album_dir) else None,
+        analyzer_factory=analyzer_factory if faces_enabled else None,
         force_browsable=opts.force_browsable,
         force_jpeg=opts.force_jpeg,
         force_exif_cache=opts.force_exif_cache,
         redetect_faces=opts.redetect_faces,
         refresh_face_thumbs=opts.refresh_face_thumbs,
-        dry_run=opts.dry_run,
         max_workers=opts.max_workers,
     )
     # A JPEG that failed to convert leaves a gap in {name}-jpg/, and an image

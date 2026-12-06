@@ -125,23 +125,6 @@ class TestRefreshBrowsableDir:
         assert result == RefreshBrowsableDirResult(copied=0)
         assert not browsable.exists()
 
-    def test_dry_run_does_not_modify(self, tmp_path: Path) -> None:
-        orig = write_files(tmp_path / "ios-main/orig-img", ["IMG_0001.HEIC"])
-        rendered = tmp_path / "ios-main/edit-img"
-        browsable = tmp_path / "main-img"
-
-        result = refresh_browsable_dir(
-            orig,
-            rendered,
-            browsable,
-            media_extensions=IMG_EXTENSIONS,
-            key_fn=ios_img_number,
-            dry_run=True,
-        )
-
-        assert result.copied == 1
-        assert not browsable.exists()
-
     def test_preserves_file_content(self, tmp_path: Path) -> None:
         orig = write_files(tmp_path / "ios-main/orig-img", ["IMG_0001.HEIC"])
         rendered = write_files(tmp_path / "ios-main/edit-img", ["IMG_E0001.HEIC"])
@@ -295,24 +278,6 @@ class TestRefreshBrowsableDirLinkMode:
 
         assert (browsable / "IMG_0001.HEIC").exists()
         assert not (browsable / "IMG_STALE.HEIC").exists()
-
-    def test_dry_run_with_link_mode(self, tmp_path: Path) -> None:
-        orig = write_files(tmp_path / "ios-main/orig-img", ["IMG_0001.HEIC"])
-        rendered = tmp_path / "ios-main/edit-img"
-        browsable = tmp_path / "main-img"
-
-        result = refresh_browsable_dir(
-            orig,
-            rendered,
-            browsable,
-            media_extensions=IMG_EXTENSIONS,
-            key_fn=ios_img_number,
-            link_mode=LinkMode.HARDLINK,
-            dry_run=True,
-        )
-
-        assert result.copied == 1
-        assert not browsable.exists()
 
     def test_hardlink_with_rendered(self, tmp_path: Path) -> None:
         """Hardlink should use rendered when available."""
