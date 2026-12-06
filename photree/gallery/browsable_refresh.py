@@ -11,7 +11,7 @@ Called by ``gallery refresh`` after album and collection refresh.
 import os
 import shutil
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from itertools import groupby
 from operator import attrgetter, itemgetter
@@ -635,25 +635,45 @@ def _plan_all(
     return [*album_links, *col_links], errors
 
 
-def refresh_browsable(
-    gallery_dir: Path,
-    *,
-    dry_run: bool = False,
-) -> BrowsableRefreshResult:
+@dataclass(frozen=True)
+class BrowsablePlan:
     """
-    Render the browsable directory structure.
+    The browsable tree a refresh renders, planned before anything is removed.
+
+    *render_errors* are the problems planning found that do not stop the
+    rendering (a membership cycle, say): they are reported with its result.
+    """
+
+    browsable_dir: Path
+    links: tuple[_Link, ...]
+    albums_rendered: int
+    collections_rendered: int
+    render_errors: tuple[BrowsableRefreshError, ...] = ()
+    dangling_members: tuple[DanglingMember, ...] = ()
+
+    def result(self) -> BrowsableRefreshResult:
+        """Return the result of rendering the plan in full."""
+        return BrowsableRefreshResult(
+            albums_rendered=self.albums_rendered,
+            collections_rendered=self.collections_rendered,
+            symlinks_created=len(self.links),
+            errors=self.render_errors,
+            dangling_members=self.dangling_members,
+        )
+
+
+def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
+    """
+    Plan the browsable directory structure, writing nothing.
 
     1. Validate the existing browsable/ directory and scan the gallery
     2. Plan the links: albums by year, collections by year/chapter/all-time,
        each under public/private
-    3. Remove the existing browsable/ directory
-    4. Create the planned links (a write that fails stops here, reported as a
-       ``FILESYSTEM_ERROR`` with the links created so far)
 
     Unreadable albums or collections, albums or collections sharing an ID,
-    and links two targets would claim, abort before anything is removed; dangling
-    collection members are reported and skipped, and a member listed twice is
-    rendered once.
+    and links two targets would claim, are returned as the refusal, a result
+    holding the errors; dangling collection members are reported and
+    skipped, and a member listed twice is rendered once.
     """
     browsable_dir = gallery_dir / BROWSABLE_DIR
     safety_error = _validate_browsable_dir(browsable_dir)
@@ -671,22 +691,45 @@ def refresh_browsable(
     links, collisions = _dedupe_links(planned)
     if collisions:
         return BrowsableRefreshResult(errors=collisions, dangling_members=dangling)
-    if dry_run:
-        return BrowsableRefreshResult(
-            albums_rendered=len(albums),
-            collections_rendered=len(collections),
-            errors=render_errors,
-            dangling_members=dangling,
-        )
-
-    created, write_error = _render(browsable_dir, links)
-    return BrowsableRefreshResult(
+    return BrowsablePlan(
+        browsable_dir=browsable_dir,
+        links=links,
         albums_rendered=len(albums),
         collections_rendered=len(collections),
-        symlinks_created=created,
-        errors=(*render_errors, *([write_error] if write_error is not None else [])),
+        render_errors=render_errors,
         dangling_members=dangling,
     )
+
+
+def carry_out_browsable(plan: BrowsablePlan) -> BrowsableRefreshResult:
+    """
+    Replace the browsable directory with the links of *plan*.
+
+    A write that fails stops here, reported as a ``FILESYSTEM_ERROR`` with
+    the links created so far.
+    """
+    created, write_error = _render(plan.browsable_dir, plan.links)
+    return replace(
+        plan.result(),
+        symlinks_created=created,
+        errors=(
+            *plan.render_errors,
+            *([write_error] if write_error is not None else []),
+        ),
+    )
+
+
+def refresh_browsable(gallery_dir: Path) -> BrowsableRefreshResult:
+    """
+    Render the browsable directory structure: plan it, then carry the plan out.
+
+    A refresh the plan refuses removes nothing, and returns the errors.
+    """
+    match plan_browsable(gallery_dir):
+        case BrowsablePlan() as plan:
+            return carry_out_browsable(plan)
+        case refused:
+            return refused
 
 
 def _render(

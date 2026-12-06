@@ -21,10 +21,13 @@ from photree.collection.store.protocol import (
 )
 from photree.foundation.layout import BROWSABLE_DIR
 from photree.gallery.browsable_refresh import (
+    BrowsablePlan,
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
+    BrowsableRefreshResult,
     DanglingMember,
     DanglingMemberKind,
+    plan_browsable,
     refresh_browsable,
 )
 from tests.testkit import make_gallery, make_gallery_collection, write_file
@@ -273,12 +276,21 @@ class TestBrowsableRefreshSafetyCheck:
         assert result.success
 
 
+def _dry_run(gallery: Path) -> BrowsableRefreshResult:
+    """Return what a dry run reports: the plan's result."""
+    match plan_browsable(gallery):
+        case BrowsablePlan() as plan:
+            return plan.result()
+        case refused:
+            return refused
+
+
 class TestBrowsableRefreshDryRun:
     def test_dry_run_does_not_create_browsable(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _setup_album(gallery, "2024-07-14 - Trip")
 
-        result = refresh_browsable(gallery, dry_run=True)
+        result = _dry_run(gallery)
         assert result.success
         assert result.albums_rendered == 1
         assert not (gallery / BROWSABLE_DIR).exists()
@@ -301,9 +313,9 @@ class TestBrowsableRefreshDryRun:
             ),
         )
 
-        dry = refresh_browsable(gallery, dry_run=True)
+        dry = _dry_run(gallery)
 
-        assert dry.errors == refresh_browsable(gallery).errors
+        assert refresh_browsable(gallery) == dry
         assert [e.kind for e in dry.errors] == [
             BrowsableRefreshErrorKind.CYCLE,
             BrowsableRefreshErrorKind.CYCLE,

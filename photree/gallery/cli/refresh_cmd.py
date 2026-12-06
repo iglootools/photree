@@ -26,6 +26,9 @@ from photree.collection.refresh import (
 from photree.collection.refresh.result import CollectionRefreshResult
 from photree.common.output.formatting import CHECK, format_dry_run, indent
 from photree.gallery.browsable_refresh import (
+    BrowsablePlan,
+    BrowsableRefreshResult,
+    plan_browsable,
     refresh_browsable as refresh_gallery_browsable,
 )
 from photree.gallery.cli.app import app
@@ -168,12 +171,24 @@ def _planned_collection_refresh(
             return refused
 
 
+def _planned_browsable(gallery_dir: Path) -> BrowsableRefreshResult:
+    match plan_browsable(gallery_dir):
+        case BrowsablePlan() as plan:
+            return plan.result()
+        case refused:
+            return refused
+
+
 def _refresh_browsable(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None:
     """Re-render the browsable/ tree; exit 1 on any error."""
     typer.echo(format_dry_run("\nBrowsable:", dry_run=dry_run))
     result = run_with_spinner(
         "Rendering browsable structure...",
-        lambda: refresh_gallery_browsable(gallery_dir, dry_run=dry_run),
+        lambda: (
+            _planned_browsable(gallery_dir)
+            if dry_run
+            else refresh_gallery_browsable(gallery_dir)
+        ),
     )
     if result.dangling_members:
         err_console.print(
