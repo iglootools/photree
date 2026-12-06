@@ -1,46 +1,39 @@
 # CLI Conventions
 
-How photree's command-line layer is built: the command hierarchy, option and
-output conventions, progress and error reporting, and where CLI code ends and
-the domain begins. [guidelines.md](../guidelines.md#area-conventions) lists the
-paths these conventions govern; read this before changing any of them, or adding
-a command anywhere.
+How photree's command-line layer applies the shared
+[cli.md](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md):
+its command hierarchy, the helpers that implement the shared rules, and where
+CLI code ends and the domain begins.
+[guidelines.md](../guidelines.md#area-conventions) lists the paths these
+conventions govern; read this before changing any of them, or adding a command
+anywhere.
 
 <!-- toc -->
 **On this page**
 
-- [Framework](#framework)
-- [Command Hierarchy](#command-hierarchy)
-- [Standard Operations](#standard-operations)
-- [Option Conventions](#option-conventions)
-- [Progress Indicators](#progress-indicators)
-- [Icons and Result Formatting](#icons-and-result-formatting)
-- [Error Handling and Exit Codes](#error-handling-and-exit-codes)
-- [Declare system dependencies in `sysdeps`, and check them before any change](#declare-system-dependencies-in-sysdeps-and-check-them-before-any-change)
-- [Suggest the next command in single quotes, with its flags](#suggest-the-next-command-in-single-quotes-with-its-flags)
-- [CSV Output](#csv-output)
-- [Resolve the gallery in the CLI layer, and pass the value in](#resolve-the-gallery-in-the-cli-layer-and-pass-the-value-in)
-- [Batch Operation Architecture](#batch-operation-architecture)
-- [Validation Levels](#validation-levels)
+- [Commands](#commands)
+  - [Scope each command by its group: album, albums or gallery](#scope-each-command-by-its-group-album-albums-or-gallery)
+  - [Offer the standard operations under the same names at every scope](#offer-the-standard-operations-under-the-same-names-at-every-scope)
+  - [Suggest the next command with `display_path` paths](#suggest-the-next-command-with-display_path-paths)
+- [Options](#options)
+  - [Declare options through `clihelpers`](#declare-options-through-clihelpers)
+  - [Write listings through `clihelpers/sink.py`](#write-listings-through-clihelperssinkpy)
+- [Output](#output)
+  - [Print through photree's consoles and progress bars](#print-through-photrees-consoles-and-progress-bars)
+- [Errors and Exit Codes](#errors-and-exit-codes)
+  - [Map each failure to the shared exit codes, and print its fix](#map-each-failure-to-the-shared-exit-codes-and-print-its-fix)
+  - [Declare system dependencies in `sysdeps`, and check them before any change](#declare-system-dependencies-in-sysdeps-and-check-them-before-any-change)
+- [The CLI and the Domain](#the-cli-and-the-domain)
+  - [Resolve the gallery in the CLI layer, and pass the value in](#resolve-the-gallery-in-the-cli-layer-and-pass-the-value-in)
+  - [Split a batch operation into command, wrapper and handler](#split-a-batch-operation-into-command-wrapper-and-handler)
+  - [Gate gallery-wide changes on the light check, and run the full check on request](#gate-gallery-wide-changes-on-the-light-check-and-run-the-full-check-on-request)
 <!-- tocstop -->
 
-## Framework
+## Commands
 
-The CLI is built on Typer and prints through Rich, as
-[python.md › Print through Rich](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#print-through-rich-escaping-interpolated-text-exactly-once)
-describes. photree's consoles:
+### Scope each command by its group: album, albums or gallery
 
-- `console` (`clihelpers/console.py`) — standard output
-- `err_console` — stderr for errors and troubleshooting
-- `typer.echo()` — simple unformatted text (section headers, plain messages)
-
-**Why:** with output going through these consoles only, results stay on standard
-output and diagnostics on stderr, so piping a command's output never carries an
-error into it.
-
-## Command Hierarchy
-
-Commands are organized in three scopes (see `docs/usage.md`):
+Commands act at one of three scopes (see `docs/usage.md`):
 
 | Scope | Pattern | Resolution | Example |
 |-------|---------|------------|---------|
@@ -52,15 +45,16 @@ Commands are organized in three scopes (see `docs/usage.md`):
 album to a batch to the whole gallery by changing the group, not by learning new
 commands.
 
-Gallery commands are the recommended entry point. Batch commands don't
-require a gallery. Single-item commands operate on one directory.
+- Gallery commands are the recommended entry point. Batch commands don't
+  require a gallery. Single-item commands operate on one directory.
+- Nested sub-commands are `typer.Typer` sub-apps (`gallery metadata set`,
+  `collection metadata set`).
 
-**Nested sub-commands**: Use `typer.Typer` sub-apps for grouping
-(e.g., `gallery metadata set`, `collection metadata set`).
+### Offer the standard operations under the same names at every scope
 
-## Standard Operations
-
-Most entity types support the same set of operations:
+photree's verbs, as
+[cli.md › Give the same operation the same verb in every command group](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#give-the-same-operation-the-same-verb-in-every-command-group)
+asks:
 
 | Operation | Purpose | Available at |
 |-----------|---------|-------------|
@@ -74,125 +68,136 @@ Most entity types support the same set of operations:
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |
 | `metadata set` | Update settings after init | collection, gallery |
 
-**Why:** a user who knows an operation at one scope knows it at the others, so a
-new entity type offers these names before inventing its own.
+**Why:** the reason is the shared rule's; this table is the vocabulary a new
+entity type reuses.
 
-## Option Conventions
+### Suggest the next command with `display_path` paths
 
-- **Directory options**: `--album-dir -a`, `--collection-dir -c`,
-  `--gallery-dir -g`, `--dir -d` (scan base)
-- **Path options**: expand `~` with the `expand_user_path` (or, for a
-  repeatable option, `expand_user_paths`) callback from `clihelpers/paths.py`,
-  as
-  [general.md › Expand `~` in every path a user writes](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#expand--in-every-path-a-user-writes)
-  asks. Pass `exists` and `resolve` to the callback, never `exists` or
-  `resolve_path` to Typer, which would check and resolve the path before `~`
-  is expanded; `file_okay` and `dir_okay` stay on the Typer declaration
-- **Mutually exclusive options**: Check in the command body and
-  `raise usage_error(...)` (`clihelpers/usage.py`), which prints to stderr and
-  exits 2, like any other [usage error](#error-handling-and-exit-codes)
-- **Shared options**: the `<NAME>_OPTION` constants
-  [python.md](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#start-a-functions-name-with-the-verb-that-says-what-the-caller-gets)
-  asks for live in `clihelpers/options.py` (e.g., `DRY_RUN_OPTION`,
-  `CHECKSUM_OPTION`, `LINK_MODE_OPTION`)
-- **Dry run**: `--dry-run -n`, as
-  [general.md › Offer `--dry-run` on every command that changes data or runs long](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#offer---dry-run-on-every-command-that-changes-data-or-runs-long)
-  asks, declared with `DRY_RUN_OPTION`; a dry run skips every filesystem
-  mutation. Label output with `common.formatting.format_dry_run`, which takes
-  `dry_run` so a formatter words its line as hypothetical. The label is a Rich
-  tag: pass `markup=True` when the line is printed with `console.print`, so
-  Rich does not drop it.
+A suggested command follows
+[cli.md › Make the CLI navigable from its own output](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#make-the-cli-navigable-from-its-own-output),
+with its paths printed through `display_path`:
 
-**Why:** the same option means the same thing, with the same short flag, in
-every command, so a user's habits and scripts carry from one command to the
-next.
-
-## Progress Indicators
-
-All progress bars are in `clihelpers/progress.py` and support context
-managers (`with` syntax). Choose based on the operation:
-
-| Class | When to use | Output |
-|-------|------------|--------|
-| `SilentProgressBar` | Per-file operations where individual results are not needed | Spinner + count |
-| `FileProgressBar` | Per-file operations where each file gets a result line | `✓`/`✗` per file |
-| `StageProgressBar` | Multi-stage sequential operations (import, refresh) | `✓` per stage |
-| `BatchProgressBar` | Per-item batch operations (albums, collections) | `✓`/`✗`/`⚠` per item |
-
-Usage pattern:
-
-```python
-with BatchProgressBar(
-    total=len(items), description="Checking", done_description="check"
-) as progress:
-    for item in items:
-        progress.on_start(item.name)
-        progress.on_end(item.name, success=True)
+```text
+Albums with missing IDs found:
+  2024-07-14 - Trip
+Run 'photree gallery fix --id' to generate missing album IDs.
 ```
 
-For a step with no count (resolving the album list, building an index), use
-the transient spinner of `run_with_spinner` in `clihelpers/progress.py`; album
-resolution in `albums/batchcli/resolution.py` already shows one. It draws on
-stderr, so piped output (a CSV listing) starts with the output itself.
+**Why:** `display_path` shows a path relative to where the user stands, which
+is what a copied command needs.
 
-**Why:** the four classes cover every shape of long operation, so each command
-reports progress as the others do; a bar drawn by hand would look different, and
-escape its labels differently.
+## Options
 
-## Icons and Result Formatting
+### Declare options through `clihelpers`
 
-Defined in `common/formatting.py`:
+The shared option rules, as photree implements them:
 
-- `✓` (green) — `CHECK` — success
-- `✗` (red) — `CROSS` — failure
-- `✓` (orange) — `WARNING` — success with warnings
+- **Directory options**: `--album-dir -a`, `--collection-dir -c`,
+  `--gallery-dir -g`, `--dir -d` (scan base).
+- **Shared options** are the `<NAME>_OPTION` constants of
+  `clihelpers/options.py` (`DRY_RUN_OPTION`, `CHECKSUM_OPTION`,
+  `LINK_MODE_OPTION`), as
+  [cli.md › Declare an option several commands share once](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#declare-an-option-several-commands-share-once-with-the-same-flags-everywhere)
+  asks.
+- **Path options** expand `~` with the `expand_user_path` callback (or
+  `expand_user_paths` for a repeatable option) of `clihelpers/paths.py`, as
+  [python.md › Expand `~` in the option's callback](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#expand--in-the-options-callback-then-check-and-resolve-the-path)
+  describes.
+- **Options that exclude each other** are checked in the command body, which
+  raises `usage_error(...)` from `clihelpers/usage.py`: it prints to stderr and
+  exits 2.
+- **Dry run** is `DRY_RUN_OPTION`; a dry run skips every filesystem mutation.
+  Its label comes from `common.formatting.format_dry_run`, which takes
+  `dry_run` so a formatter words its line as hypothetical. The label is a Rich
+  tag: print the line with `markup=True` through `console.print`, or Rich drops
+  it.
 
-**Why:** a user scans a long run for one symbol, so each symbol means one thing
-everywhere.
+**Why:** one helper per option keeps its flag, check and help the same in every
+command that takes it.
 
-Progress bar labels during operation:
+### Write listings through `clihelpers/sink.py`
 
-- "Checking..." during the operation
-- "✓ check" for a successfully completed step
-- "✗ check" for a failed step
+The listing commands select `human` (the default) or `csv` with `-o/--output`,
+and write to a file with `-f/--file FILE`, as
+[cli.md › Select the output format](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file)
+asks, without its `json` format, a
+[documented exception](../guidelines.md#offer-no-json-output-yet):
 
-## Error Handling and Exit Codes
+- `-o/--output` is the shared `OUTPUT_FORMAT_OPTION`, an `OutputFormat` enum.
+- `-f/--file` is `OUTPUT_FILE_OPTION`, for every format: write the output with
+  `write_text` and `write_csv` from `clihelpers/sink.py`, never with
+  `typer.echo`, which also closes the file.
 
-photree follows
-[general.md › Exit with 0, 1 or 2](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#exit-with-0-1-or-2):
+**Why:** the sink is where a listing meets its file or standard output, so the
+rules on what a machine format may print are kept in one place.
 
-| Exit code | Meaning | When |
-|-----------|---------|------|
-| 0 | Success | Normal completion, or "nothing to do" (no albums found) |
-| 1 | The operation or a check failed | Validation failures, check failures, missing metadata, resolution errors, missing system tools |
-| 2 | Usage or configuration error | Invalid config file; mutually exclusive options, a command given nothing to do (no fields, no files, no fix selected), an option value photree validates itself |
+## Output
 
-**Why:** a script tells a failed check from a mistyped command by the status
-alone.
-
-A usage error is about the invocation alone: the same command line fails
-whatever is on disk. An error that depends on the gallery, an album or a file
-exits 1, even when it names an option.
-
-**Error output pattern**, photree's form of
-[general.md › Provide preflight checks and troubleshooting commands](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#provide-preflight-checks-and-troubleshooting-commands):
-
-1. Describe the problem via `err_console.print()`
-2. Suggest a fix: `"Run 'photree <command>' to <fix>."`
-3. `raise typer.Exit(code=1)`
-
-A usage error takes steps 1 and 3 in one call,
-`raise usage_error("<problem>\n<fix>")` from `clihelpers/usage.py`, which exits
-2 instead of 1.
-
-**A batch reports every failure**, as
-[general.md › Report every failure in a batch, apart from the skips](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#report-every-failure-in-a-batch-apart-from-the-skips)
-describes, and exits 1 when any item failed.
-
-## Declare system dependencies in `sysdeps`, and check them before any change
+### Print through photree's consoles and progress bars
 
 photree's form of
-[general.md › Provide preflight checks and troubleshooting commands](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#provide-preflight-checks-and-troubleshooting-commands):
+[cli.md › Output](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#output):
+
+- **Consoles** (`clihelpers/console.py`): `console` for the result,
+  `err_console` for errors and troubleshooting, `typer.echo()` for plain
+  unformatted text.
+
+- **Symbols** (`common/formatting.py`): `CHECK`, `WARNING` and `CROSS`.
+
+- **Progress bars** (`clihelpers/progress.py`), context managers chosen by the
+  operation:
+
+  | Class | When to use | Output |
+  |-------|------------|--------|
+  | `SilentProgressBar` | Per-file operations where individual results are not needed | Spinner + count |
+  | `FileProgressBar` | Per-file operations where each file gets a result line | `✓`/`✗` per file |
+  | `StageProgressBar` | Multi-stage sequential operations (import, refresh) | `✓` per stage |
+  | `BatchProgressBar` | Per-item batch operations (albums, collections) | `✓`/`✗`/`⚠` per item |
+
+  ```python
+  with BatchProgressBar(
+      total=len(items), description="Checking", done_description="check"
+  ) as progress:
+      for item in items:
+          progress.on_start(item.name)
+          progress.on_end(item.name, success=True)
+  ```
+
+- **A step with no count** (resolving the album list, building an index) runs
+  under `run_with_spinner`; album resolution in `albums/batchcli/resolution.py`
+  already does.
+
+- A bar labels its step "Checking..." while it runs, then "✓ check" or
+  "✗ check".
+
+**Why:** a bar or symbol drawn by hand looks different from the others, and
+escapes its labels differently.
+
+## Errors and Exit Codes
+
+### Map each failure to the shared exit codes, and print its fix
+
+photree's cases of
+[cli.md › Exit with 0, 1 or 2](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#exit-with-0-1-or-2):
+
+| Exit code | When |
+|-----------|------|
+| 0 | Normal completion, or "nothing to do" (no albums found) |
+| 1 | Validation failures, check failures, missing metadata, resolution errors, missing system tools |
+| 2 | Invalid config file; options that exclude each other, a command given nothing to do (no fields, no files, no fix selected), an option value photree validates itself |
+
+An error prints the problem with `err_console.print()`, then the fix
+(`"Run 'photree <command>' to <fix>."`), then raises `typer.Exit(code=1)`. A
+usage error does both in one call, `raise usage_error("<problem>\n<fix>")`,
+which exits 2.
+
+**Why:** these are the cases a new command most often has to place; the reason
+for the codes is the shared rule's.
+
+### Declare system dependencies in `sysdeps`, and check them before any change
+
+photree's form of
+[cli.md › Provide preflight checks and troubleshooting commands](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#provide-preflight-checks-and-troubleshooting-commands):
 anything that shells out to `sips` or `exiftool` resolves its requirement
 through `clihelpers/sysdeps.py` (`import_deps()`, `refresh_deps()`,
 `EXIF_DEPS`, `FACE_DETECTION_DEPS`) and checks it **before** any filesystem
@@ -223,48 +228,9 @@ render them with `common/sysdeps_output.py`, never by importing `clihelpers`
 (only CLI modules — `*/cli/`, `albums/batchcli/`, `clihelpers/` — may import
 `clihelpers`; an import-linter contract enforces this).
 
-## Suggest the next command in single quotes, with its flags
+## The CLI and the Domain
 
-Commands reference each other in error messages, as
-[general.md › Make the CLI navigable from its own output](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#make-the-cli-navigable-from-its-own-output)
-asks:
-
-```text
-Albums with missing IDs found:
-  2024-07-14 - Trip
-Run 'photree gallery fix --id' to generate missing album IDs.
-```
-
-Put single quotes around the command, include the flags it needs, and print
-paths with `display_path`.
-
-**Why:** the user copies the suggestion as-is.
-
-## CSV Output
-
-The listing commands select the output format with `-o/--output`, `human`
-(the default) or `csv`, and write it to a file with `-f/--file FILE`, as
-[general.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file)
-asks, without its `json` format, a
-[documented exception](../guidelines.md#offer-no-json-output-yet). They
-follow this pattern:
-
-- `-o/--output` is declared with the shared `OUTPUT_FORMAT_OPTION`, an
-  `OutputFormat` enum, so an unknown value is rejected rather than silently
-  rendered in the human format
-- `-f/--file` is declared with `OUTPUT_FILE_OPTION`, and applies to every
-  format: write the output with `write_text` and `write_csv` from
-  `clihelpers/sink.py`, never with `typer.echo`
-- CSV always includes a header row
-- Write to stdout or file, close file in `finally`
-- With `--output csv`, suppress non-CSV output (e.g., "No albums found"
-  goes to stderr)
-
-**Why:** a CSV listing is read by another program, so anything in it but the
-rows (a message, a progress line) corrupts it, and the enum rejects a mistyped
-format instead of printing the wrong one.
-
-## Resolve the gallery in the CLI layer, and pass the value in
+### Resolve the gallery in the CLI layer, and pass the value in
 
 Finding the gallery (walking up to `.photree/gallery.yaml`) is ambient state,
 like probing PATH, so it is the CLI layer's job too. Core functions take the
@@ -279,9 +245,11 @@ import), still supplied by the CLI.
 no gallery on disk, and runs unchanged when its albums come from several
 galleries.
 
-## Batch Operation Architecture
+### Split a batch operation into command, wrapper and handler
 
-Batch operations follow a three-layer pattern:
+photree's form of
+[cli.md › Report progress from the core through callbacks](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#report-progress-from-the-core-through-callbacks-and-draw-it-at-the-edge),
+in three layers:
 
 1. **CLI command** (`albums/cli/*_cmd.py`, `gallery/cli/*_cmd.py`) — argument
    parsing, delegates to the shared wrapper
@@ -295,9 +263,8 @@ Batch operations follow a three-layer pattern:
    `albums/renamer.py`); the batch wrappers and `gallery` depend on it, not
    the other way round
 
-**Why:** the handler has no terminal to print to, so the same logic serves
-`albums` and `gallery` and is tested without a CLI runner; the wrapper alone
-decides how progress and failures look.
+**Why:** the wrapper is shared by `albums` and `gallery`, so neither command
+group imports the other.
 
 Album resolution helpers live in `albums/batchcli/resolution.py`:
 
@@ -308,7 +275,7 @@ Album resolution helpers live in `albums/batchcli/resolution.py`:
   gallery's albums: it scans `<gallery>/albums` only, through
   `discover_gallery_albums`, which the domain code also uses
 
-## Validation Levels
+### Gate gallery-wide changes on the light check, and run the full check on request
 
 Two levels of album validation, used in different contexts:
 
@@ -322,5 +289,4 @@ Two levels of album validation, used in different contexts:
 catching a collision before it is written; the full check reads every file, so
 it runs when asked.
 
-See
-[internals.md — Checks](../internals.md#checks).
+See [internals.md — Checks](../internals.md#checks).
