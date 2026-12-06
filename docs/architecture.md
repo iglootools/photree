@@ -182,7 +182,8 @@ side; output modules live next to the logic they render (`output.py` or
     (`to-import-*` staging entry names), `id.py` (album and media IDs).
   - `store/` — the `.photree/` layout and `AlbumMetadata` (`protocol.py`),
     the `MediaSource` model and its key functions (`media_source.py`), album
-    and media source discovery, media ID metadata.
+    and media source discovery, media ID metadata, and `album_id.py`, which
+    gives an album its ID for `init` and `fix --id`.
   - `importer/` (`album import`, Image Capture selection, std staging,
     collision checks, preflight), `exporter/` (export to a share directory),
     `refresh.py` with `browsable.py`, `jpeg.py`, `exif_cache/` and `faces/`
@@ -193,7 +194,7 @@ side; output modules live next to the logic they render (`output.py` or
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery),
   `init.py`, `importer/` (`collection import`), `check.py`, `membership.py`
   (the membership graph and its cycles), `settings.py` (`collection metadata
-  set`'s lifecycle conversion), `stats/`, and
+  set`: the lifecycle conversion, and the update it writes), `stats/`, and
   `refresh/`: membership refresh with one module per phase (`scan`,
   `title_sync`, `implicit` / `implicit_match` / `series`, `smart`),
   orchestrated by `refresh_collections`. See
@@ -212,6 +213,7 @@ side; output modules live next to the logic they render (`output.py` or
   (`collections import`); `cli/` the `collections` commands, which render it.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
-  (the `browsable/` tree), `faces/` (clustering), `index.py`, `stats.py`.
+  (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
+  metadata set`), `faces/` (clustering), `index.py`, `stats.py`.
   `gallery refresh` delegates collection membership to
   `collection.refresh_collections`.

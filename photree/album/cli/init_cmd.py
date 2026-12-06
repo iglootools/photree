@@ -6,13 +6,13 @@ from typing import Annotated
 import typer
 
 from photree.album.cli.app import app
-from photree.album.id import format_album_external_id, generate_album_id
-from photree.album.store.metadata import (
-    album_metadata_path,
-    load_album_metadata,
-    save_album_metadata,
+from photree.album.id import format_album_external_id
+from photree.album.store.album_id import (
+    AlbumIdAction,
+    AlbumIdResult,
+    assign_album_id,
 )
-from photree.album.store.protocol import AlbumMetadata
+from photree.album.store.metadata import album_metadata_path
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
@@ -41,27 +41,24 @@ def init_cmd(
     cwd = runtime_of(ctx).cwd()
     album_yaml = album_metadata_path(album_dir)
     # A corrupt album.yaml raises InvalidMetadataError (reported by the CLI
-    # entry point) rather than reading as "not initialized": writing a new ID
-    # over it would orphan every collection reference to the album.
-    metadata = load_album_metadata(album_dir)
-    if metadata is not None:
-        err_console.print(
-            f"Album already initialized: {format_album_external_id(metadata.id)}",
-        )
-        err_console.print(indent(str(display_path(album_yaml, cwd))), markup=False)
-        raise typer.Exit(code=1)
-
-    if dry_run:
-        typer.echo(
-            format_dry_run(
-                f"Would create {display_path(album_yaml, cwd)}",
-                dry_run=dry_run,
-            ),
-        )
-    else:
-        generated_id = generate_album_id()
-        save_album_metadata(album_dir, AlbumMetadata(id=generated_id))
-        typer.echo(
-            f"Created {display_path(album_yaml, cwd)}\n"
-            f"Album ID: {format_album_external_id(generated_id)}",
-        )
+    # entry point) rather than reading as "not initialized".
+    result = assign_album_id(album_dir, dry_run=dry_run)
+    match result:
+        case AlbumIdResult(action=AlbumIdAction.KEEP, album_id=str() as existing_id):
+            err_console.print(
+                f"Album already initialized: {format_album_external_id(existing_id)}",
+            )
+            err_console.print(indent(str(display_path(album_yaml, cwd))), markup=False)
+            raise typer.Exit(code=1)
+        case AlbumIdResult(album_id=str() as album_id):
+            typer.echo(
+                f"Created {display_path(album_yaml, cwd)}\n"
+                f"Album ID: {format_album_external_id(album_id)}",
+            )
+        case _:
+            typer.echo(
+                format_dry_run(
+                    f"Would create {display_path(album_yaml, cwd)}",
+                    dry_run=dry_run,
+                ),
+            )

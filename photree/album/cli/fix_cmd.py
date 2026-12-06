@@ -15,9 +15,8 @@ from photree.album.fix import (
     RmUpstreamRefusedError,
 )
 from photree.album.fix.output import format_fix_result
-from photree.album.id import format_album_external_id, generate_album_id
-from photree.album.store.metadata import load_album_metadata, save_album_metadata
-from photree.album.store.protocol import AlbumMetadata
+from photree.album.id import format_album_external_id
+from photree.album.store.album_id import AlbumIdAction, AlbumIdResult, assign_album_id
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
@@ -109,18 +108,17 @@ def fix_cmd(
 
 def _fix_album_id(album_dir: Path, *, new_id: bool, dry_run: bool) -> None:
     # A corrupt album.yaml raises InvalidMetadataError here (reported by the
-    # CLI entry point) instead of being treated as missing: minting a new ID
-    # over it would orphan every collection reference to the album.
-    metadata = load_album_metadata(album_dir)
-    match (metadata, new_id, dry_run):
-        case (AlbumMetadata() as m, False, _):
-            typer.echo(f"Album already has an ID: {format_album_external_id(m.id)}")
-        case (_, _, True):
-            typer.echo(format_dry_run("Would generate album ID.", dry_run=True))
+    # CLI entry point) instead of being treated as missing.
+    result = assign_album_id(album_dir, replace=new_id, dry_run=dry_run)
+    match result:
+        case AlbumIdResult(action=AlbumIdAction.KEEP, album_id=str() as existing_id):
+            typer.echo(
+                f"Album already has an ID: {format_album_external_id(existing_id)}",
+            )
+        case AlbumIdResult(album_id=str() as album_id):
+            typer.echo(f"Generated album ID: {format_album_external_id(album_id)}")
         case _:
-            generated_id = generate_album_id()
-            save_album_metadata(album_dir, AlbumMetadata(id=generated_id))
-            typer.echo(f"Generated album ID: {format_album_external_id(generated_id)}")
+            typer.echo(format_dry_run("Would generate album ID.", dry_run=True))
 
 
 def _run_archive_fixes(

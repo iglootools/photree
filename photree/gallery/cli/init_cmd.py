@@ -12,14 +12,13 @@ from photree.clihelpers.resolution import format_gallery_flag
 from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import display_path
 from photree.common.output.formatting import format_dry_run, indent
-from photree.foundation.gallery_metadata import (
-    GALLERY_YAML,
-    GalleryMetadata,
-    save_gallery_metadata,
-)
-from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.gallery.cli.app import app
+from photree.gallery.settings import (
+    GalleryAlreadyInitializedError,
+    gallery_metadata_path,
+    init_gallery,
+)
 
 
 @app.command("init")
@@ -48,15 +47,17 @@ def init_cmd(
     """Initialize gallery metadata (.photree/gallery.yaml)."""
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
-    gallery_yaml = gallery_dir / PHOTREE_DIR / GALLERY_YAML
-    if gallery_yaml.is_file():
+    gallery_yaml = gallery_metadata_path(gallery_dir)
+    try:
+        init_gallery(gallery_dir, link_mode=link_mode, dry_run=dry_run)
+    except GalleryAlreadyInitializedError as exc:
         err_console.print(
-            f"Gallery already initialized: {display_path(gallery_yaml, cwd)}\n"
+            f"Gallery already initialized: {display_path(exc.gallery_yaml, cwd)}\n"
             "Use 'photree gallery metadata set"
             f"{format_gallery_flag(gallery_dir, cwd)}' to change settings.",
             markup=False,
         )
-        raise typer.Exit(code=1)
+        raise typer.Exit(code=1) from exc
 
     if dry_run:
         typer.echo(
@@ -68,7 +69,6 @@ def init_cmd(
         )
         raise typer.Exit(code=0)
 
-    save_gallery_metadata(gallery_dir, GalleryMetadata(link_mode=link_mode))
     is_cwd = gallery_dir.resolve() == cwd.resolve()
     gallery_flag = (
         "" if is_cwd else f' --gallery-dir "{display_path(gallery_dir, cwd)}"'
