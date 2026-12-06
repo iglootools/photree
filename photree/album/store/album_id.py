@@ -48,7 +48,7 @@ class AlbumIdResult:
 
     *previous_id* is the ID the album had, if any. *album_id* is the ID it
     has now: the previous one when kept, the new one when written, and
-    ``None`` on a dry run that would write one.
+    ``None`` in a plan's result that would write one.
     """
 
     action: AlbumIdAction
@@ -56,30 +56,67 @@ class AlbumIdResult:
     album_id: str | None
 
 
+@dataclass(frozen=True)
+class AlbumIdPlan:
+    """What giving an album its ID does, and the ID it had (``None``: none)."""
+
+    action: AlbumIdAction
+    previous_id: str | None
+
+    def result(self) -> AlbumIdResult:
+        """Return the result before any ID is written: what a dry run reports."""
+        return AlbumIdResult(
+            self.action,
+            self.previous_id,
+            self.previous_id if self.action is AlbumIdAction.KEEP else None,
+        )
+
+
+def plan_album_id_assignment(album_dir: Path, *, replace: bool = False) -> AlbumIdPlan:
+    """
+    Decide whether *album_dir* gets an ID, writing nothing.
+
+    Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when
+    ``album.yaml`` exists but cannot be read: minting a new ID over it would
+    orphan every collection reference to the album.
+    """
+    metadata = load_album_metadata(album_dir)
+    return AlbumIdPlan(
+        plan_album_id(metadata, replace=replace),
+        metadata.id if metadata is not None else None,
+    )
+
+
+def carry_out_album_id(
+    album_dir: Path,
+    plan: AlbumIdPlan,
+    *,
+    new_id: Callable[[], str] = generate_album_id,
+) -> AlbumIdResult:
+    """Write the ID *plan* gives the album, if any, and return the ID it has."""
+    match plan.action:
+        case AlbumIdAction.KEEP:
+            return plan.result()
+        case AlbumIdAction.CREATE | AlbumIdAction.REPLACE:
+            album_id = new_id()
+            save_album_metadata(album_dir, AlbumMetadata(id=album_id))
+            return AlbumIdResult(plan.action, plan.previous_id, album_id)
+
+
 def assign_album_id(
     album_dir: Path,
     *,
     replace: bool = False,
-    dry_run: bool = False,
     new_id: Callable[[], str] = generate_album_id,
 ) -> AlbumIdResult:
     """
     Give *album_dir* an ID when it has none, or a new one when *replace*.
 
-    A dry run decides and writes nothing. Raises
-    :class:`~photree.foundation.metadata_io.InvalidMetadataError` when
-    ``album.yaml`` exists but cannot be read: minting a new ID over it would
-    orphan every collection reference to the album.
+    :func:`plan_album_id_assignment`, then :func:`carry_out_album_id`; raises
+    what the first does.
     """
-    metadata = load_album_metadata(album_dir)
-    previous_id = metadata.id if metadata is not None else None
-    action = plan_album_id(metadata, replace=replace)
-    match (action, dry_run):
-        case (AlbumIdAction.KEEP, _):
-            return AlbumIdResult(action, previous_id, previous_id)
-        case (_, True):
-            return AlbumIdResult(action, previous_id, None)
-        case _:
-            album_id = new_id()
-            save_album_metadata(album_dir, AlbumMetadata(id=album_id))
-            return AlbumIdResult(action, previous_id, album_id)
+    return carry_out_album_id(
+        album_dir,
+        plan_album_id_assignment(album_dir, replace=replace),
+        new_id=new_id,
+    )

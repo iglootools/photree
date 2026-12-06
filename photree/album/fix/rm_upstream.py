@@ -370,38 +370,54 @@ def resolve_rm_upstream(album_dir: Path, plan: RmUpstreamPlan) -> RmUpstreamResu
     )
 
 
-def apply_rm_upstream(
-    album_dir: Path,
+def _deletions(
     ms: MediaSource,
     files: RmUpstreamResult,
-) -> None:
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
     """
-    Delete the *files* :func:`resolve_rm_upstream` listed for media source *ms*.
+    Return the files *files* deletes, per album-relative directory, in order.
 
     Browsable directories first, then the archive: a failure partway keeps
     the archive's copies, and the next run, which sees the same deletions in
     the browsable directories, finishes the work.
     """
-    for directory, names in (
+    return (
         (ms.jpg_dir, files.heic.removed_jpeg),
         (ms.img_dir, files.heic.removed_browsable),
         (ms.edit_img_dir, files.heic.removed_rendered),
         (ms.orig_img_dir, files.heic.removed_orig),
         (ms.edit_vid_dir, files.mov.removed_rendered),
         (ms.orig_vid_dir, files.mov.removed_orig),
-    ):
+    )
+
+
+def rm_upstream_paths(ms: MediaSource, files: RmUpstreamResult) -> frozenset[str]:
+    """Return the album-relative path of every file *files* deletes."""
+    return frozenset(
+        f"{directory}/{name}"
+        for directory, names in _deletions(ms, files)
+        for name in names
+    )
+
+
+def apply_rm_upstream(
+    album_dir: Path,
+    ms: MediaSource,
+    files: RmUpstreamResult,
+) -> None:
+    """Delete the *files* :func:`resolve_rm_upstream` listed for media source *ms*."""
+    for directory, names in _deletions(ms, files):
         delete_files(album_dir / directory, list(names), dry_run=False)
 
 
-def rm_upstream(
+def plan_rm_upstream_all(
     album_dir: Path,
     media_sources: list[MediaSource],
     *,
-    dry_run: bool,
     force: bool,
 ) -> tuple[RmUpstreamResult, ...]:
     """
-    Propagate the deletions in *media_sources*' browsable dirs to their archives.
+    Return the files rm-upstream deletes from each of *media_sources*, deleting none.
 
     Images: deletions detected from {name}-jpg or {name}-img are
     propagated to {name}-jpg, {name}-img, edit-img, and orig-img.
@@ -409,17 +425,29 @@ def rm_upstream(
     Videos: files missing from {name}-vid (relative to orig-vid) are
     removed from edit-vid and orig-vid.
 
-    Every source is planned, and the files to delete resolved, before
-    anything is deleted, so one refusal (:class:`RmUpstreamRefusedError`)
-    leaves the whole album untouched; a dry run stops there and returns
-    what the real run would delete. See
-    the module docstring for when a directory is ignored as a signal and when
-    the operation is refused.
+    Every source is planned before any file is resolved, so one refusal
+    (:class:`RmUpstreamRefusedError`) stops the whole album; it is what a
+    dry run reports. See the module docstring for when a directory is
+    ignored as a signal and when the operation is refused.
     """
     plans = [plan_rm_upstream(album_dir, ms, force=force) for ms in media_sources]
     check_rm_upstream_plans(plans, force=force)
-    resolved = tuple(resolve_rm_upstream(album_dir, plan) for plan in plans)
-    if not dry_run:
-        for plan, files in zip(plans, resolved, strict=True):
-            apply_rm_upstream(album_dir, plan.ms, files)
+    return tuple(resolve_rm_upstream(album_dir, plan) for plan in plans)
+
+
+def rm_upstream(
+    album_dir: Path,
+    media_sources: list[MediaSource],
+    *,
+    force: bool,
+) -> tuple[RmUpstreamResult, ...]:
+    """
+    Propagate the deletions in *media_sources*' browsable dirs to their archives.
+
+    Deletes what :func:`plan_rm_upstream_all` finds, once it has found it for
+    every source, so a refusal leaves the whole album untouched.
+    """
+    resolved = plan_rm_upstream_all(album_dir, media_sources, force=force)
+    for ms, files in zip(media_sources, resolved, strict=True):
+        apply_rm_upstream(album_dir, ms, files)
     return resolved

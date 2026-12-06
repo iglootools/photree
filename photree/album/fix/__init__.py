@@ -12,7 +12,13 @@ from pathlib import Path
 
 from photree.album.fix.helpers import MissingArchiveError
 from photree.album.fix.removed_files import RemovedFiles
-from photree.album.fix.rm_orphan import RmOrphanResult, rm_orphan
+from photree.album.fix.rm_orphan import (
+    RmOrphanPlan,
+    RmOrphanResult,
+    apply_rm_orphan,
+    plan_rm_orphan,
+    rm_orphan,
+)
 from photree.album.fix.rm_upstream import (
     RmUpstreamHeicResult,
     RmUpstreamIncompleteSignalError,
@@ -21,13 +27,16 @@ from photree.album.fix.rm_upstream import (
     RmUpstreamResult,
     RmUpstreamSkip,
     SignalSkipReason,
+    apply_rm_upstream,
+    plan_rm_upstream_all,
     rm_upstream,
+    rm_upstream_paths,
 )
-from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.foundation.linking import LinkMode
 
 __all__ = [
+    "FixPlan",
     "FixResult",
     "FixRmUpstreamResult",
     "FixValidationError",
@@ -35,6 +44,7 @@ __all__ = [
     "LinkMode",
     "MissingArchiveError",
     "RemovedFiles",
+    "RmOrphanPlan",
     "RmOrphanResult",
     "RmUpstreamHeicResult",
     "RmUpstreamIncompleteSignalError",
@@ -43,6 +53,8 @@ __all__ = [
     "RmUpstreamResult",
     "RmUpstreamSkip",
     "SignalSkipReason",
+    "plan_fix",
+    "plan_rm_orphan",
     "rm_orphan",
     "rm_upstream",
     "run_fix",
@@ -122,49 +134,118 @@ class FixResult:
     no_media_sources: bool = False
 
 
-def _run_rm_orphan(
+@dataclass(frozen=True)
+class FixPlan:
+    """
+    The files each requested fix of one album deletes, decided before any is.
+
+    Per media source name: what rm-upstream deletes, then the orphans
+    rm-orphan deletes once rm-upstream has run. ``None`` means the fix was
+    not requested.
+    """
+
+    rm_upstream: tuple[tuple[str, RmUpstreamResult], ...] | None = None
+    rm_orphan: tuple[tuple[str, RmOrphanPlan], ...] | None = None
+    no_media_sources: bool = False
+
+    def result(self) -> FixResult:
+        """Return what carrying out the plan removes, as a run reports it."""
+        return FixResult(
+            rm_upstream_result=(
+                FixRmUpstreamResult.from_results(
+                    [files for _, files in self.rm_upstream],
+                )
+                if self.rm_upstream is not None
+                else None
+            ),
+            rm_orphan_removed_by_dir=(
+                tuple(
+                    entry
+                    for _, plan in self.rm_orphan
+                    for result in [plan.result()]
+                    for entry in (
+                        *result.heic.removed_by_dir,
+                        *result.mov.removed_by_dir,
+                    )
+                )
+                if self.rm_orphan is not None
+                else None
+            ),
+            no_media_sources=self.no_media_sources,
+        )
+
+
+def plan_fix(
     album_dir: Path,
-    media_sources: list[MediaSource],
     *,
-    dry_run: bool,
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    return tuple(
-        entry
-        for ms in media_sources
-        for result in [rm_orphan(album_dir, ms, dry_run=dry_run)]
-        for entry in (*result.heic.removed_by_dir, *result.mov.removed_by_dir)
+    rm_upstream_flag: bool = False,
+    rm_orphan_flag: bool = False,
+    force: bool = False,
+) -> FixPlan:
+    """
+    Decide what the requested fixes delete from one album, deleting nothing.
+
+    *force* lets rm-upstream use empty browsable dirs as deletion signals and
+    delete every item of an archive (see :mod:`photree.album.fix.rm_upstream`).
+    rm-orphan leaves out the files rm-upstream deletes before it.
+    """
+    media_sources = discover_media_sources(album_dir)
+    if not media_sources:
+        return FixPlan(no_media_sources=True)
+    upstream = (
+        tuple(
+            zip(
+                (ms.name for ms in media_sources),
+                plan_rm_upstream_all(album_dir, media_sources, force=force),
+                strict=True,
+            ),
+        )
+        if rm_upstream_flag
+        else None
     )
+    by_name = {ms.name: ms for ms in media_sources}
+    deleted_first = frozenset(
+        path
+        for name, files in upstream or ()
+        for path in rm_upstream_paths(by_name[name], files)
+    )
+    return FixPlan(
+        rm_upstream=upstream,
+        rm_orphan=(
+            tuple(
+                (ms.name, plan_rm_orphan(album_dir, ms, excluding=deleted_first))
+                for ms in media_sources
+            )
+            if rm_orphan_flag
+            else None
+        ),
+    )
+
+
+def carry_out_fix(album_dir: Path, plan: FixPlan) -> FixResult:
+    """Delete what *plan* lists, rm-upstream first, and return what was removed."""
+    by_name = {ms.name: ms for ms in discover_media_sources(album_dir)}
+    for name, files in plan.rm_upstream or ():
+        apply_rm_upstream(album_dir, by_name[name], files)
+    for _, orphans in plan.rm_orphan or ():
+        apply_rm_orphan(album_dir, orphans)
+    return plan.result()
 
 
 def run_fix(
     album_dir: Path,
     *,
-    dry_run: bool,
     rm_upstream_flag: bool = False,
     rm_orphan_flag: bool = False,
     force: bool = False,
 ) -> FixResult:
-    """
-    Run the requested fixes on one album.
-
-    *force* lets rm-upstream use empty browsable dirs as deletion signals and
-    delete every item of an archive (see :mod:`photree.album.fix.rm_upstream`).
-    """
-    media_sources = discover_media_sources(album_dir)
-    if not media_sources:
-        return FixResult(no_media_sources=True)
-
-    return FixResult(
-        rm_upstream_result=(
-            FixRmUpstreamResult.from_results(
-                rm_upstream(album_dir, media_sources, dry_run=dry_run, force=force),
-            )
-            if rm_upstream_flag
-            else None
-        ),
-        rm_orphan_removed_by_dir=(
-            _run_rm_orphan(album_dir, media_sources, dry_run=dry_run)
-            if rm_orphan_flag
-            else None
+    """Run the requested fixes on one album: :func:`plan_fix`, then carry it out."""
+    return carry_out_fix(
+        album_dir,
+        plan_fix(
+            album_dir,
+            rm_upstream_flag=rm_upstream_flag,
+            rm_orphan_flag=rm_orphan_flag,
+            force=force,
         ),
     )

@@ -16,7 +16,12 @@ from photree.album.fix import (
 )
 from photree.album.fix.output import format_fix_result
 from photree.album.id import format_album_external_id
-from photree.album.store.album_id import AlbumIdAction, AlbumIdResult, assign_album_id
+from photree.album.store.album_id import (
+    AlbumIdAction,
+    AlbumIdResult,
+    assign_album_id,
+    plan_album_id_assignment,
+)
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
@@ -109,7 +114,11 @@ def fix_cmd(
 def _fix_album_id(album_dir: Path, *, new_id: bool, dry_run: bool) -> None:
     # A corrupt album.yaml raises InvalidMetadataError here (reported by the
     # CLI entry point) instead of being treated as missing.
-    result = assign_album_id(album_dir, replace=new_id, dry_run=dry_run)
+    result = (
+        plan_album_id_assignment(album_dir, replace=new_id).result()
+        if dry_run
+        else assign_album_id(album_dir, replace=new_id)
+    )
     match result:
         case AlbumIdResult(action=AlbumIdAction.KEEP, album_id=str() as existing_id):
             typer.echo(
@@ -132,12 +141,14 @@ def _run_archive_fixes(
 ) -> None:
     with exit_on_media_source_conflict(cwd):
         try:
-            result = album_fixes.run_fix(
+            plan = album_fixes.plan_fix(
                 album_dir,
-                dry_run=dry_run,
                 rm_upstream_flag=rm_upstream,
                 rm_orphan_flag=rm_orphan,
                 force=force,
+            )
+            result = (
+                plan.result() if dry_run else album_fixes.carry_out_fix(album_dir, plan)
             )
         except RmUpstreamRefusedError as exc:
             err_console.print(

@@ -7,6 +7,7 @@ from photree.album.store.album_id import (
     AlbumIdResult,
     assign_album_id,
     plan_album_id,
+    plan_album_id_assignment,
 )
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -55,8 +56,18 @@ class TestAssignAlbumId:
         assert result == AlbumIdResult(AlbumIdAction.REPLACE, "old", "new")
         assert load_album_metadata(tmp_path) == AlbumMetadata(id="new")
 
-    def test_dry_run_decides_and_writes_nothing(self, tmp_path: Path) -> None:
-        result = assign_album_id(tmp_path, dry_run=True, new_id=lambda: "new")
+    def test_plan_decides_and_writes_nothing(self, tmp_path: Path) -> None:
+        result = plan_album_id_assignment(tmp_path).result()
 
         assert result == AlbumIdResult(AlbumIdAction.CREATE, None, None)
         assert load_album_metadata(tmp_path) is None
+
+    def test_assignment_carries_out_the_plans_action(self, tmp_path: Path) -> None:
+        planned = plan_album_id_assignment(tmp_path)
+
+        result = assign_album_id(tmp_path, new_id=lambda: "new")
+
+        assert (result.action, result.previous_id) == (
+            planned.action,
+            planned.previous_id,
+        )

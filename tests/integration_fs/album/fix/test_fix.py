@@ -5,6 +5,7 @@ import pytest
 from photree.album.fix import (
     FixValidationError,
     FixValidationErrorKind,
+    plan_fix,
     run_fix,
     validate_fix_flags,
 )
@@ -23,7 +24,7 @@ class TestFixReporting:
     def test_no_orphans_found_is_reported(self, tmp_path: Path) -> None:
         write_files(tmp_path / "std-nelu/orig-img", ["sunset.heic"])
 
-        result = run_fix(tmp_path, dry_run=False, rm_orphan_flag=True)
+        result = run_fix(tmp_path, rm_orphan_flag=True)
 
         assert result.rm_orphan_removed_by_dir == ()
         assert format_fix_result(result) == ["Done. No orphans found."]
@@ -32,15 +33,33 @@ class TestFixReporting:
         write_files(tmp_path / "std-nelu/orig-img", ["sunset.heic"])
         write_files(tmp_path / "std-nelu/edit-img", ["sunset.jpg", "orphan.jpg"])
 
-        result = run_fix(tmp_path, dry_run=True, rm_orphan_flag=True)
+        result = plan_fix(tmp_path, rm_orphan_flag=True).result()
 
         assert format_fix_result(result, dry_run=True) == [
             "[dry-run] Would remove 1 orphan(s): 1 from edit-img.",
         ]
         assert (tmp_path / "std-nelu/edit-img/orphan.jpg").exists()
 
+    def test_fix_removes_what_its_plan_reports(self, tmp_path: Path) -> None:
+        # rm-upstream deletes IMG_0002, whose browsable file was removed;
+        # rm-orphan then deletes IMG_E0003, whose original is gone.
+        write_files(tmp_path / "ios-main/orig-img", ["IMG_0001.HEIC", "IMG_0002.HEIC"])
+        write_files(tmp_path / "ios-main/edit-img", ["IMG_E0003.HEIC"])
+        write_files(tmp_path / "main-img", ["IMG_0001.HEIC"])
+        write_files(tmp_path / "main-jpg", ["IMG_0001.jpg"])
+
+        planned = plan_fix(tmp_path, rm_upstream_flag=True, rm_orphan_flag=True)
+        result = run_fix(tmp_path, rm_upstream_flag=True, rm_orphan_flag=True)
+
+        assert result == planned.result()
+        assert result.rm_upstream_result is not None
+        assert (
+            result.rm_upstream_result.heic_orig,
+            result.rm_orphan_removed_by_dir,
+        ) == (1, (("edit-img", ("IMG_E0003.HEIC",)),))
+
     def test_no_media_sources_is_reported(self, tmp_path: Path) -> None:
-        result = run_fix(tmp_path, dry_run=False, rm_orphan_flag=True)
+        result = run_fix(tmp_path, rm_orphan_flag=True)
 
         assert result.no_media_sources
         assert format_fix_result(result) == ["No media sources found; nothing to fix."]

@@ -35,80 +35,107 @@ class RmOrphanResult:
     mov: RemovedFiles
 
 
-def _rm_orphans_in_dir(
-    orig_keys: set[str],
-    directory: Path,
-    key_fn: KeyFn,
-    *,
-    dry_run: bool,
-) -> tuple[str, tuple[str, ...]] | None:
-    """Remove a directory's orphan files, returning ``(dir_name, removed)`` or None."""
-    if not directory.is_dir():
-        return None
-    orphans = _find_orphan_files(orig_keys, directory, key_fn)
-    if not orphans:
-        return None
-    delete_files(directory, orphans, dry_run=dry_run)
-    return (directory.name, tuple(orphans))
+@dataclass(frozen=True)
+class OrphanFiles:
+    """The orphan files of one directory, *directory* album-relative."""
+
+    directory: str
+    files: tuple[str, ...]
 
 
-def _rm_orphans_in_dirs(
-    orig_keys: set[str],
-    directories: tuple[Path, ...],
-    key_fn: KeyFn,
-    *,
-    dry_run: bool,
-) -> RemovedFiles:
-    """Remove files from directories whose key has no orig counterpart."""
+@dataclass(frozen=True)
+class RmOrphanPlan:
+    """The orphan files rm-orphan deletes from one media source, by directory."""
+
+    heic: tuple[OrphanFiles, ...]
+    mov: tuple[OrphanFiles, ...]
+
+    def result(self) -> RmOrphanResult:
+        """Return the files removed per directory name, as a run reports them."""
+        return RmOrphanResult(heic=_removed(self.heic), mov=_removed(self.mov))
+
+
+def _removed(orphans: tuple[OrphanFiles, ...]) -> RemovedFiles:
     return RemovedFiles(
-        removed_by_dir=tuple(
-            result
-            for d in directories
-            if (result := _rm_orphans_in_dir(orig_keys, d, key_fn, dry_run=dry_run))
-            is not None
-        ),
+        removed_by_dir=tuple((Path(o.directory).name, o.files) for o in orphans),
     )
 
 
-def rm_orphan(
+def _orphans_in_dirs(
+    album_dir: Path,
+    orig_keys: set[str],
+    subdirs: tuple[str, ...],
+    key_fn: KeyFn,
+    *,
+    excluding: frozenset[str],
+) -> tuple[OrphanFiles, ...]:
+    """
+    Return the files of each of *subdirs* whose key has no orig counterpart.
+
+    Directories that do not exist, or hold no orphan, are left out; so are
+    the album-relative paths in *excluding*, which another fix deletes first.
+    """
+    found = (
+        (
+            subdir,
+            tuple(
+                f
+                for f in _find_orphan_files(orig_keys, album_dir / subdir, key_fn)
+                if f"{subdir}/{f}" not in excluding
+            ),
+        )
+        for subdir in subdirs
+        if (album_dir / subdir).is_dir()
+    )
+    return tuple(OrphanFiles(subdir, files) for subdir, files in found if files)
+
+
+def plan_rm_orphan(
     album_dir: Path,
     ms: MediaSource,
     *,
-    dry_run: bool = False,
-) -> RmOrphanResult:
+    excluding: frozenset[str] = frozenset(),
+) -> RmOrphanPlan:
     """
-    Works for both iOS and std media sources.
+    Find the orphan files of media source *ms*, deleting nothing.
 
-    Images: files in edit-img, {name}-img, and {name}-jpg whose
-    key is not present in orig-img are deleted.
+    Works for both iOS and std media sources. Images: files in edit-img,
+    {name}-img and {name}-jpg whose key is not present in orig-img. Videos:
+    files in edit-vid and {name}-vid whose key is not present in orig-vid.
+    *excluding* holds album-relative paths another fix of the same run
+    deletes first, so they are not deleted twice.
 
-    Videos: files in edit-vid and {name}-vid whose key is not
-    present in orig-vid are deleted.
+    Raises :class:`~photree.album.fix.helpers.MissingArchiveError` when a
+    std source has no archive directory.
     """
     require_archive(album_dir, ms)
     key_fn = ms.key_fn
-
-    heic_keys = _extract_keys(album_dir / ms.orig_img_dir, IMG_EXTENSIONS, key_fn)
-    mov_keys = _extract_keys(album_dir / ms.orig_vid_dir, VID_EXTENSIONS, key_fn)
-
-    return RmOrphanResult(
-        heic=_rm_orphans_in_dirs(
-            heic_keys,
-            (
-                album_dir / ms.edit_img_dir,
-                album_dir / ms.img_dir,
-                album_dir / ms.jpg_dir,
-            ),
+    return RmOrphanPlan(
+        heic=_orphans_in_dirs(
+            album_dir,
+            _extract_keys(album_dir / ms.orig_img_dir, IMG_EXTENSIONS, key_fn),
+            (ms.edit_img_dir, ms.img_dir, ms.jpg_dir),
             key_fn,
-            dry_run=dry_run,
+            excluding=excluding,
         ),
-        mov=_rm_orphans_in_dirs(
-            mov_keys,
-            (
-                album_dir / ms.edit_vid_dir,
-                album_dir / ms.vid_dir,
-            ),
+        mov=_orphans_in_dirs(
+            album_dir,
+            _extract_keys(album_dir / ms.orig_vid_dir, VID_EXTENSIONS, key_fn),
+            (ms.edit_vid_dir, ms.vid_dir),
             key_fn,
-            dry_run=dry_run,
+            excluding=excluding,
         ),
     )
+
+
+def apply_rm_orphan(album_dir: Path, plan: RmOrphanPlan) -> None:
+    """Delete the orphan files *plan* lists."""
+    for orphans in (*plan.heic, *plan.mov):
+        delete_files(album_dir / orphans.directory, list(orphans.files), dry_run=False)
+
+
+def rm_orphan(album_dir: Path, ms: MediaSource) -> RmOrphanResult:
+    """Delete media source *ms*'s orphan files, as :func:`plan_rm_orphan` finds them."""
+    plan = plan_rm_orphan(album_dir, ms)
+    apply_rm_orphan(album_dir, plan)
+    return plan.result()
