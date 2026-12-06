@@ -25,12 +25,17 @@ from photree.collection.refresh.result import (
 )
 from photree.common.fs import display_path
 from photree.common.output.formatting import indent
+from photree.common.output.fs import format_os_error
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
     DanglingMember,
     DanglingMemberKind,
 )
+
+
+def _cause(cause: OSError | None) -> str:
+    return format_os_error(cause) if cause is not None else "unknown error"
 
 
 def _path(path: Path | None, cwd: Path) -> str:
@@ -129,7 +134,7 @@ def format_collection_refresh_error(
                 _path(p, cwd) for p in (err.path, err.target) if p is not None
             )
             return (
-                f"cannot write {paths or '?'}: {err.reason}\n"
+                f"cannot write {paths or '?'}: {_cause(err.cause)}\n"
                 "The changes listed above were applied. Fix the cause, then run "
                 f"{refresh}."
             )
@@ -164,7 +169,7 @@ def format_collection_refresh_error(
         case CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED:
             failure = (
                 f"cannot rename {_path(err.path, cwd)} to "
-                f"{_path(err.target, cwd)}: {err.reason}"
+                f"{_path(err.target, cwd)}: {_cause(err.cause)}"
             )
             fix = (
                 "Fix the cause, rename each directory listed back to where it "
@@ -276,7 +281,7 @@ def format_browsable_error(
             )
         case BrowsableRefreshErrorKind.FILESYSTEM_ERROR:
             return (
-                f"cannot write {_path(err.path, cwd)}: {err.reason}\n"
+                f"cannot write {_path(err.path, cwd)}: {_cause(err.cause)}\n"
                 "browsable/ is left incomplete. Fix the cause, then run "
                 f"{refresh}."
             )

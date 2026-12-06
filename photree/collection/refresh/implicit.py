@@ -269,7 +269,7 @@ def _move_failed(
         CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED,
         path=update.col.path,
         target=update.path,
-        reason=exc.strerror or type(exc).__name__,
+        cause=exc,
         stranded=stranded,
     )
 

@@ -44,7 +44,7 @@ class CollectionRefreshErrorKind(StrEnum):
 
     COLLECTION_MOVE_FAILED = "collection-move-failed"
     """
-    ``path``: collection being renamed; ``target``; ``reason``.
+    ``path``: collection being renamed; ``target``; ``cause``.
 
     The moves done before the failure are rolled back; ``stranded`` lists
     the directories that could not be put back, each with where it belongs.
@@ -60,7 +60,7 @@ class CollectionRefreshErrorKind(StrEnum):
     """``stranded_album``: an album an interrupted operation left hidden."""
 
     FILESYSTEM_ERROR = "filesystem-error"
-    """``path`` (and ``target``): what a failed write named; ``reason``: why."""
+    """``path`` (and ``target``): what a failed write named; ``cause``: the error."""
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ class CollectionRefreshError:
     name: str | None = None
     naming_issues: tuple[NamingIssue, ...] = ()
     album_names: tuple[str, ...] = ()
-    reason: str | None = None
+    cause: OSError | None = None
     stranded: tuple[tuple[Path, Path], ...] = ()
     """Each directory a failed move left out of place, then where it belongs."""
     stranded_album: StrandedAlbum | None = None
@@ -91,7 +91,7 @@ def filesystem_error(exc: OSError) -> CollectionRefreshError:
         CollectionRefreshErrorKind.FILESYSTEM_ERROR,
         path=Path(exc.filename) if exc.filename is not None else None,
         target=Path(exc.filename2) if exc.filename2 is not None else None,
-        reason=exc.strerror or str(exc),
+        cause=exc,
     )
 
 

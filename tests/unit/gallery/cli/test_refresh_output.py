@@ -1,3 +1,4 @@
+import errno
 from pathlib import Path
 
 from photree.album.id import format_album_external_id, format_image_external_id
@@ -216,7 +217,7 @@ class TestFormatCollectionRefreshError:
             CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED,
             path=COLLECTION,
             target=CWD / "collections" / "2025" / "2025-07 - Summer",
-            reason="File exists",
+            cause=FileExistsError(errno.EEXIST, "File exists"),
             stranded=((stranded, COLLECTION),),
         )
 
@@ -272,7 +273,7 @@ class TestFormatCollectionFilesystemError:
             CollectionRefreshErrorKind.FILESYSTEM_ERROR,
             path=ALBUM,
             target=ALBUM.with_name("2024-07-14 - Hike"),
-            reason="Permission denied",
+            cause=PermissionError(errno.EACCES, "Permission denied"),
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
@@ -300,7 +301,7 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.FILESYSTEM_ERROR,
             CWD / "browsable",
-            reason="Permission denied",
+            cause=PermissionError(errno.EACCES, "Permission denied"),
         )
 
         assert format_browsable_error(error, CWD, CWD) == (

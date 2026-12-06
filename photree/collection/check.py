@@ -84,7 +84,7 @@ class CollectionCheckIssue:
     - ``collection_date``, ``other_chapter`` (its directory name) and
       ``other_date`` for CHAPTER_DATE_OVERLAP
     - ``count`` for SMART_HAS_IMAGES and SMART_HAS_VIDEOS
-    - ``reason`` for INVALID_METADATA
+    - ``metadata_error`` for INVALID_METADATA
     - ``config`` (members, lifecycle, strategy) for INVALID_COLLECTION_CONFIG
     - ``naming_issue`` for NAMING, one issue per problem with the folder name
 
@@ -99,7 +99,7 @@ class CollectionCheckIssue:
     other_chapter: str | None = None
     other_date: str | None = None
     count: int = 0
-    reason: str | None = None
+    metadata_error: InvalidMetadataError | None = None
     config: tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy] | None = (
         None
     )
@@ -589,7 +589,7 @@ def _load_for_check(
     except InvalidMetadataError as exc:
         return CollectionCheckIssue(
             CollectionIssueCode.INVALID_METADATA,
-            reason=exc.reason,
+            metadata_error=exc,
         )
     return (
         metadata

@@ -543,10 +543,10 @@ class TestBrowsableRefreshFilesystemErrors:
             BrowsableRefreshError(
                 BrowsableRefreshErrorKind.FILESYSTEM_ERROR,
                 gallery / BROWSABLE_DIR,
-                reason=result.errors[0].reason,
+                cause=result.errors[0].cause,
             ),
         )
-        assert result.errors[0].reason
+        assert isinstance(result.errors[0].cause, PermissionError)
         assert result.symlinks_created == 0
 
 
