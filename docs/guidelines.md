@@ -81,7 +81,7 @@ nor catch an exception per item.
 ### Offer no JSON output yet
 
 Overrides
-[general.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
+[cli.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
 which asks every command that prints a result for `-o/--output json`: no
 photree command offers JSON. The listing commands (`albums list` and
 `list-media`, `album list-media`, `gallery list-albums`, `list-media` and

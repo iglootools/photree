@@ -34,7 +34,6 @@ from photree.clihelpers.console import err_console
 from photree.common.formatting import (
     CHECK,
     CROSS,
-    WARN_SIGN,
     WARNING,
     markup_escape,
     rich_warning_text,
@@ -259,7 +258,7 @@ class BatchProgressBar(_LazyProgress):
 
         *warn* shows the warning sign instead of the failure cross.
         """
-        icon = WARN_SIGN if warn else CROSS
+        icon = WARNING if warn else CROSS
         name = markup_escape(album_name)
         self._print_result(
             f"Skipping {name}...",
