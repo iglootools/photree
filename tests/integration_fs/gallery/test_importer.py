@@ -13,6 +13,8 @@ from photree.gallery.importer import (
     TargetExistsError,
     compute_target_dir,
     import_album,
+    plan_album_import,
+    planned_import_result,
 )
 from tests.fakes import copy_convert_single
 from tests.testkit import make_gallery, write_file
@@ -134,21 +136,28 @@ class TestImportAlbum:
             )
         assert exc_info.value.target == target
 
-    def test_dry_run_does_not_copy(self, tmp_path: Path) -> None:
+    def test_plan_does_not_copy(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         album = tmp_path / "2024-07-14 - Hiking"
         _setup_ios_album(album)
 
+        steps = plan_album_import(source_dir=album, gallery_dir=gallery)
+
+        assert not steps.target_dir.exists()
+
+    def test_import_reports_what_its_plan_does(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        album = tmp_path / "2024-07-14 - Hiking"
+        _setup_ios_album(album)
+
+        steps = plan_album_import(source_dir=album, gallery_dir=gallery)
         result = import_album(
             source_dir=album,
             gallery_dir=gallery,
-            dry_run=True,
-            pipeline=ImportPipeline(
-                convert_file=noop_convert_single,
-            ),
+            pipeline=ImportPipeline(convert_file=noop_convert_single),
         )
 
-        assert not result.target_dir.exists()
+        assert (steps.generate_id, result) == (True, planned_import_result(steps))
 
     def test_std_album_import(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

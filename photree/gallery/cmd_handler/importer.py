@@ -10,14 +10,20 @@ from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode
-from photree.gallery import importer as gallery_importer
 from photree.gallery.import_plan import AlbumPlan, ImportAction
 from photree.gallery.importer import (
+    STAGE_COPY,
+    STAGE_ID,
+    STAGE_REFRESH_DERIVED,
     AlbumImportResult,
+    AlbumImportSteps,
     FaceFailures,
     ImportPipeline,
     JpegFailures,
     LeftoverBackup,
+    carry_out_album_import,
+    plan_album_import,
+    planned_import_result,
 )
 
 
@@ -44,7 +50,12 @@ def _execute_plan(
     on_stage_end: Callable[[str], None] | None = None,
     refresh: RefreshFn = refresh_album_derived_data,
 ) -> AlbumImportResult:
-    """Dispatch a single plan to import or reimport."""
+    """
+    Decide the steps of a single plan, then carry them out, unless *dry_run*.
+
+    A dry run reports each stage through the callbacks, as the real run does,
+    and returns what the steps lead to.
+    """
     pipeline = ImportPipeline(
         link_mode=link_mode,
         max_workers=max_workers,
@@ -54,22 +65,26 @@ def _execute_plan(
         on_stage_start=on_stage_start,
         on_stage_end=on_stage_end,
     )
+    steps = _plan_steps(plan, gallery_dir)
+    if dry_run:
+        for stage in (STAGE_COPY, STAGE_ID, STAGE_REFRESH_DERIVED):
+            with pipeline.stage(stage):
+                pass
+        return planned_import_result(steps)
+    return carry_out_album_import(steps, gallery_dir, pipeline)
+
+
+def _plan_steps(plan: AlbumPlan, gallery_dir: Path) -> AlbumImportSteps:
+    """Decide the import or reimport steps of *plan*."""
     match plan.action, plan.existing:
         case ImportAction.REIMPORT, Path() as existing:
-            return gallery_importer.reimport_album(
+            return plan_album_import(
                 source_dir=plan.source,
                 gallery_dir=gallery_dir,
                 existing_dir=existing,
-                pipeline=pipeline,
-                dry_run=dry_run,
             )
         case ImportAction.NEW, _:
-            return gallery_importer.import_album(
-                source_dir=plan.source,
-                gallery_dir=gallery_dir,
-                pipeline=pipeline,
-                dry_run=dry_run,
-            )
+            return plan_album_import(source_dir=plan.source, gallery_dir=gallery_dir)
         case action, existing:
             # SKIP plans are filtered out by the caller, and the planner
             # always attaches the existing dir to a REIMPORT plan.

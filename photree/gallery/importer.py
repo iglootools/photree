@@ -23,11 +23,8 @@ from photree.album.faces.failures import FaceFailure
 from photree.album.id import generate_album_id
 from photree.album.jpeg import ConvertFile, JpegConversionFailure
 from photree.album.refresh import (
-    AlbumRefreshPlan,
     AlbumRefreshResult,
-    FaceRefreshStep,
     RefreshFn,
-    plan_album_refresh,
     refresh_album_derived_data,
 )
 from photree.album.store.hidden_names import (
@@ -140,14 +137,11 @@ class ImportPipeline:
         """Return a scope that notifies the start and successful end of *name*."""
         return _StageScope(self, name)
 
-    def generate_id(self, work_dir: Path, *, dry_run: bool) -> bool:
-        """Generate a missing album ID. Returns whether one was generated."""
+    def generate_id(self, work_dir: Path, steps: AlbumImportSteps) -> None:
+        """Give the staged copy an album ID, when *steps* says it has none."""
         with self.stage(STAGE_ID):
-            if load_album_metadata(work_dir) is not None:
-                return False
-            if not dry_run:
+            if steps.generate_id:
                 save_album_metadata(work_dir, AlbumMetadata(id=self.new_id()))
-            return True
 
     def refresh_derived(self, work_dir: Path) -> AlbumRefreshResult:
         """
@@ -166,63 +160,44 @@ class ImportPipeline:
                 analyzer_factory=self.analyzer_factory,
             )
 
-    def plan_refresh(self, work_dir: Path) -> AlbumRefreshPlan:
-        """Plan the refresh :meth:`refresh_derived` would carry out, writing nothing."""
-        with self.stage(STAGE_REFRESH_DERIVED):
-            return plan_album_refresh(
-                work_dir,
-                link_mode=self.link_mode,
-                faces=FaceRefreshStep() if self.analyzer_factory is not None else None,
-            )
-
-    def dry_run(self, source_dir: Path, target_dir: Path) -> AlbumImportResult:
-        """Report every stage against the source, mutating nothing."""
-        with self.stage(STAGE_COPY):
-            pass
-        id_generated = self.generate_id(source_dir, dry_run=True)
-        planned = AlbumRefreshResult(plan=self.plan_refresh(source_dir))
-        return _import_result(
-            source_dir,
-            target_dir,
-            id_generated=id_generated,
-            refreshed=planned,
-        )
-
-    def build(
-        self,
-        source_dir: Path,
-        staging: Path,
-        *,
-        preserve_from: Path | None,
-    ) -> tuple[bool, AlbumRefreshResult]:
+    def build(self, steps: AlbumImportSteps, staging: Path) -> AlbumRefreshResult:
         """
-        Copy *source_dir* to *staging* and bring it to a finished state.
+        Copy the source of *steps* to *staging* and bring it to a finished state.
 
-        With *preserve_from*, that album's ID and media-id UUIDs replace the
-        source's own metadata before the refresh (reimport).
+        For a reimport, the existing album's ID and media-id UUIDs replace the
+        source's own metadata before the refresh.
         """
         with self.stage(STAGE_COPY):
             if staging.exists():
                 shutil.rmtree(staging)
             staging.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copytree(str(source_dir), str(staging))
-            if preserve_from is not None:
-                _restore_photree(preserve_from, staging)
-        id_generated = self.generate_id(staging, dry_run=False)
-        return id_generated, self.refresh_derived(staging)
+            shutil.copytree(str(steps.source_dir), str(staging))
+            if steps.existing_dir is not None:
+                _restore_photree(steps.existing_dir, staging)
+        self.generate_id(staging, steps)
+        return self.refresh_derived(staging)
+
+
+def planned_import_result(steps: AlbumImportSteps) -> AlbumImportResult:
+    """
+    Return the result *steps* leads to, before any of them runs.
+
+    What a dry run reports: where the album goes and whether it gets an ID,
+    with no derived data refreshed, so no failure yet.
+    """
+    return AlbumImportResult(
+        album_name=steps.source_dir.name,
+        target_dir=steps.target_dir,
+        id_generated=steps.generate_id,
+    )
 
 
 def _import_result(
-    source_dir: Path,
-    target_dir: Path,
-    *,
-    id_generated: bool,
+    steps: AlbumImportSteps,
     refreshed: AlbumRefreshResult,
 ) -> AlbumImportResult:
-    return AlbumImportResult(
-        album_name=source_dir.name,
-        target_dir=target_dir,
-        id_generated=id_generated,
+    return replace(
+        planned_import_result(steps),
         jpeg_failures=refreshed.jpeg_failures,
         face_failures=refreshed.face_failures,
     )
@@ -356,12 +331,109 @@ def _remove_aside_copy(backup: Path) -> None:
 _DEFAULT_PIPELINE = ImportPipeline()
 
 
+@dataclass(frozen=True)
+class AlbumImportSteps:
+    """
+    What importing one album does, decided before anything is copied.
+
+    The source is copied to the gallery's staging area, given an album ID
+    when *generate_id*, refreshed, then moved to *target_dir*. A reimport
+    (*existing_dir* set) keeps the existing album's ID and media IDs, and
+    swaps the new copy in place of *existing_dir*. The refresh is planned on
+    the staged copy when it runs: the copy's links differ from the source's.
+    """
+
+    source_dir: Path
+    target_dir: Path
+    existing_dir: Path | None
+    generate_id: bool
+
+
+def plan_album_import(
+    *,
+    source_dir: Path,
+    gallery_dir: Path,
+    existing_dir: Path | None = None,
+) -> AlbumImportSteps:
+    """
+    Decide the steps importing *source_dir* takes, reading only.
+
+    *existing_dir* is the gallery album a reimport replaces, ``None`` for a
+    first import. The staged copy gets an ID only when neither the existing
+    album (whose ID a reimport keeps) nor the source has one.
+
+    Raises :class:`TargetExistsError` when the target directory is taken by
+    another album than *existing_dir*, or
+    :class:`~photree.dates.DatePrefixError` (a :class:`ValueError`) if the
+    album name has no year prefix.
+    """
+    target_dir = compute_target_dir(gallery_dir, source_dir.name)
+    if target_dir != existing_dir and target_dir.exists():
+        raise TargetExistsError(target_dir)
+    return AlbumImportSteps(
+        source_dir=source_dir,
+        target_dir=target_dir,
+        existing_dir=existing_dir,
+        generate_id=load_album_metadata(source_dir) is None
+        and (existing_dir is None or load_album_metadata(existing_dir) is None),
+    )
+
+
+def carry_out_album_import(
+    steps: AlbumImportSteps,
+    gallery_dir: Path,
+    pipeline: ImportPipeline = _DEFAULT_PIPELINE,
+) -> AlbumImportResult:
+    """
+    Carry out *steps*: a first import, or a reimport when they name an album.
+
+    Both build the new copy in the gallery's staging area and move it into
+    place only once every stage has succeeded; see :func:`import_album` and
+    :func:`reimport_album`.
+    """
+    match steps.existing_dir:
+        case None:
+            return _import_new(steps, gallery_dir, pipeline)
+        case Path() as existing_dir:
+            return _reimport(steps, existing_dir, gallery_dir, pipeline)
+
+
+def _import_new(
+    steps: AlbumImportSteps,
+    gallery_dir: Path,
+    pipeline: ImportPipeline,
+) -> AlbumImportResult:
+    staging = import_staging_dir(gallery_dir, steps.target_dir)
+    with _removed_on_failure(gallery_dir, StagingKind.IMPORT, staging):
+        refreshed = pipeline.build(steps, staging)
+        steps.target_dir.parent.mkdir(parents=True, exist_ok=True)
+        staging.rename(steps.target_dir)
+    return _import_result(steps, refreshed)
+
+
+def _reimport(
+    steps: AlbumImportSteps,
+    existing_dir: Path,
+    gallery_dir: Path,
+    pipeline: ImportPipeline,
+) -> AlbumImportResult:
+    staging = reimport_staging_dir(gallery_dir, steps.target_dir)
+    with _removed_on_failure(gallery_dir, StagingKind.REIMPORT, staging):
+        refreshed = pipeline.build(steps, staging)
+        leftover = swap_into_place(
+            gallery_dir,
+            existing_dir,
+            staging,
+            steps.target_dir,
+        )
+    return replace(_import_result(steps, refreshed), leftover_backup=leftover)
+
+
 def import_album(
     *,
     source_dir: Path,
     gallery_dir: Path,
     pipeline: ImportPipeline = _DEFAULT_PIPELINE,
-    dry_run: bool = False,
 ) -> AlbumImportResult:
     """
     Import an album directory into a gallery.
@@ -378,27 +450,8 @@ def import_album(
     or :class:`~photree.dates.DatePrefixError` (a
     :class:`ValueError`) if the album name has no year prefix.
     """
-    target_dir = compute_target_dir(gallery_dir, source_dir.name)
-    if target_dir.exists():
-        raise TargetExistsError(target_dir)
-    if dry_run:
-        return pipeline.dry_run(source_dir, target_dir)
-
-    staging = import_staging_dir(gallery_dir, target_dir)
-    with _removed_on_failure(gallery_dir, StagingKind.IMPORT, staging):
-        id_generated, refreshed = pipeline.build(
-            source_dir,
-            staging,
-            preserve_from=None,
-        )
-        target_dir.parent.mkdir(parents=True, exist_ok=True)
-        staging.rename(target_dir)
-    return _import_result(
-        source_dir,
-        target_dir,
-        id_generated=id_generated,
-        refreshed=refreshed,
-    )
+    steps = plan_album_import(source_dir=source_dir, gallery_dir=gallery_dir)
+    return carry_out_album_import(steps, gallery_dir, pipeline)
 
 
 def reimport_album(
@@ -407,7 +460,6 @@ def reimport_album(
     gallery_dir: Path,
     existing_dir: Path,
     pipeline: ImportPipeline = _DEFAULT_PIPELINE,
-    dry_run: bool = False,
 ) -> AlbumImportResult:
     """
     Replace an already-imported album's media with the source's.
@@ -424,27 +476,9 @@ def reimport_album(
     that is already taken, or :class:`~photree.dates.DatePrefixError`
     (a :class:`ValueError`) if the album name has no year prefix.
     """
-    target_dir = compute_target_dir(gallery_dir, source_dir.name)
-    if target_dir != existing_dir and target_dir.exists():
-        raise TargetExistsError(target_dir)
-    if dry_run:
-        # Nothing is generated on a reimport: the existing ID is preserved.
-        return replace(pipeline.dry_run(source_dir, target_dir), id_generated=False)
-
-    staging = reimport_staging_dir(gallery_dir, target_dir)
-    with _removed_on_failure(gallery_dir, StagingKind.REIMPORT, staging):
-        id_generated, refreshed = pipeline.build(
-            source_dir,
-            staging,
-            preserve_from=existing_dir,
-        )
-        leftover = swap_into_place(gallery_dir, existing_dir, staging, target_dir)
-    return replace(
-        _import_result(
-            source_dir,
-            target_dir,
-            id_generated=id_generated,
-            refreshed=refreshed,
-        ),
-        leftover_backup=leftover,
+    steps = plan_album_import(
+        source_dir=source_dir,
+        gallery_dir=gallery_dir,
+        existing_dir=existing_dir,
     )
+    return carry_out_album_import(steps, gallery_dir, pipeline)

@@ -14,6 +14,8 @@ from photree.gallery.importer import (
     TargetExistsError,
     compute_target_dir,
     import_album,
+    plan_album_import,
+    planned_import_result,
     reimport_album,
     swap_into_place,
 )
@@ -160,21 +162,31 @@ class TestReimportAlbum:
         assert (target / "ios-main/orig-img/IMG_0001.HEIC").is_file()
         assert not (gallery / ".photree" / "staging").exists()
 
-    def test_dry_run_mutates_nothing(self, tmp_path: Path) -> None:
+    def test_plan_mutates_nothing(self, tmp_path: Path) -> None:
         gallery, source, target = _first_import(tmp_path)
         write_file(source / "ios-main/orig-img/IMG_0002.HEIC", "heic2")
 
-        reimport_album(
+        plan_album_import(source_dir=source, gallery_dir=gallery, existing_dir=target)
+
+        assert not (target / "ios-main/orig-img/IMG_0002.HEIC").exists()
+
+    def test_reimport_reports_what_its_plan_does(self, tmp_path: Path) -> None:
+        gallery, source, target = _first_import(tmp_path)
+        write_file(source / "ios-main/orig-img/IMG_0002.HEIC", "heic2")
+
+        steps = plan_album_import(
             source_dir=source,
             gallery_dir=gallery,
             existing_dir=target,
-            dry_run=True,
-            pipeline=ImportPipeline(
-                convert_file=noop_convert_single,
-            ),
+        )
+        result = reimport_album(
+            source_dir=source,
+            gallery_dir=gallery,
+            existing_dir=target,
+            pipeline=ImportPipeline(convert_file=noop_convert_single),
         )
 
-        assert not (target / "ios-main/orig-img/IMG_0002.HEIC").exists()
+        assert (steps.generate_id, result) == (False, planned_import_result(steps))
 
     def test_rename_moves_album_and_keeps_id(self, tmp_path: Path) -> None:
         gallery, source, target = _first_import(tmp_path)
