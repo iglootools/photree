@@ -15,15 +15,10 @@ from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import no_fields_error
 from photree.common.fs import display_path
 from photree.common.output.formatting import format_dry_run, indent
-from photree.foundation.gallery_metadata import (
-    GALLERY_YAML,
-    GalleryMetadata,
-    load_gallery_metadata,
-    save_gallery_metadata,
-)
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.gallery_metadata import GalleryMetadata
 from photree.gallery.cli.face_ops import require_valid_threshold
 from photree.gallery.cli.metadata.app import app
+from photree.gallery.settings import gallery_metadata_path, update_gallery_settings
 
 
 @app.command("set")
@@ -55,41 +50,36 @@ def set_cmd(
     """Update gallery metadata fields."""
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
-    requested = {
-        field: value
-        for field, value in {
-            "link_mode": link_mode,
-            "faces_enabled": faces_enabled,
-            "face_cluster_threshold": face_cluster_threshold,
-        }.items()
-        if value is not None
-    }
-    if not requested:
+    if link_mode is None and faces_enabled is None and face_cluster_threshold is None:
         raise no_fields_error(
             ("--link-mode", "--faces-enabled", "--face-cluster-threshold"),
         )
     require_valid_threshold(face_cluster_threshold, "--face-cluster-threshold")
 
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
-    gallery_yaml_path = resolved / PHOTREE_DIR / GALLERY_YAML
-    current = load_gallery_metadata(gallery_yaml_path)
-    updated = current.model_copy(update=requested)
-
-    if updated == current:
+    update = update_gallery_settings(
+        resolved,
+        link_mode=link_mode,
+        faces_enabled=faces_enabled,
+        face_cluster_threshold=face_cluster_threshold,
+        dry_run=dry_run,
+    )
+    if not update.changed:
         typer.echo("No changes — metadata is already up to date.")
         raise typer.Exit(code=0)
 
-    if not dry_run:
-        save_gallery_metadata(resolved, updated)
     verb = "Would update" if dry_run else "Updated"
     typer.echo(
         "\n".join(
             [
                 format_dry_run(
-                    f"{verb} {display_path(gallery_yaml_path, cwd)}",
+                    f"{verb} {display_path(gallery_metadata_path(resolved), cwd)}",
                     dry_run=dry_run,
                 ),
-                *(indent(line) for line in _changed_fields(current, updated)),
+                *(
+                    indent(line)
+                    for line in _changed_fields(update.current, update.updated)
+                ),
             ],
         ),
     )
