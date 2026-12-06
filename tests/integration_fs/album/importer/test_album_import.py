@@ -4,6 +4,7 @@ import pytest
 
 from photree.album.importer.album_import import (
     TaskIssue,
+    plan_album_import,
     run_import,
     validate_album_import,
 )
@@ -28,12 +29,11 @@ def _stage_std(album: Path, name: str, filename: str = "photo.jpg") -> Path:
     return staged
 
 
-def _run_std_import(tmp_path: Path, album: Path, *, dry_run: bool = False) -> None:
+def _run_std_import(tmp_path: Path, album: Path) -> None:
     run_import(
         album_dir=album,
         image_capture_dir=tmp_path / "no-image-capture",
         convert_file=noop_convert,
-        dry_run=dry_run,
     )
 
 
@@ -82,13 +82,31 @@ class TestRunImportAlbumMetadata:
         assert first is not None
         assert load_album_metadata(album) == first
 
-    def test_dry_run_writes_no_metadata(self, tmp_path: Path) -> None:
+    def test_planning_writes_no_metadata(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
         _stage_std(album, "nelu")
 
-        _run_std_import(tmp_path, album, dry_run=True)
+        plan_album_import(album_dir=album, image_capture_dir=tmp_path / "ic")
 
         assert not (album / PHOTREE_DIR).exists()
+
+
+class TestPlanAlbumImport:
+    def test_plan_reports_what_the_import_does(self, tmp_path: Path) -> None:
+        album = tmp_path / "album"
+        _stage_std(album, "nelu", "a.jpg")
+        _stage_std(album, "nelu", "b.mov")
+        _stage_ios(album, "main")
+        ic_dir = _image_capture_dir(tmp_path)
+
+        planned = plan_album_import(album_dir=album, image_capture_dir=ic_dir).result()
+        result = run_import(
+            album_dir=album,
+            image_capture_dir=ic_dir,
+            convert_file=noop_convert,
+        )
+
+        assert result == planned
 
 
 class TestMediaSourceClash:

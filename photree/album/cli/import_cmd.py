@@ -18,6 +18,8 @@ from photree.album.importer.album_import import (
     EmptyImageCaptureDirError,
     NoImportTasksError,
     import_stage_labels,
+    plan_album_import,
+    planned_import_result,
     validate_album_import,
 )
 from photree.album.importer.archive_copy import clear_interrupted_import
@@ -233,20 +235,31 @@ def _run_import(
     labels = import_stage_labels(discover_import_tasks(album_dir))
     with StageProgressBar(total=len(labels), labels=labels) as progress:
         try:
-            return run_import(
-                album_dir=album_dir,
-                image_capture_dir=image_capture_dir,
-                link_mode=link_mode,
-                dry_run=dry_run,
-                on_stage_start=progress.on_start,
-                on_stage_end=progress.on_end,
-                convert_file=(
-                    noop_convert_single if skip_heic_to_jpeg else convert_single_file
-                ),
-                max_workers=max_workers,
-                exiftool=exiftool,
-                analyzer_factory=analyzer_factory,
-            )
+            if dry_run:
+                return planned_import_result(
+                    plan_album_import(
+                        album_dir=album_dir,
+                        image_capture_dir=image_capture_dir,
+                    ),
+                    on_stage_start=progress.on_start,
+                    on_stage_end=progress.on_end,
+                )
+            else:
+                return run_import(
+                    album_dir=album_dir,
+                    image_capture_dir=image_capture_dir,
+                    link_mode=link_mode,
+                    on_stage_start=progress.on_start,
+                    on_stage_end=progress.on_end,
+                    convert_file=(
+                        noop_convert_single
+                        if skip_heic_to_jpeg
+                        else convert_single_file
+                    ),
+                    max_workers=max_workers,
+                    exiftool=exiftool,
+                    analyzer_factory=analyzer_factory,
+                )
         # The pre-validation above makes these unlikely, but run_import
         # re-checks them itself (the Image Capture directory may have emptied,
         # or the archive changed, in between): report, never a traceback.

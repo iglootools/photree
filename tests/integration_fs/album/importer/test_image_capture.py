@@ -7,6 +7,7 @@ from photree.album.importer.album_import import (
     AlbumImportResult,
     EmptyImageCaptureDirError,
     NoImportTasksError,
+    plan_album_import,
     run_import,
     validate_album_import,
 )
@@ -485,12 +486,7 @@ class TestRunImport:
         album = _setup_album(tmp_path, ["IMG_0001.HEIC"])
         ic_dir = _setup_image_capture_dir(tmp_path, ["IMG_0001.HEIC"])
 
-        run_import(
-            album_dir=album,
-            image_capture_dir=ic_dir,
-            dry_run=True,
-            convert_file=noop_convert,
-        )
+        plan_album_import(album_dir=album, image_capture_dir=ic_dir)
 
         assert (album / SEL_DIR).exists()
         assert not (album / "ios-main/orig-img").exists()

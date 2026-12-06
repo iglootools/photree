@@ -16,6 +16,7 @@ from photree.album.importer.std import (
     StdUnsupportedEntries,
     find_std_collision,
     import_std_source,
+    plan_std_source_import,
     validate_std_task,
 )
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
@@ -151,7 +152,7 @@ class TestImportStdSource:
         album.mkdir()
         staging = _setup_std_staging(album, "nelu", orig=["a.jpg"])
         ms = std_media_source("nelu")
-        import_std_source(album, _std_task(album, "nelu"), dry_run=True)
+        plan_std_source_import(album, _std_task(album, "nelu"))
         assert staging.exists()
         assert not (album / ms.orig_img_dir).exists()
 
