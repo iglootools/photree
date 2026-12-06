@@ -39,12 +39,12 @@ from photree.album.check.ios.sidecar import SidecarCheck, SidecarIssue, SidecarI
 from photree.album.check.jpeg import AlbumJpegIntegrityResult, JpegCheck
 from photree.album.check.leftovers import AlbumLeftoversCheck
 from photree.album.check.media_metadata import MediaMetadataCheck
+from photree.album.check.output.fixes import suggest_exif_fixes
 from photree.album.check.std import (
     DuplicateStem,
     OrphanEdits,
     StdMediaSourceIntegrityResult,
 )
-from photree.album.check.troubleshoot import suggest_exif_fixes
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.id import format_album_external_id
 from photree.album.naming import BatchNamingResult

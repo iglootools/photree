@@ -16,7 +16,7 @@ result with markup enabled and must not escape it again.
 from textwrap import dedent
 
 from photree.album.check import AlbumPreflightResult
-from photree.album.check.troubleshoot import suggest_fixes
+from photree.album.check.output.fixes import suggest_fixes
 from photree.common.formatting import markup_escape
 
 
