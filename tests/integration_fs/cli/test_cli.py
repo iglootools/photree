@@ -373,7 +373,7 @@ class TestMain:
         write_file(jpg_dir / "IMG_0001.jpg")
 
         def _delete(**_: object) -> None:
-            delete_files(jpg_dir, ["IMG_0001.jpg", "IMG_0002.jpg"], dry_run=False)
+            delete_files(jpg_dir, ["IMG_0001.jpg", "IMG_0002.jpg"])
 
         chdir(tmp_path)
 

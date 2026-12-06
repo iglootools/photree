@@ -111,11 +111,11 @@ class _PairPlan:
         orig, edit = album_dir / self.orig_dir, album_dir / self.edit_dir
         match action:
             case MiscategorizedAction.RM | MiscategorizedAction.RM_SAFE:
-                delete_files(orig, list(self.from_orig), dry_run=False)
-                delete_files(edit, list(self.from_edit), dry_run=False)
+                delete_files(orig, list(self.from_orig))
+                delete_files(edit, list(self.from_edit))
             case MiscategorizedAction.MV:
-                move_files(orig, edit, list(self.from_orig), dry_run=False)
-                move_files(edit, orig, list(self.from_edit), dry_run=False)
+                move_files(orig, edit, list(self.from_orig))
+                move_files(edit, orig, list(self.from_edit))
 
     def result(self) -> MiscategorizedDirResult:
         """Return the files this pair's fix acts on."""

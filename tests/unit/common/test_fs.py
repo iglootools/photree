@@ -72,19 +72,13 @@ class TestDeleteFiles:
         (tmp_path / "c.jpg").touch()
 
         with pytest.raises(FileDeletionError) as exc_info:
-            delete_files(tmp_path, ["a.jpg", "b.jpg", "c.jpg"], dry_run=False)
+            delete_files(tmp_path, ["a.jpg", "b.jpg", "c.jpg"])
 
         assert exc_info.value.deleted == ("a.jpg",)
         assert exc_info.value.failed == "b.jpg"
         assert exc_info.value.remaining == ("c.jpg",)
         assert not (tmp_path / "a.jpg").exists()
         assert (tmp_path / "c.jpg").exists()
-
-    def test_dry_run_deletes_nothing(self, tmp_path: Path) -> None:
-        (tmp_path / "a.jpg").touch()
-
-        assert delete_files(tmp_path, ["a.jpg"], dry_run=True) == 1
-        assert (tmp_path / "a.jpg").exists()
 
     def test_error_lists_deleted_and_kept_files_relative_to_cwd(
         self,

@@ -248,15 +248,10 @@ def _rmdir_if_empty(directory: Path) -> bool:
     return is_empty
 
 
-def _remove_empty_dirs(
-    album_dir: Path,
-    subdirs: list[str],
-    *,
-    dry_run: bool,
-) -> None:
+def _remove_empty_dirs(album_dir: Path, subdirs: list[str]) -> None:
     """Remove each emptied subdir, and the archive dir holding it once empty too."""
     for directory in (album_dir / subdir for subdir in subdirs):
-        if not dry_run and _rmdir_if_empty(directory) and directory.parent != album_dir:
+        if _rmdir_if_empty(directory) and directory.parent != album_dir:
             _rmdir_if_empty(directory.parent)
 
 
@@ -409,24 +404,36 @@ def compute_media_id_transfer(
     )
 
 
-def move_media(
+@dataclass(frozen=True)
+class MediaMovePlan:
+    """
+    The media files a move takes to another album, resolved before any moves.
+
+    *source_ids* and *dest_ids* are the albums' media IDs as read before the
+    move, which it transfers once every file is in the destination.
+    """
+
+    source_album: Path
+    dest_album: Path
+    files_by_dir: tuple[tuple[str, tuple[str, ...]], ...]
+    moved_keys: dict[tuple[str, bool], frozenset[str]]
+    source_ids: MediaMetadata | None
+    dest_ids: MediaMetadata | None
+
+    def result(self) -> MediaOpResult:
+        """Return the files the move takes."""
+        return MediaOpResult(files_by_dir=self.files_by_dir)
+
+
+def plan_media_move(
     source_album: Path,
     dest_album: Path,
     relative_paths: list[str],
-    *,
-    dry_run: bool = False,
-    move_file: MoveFileFn = shutil.move,
-) -> MediaOpResult:
+) -> MediaMovePlan:
     """
-    Move media files and all their variants to another media source.
+    Resolve the media files to move and all their variants, moving nothing.
 
-    All or nothing: when a move fails or is interrupted (a full disk, Ctrl-C),
-    the files already moved go back to the source album, so no media is left
-    split between the two. The media IDs are written only once every file is
-    in the destination. *move_file* moves one file (``shutil.move`` by
-    default, which copies then deletes across filesystems).
-
-    Raises :class:`MediaOpError` before moving anything:
+    Raises :class:`MediaOpError`:
 
     - ``NO_MATCHING_FILE``, with the paths, when a path matches no file.
     - ``MEDIA_SOURCE_TYPE_MISMATCH``, with the media source names, when the
@@ -437,38 +444,72 @@ def move_media(
     - ``MOVE_CONFLICT``, with the conflicting paths, when the destination
       already holds files with the same key.
 
-    Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError`,
-    also before moving anything, when either album's media IDs cannot be
-    read: moving without them would let the next refresh mint new IDs.
+    Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when
+    either album's media IDs cannot be read: moving without them would let
+    the next refresh mint new IDs.
     """
     groups = _resolve_groups(source_album, relative_paths)
-    variants = _variants_of(groups)
     _validate_move(groups, dest_album)
-    source_ids = load_media_metadata(source_album)
-    dest_ids = load_media_metadata(dest_album)
-
-    if not dry_run:
-        _move_all_or_nothing(
-            source_album,
-            dest_album,
-            variants,
-            move_file=move_file,
-            then=partial(
-                _save_transferred_media_ids,
-                source_album,
-                dest_album,
-                source_ids,
-                dest_ids,
-                _moved_keys(groups),
-            ),
-        )
-
-    _remove_empty_dirs(
-        source_album,
-        [subdir for subdir, _ in variants],
-        dry_run=dry_run,
+    return MediaMovePlan(
+        source_album=source_album,
+        dest_album=dest_album,
+        files_by_dir=_files_by_dir(_variants_of(groups)),
+        moved_keys=_moved_keys(groups),
+        source_ids=load_media_metadata(source_album),
+        dest_ids=load_media_metadata(dest_album),
     )
-    return MediaOpResult(files_by_dir=_files_by_dir(variants))
+
+
+def carry_out_media_move(
+    plan: MediaMovePlan,
+    *,
+    move_file: MoveFileFn = shutil.move,
+) -> MediaOpResult:
+    """
+    Move the files of *plan*, then transfer their media IDs.
+
+    All or nothing: when a move fails or is interrupted (a full disk, Ctrl-C),
+    the files already moved go back to the source album, so no media is left
+    split between the two. The media IDs are written only once every file is
+    in the destination. *move_file* moves one file (``shutil.move`` by
+    default, which copies then deletes across filesystems).
+    """
+    variants = [(subdir, list(files)) for subdir, files in plan.files_by_dir]
+    _move_all_or_nothing(
+        plan.source_album,
+        plan.dest_album,
+        variants,
+        move_file=move_file,
+        then=partial(
+            _save_transferred_media_ids,
+            plan.source_album,
+            plan.dest_album,
+            plan.source_ids,
+            plan.dest_ids,
+            plan.moved_keys,
+        ),
+    )
+    _remove_empty_dirs(plan.source_album, [subdir for subdir, _ in variants])
+    return plan.result()
+
+
+def move_media(
+    source_album: Path,
+    dest_album: Path,
+    relative_paths: list[str],
+    *,
+    move_file: MoveFileFn = shutil.move,
+) -> MediaOpResult:
+    """
+    Move media files and all their variants to another media source.
+
+    Plans the move (:func:`plan_media_move`, which raises every refusal
+    before anything moves), then carries it out (:func:`carry_out_media_move`).
+    """
+    return carry_out_media_move(
+        plan_media_move(source_album, dest_album, relative_paths),
+        move_file=move_file,
+    )
 
 
 def _move_all_or_nothing(
@@ -498,11 +539,7 @@ def _move_all_or_nothing(
         then()
     except BaseException:
         _undo_moves(moves, move_file=move_file)
-        _remove_empty_dirs(
-            dest_album,
-            [subdir for subdir, _ in variants],
-            dry_run=False,
-        )
+        _remove_empty_dirs(dest_album, [subdir for subdir, _ in variants])
         raise
 
 
@@ -548,12 +585,40 @@ def _save_transferred_media_ids(
         save_media_metadata(source_album, source_after)
 
 
-def rm_media(
-    album_dir: Path,
-    relative_paths: list[str],
-    *,
-    dry_run: bool = False,
-) -> MediaOpResult:
+@dataclass(frozen=True)
+class MediaRemovalPlan:
+    """The media files a removal deletes, every variant included."""
+
+    album_dir: Path
+    files_by_dir: tuple[tuple[str, tuple[str, ...]], ...]
+
+    def result(self) -> MediaOpResult:
+        """Return the files the removal deletes."""
+        return MediaOpResult(files_by_dir=self.files_by_dir)
+
+
+def plan_media_removal(album_dir: Path, relative_paths: list[str]) -> MediaRemovalPlan:
+    """
+    Resolve the files at *relative_paths* and every variant of them, deleting nothing.
+
+    Raises :class:`MediaOpError` when a path cannot be mapped to a media
+    source or matches no file.
+    """
+    return MediaRemovalPlan(
+        album_dir=album_dir,
+        files_by_dir=_files_by_dir(resolve_variants(album_dir, relative_paths)),
+    )
+
+
+def carry_out_media_removal(plan: MediaRemovalPlan) -> MediaOpResult:
+    """Delete the files of *plan*, and the directories that leaves empty."""
+    for subdir, files in plan.files_by_dir:
+        delete_files(plan.album_dir / subdir, list(files))
+    _remove_empty_dirs(plan.album_dir, [subdir for subdir, _ in plan.files_by_dir])
+    return plan.result()
+
+
+def rm_media(album_dir: Path, relative_paths: list[str]) -> MediaOpResult:
     """
     Delete the files at *relative_paths* and every variant of them.
 
@@ -561,13 +626,7 @@ def rm_media(
     before deleting anything, when a path cannot be mapped to a media source
     or matches no file.
     """
-    variants = resolve_variants(album_dir, relative_paths)
-
-    for subdir, files in variants:
-        delete_files(album_dir / subdir, files, dry_run=dry_run)
-
-    _remove_empty_dirs(album_dir, [subdir for subdir, _ in variants], dry_run=dry_run)
-    return MediaOpResult(files_by_dir=_files_by_dir(variants))
+    return carry_out_media_removal(plan_media_removal(album_dir, relative_paths))
 
 
 def _files_by_dir(

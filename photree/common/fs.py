@@ -170,17 +170,13 @@ def move_files(
     src_dir: Path,
     dst_dir: Path,
     filenames: list[str],
-    *,
-    dry_run: bool,
 ) -> None:
     """Move *filenames* from *src_dir* to *dst_dir*, creating *dst_dir* if needed."""
     if not filenames:
         return
-    if not dry_run:
-        dst_dir.mkdir(parents=True, exist_ok=True)
+    dst_dir.mkdir(parents=True, exist_ok=True)
     for f in filenames:
-        if not dry_run:
-            shutil.move(str(src_dir / f), str(dst_dir / f))
+        shutil.move(str(src_dir / f), str(dst_dir / f))
 
 
 class FileDeletionError(OSError):
@@ -213,28 +209,22 @@ class FileDeletionError(OSError):
         )
 
 
-def delete_files(
-    directory: Path,
-    filenames: list[str],
-    *,
-    dry_run: bool,
-) -> int:
+def delete_files(directory: Path, filenames: list[str]) -> int:
     """
     Delete *filenames* from *directory*. Returns the number of files deleted.
 
     Stops at the first file that cannot be deleted, raising
     :class:`FileDeletionError` with the files already deleted.
     """
-    if not dry_run:
-        for index, f in enumerate(filenames):
-            try:
-                (directory / f).unlink()
-            except OSError as exc:
-                raise FileDeletionError(
-                    directory,
-                    deleted=tuple(filenames[:index]),
-                    failed=f,
-                    remaining=tuple(filenames[index + 1 :]),
-                    cause=exc,
-                ) from exc
+    for index, f in enumerate(filenames):
+        try:
+            (directory / f).unlink()
+        except OSError as exc:
+            raise FileDeletionError(
+                directory,
+                deleted=tuple(filenames[:index]),
+                failed=f,
+                remaining=tuple(filenames[index + 1 :]),
+                cause=exc,
+            ) from exc
     return len(filenames)

@@ -42,7 +42,7 @@ def removed_files(planned: Iterable[DirectoryFiles]) -> RemovedFiles:
 def delete_planned(album_dir: Path, planned: Iterable[DirectoryFiles]) -> None:
     """Delete the files *planned* lists, directory by directory."""
     for p in planned:
-        delete_files(album_dir / p.directory, list(p.files), dry_run=False)
+        delete_files(album_dir / p.directory, list(p.files))
 
 
 def list_remaining(
