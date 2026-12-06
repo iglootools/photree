@@ -8,7 +8,8 @@ of *albums, media items and collections* rather than files and YAML.
 How the rules are carried out (the on-disk formats, the algorithms, what happens
 when a run is interrupted) is in [internals.md](./internals.md). Step-by-step
 workflows are in [usage.md](./usage.md), and every command and option in the
-[CLI reference](./cli-reference.md).
+[CLI reference](./cli-reference.md). How the code is organized is in
+[architecture.md](./architecture.md).
 
 <!-- toc -->
 **On this page**
