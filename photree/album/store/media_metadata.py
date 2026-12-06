@@ -18,6 +18,7 @@ from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
+    MetadataErrorKind,
     load_yaml_mapping,
     validate_metadata,
     write_yaml,
@@ -60,7 +61,7 @@ def _load_source_file(path: Path) -> MediaSourceMediaMetadata:
     raw = load_yaml_mapping(path)
     if raw is None:
         # Only reachable if the file vanished between the glob and the read.
-        raise InvalidMetadataError(path, "file disappeared while reading")
+        raise InvalidMetadataError(path, MetadataErrorKind.DISAPPEARED)
     return validate_metadata(path, MediaSourceMediaMetadata, raw)
 
 

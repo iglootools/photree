@@ -18,6 +18,8 @@ from photree.album.naming import (
     NamingIssue,
     NamingIssueCode,
 )
+from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.output import format_metadata_problem
 
 
 def format_naming_issue(issue: NamingIssue) -> str:
@@ -125,5 +127,7 @@ def format_album_error(exc: BaseException) -> str:
                 "were left incomplete by a failed or interrupted refresh; run "
                 "'photree album refresh' before --rm-upstream"
             )
+        case InvalidMetadataError(path=path):
+            return f"Invalid metadata in {path}: {format_metadata_problem(exc)}"
         case _:
             return str(exc)
