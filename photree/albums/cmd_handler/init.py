@@ -6,7 +6,12 @@ from functools import partial
 from pathlib import Path
 
 from photree.album.id import format_album_external_id, generate_album_id
-from photree.album.store.album_id import AlbumIdAction, AlbumIdResult, assign_album_id
+from photree.album.store.album_id import (
+    AlbumIdAction,
+    AlbumIdResult,
+    assign_album_id,
+    plan_album_id_assignment,
+)
 from photree.albums.cmd_handler import (
     BatchFailure,
     OnEnd,
@@ -41,7 +46,11 @@ def _init_one(
     new_id: Callable[[], str],
 ) -> str | None:
     """Give *album_dir* an ID, or return the external ID it already has."""
-    result = assign_album_id(album_dir, dry_run=dry_run, new_id=new_id)
+    result = (
+        plan_album_id_assignment(album_dir).result()
+        if dry_run
+        else assign_album_id(album_dir, new_id=new_id)
+    )
     match result:
         case AlbumIdResult(action=AlbumIdAction.KEEP, album_id=str() as existing_id):
             return format_album_external_id(existing_id)

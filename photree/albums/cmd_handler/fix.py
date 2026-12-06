@@ -8,7 +8,7 @@ from pathlib import Path
 from photree.album import fix as album_fixes
 from photree.album.fix import FixResult
 from photree.album.id import generate_album_id
-from photree.album.store.album_id import assign_album_id
+from photree.album.store.album_id import carry_out_album_id, plan_album_id_assignment
 from photree.albums.cmd_handler import (
     BatchFailure,
     OnEnd,
@@ -46,24 +46,19 @@ class _FixOptions:
 def _fix_one(album_dir: Path, opts: _FixOptions) -> FixResult | None:
     """Fix one album; return what its file fixes did, ``None`` when none ran."""
     if opts.fix_id or opts.new_id:
-        assign_album_id(
-            album_dir,
-            replace=opts.new_id,
-            dry_run=opts.dry_run,
-            new_id=opts.generate_id,
-        )
+        id_plan = plan_album_id_assignment(album_dir, replace=opts.new_id)
+        if not opts.dry_run:
+            carry_out_album_id(album_dir, id_plan, new_id=opts.generate_id)
 
-    return (
-        album_fixes.run_fix(
-            album_dir,
-            dry_run=opts.dry_run,
-            rm_upstream_flag=opts.rm_upstream,
-            rm_orphan_flag=opts.rm_orphan,
-            force=opts.force,
-        )
-        if opts.rm_upstream or opts.rm_orphan
-        else None
+    if not (opts.rm_upstream or opts.rm_orphan):
+        return None
+    plan = album_fixes.plan_fix(
+        album_dir,
+        rm_upstream_flag=opts.rm_upstream,
+        rm_orphan_flag=opts.rm_orphan,
+        force=opts.force,
     )
+    return plan.result() if opts.dry_run else album_fixes.carry_out_fix(album_dir, plan)
 
 
 def batch_fix(

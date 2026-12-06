@@ -4,6 +4,7 @@ import pytest
 
 from photree.album.fix import (
     MissingArchiveError,
+    plan_rm_orphan,
     rm_orphan,
 )
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
@@ -50,7 +51,7 @@ class TestRmOrphanHeic:
         write_files(tmp_path / "ios-main/orig-img", [])
         write_files(tmp_path / "ios-main/edit-img", ["IMG_E9999.HEIC"])
 
-        result = rm_orphan(tmp_path, MC, dry_run=True)
+        result = plan_rm_orphan(tmp_path, MC).result()
 
         assert result.heic.total > 0
         assert "IMG_E9999.HEIC" in file_names(tmp_path / "ios-main/edit-img")

@@ -11,6 +11,7 @@ from photree.album.store.album_id import (
     AlbumIdAction,
     AlbumIdResult,
     assign_album_id,
+    plan_album_id_assignment,
 )
 from photree.album.store.metadata import album_metadata_path
 from photree.clihelpers.console import err_console
@@ -42,7 +43,11 @@ def init_cmd(
     album_yaml = album_metadata_path(album_dir)
     # A corrupt album.yaml raises InvalidMetadataError (reported by the CLI
     # entry point) rather than reading as "not initialized".
-    result = assign_album_id(album_dir, dry_run=dry_run)
+    result = (
+        plan_album_id_assignment(album_dir).result()
+        if dry_run
+        else assign_album_id(album_dir)
+    )
     match result:
         case AlbumIdResult(action=AlbumIdAction.KEEP, album_id=str() as existing_id):
             err_console.print(

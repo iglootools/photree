@@ -11,7 +11,7 @@ from photree.album.fix import (
     run_fix,
 )
 from photree.album.fix.output import format_fix_result
-from photree.album.fix.rm_upstream import MediaKind
+from photree.album.fix.rm_upstream import MediaKind, plan_rm_upstream_all
 from photree.album.jpeg import ConvertFile
 from photree.album.output import format_album_error
 from photree.album.refresh import refresh_album_derived_data
@@ -83,7 +83,7 @@ class TestRmUpstreamHeic:
         write_files(tmp_path / "main-jpg", [])
 
         # The only image deleted everywhere: needs --force (would empty the archive)
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=True)
+        [result] = rm_upstream(tmp_path, [MC], force=True)
 
         assert result.heic.removed_browsable == ("IMG_E0410.HEIC",)
         assert set(result.heic.removed_rendered) == {"IMG_E0410.HEIC", "IMG_O0410.AAE"}
@@ -101,7 +101,7 @@ class TestRmUpstreamHeic:
         # Only IMG_0001.jpg present — IMG_0002 was deleted
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_browsable == ("IMG_0002.HEIC",)
         assert "IMG_0002.HEIC" not in file_names(tmp_path / "ios-main/orig-img")
@@ -114,7 +114,7 @@ class TestRmUpstreamHeic:
         write_files(tmp_path / "main-img", ["IMG_0001.HEIC"])
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_browsable == ()
         assert result.heic.removed_rendered == ()
@@ -127,7 +127,7 @@ class TestRmUpstreamHeic:
         # JPG was deleted from main-jpg
         write_files(tmp_path / "main-jpg", [])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=True)
+        [result] = rm_upstream(tmp_path, [MC], force=True)
 
         assert result.heic.removed_browsable == ("IMG_0001.JPG",)
 
@@ -141,7 +141,7 @@ class TestRmUpstreamHeic:
         write_files(tmp_path / "main-img", ["IMG_0002.HEIC"])
         write_files(tmp_path / "main-jpg", ["IMG_E0001.jpg", "IMG_0002.jpg"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_jpeg == ("IMG_E0001.jpg",)
         # Already deleted by the user.
@@ -161,7 +161,7 @@ class TestRmUpstreamHeic:
         write_files(tmp_path / "main-img", ["IMG_0001.HEIC", "IMG_0003.HEIC"])
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         removed_numbers = {
             "".join(c for c in f if c.isdigit()) for f in result.heic.removed_orig
@@ -175,7 +175,7 @@ class TestRmUpstreamHeic:
         write_files(tmp_path / "main-img", ["IMG_0001.HEIC"])
         write_files(tmp_path / "main-jpg", [])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=True, force=True)
+        [result] = plan_rm_upstream_all(tmp_path, [MC], force=True)
 
         assert result.heic.removed_browsable == ("IMG_0001.HEIC",)
         assert "IMG_0001.HEIC" in file_names(tmp_path / "ios-main/orig-img")
@@ -189,15 +189,15 @@ class TestRmUpstreamHeic:
         write_files(tmp_path / "main-img", ["IMG_0001.HEIC"])
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg", "IMG_0002.jpg"])
 
-        dry = rm_upstream(tmp_path, [MC], dry_run=True, force=False)
-        real = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        dry = plan_rm_upstream_all(tmp_path, [MC], force=False)
+        real = rm_upstream(tmp_path, [MC], force=False)
 
         assert dry == real
         assert file_names(tmp_path / "ios-main/orig-img") == {"IMG_0001.HEIC"}
 
     def test_missing_dirs_are_safe(self, tmp_path: Path) -> None:
         """No crash when directories don't exist."""
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_browsable == ()
         assert result.mov.removed_orig == ()
@@ -209,7 +209,7 @@ class TestRmUpstreamMov:
         write_files(tmp_path / "ios-main/edit-vid", ["IMG_E0115.MOV"])
         write_files(tmp_path / "main-vid", [])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=True)
+        [result] = rm_upstream(tmp_path, [MC], force=True)
 
         assert result.mov.removed_rendered == ("IMG_E0115.MOV",)
         assert result.mov.removed_orig == ("IMG_0115.MOV",)
@@ -221,7 +221,7 @@ class TestRmUpstreamMov:
         write_files(tmp_path / "ios-main/edit-vid", ["IMG_E0001.MOV"])
         write_files(tmp_path / "main-vid", ["IMG_E0001.MOV"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         # IMG_0002 was removed from main-vid → propagate
         assert result.mov.removed_orig == ("IMG_0002.MOV",)
@@ -232,7 +232,7 @@ class TestRmUpstreamMov:
         write_files(tmp_path / "ios-main/orig-vid", ["IMG_0001.MOV"])
         write_files(tmp_path / "main-vid", ["IMG_0001.MOV"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.mov.removed_rendered == ()
         assert result.mov.removed_orig == ()
@@ -243,7 +243,7 @@ class TestRmUpstreamSignals:
         """--skip-heic-to-jpeg leaves no main-jpg: that is not a deletion."""
         _ios_album_without_jpg(tmp_path)
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_orig == ()
         assert file_names(tmp_path / "ios-main/orig-img") == {
@@ -259,7 +259,7 @@ class TestRmUpstreamSignals:
         _ios_album_without_jpg(tmp_path)
         write_files(tmp_path / "main-jpg", [])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_orig == ()
         assert len(file_names(tmp_path / "ios-main/orig-img")) == 2
@@ -271,7 +271,7 @@ class TestRmUpstreamSignals:
         write_files(tmp_path / "std-nelu/orig-vid", ["clip.mov", "other.mov"])
         write_files(tmp_path / "std-nelu/edit-vid", ["clip.mov"])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [STD], force=False)
 
         assert result.mov.removed_orig == ()
         assert file_names(tmp_path / "std-nelu/orig-vid") == {
@@ -292,7 +292,7 @@ class TestRmUpstreamSignals:
         write_files(tmp_path / "main-img", ["IMG_0001.HEIC", "IMG_0002.HEIC"])
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg", "IMG_0002.jpg"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_orig == ()
         assert result.heic.removed_rendered == ()
@@ -307,7 +307,7 @@ class TestRmUpstreamSignals:
         write_files(tmp_path / "main-img", ["IMG_E0001.HEIC", "IMG_0002.HEIC"])
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg", "IMG_0002.jpg"])
 
-        [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [MC], force=False)
 
         assert result.heic.removed_orig == ()
         assert result.heic.removed_rendered == ()
@@ -318,7 +318,6 @@ class TestRmUpstreamSignals:
         lines = format_fix_result(
             run_fix(
                 tmp_path,
-                dry_run=False,
                 rm_upstream_flag=True,
             ),
         )
@@ -332,7 +331,7 @@ class TestRmUpstreamAllKeysRefusal:
         write_files(tmp_path / "nelu-vid", [])
 
         with pytest.raises(RmUpstreamRefusedError) as exc_info:
-            rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+            rm_upstream(tmp_path, [STD], force=False)
 
         assert exc_info.value.media_source == "nelu"
         assert exc_info.value.kind == MediaKind.VIDEOS
@@ -348,7 +347,7 @@ class TestRmUpstreamAllKeysRefusal:
         write_files(tmp_path / "main-jpg", ["IMG_0001.jpg", "IMG_0002.jpg"])
 
         with pytest.raises(RmUpstreamRefusedError) as exc_info:
-            rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+            rm_upstream(tmp_path, [MC], force=False)
 
         assert exc_info.value.kind == MediaKind.IMAGES
         assert len(file_names(tmp_path / "ios-main/orig-img")) == 2
@@ -358,7 +357,7 @@ class TestRmUpstreamAllKeysRefusal:
         write_files(tmp_path / "std-nelu/orig-vid", ["clip.mov"])
         write_files(tmp_path / "nelu-vid", [])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=True)
+        [result] = rm_upstream(tmp_path, [STD], force=True)
 
         assert result.mov.removed_orig == ("clip.mov",)
 
@@ -376,7 +375,6 @@ class TestRmUpstreamAllKeysRefusal:
         with pytest.raises(RmUpstreamRefusedError):
             run_fix(
                 tmp_path,
-                dry_run=False,
                 rm_upstream_flag=True,
             )
 
@@ -391,7 +389,7 @@ class TestRmUpstreamIncompleteSignal:
         assert list_files(tmp_path / "main-jpg") == ["IMG_0001.jpg"]
 
         with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
-            run_fix(tmp_path, dry_run=False, rm_upstream_flag=True)
+            run_fix(tmp_path, rm_upstream_flag=True)
 
         assert exc_info.value.media_source == "main"
         assert exc_info.value.directories == ("main-jpg",)
@@ -405,7 +403,7 @@ class TestRmUpstreamIncompleteSignal:
         _refresh(tmp_path, convert_file=_convert_only_the_first)
 
         with pytest.raises(RmUpstreamIncompleteSignalError):
-            run_fix(tmp_path, dry_run=False, rm_upstream_flag=True, force=True)
+            run_fix(tmp_path, rm_upstream_flag=True, force=True)
 
         assert file_names(tmp_path / "ios-main/orig-img") == set(_THREE_HEICS)
 
@@ -419,7 +417,7 @@ class TestRmUpstreamIncompleteSignal:
         assert list_files(tmp_path / "main-jpg") == ["IMG_0001.jpg"]
 
         with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
-            run_fix(tmp_path, dry_run=False, rm_upstream_flag=True)
+            run_fix(tmp_path, rm_upstream_flag=True)
 
         assert exc_info.value.directories == ("main-jpg",)
         assert file_names(tmp_path / "ios-main/orig-img") == set(_THREE_HEICS)
@@ -438,7 +436,7 @@ class TestRmUpstreamIncompleteSignal:
             _refresh(tmp_path, convert_file=copy_convert_single, force_browsable=True)
 
         with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
-            run_fix(tmp_path, dry_run=False, rm_upstream_flag=True)
+            run_fix(tmp_path, rm_upstream_flag=True)
 
         assert exc_info.value.directories == ("main-img",)
         assert file_names(tmp_path / "ios-main/orig-img") == set(_THREE_HEICS)
@@ -462,7 +460,7 @@ class TestRmUpstreamIncompleteSignal:
         _refresh(tmp_path, convert_file=copy_convert_single)
         (tmp_path / "main-jpg/IMG_0002.jpg").unlink()
 
-        result = run_fix(tmp_path, dry_run=False, rm_upstream_flag=True)
+        result = run_fix(tmp_path, rm_upstream_flag=True)
 
         assert result.rm_upstream_result is not None
         assert result.rm_upstream_result.heic_orig == 1
@@ -507,7 +505,7 @@ class TestRmUpstreamStd:
         write_files(tmp_path / "nelu-jpg", [])
 
         # The only image deleted everywhere: needs --force (would empty the archive)
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=True)
+        [result] = rm_upstream(tmp_path, [STD], force=True)
 
         assert result.heic.removed_browsable == ("sunset.jpg",)
         assert result.heic.removed_rendered == ("sunset.jpg",)
@@ -522,7 +520,7 @@ class TestRmUpstreamStd:
         # Only sunset.jpg present — beach was deleted
         write_files(tmp_path / "nelu-jpg", ["sunset.jpg"])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [STD], force=False)
 
         assert "beach.png" in result.heic.removed_orig
         assert "sunset.heic" in file_names(tmp_path / "std-nelu/orig-img")
@@ -534,7 +532,7 @@ class TestRmUpstreamStd:
         write_files(tmp_path / "nelu-img", ["beach.png"])
         write_files(tmp_path / "nelu-jpg", ["sunset.jpg", "beach.png"])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [STD], force=False)
 
         assert result.heic.removed_jpeg == ("sunset.jpg",)
         assert result.heic.removed_orig == ("sunset.heic",)
@@ -546,7 +544,7 @@ class TestRmUpstreamStd:
         # User deleted other.mov from nelu-vid
         write_files(tmp_path / "nelu-vid", ["clip.mov"])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [STD], force=False)
 
         assert result.mov.removed_orig == ("other.mov",)
         assert "clip.mov" in file_names(tmp_path / "std-nelu/orig-vid")
@@ -557,7 +555,7 @@ class TestRmUpstreamStd:
         write_files(tmp_path / "nelu-img", ["sunset.heic"])
         write_files(tmp_path / "nelu-jpg", ["sunset.jpg"])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [STD], force=False)
 
         assert result.heic.removed_browsable == ()
         assert result.heic.removed_rendered == ()
@@ -567,14 +565,14 @@ class TestRmUpstreamStd:
         write_files(tmp_path / "nelu-img", ["sunset.heic"])
 
         with pytest.raises(MissingArchiveError) as exc_info:
-            rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+            rm_upstream(tmp_path, [STD], force=False)
         assert exc_info.value.archive_dir == "std-nelu"
 
     def test_missing_dirs_are_safe(self, tmp_path: Path) -> None:
         """No crash when archive exists but no browsable dirs."""
         write_files(tmp_path / "std-nelu/orig-img", [])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=False, force=False)
+        [result] = rm_upstream(tmp_path, [STD], force=False)
 
         assert result.heic.removed_browsable == ()
         assert result.mov.removed_orig == ()
@@ -584,7 +582,7 @@ class TestRmUpstreamStd:
         write_files(tmp_path / "nelu-img", ["sunset.heic"])
         write_files(tmp_path / "nelu-jpg", [])
 
-        [result] = rm_upstream(tmp_path, [STD], dry_run=True, force=True)
+        [result] = plan_rm_upstream_all(tmp_path, [STD], force=True)
 
         assert result.heic.removed_browsable == ("sunset.heic",)
         assert "sunset.heic" in file_names(tmp_path / "std-nelu/orig-img")
