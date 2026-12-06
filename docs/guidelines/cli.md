@@ -34,6 +34,10 @@ describes. photree's consoles:
 - `err_console` — stderr for errors and troubleshooting
 - `typer.echo()` — simple unformatted text (section headers, plain messages)
 
+**Why:** with output going through these consoles only, results stay on standard
+output and diagnostics on stderr, so piping a command's output never carries an
+error into it.
+
 ## Command Hierarchy
 
 Commands are organized in three scopes (see `docs/usage.md`):
@@ -43,6 +47,10 @@ Commands are organized in three scopes (see `docs/usage.md`):
 | **Single item** | `album <op>`, `collection <op>` | `--album-dir`/`--collection-dir` (default: `.`) | `album check` |
 | **Batch** | `albums <op>`, `collections <op>` | `--dir` (scan) or `--album-dir`/`--collection-dir` (repeatable) | `albums check` |
 | **Gallery** | `gallery <op>` | `--gallery-dir` or resolved from cwd via `.photree/gallery.yaml` | `gallery check` |
+
+**Why:** the scope a command acts on is in its name, so a user moves from one
+album to a batch to the whole gallery by changing the group, not by learning new
+commands.
 
 Gallery commands are the recommended entry point. Batch commands don't
 require a gallery. Single-item commands operate on one directory.
@@ -65,6 +73,9 @@ Most entity types support the same set of operations:
 | `list` / `list-*` | List items with optional CSV | albums, gallery |
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |
 | `metadata set` | Update settings after init | collection, gallery |
+
+**Why:** a user who knows an operation at one scope knows it at the others, so a
+new entity type offers these names before inventing its own.
 
 ## Option Conventions
 
@@ -91,6 +102,10 @@ Most entity types support the same set of operations:
   `dry_run` so a formatter words its line as hypothetical. The label is a Rich
   tag: pass `markup=True` when the line is printed with `console.print`, so
   Rich does not drop it.
+
+**Why:** the same option means the same thing, with the same short flag, in
+every command, so a user's habits and scripts carry from one command to the
+next.
 
 ## Progress Indicators
 
@@ -120,6 +135,10 @@ the transient spinner of `run_with_spinner` in `clihelpers/progress.py`; album
 resolution in `albums/batchcli/resolution.py` already shows one. It draws on
 stderr, so piped output (a CSV listing) starts with the output itself.
 
+**Why:** the four classes cover every shape of long operation, so each command
+reports progress as the others do; a bar drawn by hand would look different, and
+escape its labels differently.
+
 ## Icons and Result Formatting
 
 Defined in `common/formatting.py`:
@@ -127,6 +146,9 @@ Defined in `common/formatting.py`:
 - `✓` (green) — `CHECK` — success
 - `✗` (red) — `CROSS` — failure
 - `✓` (orange) — `WARNING` — success with warnings
+
+**Why:** a user scans a long run for one symbol, so each symbol means one thing
+everywhere.
 
 Progress bar labels during operation:
 
@@ -144,6 +166,9 @@ photree follows
 | 0 | Success | Normal completion, or "nothing to do" (no albums found) |
 | 1 | The operation or a check failed | Validation failures, check failures, missing metadata, resolution errors, missing system tools |
 | 2 | Usage or configuration error | Invalid config file; mutually exclusive options, a command given nothing to do (no fields, no files, no fix selected), an option value photree validates itself |
+
+**Why:** a script tells a failed check from a mistyped command by the status
+alone.
 
 A usage error is about the invocation alone: the same command line fails
 whatever is on disk. An error that depends on the gallery, an album or a file
@@ -235,6 +260,10 @@ follow this pattern:
 - With `--output csv`, suppress non-CSV output (e.g., "No albums found"
   goes to stderr)
 
+**Why:** a CSV listing is read by another program, so anything in it but the
+rows (a message, a progress line) corrupts it, and the enum rejects a mistyped
+format instead of printing the wrong one.
+
 ## Resolve the gallery in the CLI layer, and pass the value in
 
 Finding the gallery (walking up to `.photree/gallery.yaml`) is ambient state,
@@ -245,6 +274,10 @@ and `run_album_check` — and the CLI (or `albums/batchcli/`) calls
 may live in different galleries takes a resolver instead
 (`link_mode_for=...` on `batch_refresh`, `batch_check` and the album batch
 import), still supplied by the CLI.
+
+**Why:** a core function that takes the value is tested with any link mode and
+no gallery on disk, and runs unchanged when its albums come from several
+galleries.
 
 ## Batch Operation Architecture
 
@@ -261,6 +294,10 @@ Batch operations follow a three-layer pattern:
    it is the domain of "a set of albums" (alongside `albums/index.py` and
    `albums/renamer.py`); the batch wrappers and `gallery` depend on it, not
    the other way round
+
+**Why:** the handler has no terminal to print to, so the same logic serves
+`albums` and `gallery` and is tested without a CLI runner; the wrapper alone
+decides how progress and failures look.
 
 Album resolution helpers live in `albums/batchcli/resolution.py`:
 
@@ -280,6 +317,10 @@ Two levels of album validation, used in different contexts:
 - **Full check** (structure, integrity, EXIF, cross-album): used by
   `check` commands. Supports `--no-checksum` and
   `--no-check-exif-date-match` to skip expensive operations.
+
+**Why:** the light check is cheap enough to gate every gallery-wide change,
+catching a collision before it is written; the full check reads every file, so
+it runs when asked.
 
 See
 [internals.md — Checks](../internals.md#checks).

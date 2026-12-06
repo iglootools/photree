@@ -140,6 +140,10 @@ photree's helpers for them:
   markup on; progress bars (`clihelpers/progress.py`) escape the labels they
   are given, so callers pass plain text.
 
+**Why:** one helper per concern makes every command escape, indent and print
+paths the same way; a format written by hand drifts from the others, and is
+where unescaped user text slips into Rich markup.
+
 ## Tests
 
 Every new behaviour gets a test, as
