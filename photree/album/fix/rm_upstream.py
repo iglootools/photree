@@ -337,71 +337,60 @@ def check_rm_upstream_plans(plans: list[RmUpstreamPlan], *, force: bool) -> None
         raise refusal
 
 
-def _delete_keys(
+def _files_with_keys(
     keys: frozenset[str],
     directory: Path,
     ms: MediaSource,
-    *,
-    dry_run: bool,
 ) -> tuple[str, ...]:
-    files = find_files_by_key(set(keys), directory, ms.key_fn) if keys else []
-    delete_files(directory, files, dry_run=dry_run)
-    return tuple(files)
+    return tuple(find_files_by_key(set(keys), directory, ms.key_fn)) if keys else ()
 
 
-def apply_rm_upstream(
-    album_dir: Path,
-    plan: RmUpstreamPlan,
-    *,
-    dry_run: bool,
-) -> RmUpstreamResult:
-    """Delete every variant of the planned keys, browsable and archive alike."""
+def resolve_rm_upstream(album_dir: Path, plan: RmUpstreamPlan) -> RmUpstreamResult:
+    """
+    Return the files *plan* deletes in each directory, without deleting any.
+
+    Every variant of the planned keys, browsable and archive alike: the
+    result a run reports, and what :func:`apply_rm_upstream` deletes.
+    """
     ms = plan.ms
     images = plan.image_keys
     videos = plan.video_keys
     return RmUpstreamResult(
         heic=RmUpstreamHeicResult(
-            removed_jpeg=_delete_keys(
-                images,
-                album_dir / ms.jpg_dir,
-                ms,
-                dry_run=dry_run,
-            ),
-            removed_browsable=_delete_keys(
-                images,
-                album_dir / ms.img_dir,
-                ms,
-                dry_run=dry_run,
-            ),
-            removed_rendered=_delete_keys(
-                images,
-                album_dir / ms.edit_img_dir,
-                ms,
-                dry_run=dry_run,
-            ),
-            removed_orig=_delete_keys(
-                images,
-                album_dir / ms.orig_img_dir,
-                ms,
-                dry_run=dry_run,
-            ),
+            removed_jpeg=_files_with_keys(images, album_dir / ms.jpg_dir, ms),
+            removed_browsable=_files_with_keys(images, album_dir / ms.img_dir, ms),
+            removed_rendered=_files_with_keys(images, album_dir / ms.edit_img_dir, ms),
+            removed_orig=_files_with_keys(images, album_dir / ms.orig_img_dir, ms),
         ),
         mov=RmUpstreamMovResult(
-            removed_rendered=_delete_keys(
-                videos,
-                album_dir / ms.edit_vid_dir,
-                ms,
-                dry_run=dry_run,
-            ),
-            removed_orig=_delete_keys(
-                videos,
-                album_dir / ms.orig_vid_dir,
-                ms,
-                dry_run=dry_run,
-            ),
+            removed_rendered=_files_with_keys(videos, album_dir / ms.edit_vid_dir, ms),
+            removed_orig=_files_with_keys(videos, album_dir / ms.orig_vid_dir, ms),
         ),
         skipped=plan.skipped,
     )
+
+
+def apply_rm_upstream(
+    album_dir: Path,
+    ms: MediaSource,
+    files: RmUpstreamResult,
+) -> None:
+    """
+    Delete the *files* :func:`resolve_rm_upstream` listed for media source *ms*.
+
+    Browsable directories first, then the archive: a failure partway keeps
+    the archive's copies, and the next run, which sees the same deletions in
+    the browsable directories, finishes the work.
+    """
+    for directory, names in (
+        (ms.jpg_dir, files.heic.removed_jpeg),
+        (ms.img_dir, files.heic.removed_browsable),
+        (ms.edit_img_dir, files.heic.removed_rendered),
+        (ms.orig_img_dir, files.heic.removed_orig),
+        (ms.edit_vid_dir, files.mov.removed_rendered),
+        (ms.orig_vid_dir, files.mov.removed_orig),
+    ):
+        delete_files(album_dir / directory, list(names), dry_run=False)
 
 
 def rm_upstream(
@@ -420,11 +409,17 @@ def rm_upstream(
     Videos: files missing from {name}-vid (relative to orig-vid) are
     removed from edit-vid and orig-vid.
 
-    Every source is planned before anything is deleted, so one refusal
-    (:class:`RmUpstreamRefusedError`) leaves the whole album untouched. See
+    Every source is planned, and the files to delete resolved, before
+    anything is deleted, so one refusal (:class:`RmUpstreamRefusedError`)
+    leaves the whole album untouched; a dry run stops there and returns
+    what the real run would delete. See
     the module docstring for when a directory is ignored as a signal and when
     the operation is refused.
     """
     plans = [plan_rm_upstream(album_dir, ms, force=force) for ms in media_sources]
     check_rm_upstream_plans(plans, force=force)
-    return tuple(apply_rm_upstream(album_dir, plan, dry_run=dry_run) for plan in plans)
+    resolved = tuple(resolve_rm_upstream(album_dir, plan) for plan in plans)
+    if not dry_run:
+        for plan, files in zip(plans, resolved, strict=True):
+            apply_rm_upstream(album_dir, plan.ms, files)
+    return resolved
