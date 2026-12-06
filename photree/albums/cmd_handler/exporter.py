@@ -16,13 +16,13 @@ class ExportFailure:
     """
     An album whose export failed, and why.
 
-    *reason* is the message of the error that stopped the export. When the
-    album was refused because other albums of the batch export to the same
-    *target_dir*, *reason* is empty and *colliding_albums* names them.
+    *cause* is the error that stopped the export. When the album was refused
+    because other albums of the batch export to the same *target_dir*,
+    *cause* is ``None`` and *colliding_albums* names them.
     """
 
     album_dir: Path
-    reason: str = ""
+    cause: OSError | ValueError | None = None
     target_dir: Path | None = None
     colliding_albums: tuple[Path, ...] = ()
 
@@ -106,7 +106,7 @@ def _export_one(
     # (ValueError from the date parsing), is reported and the batch carries
     # on. Anything else is a bug and propagates.
     except (OSError, ValueError, shutil.Error) as exc:
-        failure = ExportFailure(album_dir, str(exc))
+        failure = ExportFailure(album_dir, exc)
         if on_error:
             on_error(album_name, failure)
         return failure

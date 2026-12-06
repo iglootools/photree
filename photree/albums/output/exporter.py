@@ -35,7 +35,7 @@ def format_export_failure_reason(failure: ExportFailure, cwd: Path) -> str:
                 f" {display_path(target, cwd)}; rename one of them"
             )
         case _:
-            return failure.reason
+            return str(failure.cause)
 
 
 def format_batch_export_failures(failed: Sequence[ExportFailure], cwd: Path) -> str:

@@ -55,7 +55,7 @@ def _read_csv(csv_file: Path) -> tuple[list[dict[str, str]], Sequence[str] | Non
                 raise RenameCsvFormatError(
                     RenameCsvFormatErrorKind.MALFORMED,
                     line=reader.reader.line_num,
-                    reason=str(exc),
+                    cause=exc,
                 ) from exc
     except UnicodeDecodeError as exc:
         raise RenameCsvFormatError(RenameCsvFormatErrorKind.NOT_UTF8) from exc

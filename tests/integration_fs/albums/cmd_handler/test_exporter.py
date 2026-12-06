@@ -7,6 +7,7 @@ from photree.albums.cmd_handler.exporter import (
     find_target_collisions,
     run_batch_export,
 )
+from photree.dates import DatePrefixError, DatePrefixKind
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
 from tests.testkit import mark_album, write_files
@@ -164,10 +165,9 @@ class TestBatchExport:
 
         assert result.exported == 0
         assert len(result.failed) == 1
-        assert (
-            'album name "no-date-album" does not start with a YYYY date'
-            in result.failed[0].reason
-        )
+        cause = result.failed[0].cause
+        assert isinstance(cause, DatePrefixError)
+        assert (cause.name, cause.kind) == ("no-date-album", DatePrefixKind.YEAR)
         assert errors == [("no-date-album", result.failed[0])]
 
     def test_by_month_archive_layout(self, tmp_path: Path) -> None:

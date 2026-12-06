@@ -130,7 +130,7 @@ class TestInterruptedRenames:
 
         assert isinstance(excinfo.value, KeyboardInterrupt)
         assert excinfo.value.failure.phase == phase
-        assert excinfo.value.failure.reason == "interrupted"
+        assert isinstance(excinfo.value.failure.cause, KeyboardInterrupt)
         assert excinfo.value.failure.stranded == ()
         assert sorted(p.name for p in tmp_path.iterdir()) == [
             "2024-01-01 - A",
@@ -175,7 +175,8 @@ class TestInterruptedRenames:
         assert result.failure is not None
         assert result.failure.phase == RenamePhase.STAGE
         assert result.failure.action == actions[0]
-        assert result.failure.reason == os.strerror(errno.EXDEV)
+        assert isinstance(result.failure.cause, OSError)
+        assert result.failure.cause.errno == errno.EXDEV
         assert result.failure.stranded == ()
         assert sorted(p.name for p in tmp_path.iterdir()) == [a.name, b.name]
 

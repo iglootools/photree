@@ -189,7 +189,7 @@ class FileDeletionError(OSError):
 
     Carries the *directory*, the files already *deleted*, the one that
     *failed*, and those never attempted (*remaining*), so the caller can report
-    the partial state. The original error is the ``__cause__``.
+    the partial state. The original error is *cause*, and the ``__cause__``.
     """
 
     def __init__(
@@ -199,16 +199,16 @@ class FileDeletionError(OSError):
         deleted: tuple[str, ...],
         failed: str,
         remaining: tuple[str, ...],
-        reason: str,
+        cause: OSError,
     ) -> None:
         """Build the error from where the deletion stopped and why."""
         self.directory = directory
         self.deleted = deleted
         self.failed = failed
         self.remaining = remaining
-        self.reason = reason
+        self.cause = cause
         super().__init__(
-            f"Could not delete {failed} from {directory} ({reason}) after deleting "
+            f"Could not delete {failed} from {directory} ({cause}) after deleting "
             f"{len(deleted)} file(s) there: {', '.join(deleted) or 'none'}",
         )
 
@@ -235,6 +235,6 @@ def delete_files(
                     deleted=tuple(filenames[:index]),
                     failed=f,
                     remaining=tuple(filenames[index + 1 :]),
-                    reason=exc.strerror or str(exc),
+                    cause=exc,
                 ) from exc
     return len(filenames)
