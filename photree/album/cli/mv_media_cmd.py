@@ -63,7 +63,11 @@ def mv_media_cmd(
     cwd = runtime_of(ctx).cwd()
     with exit_on_media_source_conflict(cwd):
         try:
-            result = media.move_media(source_album, dest_album, files, dry_run=dry_run)
+            result = (
+                media.plan_media_move(source_album, dest_album, files).result()
+                if dry_run
+                else media.move_media(source_album, dest_album, files)
+            )
         except media.MediaOpError as exc:
             err_console.print(format_media_op_error(exc, cwd), markup=False)
             raise typer.Exit(code=1) from None

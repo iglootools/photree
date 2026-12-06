@@ -13,6 +13,8 @@ from photree.album.media import (
     MediaOpError,
     MediaOpErrorKind,
     move_media,
+    plan_media_move,
+    plan_media_removal,
     resolve_variants,
     rm_media,
 )
@@ -314,12 +316,13 @@ class TestMoveMedia:
         write_files(dst / PHOTREE_DIR, [])
         mark_album(dst)
 
-        result = move_media(src, dst, ["main-jpg/IMG_E0410.jpg"], dry_run=True)
+        result = plan_media_move(src, dst, ["main-jpg/IMG_E0410.jpg"]).result()
 
         assert result.total > 0
         assert "IMG_0410.HEIC" in file_names(src / "ios-main/orig-img")
         assert "IMG_E0410.jpg" in file_names(src / "main-jpg")
         assert not (dst / "main-jpg").is_dir()
+        assert move_media(src, dst, ["main-jpg/IMG_E0410.jpg"]) == result
 
     def test_creates_dest_directories(self, tmp_path: Path) -> None:
         src = tmp_path / "src-album"
@@ -512,7 +515,7 @@ class TestMoveMedia:
         write_files(dst / PHOTREE_DIR, [])
         mark_album(dst)
 
-        move_media(src, dst, ["main-jpg/IMG_E0410.jpg"], dry_run=True)
+        plan_media_move(src, dst, ["main-jpg/IMG_E0410.jpg"])
 
         assert _image_ids(src) == ids_before
         assert load_media_metadata(dst) is None
@@ -604,11 +607,12 @@ class TestRmMedia:
         album = tmp_path / "album"
         _setup_ios_album(album)
 
-        result = rm_media(album, ["main-jpg/IMG_E0410.jpg"], dry_run=True)
+        result = plan_media_removal(album, ["main-jpg/IMG_E0410.jpg"]).result()
 
         assert result.total > 0
         assert "IMG_0410.HEIC" in file_names(album / "ios-main/orig-img")
         assert "IMG_E0410.jpg" in file_names(album / "main-jpg")
+        assert rm_media(album, ["main-jpg/IMG_E0410.jpg"]) == result
 
     def test_live_photo_mov_removes_the_whole_live_photo(
         self,

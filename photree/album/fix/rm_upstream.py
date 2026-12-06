@@ -407,7 +407,7 @@ def apply_rm_upstream(
 ) -> None:
     """Delete the *files* :func:`resolve_rm_upstream` listed for media source *ms*."""
     for directory, names in _deletions(ms, files):
-        delete_files(album_dir / directory, list(names), dry_run=False)
+        delete_files(album_dir / directory, list(names))
 
 
 def plan_rm_upstream_all(
