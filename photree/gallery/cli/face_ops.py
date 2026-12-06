@@ -8,7 +8,7 @@ import typer
 from photree.clihelpers.console import console
 from photree.clihelpers.progress import StageProgressBar
 from photree.clihelpers.usage import invalid_value_error
-from photree.common.formatting import CHECK, format_dry_run
+from photree.common.output.formatting import CHECK, format_dry_run
 from photree.foundation.gallery_metadata import GALLERY_YAML, load_gallery_metadata
 from photree.foundation.layout import PHOTREE_DIR
 

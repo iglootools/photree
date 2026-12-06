@@ -31,7 +31,7 @@ from rich.progress import (
 )
 
 from photree.clihelpers.console import err_console
-from photree.common.formatting import (
+from photree.common.output.formatting import (
     CHECK,
     CROSS,
     WARNING,

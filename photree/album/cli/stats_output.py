@@ -24,7 +24,7 @@ from photree.album.stats.models import (
     YearStats,
 )
 from photree.album.store.media_source import MediaSourceType
-from photree.common.formatting import indent, markup_escape
+from photree.common.output.formatting import indent, markup_escape
 
 _UNITS = ("B", "KiB", "MiB", "GiB", "TiB")
 _UNIT_STEP = 1024

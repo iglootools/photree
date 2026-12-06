@@ -2,7 +2,7 @@ import pytest
 from rich.console import Console
 from rich.markup import escape
 
-from photree.common.formatting import (
+from photree.common.output.formatting import (
     CHECK,
     DRY_RUN_LABEL,
     format_dry_run,

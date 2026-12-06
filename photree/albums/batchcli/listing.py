@@ -14,8 +14,8 @@ from photree.albums.output import format_missing_ids_report
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import OutputFormat
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 _CSV_HEADER = (
     "id",

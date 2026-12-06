@@ -16,8 +16,8 @@ from photree.collection.output import (
     format_issue_suggestions,
     format_unreadable_album,
 )
-from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 
 
 @app.command("check")

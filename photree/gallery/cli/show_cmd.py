@@ -6,8 +6,8 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.clihelpers.options import GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 from photree.foundation.gallery_metadata import GALLERY_YAML, load_gallery_metadata
 from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.cli.app import app

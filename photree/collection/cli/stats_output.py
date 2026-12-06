@@ -10,7 +10,7 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionStrategy,
 )
-from photree.common.formatting import indent, markup_escape
+from photree.common.output.formatting import indent, markup_escape
 
 _TABLE_BOX = None  # borderless
 

@@ -14,8 +14,8 @@ from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 
 def _exit_if_unparseable(

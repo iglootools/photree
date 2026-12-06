@@ -16,9 +16,9 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.resolution import format_invalid_metadata
 from photree.clihelpers.runtime import Runtime
 from photree.common.fs import FileDeletionError
-from photree.common.fs_output import format_file_deletion_error
+from photree.common.output.fs import format_file_deletion_error
+from photree.common.output.sysdeps import format_missing_troubleshoot
 from photree.common.sysdeps import MissingSystemDependencyError
-from photree.common.sysdeps_output import format_missing_troubleshoot
 from photree.config import ConfigError
 from photree.foundation.metadata_io import InvalidMetadataError
 

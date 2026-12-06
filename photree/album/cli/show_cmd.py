@@ -13,8 +13,8 @@ from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 
 @app.command("show")

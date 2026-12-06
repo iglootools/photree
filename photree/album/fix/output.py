@@ -2,7 +2,7 @@
 
 from photree.album.fix import FixResult, FixRmUpstreamResult
 from photree.album.fix.rm_upstream import RmUpstreamSkip, SignalSkipReason
-from photree.common.formatting import format_dry_run
+from photree.common.output.formatting import format_dry_run
 
 
 def rm_upstream_summary(

@@ -14,7 +14,7 @@ from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.refresh import batch_refresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import Runtime
-from photree.common.formatting import format_dry_run, format_flags
+from photree.common.output.formatting import format_dry_run, format_flags
 from photree.foundation.gallery_metadata import (
     resolve_faces_enabled,
     resolve_link_mode,

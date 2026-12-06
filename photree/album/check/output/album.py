@@ -2,12 +2,12 @@
 Output formatting for one album's check (preflight + integrity).
 
 Formatters return unindented lines; nested detail lines are indented relative
-to their heading with :func:`~photree.common.formatting.indent`, and the call
+to their heading with :func:`~photree.common.output.formatting.indent`, and the call
 site decides how deep the whole block sits.
 
 Formatters return Rich markup: every user-derived value (album and media
 source names, paths, filenames, issue messages) is escaped with
-:func:`~photree.common.formatting.markup_escape` here, so callers print the
+:func:`~photree.common.output.formatting.markup_escape` here, so callers print the
 result with markup enabled and must not escape it again.
 """
 
@@ -50,7 +50,7 @@ from photree.album.id import format_album_external_id
 from photree.album.naming import BatchNamingResult
 from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource
-from photree.common.formatting import (
+from photree.common.output.formatting import (
     CHECK,
     CROSS,
     WARNING,

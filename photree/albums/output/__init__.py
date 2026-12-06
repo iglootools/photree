@@ -12,8 +12,8 @@ from pathlib import Path
 
 from photree.album.id import format_album_external_id
 from photree.album.store.hidden_names import StrandedAlbum, StrandedAlbumKind
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 
 def format_missing_ids_report(

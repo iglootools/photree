@@ -17,8 +17,8 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.common.formatting import format_dry_run
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run
 
 
 @app.command("mv-media")

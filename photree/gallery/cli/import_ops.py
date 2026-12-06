@@ -21,8 +21,8 @@ from photree.albums.index import AlbumIndex
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, StageProgressBar
 from photree.common.exif import exiftool_session
-from photree.common.formatting import format_dry_run
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode
 from photree.gallery.cmd_handler.importer import (

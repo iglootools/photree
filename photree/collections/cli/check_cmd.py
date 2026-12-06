@@ -18,8 +18,8 @@ from photree.collection.output import (
     format_unreadable_album,
 )
 from photree.collections.cli.app import app
-from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 
 
 def _format_result(result: CollectionCheckResult, cwd: Path) -> str:

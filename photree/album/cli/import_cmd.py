@@ -35,8 +35,8 @@ from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import StageProgressBar
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.formatting import format_dry_run
 from photree.common.fs import display_path, list_files
+from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
     resolve_faces_enabled,

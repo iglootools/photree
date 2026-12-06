@@ -10,7 +10,7 @@ from photree.common.fs import (
     partition_subdirectories,
     temp_path,
 )
-from photree.common.fs_output import format_file_deletion_error
+from photree.common.output.fs import format_file_deletion_error
 
 
 def _mkdirs(base: Path, *names: str) -> None:

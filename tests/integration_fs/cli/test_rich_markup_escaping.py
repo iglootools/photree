@@ -28,7 +28,7 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionStrategy,
 )
-from photree.common.formatting import CHECK, markup_escape
+from photree.common.output.formatting import CHECK, markup_escape
 from tests.fakes import invoke_cli
 from tests.testkit import make_album, make_gallery, make_gallery_album, write_file
 

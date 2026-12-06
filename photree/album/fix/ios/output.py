@@ -3,7 +3,7 @@
 from photree.album.fix.ios import FixIosMiscategorizedResult, FixIosResult
 from photree.album.fix.ios.miscategorized import MiscategorizedAction
 from photree.album.fix.output import format_removal_summary
-from photree.common.formatting import format_dry_run
+from photree.common.output.formatting import format_dry_run
 
 
 def rm_orphan_sidecar_summary(

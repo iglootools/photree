@@ -26,8 +26,8 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 _CSV_HEADER = ["album_id", "media_source", "type", "id", "key"]
 

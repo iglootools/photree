@@ -120,8 +120,8 @@ for how to change them.
 - **Domain code never depends on the CLI layer**, directly or indirectly. The
   CLI layer is `cli/`, every `*/cli/` subpackage, `albums/batchcli/`,
   `clihelpers/`, `typer` and `rich`. Domain output layers return Rich markup
-  strings, escaped with `common.formatting.markup_escape`, and render
-  dependency statuses with `common/sysdeps_output.py` rather than through
+  strings, escaped with `common.output.formatting.markup_escape`, and render
+  dependency statuses with `common/output/sysdeps.py` rather than through
   `clihelpers/`; Rich renderables (tables, panels) are built in the CLI layer,
   such as the stats tables in `*/cli/stats_output.py`.
 - **Only CLI modules import `clihelpers`, `typer` or `rich`.** `clihelpers/`

@@ -27,7 +27,7 @@ from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, run_with_spinner
 from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_deps
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.formatting import format_flags
+from photree.common.output.formatting import format_flags
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import resolve_link_mode
 
@@ -73,7 +73,7 @@ def check_retry_flags(
 
     A suggested command that silently drops the caller's flags would not
     reproduce the failure it is suggested for. Pass the result to
-    :func:`~photree.common.formatting.format_flags`.
+    :func:`~photree.common.output.formatting.format_flags`.
     """
     return [
         ("--no-checksum", not checksum),

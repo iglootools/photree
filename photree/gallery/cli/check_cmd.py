@@ -28,8 +28,8 @@ from photree.clihelpers.resolution import (
 from photree.clihelpers.runtime import runtime_of
 from photree.collection.check import build_gallery_lookup, check_all_collections
 from photree.collection.output import format_collection_issue
-from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 from photree.gallery.cli.app import app
 from photree.gallery.cli.check_output import format_gallery_leftovers
 from photree.gallery.faces.check import (

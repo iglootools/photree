@@ -9,8 +9,8 @@ print, with paths relative to the working directory.
 from pathlib import Path
 
 from photree.album.media import MediaOpError, MediaOpErrorKind
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 _MAX_LISTED_CONFLICTS = 10
 

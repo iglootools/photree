@@ -134,11 +134,12 @@ photree's helpers for them:
 - **Rendering errors**: formatters in each package's `output.py` (or the CLI
   command) turn kinds and fields into messages, with paths through
   `common.fs.display_path`.
-- **Indentation**: `common.formatting.indent` (`INDENT` is the unit).
-- **Escaping user text in Rich markup**: `common.formatting.markup_escape`.
-  Formatters that embed user text escape it themselves and are printed with
-  markup on; progress bars (`clihelpers/progress.py`) escape the labels they
-  are given, so callers pass plain text.
+- **Indentation**: `common.output.formatting.indent` (`INDENT` is the unit).
+- **Escaping user text in Rich markup**:
+  `common.output.formatting.markup_escape`. Formatters that embed user text
+  escape it themselves and are printed with markup on; progress bars
+  (`clihelpers/progress.py`) escape the labels they are given, so callers pass
+  plain text.
 
 **Why:** one helper per concern makes every command escape, indent and print
 paths the same way; a format written by hand drifts from the others, and is

@@ -30,8 +30,8 @@ from photree.clihelpers.options import (
     SHARE_LAYOUT_OPTION,
 )
 from photree.clihelpers.runtime import runtime_of
-from photree.common.formatting import markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import markup_escape
 from photree.config import ConfigError, PhotreeConfig
 from photree.dates import DatePrefixError
 from photree.foundation.linking import LinkMode
