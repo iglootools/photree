@@ -232,124 +232,58 @@ layers = [
   "photree.dates | photree.common",
 ]
 
-# Domain/core code never reaches the CLI layer, directly or indirectly. Every package is
-# listed by its non-CLI subpackages, because a package source would include its own cli/.
-# A new subpackage outside cli/ or batchcli/ belongs on this list.
+# The standard contracts for the CLI and the core (python-tooling.md in iglootools/common,
+# "Start from the standard contracts for the CLI and the core"). The CLI layer is cli/,
+# every */cli/ sub-app, the batch layer albums/batchcli/ and clihelpers/; every other
+# module is the core or a handler, and words nothing.
 [[tool.importlinter.contracts]]
-name = "Domain code does not depend on the CLI layer"
+name = "Core modules and handlers do not depend on presentation"
 type = "forbidden"
-source_modules = [
-  "photree.dates",
-  "photree.common",
-  "photree.foundation",
-  "photree.config",
-  "photree.album.browsable",
-  "photree.album.check",
-  "photree.album.exif",
-  "photree.album.exif_cache",
-  "photree.album.exporter",
-  "photree.album.faces",
-  "photree.album.fix",
-  "photree.album.formats",
-  "photree.album.id",
-  "photree.album.importer",
-  "photree.album.jpeg",
-  "photree.album.live_photo",
-  "photree.album.media",
-  "photree.album.naming",
-  "photree.album.output",
-  "photree.album.refresh",
-  "photree.album.staging",
-  "photree.album.stats",
-  "photree.album.store",
-  "photree.albums.cmd_handler",
-  "photree.albums.index",
-  "photree.albums.media_index",
-  "photree.albums.output",
-  "photree.albums.renamer",
-  "photree.collections.cmd_handler",
-  "photree.collection.check",
-  "photree.collection.id",
-  "photree.collection.importer",
-  "photree.collection.init",
-  "photree.collection.membership",
-  "photree.collection.naming",
-  "photree.collection.output",
-  "photree.collection.refresh",
-  "photree.collection.settings",
-  "photree.collection.stats",
-  "photree.collection.store",
-  "photree.gallery.browsable_refresh",
-  "photree.gallery.cmd_handler",
-  "photree.gallery.faces",
-  "photree.gallery.import_plan",
-  "photree.gallery.importer",
-  "photree.gallery.index",
-  "photree.gallery.leftovers",
-  "photree.gallery.output",
-  "photree.gallery.stats",
-]
+# Every photree package, so a new one is covered without being listed; the CLI layer is
+# exempted by the ignores below.
+source_modules = ["photree.*"]
 forbidden_modules = [
+  "rich",
+  "typer",
   "photree.cli",
   "photree.*.cli",
   "photree.albums.batchcli",
   "photree.clihelpers",
-  "typer",
-  "rich",
+]
+ignore_imports = [
+  # The presentation layers themselves.
+  "photree.cli -> **",
+  "photree.cli.** -> **",
+  "photree.*.cli -> **",
+  "photree.*.cli.** -> **",
+  "photree.albums.batchcli.** -> **",
+  "photree.clihelpers.** -> **",
 ]
 
-# The package __init__ modules themselves, which the contract above cannot list without
-# also covering each package's cli/ subpackage.
 [[tool.importlinter.contracts]]
-name = "Domain package roots do not depend on the CLI layer"
-type = "forbidden"
-as_packages = false
-source_modules = [
-  "photree.album",
-  "photree.albums",
-  "photree.check",
-  "photree.collection",
-  "photree.collections",
-  "photree.demo",
-  "photree.gallery",
-]
-forbidden_modules = [
-  "photree.cli",
-  "photree.*.cli",
-  "photree.albums.batchcli",
-  "photree.clihelpers",
-  "typer",
-  "rich",
-]
-
-# Direct-import allowlists, so a module added anywhere is covered without editing the
-# forbidden list above.
-[[tool.importlinter.contracts]]
-name = "Only CLI modules import clihelpers"
+name = "Only presentation code imports output modules"
 type = "protected"
-protected_modules = ["photree.clihelpers"]
+# Core code never imports an output module, its own included. photree's output modules
+# return Rich markup as strings, without importing Rich, so neither the contract above
+# nor tests/unit/test_core_imports.py would notice one.
+protected_modules = ["photree.**.output"]
+allowed_importers = [
+  "photree.cli",
+  "photree.*.cli",
+  "photree.albums.batchcli",
+  "photree.clihelpers",
+  "photree.**.output",
+]
+
+[[tool.importlinter.contracts]]
+name = "Only CLI code imports a CLI sub-app or the batch layer"
+type = "protected"
+# The forbidden contract above skips a source and a target that overlap, so it cannot
+# see a core module importing its own package's cli/, or albums/ importing batchcli/.
+# Unlike the standard contract, the batch layer and the other sub-apps may import a
+# sub-app: which pieces they share is the independence contract's to list.
+protected_modules = ["photree.*.cli", "photree.albums.batchcli"]
 allowed_importers = ["photree.cli", "photree.*.cli", "photree.albums.batchcli"]
-
-[[tool.importlinter.contracts]]
-name = "Only CLI modules import typer"
-type = "protected"
-protected_modules = ["typer"]
-allowed_importers = [
-  "photree.cli",
-  "photree.*.cli",
-  "photree.albums.batchcli",
-  "photree.clihelpers",
-]
-[[tool.importlinter.contracts]]
-name = "Only CLI modules import rich"
-type = "protected"
-protected_modules = ["rich"]
-allowed_importers = [
-  "photree.cli",
-  "photree.*.cli",
-  "photree.albums.batchcli",
-  "photree.clihelpers",
-]
 
 # The testkit modules hold fake albums, stats and validation errors for tests and
 # `photree demo`. They ship inside the packages they fake, so only this contract keeps

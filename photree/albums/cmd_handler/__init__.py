@@ -5,7 +5,8 @@ Each module contains a single handler function + its result dataclass.
 These functions orchestrate domain operations, accept ``on_*`` callbacks
 for progress notification, and return structured results.
 
-No module in this package imports ``typer``, ``rich``, or ``clihelpers``.
+No module in this package imports ``typer``, ``rich``, ``clihelpers`` or an
+output module: the callbacks receive records, which the CLI words.
 """
 
 from collections.abc import Callable, Iterable
