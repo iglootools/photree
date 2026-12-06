@@ -1,10 +1,15 @@
 """
-Text rendering for album naming issues and failed JPEG conversions.
+Text for album naming issues, failed JPEG conversions and album errors.
 
 Formatters return plain, unindented text: callers indent it, and escape it
 when they print with Rich markup on.
 """
 
+from photree.album.browsable import CrossDeviceHardlinkError
+from photree.album.fix.rm_upstream import (
+    RmUpstreamIncompleteSignalError,
+    RmUpstreamRefusedError,
+)
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.naming import (
     MAX_NAME_BYTES,
@@ -87,3 +92,38 @@ def format_jpeg_failure(source: str, failure: JpegConversionFailure) -> str:
     """Return the ``source/file: reason`` line for a JPEG that failed to convert."""
     reason = str(failure.cause) if failure.cause is not None else "unknown error"
     return f"{source}/{failure.filename}: {reason}"
+
+
+def format_album_error(exc: BaseException) -> str:
+    """
+    Return the one-line message for an error an album operation raised.
+
+    Names the option that gets past it, where there is one; any other error
+    is shown as raised.
+    """
+    match exc:
+        case CrossDeviceHardlinkError(src=src, dst=dst):
+            return (
+                f"Cannot create hardlink across filesystems: {src} → {dst}. "
+                "Use --link-mode symlink instead."
+            )
+        case RmUpstreamRefusedError(
+            media_source=media_source,
+            kind=kind,
+            key_count=key_count,
+        ):
+            return (
+                f"rm-upstream would delete all {key_count} {kind} of media source "
+                f"{media_source!r}; refusing without --force"
+            )
+        case RmUpstreamIncompleteSignalError(
+            media_source=media_source,
+            directories=directories,
+        ):
+            return (
+                f"{', '.join(directories)} of media source {media_source!r} "
+                "were left incomplete by a failed or interrupted refresh; run "
+                "'photree album refresh' before --rm-upstream"
+            )
+        case _:
+            return str(exc)

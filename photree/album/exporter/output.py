@@ -8,6 +8,7 @@ from photree.album.exporter.settings import (
     ExportSettingsErrorKind,
     ResolvedExportSettings,
 )
+from photree.album.output import format_album_error
 from photree.common.fs import display_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import SHARE_SENTINEL
@@ -103,7 +104,7 @@ def _os_error_reason(exc: OSError, cwd: Path) -> str:
         case str() as reason, _:
             return reason
         case _:
-            return str(exc)
+            return format_album_error(exc)
 
 
 def format_export_failure(

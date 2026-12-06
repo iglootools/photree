@@ -13,7 +13,11 @@ from pathlib import Path
 from photree.album.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue
-from photree.album.output import format_jpeg_failure, format_naming_issue
+from photree.album.output import (
+    format_album_error,
+    format_jpeg_failure,
+    format_naming_issue,
+)
 from photree.common.fs import display_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
@@ -224,7 +228,7 @@ def format_import_error(exc: ValueError | OSError, cwd: Path) -> str:
             )
             return f"{exc.strerror or type(exc).__name__}: {paths}"
         case _:
-            return str(exc)
+            return format_album_error(exc)
 
 
 def format_import_failure_labels(

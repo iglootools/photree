@@ -65,10 +65,7 @@ class CrossDeviceHardlinkError(OSError):
         """Build the error from the file and the link that could not be made."""
         self.src = src
         self.dst = dst
-        super().__init__(
-            f"Cannot create hardlink across filesystems: {src} → {dst}. "
-            "Use --link-mode symlink instead.",
-        )
+        super().__init__(f"cannot hardlink across filesystems: {src} → {dst}")
 
 
 def place_file(src: Path, dst: Path, link_mode: LinkMode) -> None:

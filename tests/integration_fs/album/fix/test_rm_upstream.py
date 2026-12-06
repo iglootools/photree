@@ -13,6 +13,7 @@ from photree.album.fix import (
 from photree.album.fix.output import format_fix_result
 from photree.album.fix.rm_upstream import MediaKind
 from photree.album.jpeg import ConvertFile
+from photree.album.output import format_album_error
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.incomplete import is_incomplete, mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
@@ -382,7 +383,8 @@ class TestRmUpstreamIncompleteSignal:
 
         assert exc_info.value.media_source == "main"
         assert exc_info.value.directories == ("main-jpg",)
-        assert "photree album refresh" in str(exc_info.value)
+        # The core names what is incomplete; the output suggests the fix.
+        assert "photree album refresh" in format_album_error(exc_info.value)
         assert file_names(tmp_path / "ios-main/orig-img") == set(_THREE_HEICS)
         assert file_names(tmp_path / "main-img") == set(_THREE_HEICS)
 

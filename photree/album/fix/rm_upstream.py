@@ -73,7 +73,7 @@ class RmUpstreamRefusedError(ValueError):
     """
     Propagating deletions would remove every item of an archive.
 
-    Raised before anything is deleted. Pass ``force`` (``--force``) to proceed.
+    Raised before anything is deleted. Pass ``force`` to proceed.
     """
 
     def __init__(self, media_source: str, kind: MediaKind, key_count: int) -> None:
@@ -83,7 +83,7 @@ class RmUpstreamRefusedError(ValueError):
         self.key_count = key_count
         super().__init__(
             f"rm-upstream would delete all {key_count} {kind} of media source "
-            f"{media_source!r}; refusing without --force",
+            f"{media_source!r}",
         )
 
 
@@ -93,7 +93,7 @@ class RmUpstreamIncompleteSignalError(ValueError):
 
     Raised before anything is deleted, whatever ``force`` says: the files
     missing from *directories* were never written, so they are not deletions.
-    Running ``photree album refresh`` rebuilds the directories.
+    Refreshing the album rebuilds the directories.
     """
 
     def __init__(self, media_source: str, directories: tuple[str, ...]) -> None:
@@ -102,8 +102,7 @@ class RmUpstreamIncompleteSignalError(ValueError):
         self.directories = directories
         super().__init__(
             f"{', '.join(directories)} of media source {media_source!r} "
-            "were left incomplete by a failed or interrupted refresh; run "
-            "'photree album refresh' before --rm-upstream",
+            "were left incomplete by a failed or interrupted refresh",
         )
 
 
