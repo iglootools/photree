@@ -148,6 +148,8 @@ ignore = [
 "tests/**" = ["D1", "PLR2004", "S101", "S105", "S106", "S107"]
 # A script run by path, not a package to import.
 "build-scripts/**" = ["INP001"]
+# A refactoring's script is a standalone file, not a module of a package (git.md).
+"tmp-refactoring/**" = ["INP001"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
