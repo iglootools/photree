@@ -386,3 +386,19 @@ name = "The batch layer does not import the albums command group"
 type = "forbidden"
 source_modules = ["photree.albums.batchcli"]
 forbidden_modules = ["photree.albums.cli"]
+
+# The checks iglootools runs (guidelines/project-setup/mise.md in iglootools/common, "Run
+# the checks through iglootools"). Unit tests share no state (each writes under its own
+# tmp_path and gets its fakes injected, never patched), so they run in parallel.
+[tool.iglootools.test.suites.unit]
+paths = ["tests/"]
+ignore = ["tests/integration_fs/"]
+quick = true
+
+[tool.iglootools.test.suites.integration-fs]
+paths = ["tests/integration_fs/"]
+
+# The config models are photree's own, so their generator is a project script.
+[tool.iglootools.tasks]
+lint = ["lint-configdocs"]
+gen = ["configdocs"]

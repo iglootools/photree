@@ -8,7 +8,7 @@ shellcheck = "0.11.0"
 jactionlint = "2.6.0"
 dprint = "0.65.0"
 rumdl = "0.3.5"
-# Renovate, for lint-renovate and renovate-dry-run (guidelines/project-setup/dependency-automation.md
+# Renovate, for lint-renovate-config and renovate-dry-run (guidelines/project-setup/dependency-automation.md
 # in iglootools/common, which explains both options). trust_policy_excludes exempts one reviewed
 # release, published by hand without provenance; allow_builds lets re2 build its native module,
 # so the validator checks regexes with RE2, the engine Renovate runs.
@@ -85,16 +85,6 @@ run = [
   { task = "install" },
   { task = "demo-record" },
 ]
-
-[tasks.test-unit]
-description = "Run unit tests"
-# -n auto: unit tests share no state (each writes under its own tmp_path and gets its fakes
-# injected, never patched), so they parallelize cleanly.
-run = "uv run --no-sync pytest tests/ --ignore=tests/integration_fs/ -n auto -v"
-
-[tasks.test-integration-fs]
-description = "Run filesystem integration tests"
-run = "uv run --no-sync pytest tests/integration_fs/ -n auto -v"
 
 [tasks.demo]
 description = "Record the demo and upload to asciinema.org"
@@ -303,8 +293,12 @@ run = "uv run --no-sync iglootools repo lock uv"
 description = "Run every test"
 run = "uv run --no-sync iglootools repo test"
 
-[tasks.test-pytest]
-description = "Run the pytest tests: every test"
-run = "uv run --no-sync iglootools repo test pytest"
+[tasks.test-unit]
+description = "Run the unit tests: tests/"
+run = "uv run --no-sync iglootools repo test unit"
+
+[tasks.test-integration-fs]
+description = "Run the integration-fs tests: tests/integration_fs/"
+run = "uv run --no-sync iglootools repo test integration-fs"
 
 # END IGLOOTOOLS TASKS

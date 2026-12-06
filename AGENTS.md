@@ -18,8 +18,9 @@ proprietary database. Python, uv, Typer; tasks run through mise.
 - `mise run fmt` after editing any file.
 - Run a mise task when one does the job, and `uv run --no-sync <tool>`
   otherwise, never a bare tool.
-- `mise run reference-doc` regenerates the CLI reference, the config field
-  tables and the Module Overview; `mise run toc` the tables of contents.
+- `mise run gen` regenerates every generated file and section: the CLI
+  reference, the config field tables, the Module Overview, the task reference,
+  the tables of contents and the iglootools tasks in mise.toml.
 
 ## Guidelines
 
