@@ -6,8 +6,8 @@ from rich.text import Text
 
 from photree.album.check.exif_date import ExifMismatch
 from photree.album.check.ios import MiscategorizedFile, MiscategorizedKind
+from photree.album.check.output.fixes import suggest_exif_fixes, suggest_fixes
 from photree.album.check.testkit import IOS_INTEGRITY_OK
-from photree.album.check.troubleshoot import suggest_exif_fixes, suggest_fixes
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 
 _ALBUM = "albums/2024/2024-07-14 - Bob's [trip]"

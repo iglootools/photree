@@ -4,8 +4,8 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from photree.albums.cmd_handler.exporter import ExportFailure
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 
 
 def batch_export_summary(exported: int, failed: int, *, dry_run: bool = False) -> str:

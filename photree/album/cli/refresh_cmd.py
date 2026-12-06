@@ -18,8 +18,8 @@ from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 from photree.common.exif import exiftool_session
-from photree.common.formatting import CHECK, format_dry_run
 from photree.common.fs import display_path
+from photree.common.output.formatting import CHECK, format_dry_run
 from photree.foundation.gallery_metadata import (
     resolve_faces_enabled,
     resolve_link_mode,

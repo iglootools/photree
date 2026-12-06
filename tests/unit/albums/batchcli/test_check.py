@@ -1,5 +1,5 @@
 from photree.albums.batchcli.check import check_retry_flags
-from photree.common.formatting import format_flags
+from photree.common.output.formatting import format_flags
 
 
 class TestCheckRetryFlags:

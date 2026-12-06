@@ -19,8 +19,8 @@ from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import mutually_exclusive_error
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 
 
 class NotReadyReason(StrEnum):

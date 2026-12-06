@@ -10,8 +10,8 @@ from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.clihelpers.runtime import runtime_of
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.gallery_metadata import (
     GALLERY_YAML,
     GalleryMetadata,

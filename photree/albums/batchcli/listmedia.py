@@ -20,7 +20,7 @@ from photree.albums.batchcli.resolution import display_name
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import OutputFormat
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.formatting import indent
+from photree.common.output.formatting import indent
 
 _CSV_HEADER = ("album_id", "media_source", "type", "id", "key")
 

@@ -20,7 +20,7 @@ from photree.collection.refresh import (
     STAGE_TITLE_SYNC,
     refresh_collections,
 )
-from photree.common.formatting import CHECK, format_dry_run, indent
+from photree.common.output.formatting import CHECK, format_dry_run, indent
 from photree.gallery.browsable_refresh import (
     refresh_browsable as refresh_gallery_browsable,
 )

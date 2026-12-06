@@ -50,9 +50,9 @@ from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsv
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
 from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource, MediaSourceType
-from photree.common.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.fs import display_path
-from photree.common.sysdeps_output import format_missing_troubleshoot, format_statuses
+from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
+from photree.common.output.sysdeps import format_missing_troubleshoot, format_statuses
 
 _MAX_SHOWN = 10
 

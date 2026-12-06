@@ -107,7 +107,7 @@ The shared option rules, as photree implements them:
   raises `usage_error(...)` from `clihelpers/usage.py`: it prints to stderr and
   exits 2.
 - **Dry run** is `DRY_RUN_OPTION`; a dry run skips every filesystem mutation.
-  Its label comes from `common.formatting.format_dry_run`, which takes
+  Its label comes from `common.output.formatting.format_dry_run`, which takes
   `dry_run` so a formatter words its line as hypothetical. The label is a Rich
   tag: print the line with `markup=True` through `console.print`, or Rich drops
   it.
@@ -142,7 +142,7 @@ photree's form of
   `err_console` for errors and troubleshooting, `typer.echo()` for plain
   unformatted text.
 
-- **Symbols** (`common/formatting.py`): `CHECK`, `WARNING` and `CROSS`.
+- **Symbols** (`common/output/formatting.py`): `CHECK`, `WARNING` and `CROSS`.
 
 - **Progress bars** (`clihelpers/progress.py`), context managers chosen by the
   operation:
@@ -224,7 +224,7 @@ Two call styles, matching what the command does:
 Probing PATH is the CLI layer's job, as reading ambient state is under
 [general.md › Pass the clock, the environment and configuration in](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#pass-the-clock-the-environment-and-configuration-in).
 Library functions take the resolved statuses as a parameter; output layers
-render them with `common/sysdeps_output.py`, never by importing `clihelpers`
+render them with `common/output/sysdeps.py`, never by importing `clihelpers`
 (only CLI modules — `*/cli/`, `albums/batchcli/`, `clihelpers/` — may import
 `clihelpers`; an import-linter contract enforces this).
 

@@ -8,7 +8,7 @@ from photree.album.check.exif_date import ExifMismatch
 from photree.album.check.ios import IosMediaSourceIntegrityResult
 from photree.album.check.std import StdMediaSourceIntegrityResult
 from photree.album.store.media_source import MediaSource
-from photree.common.formatting import indent, markup_escape
+from photree.common.output.formatting import indent, markup_escape
 
 
 def _has_browsable_issues(

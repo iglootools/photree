@@ -22,8 +22,8 @@ from photree.albums.renamer import (
     StrandedRenameError,
 )
 from photree.clihelpers.console import err_console
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 
 
 def format_rename_plan_error(error: RenamePlanError) -> str:

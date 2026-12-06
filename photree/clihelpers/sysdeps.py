@@ -13,6 +13,7 @@ from textwrap import dedent
 import typer
 
 from photree.clihelpers.console import console, err_console
+from photree.common.output.sysdeps import format_missing_troubleshoot, format_statuses
 from photree.common.sysdeps import (
     SystemDependency,
     SystemDependencyStatus,
@@ -20,7 +21,6 @@ from photree.common.sysdeps import (
     check_system_dependencies,
     missing_dependencies,
 )
-from photree.common.sysdeps_output import format_missing_troubleshoot, format_statuses
 
 # Requirement sets, named so commands declare intent rather than a binary list.
 # Every command's requirement is declared here and nowhere else, so adding a

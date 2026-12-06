@@ -117,16 +117,24 @@ breaks a rule. See
 [python.md › Change the import-linter contracts deliberately](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#change-the-import-linter-contracts-deliberately-never-to-let-an-edge-through)
 for how to change them.
 
-- **Domain code never depends on the CLI layer**, directly or indirectly. The
-  CLI layer is `cli/`, every `*/cli/` subpackage, `albums/batchcli/`,
-  `clihelpers/`, `typer` and `rich`. Domain output layers return Rich markup
-  strings, escaped with `common.formatting.markup_escape`, and render
-  dependency statuses with `common/sysdeps_output.py` rather than through
+- **The core and the handlers never depend on presentation**, directly or
+  indirectly: they word nothing and print nothing, as common's
+  [cli.md › Layers](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#layers)
+  asks. Presentation is the CLI layer (`cli/`, every `*/cli/` subpackage,
+  `albums/batchcli/` and `clihelpers/`), `typer`, `rich` and the output
+  modules (`output.py` or `output/` in any package, `common/output/`
+  included). The contract covers every package without listing it, so a
+  new subpackage needs no entry.
+- **Only the CLI layer imports an output module**, and only CLI code imports a
+  `*/cli/` sub-app or `albums/batchcli/`. Output modules return Rich markup
+  strings, escaped with `common.output.formatting.markup_escape`, and render
+  dependency statuses with `common/output/sysdeps.py` rather than through
   `clihelpers/`; Rich renderables (tables, panels) are built in the CLI layer,
   such as the stats tables in `*/cli/stats_output.py`.
-- **Only CLI modules import `clihelpers`, `typer` or `rich`.** `clihelpers/`
-  sits low in the stack only because `album/cli/` uses it; the contracts keep
-  it out of the domain modules of every package above it.
+  `tests/unit/test_core_imports.py` imports every core module in a fresh
+  interpreter and asserts that neither Rich nor Typer is loaded.
+- **`clihelpers/` sits low in the stack only because `album/cli/` uses it**;
+  the contracts keep it out of the core of every package above it.
 - **Command groups share `albums/batchcli/`, not each other.** No `*/cli/`
   package imports another, directly or indirectly: `gallery/cli/` reuses the
   batch layer through `albums/batchcli/`, which never imports `albums/cli/`.
@@ -154,7 +162,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 
 | Layer | Packages | Contents |
 |---|---|---|
-| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, formatting, parallelism |
+| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallelism; `common/output/`: the symbols, indentation and escaping every output module shares |
 | Foundation | `foundation/` | The types every other package builds on: `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), config error rendering |
@@ -164,8 +172,9 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Gallery & tools | `gallery/`, `demo/`, `check/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo`. `check/`: `photree check system` |
 | Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group |
 
-Each domain package keeps its core logic and its Typer commands (`cli/`) side
-by side; output helpers live next to the logic they render (`output.py`).
+Each domain package keeps its core logic and its Typer commands (`cli/`) side by
+side; output modules live next to the logic they render (`output.py` or
+`output/`), and only the CLI layer imports them.
 
 - **`album/`** — media knowledge is split by concern:
   - `formats.py` (recognized extensions, JPEG/priority rules), `naming.py`

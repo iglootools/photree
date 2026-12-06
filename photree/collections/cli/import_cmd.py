@@ -34,8 +34,8 @@ from photree.collections.cmd_handler.import_members import (
     batch_import,
 )
 from photree.common.exif import exiftool_session
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 from photree.common.sysdeps import WhichFn
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError

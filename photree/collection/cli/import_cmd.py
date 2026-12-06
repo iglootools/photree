@@ -28,8 +28,8 @@ from photree.collection.importer.output import (
 )
 from photree.collection.importer.resolve import scan_gallery
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 
 
 def _run_import(

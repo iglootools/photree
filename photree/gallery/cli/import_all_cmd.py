@@ -17,8 +17,8 @@ from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.sysdeps import import_deps, require_system_deps
 from photree.clihelpers.usage import mutually_exclusive_error
-from photree.common.formatting import format_dry_run, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent, markup_escape
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
     resolve_faces_enabled,

@@ -8,7 +8,7 @@ import preflight, ``check`` troubleshooting).
 
 from collections.abc import Iterable
 
-from photree.common.formatting import CHECK, CROSS
+from photree.common.output.formatting import CHECK, CROSS
 from photree.common.sysdeps import (
     SystemDependency,
     SystemDependencyStatus,

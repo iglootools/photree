@@ -23,8 +23,8 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     CollectionRefreshResult,
 )
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,

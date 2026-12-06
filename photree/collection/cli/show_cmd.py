@@ -12,8 +12,8 @@ from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import COLLECTION_YAML, CollectionMetadata
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 from photree.foundation.layout import PHOTREE_DIR
 
 

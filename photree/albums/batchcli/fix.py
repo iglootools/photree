@@ -18,7 +18,7 @@ from photree.albums.cmd_handler.fix import batch_fix
 from photree.albums.cmd_handler.fix_ios import batch_fix_ios
 from photree.clihelpers.console import console
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.formatting import format_dry_run, format_flags
+from photree.common.output.formatting import format_dry_run, format_flags
 
 
 def _print_reports[R](

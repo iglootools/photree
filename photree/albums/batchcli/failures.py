@@ -19,8 +19,8 @@ from photree.albums.cmd_handler import BatchFailure
 from photree.albums.output.step import format_step_error, format_step_error_labels
 from photree.clihelpers.console import err_console
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.formatting import indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent, markup_escape
 
 
 def batch_failures_report(failures: Iterable[BatchFailure], base: Path) -> str:
@@ -121,7 +121,7 @@ def exit_with_failures(
     Print each failure with its reason and a retry command, then exit 1.
 
     *extra_flags* repeats the run's own options on the retry command
-    (:func:`~photree.common.formatting.format_flags`), so a retry copied
+    (:func:`~photree.common.output.formatting.format_flags`), so a retry copied
     from a ``--dry-run`` stays a dry run; it is required so that no caller
     forgets them. Does nothing when there are no failures.
     """

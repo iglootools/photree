@@ -23,8 +23,13 @@ from photree.clihelpers.usage import (
 )
 from photree.common import exif as common_exif
 from photree.common.exif import ExifDateChange
-from photree.common.formatting import CHECK, format_dry_run, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import (
+    CHECK,
+    format_dry_run,
+    indent,
+    markup_escape,
+)
 
 
 @dataclass(frozen=True)

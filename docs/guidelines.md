@@ -16,7 +16,6 @@ them.
   - [Offer no JSON output yet](#offer-no-json-output-yet)
 - [Rules](#rules)
   - [Read `.photree/*.yaml` through `metadata_io`](#read-photreeyaml-through-metadata_io)
-  - [Add each new non-CLI domain subpackage to the CLI-layer contract](#add-each-new-non-cli-domain-subpackage-to-the-cli-layer-contract)
   - [Render errors and output with photree's helpers](#render-errors-and-output-with-photrees-helpers)
 - [Tests](#tests)
 - [Documentation](#documentation)
@@ -112,20 +111,6 @@ present but unusable raises `InvalidMetadataError`.
 a truncated `album.yaml` read as absent gets a fresh ID, orphaning every
 reference to the old one.
 
-### Add each new non-CLI domain subpackage to the CLI-layer contract
-
-A new subpackage of `album/`, `albums/`, `collection/`, `collections/`,
-`gallery/`, `check/` or `demo/` that is not CLI code goes on the source list
-of the "Domain code does not depend on the CLI layer" contract in
-`pyproject.toml`. A new top-level package with a `cli/` subpackage goes on the
-"Domain package roots" contract too.
-
-**Why:** the contract enumerates its sources, so a subpackage left off it is
-unchecked and the run still passes
-([python-tooling.md › Prefer contracts whose coverage follows the code](https://github.com/iglootools/common/blob/main/guidelines/project-setup/python-tooling.md#prefer-contracts-whose-coverage-follows-the-code)).
-What each contract protects is in
-[architecture.md › Layering](./architecture.md#layering).
-
 ### Render errors and output with photree's helpers
 
 The shared rules on presentation, errors and console output apply as written.
@@ -134,11 +119,12 @@ photree's helpers for them:
 - **Rendering errors**: formatters in each package's `output.py` (or the CLI
   command) turn kinds and fields into messages, with paths through
   `common.fs.display_path`.
-- **Indentation**: `common.formatting.indent` (`INDENT` is the unit).
-- **Escaping user text in Rich markup**: `common.formatting.markup_escape`.
-  Formatters that embed user text escape it themselves and are printed with
-  markup on; progress bars (`clihelpers/progress.py`) escape the labels they
-  are given, so callers pass plain text.
+- **Indentation**: `common.output.formatting.indent` (`INDENT` is the unit).
+- **Escaping user text in Rich markup**:
+  `common.output.formatting.markup_escape`. Formatters that embed user text
+  escape it themselves and are printed with markup on; progress bars
+  (`clihelpers/progress.py`) escape the labels they are given, so callers pass
+  plain text.
 
 **Why:** one helper per concern makes every command escape, indent and print
 paths the same way; a format written by hand drifts from the others, and is

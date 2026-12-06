@@ -20,8 +20,8 @@ from photree.collection.naming import ParsedCollectionName, parse_collection_nam
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
-from photree.common.formatting import indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import indent
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.gallery.cli.app import app
 

@@ -7,8 +7,8 @@ the caller prints them with markup on.
 
 from pathlib import Path
 
-from photree.common.formatting import CROSS, WARNING, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.leftovers import GalleryLeftovers
 
 

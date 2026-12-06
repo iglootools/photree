@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from photree.common.formatting import indent
 from photree.common.fs import FileDeletionError, display_path
+from photree.common.output.formatting import indent
 
 
 def format_file_deletion_error(exc: FileDeletionError, cwd: Path) -> str:

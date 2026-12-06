@@ -13,7 +13,7 @@ from photree.albums.batchcli.failures import (
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.detect_faces import batch_detect_faces
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.formatting import format_dry_run, format_flags
+from photree.common.output.formatting import format_dry_run, format_flags
 
 
 def detect_faces_retry_flags(

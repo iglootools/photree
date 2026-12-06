@@ -5,7 +5,7 @@ from photree.album.faces.model import (
     ModelDownloadError,
     ModelDownloadFailureKind,
 )
-from photree.common.formatting import indent
+from photree.common.output.formatting import indent
 
 
 def format_model_checksum_error(exc: ModelChecksumError) -> str:

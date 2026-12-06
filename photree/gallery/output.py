@@ -14,8 +14,8 @@ from photree.album.faces.failures import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue
 from photree.album.output import format_naming_issue
-from photree.common.formatting import CROSS, WARNING, indent, markup_escape
 from photree.common.fs import display_path
+from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
 from photree.gallery.import_plan import (
     AlbumPlan,

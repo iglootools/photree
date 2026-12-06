@@ -28,8 +28,8 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import invalid_fix_error
-from photree.common.formatting import format_dry_run, format_flags
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, format_flags
 
 
 @app.command("fix")

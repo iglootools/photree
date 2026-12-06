@@ -13,8 +13,8 @@ from photree.clihelpers.options import (
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import no_fields_error
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.gallery_metadata import (
     GALLERY_YAML,
     GalleryMetadata,

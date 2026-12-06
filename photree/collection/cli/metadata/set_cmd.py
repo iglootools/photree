@@ -28,8 +28,8 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
     is_valid_collection_config,
 )
-from photree.common.formatting import format_dry_run, indent
 from photree.common.fs import display_path
+from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import PHOTREE_DIR
 
 
