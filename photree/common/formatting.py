@@ -10,11 +10,8 @@ from collections.abc import Iterable
 
 INDENT = "  "
 CHECK = "[green]\u2713[/green]"
-WARNING = "[dark_orange]\u2713[/dark_orange]"
+WARNING = "[dark_orange]\u26a0[/dark_orange]"
 CROSS = "[red]\u2717[/red]"
-# Distinct warning sign (\u26a0) for outcomes that are neither success nor failure,
-# e.g. an album skipped because a to-import-* dir has nothing to import.
-WARN_SIGN = "[dark_orange]\u26a0[/dark_orange]"
 # Plain text, unlike the constants above: Rich would parse it as a style tag,
 # so print it through ``format_dry_run``.
 DRY_RUN_LABEL = "[dry-run]"

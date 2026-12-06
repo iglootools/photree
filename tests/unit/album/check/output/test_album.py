@@ -54,7 +54,7 @@ class TestFormatLeftoversCheck:
 
     @pytest.mark.parametrize(
         ("fatal_leftovers", "icon"),
-        [(False, "[dark_orange]✓[/dark_orange]"), (True, "[red]✗[/red]")],
+        [(False, "[dark_orange]⚠[/dark_orange]"), (True, "[red]✗[/red]")],
     )
     def test_interrupted_import_is_a_warning_unless_leftovers_are_fatal(
         self,
@@ -84,7 +84,7 @@ class TestFormatLeftoversCheck:
 
         assert format_leftovers_check(check, album_dir="a").splitlines() == [
             (
-                "[dark_orange]✓[/dark_orange] temporary files: "
+                "[dark_orange]⚠[/dark_orange] temporary files: "
                 ".photree/.album.yaml.tmp, .photree/.to-import-ios-main.csv.tmp"
             ),
             "    left by interrupted writes",

@@ -50,7 +50,7 @@ class TestFormatGalleryLeftovers:
 
     @pytest.mark.parametrize(
         ("fatal_warnings", "icon"),
-        [(False, "[dark_orange]✓[/dark_orange]"), (True, "[red]✗[/red]")],
+        [(False, "[dark_orange]⚠[/dark_orange]"), (True, "[red]✗[/red]")],
     )
     def test_interrupted_import_is_a_warning_unless_warnings_are_fatal(
         self,
@@ -89,7 +89,7 @@ class TestFormatGalleryLeftovers:
             fatal_warnings=False,
         ).splitlines() == [
             (
-                "[dark_orange]✓[/dark_orange] .photree/.gallery.yaml.tmp: "
+                "[dark_orange]⚠[/dark_orange] .photree/.gallery.yaml.tmp: "
                 "a temporary file an interrupted write left"
             ),
             "    Delete it: photree never reads it, and the next write replaces it.",
