@@ -8,8 +8,7 @@ from pathlib import Path
 from photree.album import fix as album_fixes
 from photree.album.fix import FixResult
 from photree.album.id import generate_album_id
-from photree.album.store.metadata import load_album_metadata, save_album_metadata
-from photree.album.store.protocol import AlbumMetadata
+from photree.album.store.album_id import assign_album_id
 from photree.albums.cmd_handler import (
     BatchFailure,
     OnEnd,
@@ -46,9 +45,13 @@ class _FixOptions:
 
 def _fix_one(album_dir: Path, opts: _FixOptions) -> FixResult | None:
     """Fix one album; return what its file fixes did, ``None`` when none ran."""
-    needs_id = (opts.fix_id and load_album_metadata(album_dir) is None) or opts.new_id
-    if needs_id and not opts.dry_run:
-        save_album_metadata(album_dir, AlbumMetadata(id=opts.generate_id()))
+    if opts.fix_id or opts.new_id:
+        assign_album_id(
+            album_dir,
+            replace=opts.new_id,
+            dry_run=opts.dry_run,
+            new_id=opts.generate_id,
+        )
 
     return (
         album_fixes.run_fix(
