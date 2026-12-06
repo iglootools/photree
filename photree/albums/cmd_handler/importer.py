@@ -4,7 +4,6 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Protocol
 
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.faces.failures import FaceFailure
@@ -18,20 +17,42 @@ from photree.album.importer.album_import import (
 from photree.album.importer.archive_copy import clear_interrupted_import
 from photree.album.importer.naming_gate import ImportNamingCheck, check_import_naming
 from photree.album.importer.selection import SelectionCsvError
-from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
+from photree.album.importer.tasks import (
+    ImportTask,
+    discover_import_tasks,
+    has_import_tasks,
+)
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
-from photree.album.staging import ios_import_dir, std_import_dir
 from photree.album.store.album_discovery import AlbumSelectionError
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files
 from photree.foundation.linking import LinkMode
 
 
-class OnSkipped(Protocol):
-    """Called for each album the batch does not attempt."""
+class ImportSkipKind(StrEnum):
+    """Why a batch import leaves an album alone."""
 
-    def __call__(self, album_name: str, reason: str, *, warn: bool = False) -> None:
-        """Report that *album_name* is skipped for *reason*, as a warning if *warn*."""
+    NO_STAGING = "no-staging"
+    """No ``to-import-*`` entry at all: nothing was staged."""
+    EMPTY_STAGING = "empty-staging"
+    """``to-import-*`` entries that hold nothing: most likely a user mistake."""
+
+
+@dataclass(frozen=True)
+class ImportSkip:
+    """
+    An album the batch does not attempt, and why.
+
+    *empty_tasks* are the staging entries that hold nothing, for
+    :attr:`ImportSkipKind.EMPTY_STAGING`.
+    """
+
+    kind: ImportSkipKind
+    empty_tasks: tuple[ImportTask, ...] = ()
+
+
+type OnSkipped = Callable[[str, ImportSkip], None]
+"""Called with an album's name for each album the batch does not attempt."""
 
 
 @dataclass(frozen=True)
@@ -167,23 +188,9 @@ def _album_has_content(album_dir: Path) -> bool:
         return True
 
 
-def _empty_task_reason(album_dir: Path) -> str:
-    """
-    Describe why an album with ``to-import-*`` entries has nothing to import.
-
-    Names each empty staging dir so a likely user mistake (e.g. std files placed
-    directly in the dir instead of under ``orig/``) is easy to spot.
-    """
-    parts = [
-        (
-            f"{ios_import_dir(t.name)} (empty selection)"
-            if t.is_ios
-            else f"{std_import_dir(t.name)} (no media in orig/ or edit/)"
-        )
-        for t in discover_import_tasks(album_dir)
-        if not task_has_content(t)
-    ]
-    return "; ".join(parts) if parts else "nothing to import"
+def _empty_tasks(album_dir: Path) -> tuple[ImportTask, ...]:
+    """Return the staging entries of *album_dir* that hold nothing to import."""
+    return tuple(t for t in discover_import_tasks(album_dir) if not task_has_content(t))
 
 
 def categorize_albums(album_dirs: Sequence[Path]) -> AlbumScan:
@@ -275,12 +282,12 @@ def _clear_interrupted_imports(scan: AlbumScan) -> None:
 def _report_skips(scan: AlbumScan, on_skipped: OnSkipped | None) -> None:
     if on_skipped:
         for album_dir in scan.no_selection:
-            on_skipped(album_dir.name, "no to-import-{ios,std}-<name> directory")
-        # A to-import-* dir that yields nothing is most likely a user mistake
-        # (e.g. std files placed directly instead of under orig/) — warn, don't
-        # skip silently like an album with no staging dir at all.
+            on_skipped(album_dir.name, ImportSkip(ImportSkipKind.NO_STAGING))
         for album_dir in scan.empty_selection:
-            on_skipped(album_dir.name, _empty_task_reason(album_dir), warn=True)
+            on_skipped(
+                album_dir.name,
+                ImportSkip(ImportSkipKind.EMPTY_STAGING, _empty_tasks(album_dir)),
+            )
 
 
 def result_failure(album_dir: Path, result: AlbumImportResult) -> AlbumFailure | None:
@@ -381,7 +388,8 @@ def run_batch_import(
 
     - ``on_importing(album_name)`` — called before importing an album
     - ``on_imported(album_name)`` — called after a successful album import
-    - ``on_skipped(album_name, reason, warn=...)`` — called for each skipped album
+    - ``on_skipped(album_name, skip)`` — called for each skipped album, with
+      its :class:`ImportSkip`
     - ``on_error(album_name, failure)`` — called when an album import fails
     - ``on_validation_error(album_name, errors)`` — called when validation fails
 

@@ -15,6 +15,7 @@ from photree.albums.cmd_handler import BatchFailure
 from photree.albums.cmd_handler.fix import batch_fix
 from photree.albums.cmd_handler.init import batch_init
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import invoke_cli
 from tests.testkit import write_file
 
@@ -96,7 +97,7 @@ class TestBatchFailureReport:
 
     def test_formats_path_and_reason(self, tmp_path: Path) -> None:
         report = batch_failures_report(
-            [BatchFailure(album_dir=tmp_path / "a", reason="disk on fire")],
+            [BatchFailure(album_dir=tmp_path / "a", error=OSError("disk on fire"))],
             tmp_path,
         )
 
@@ -144,7 +145,9 @@ class TestHandlerFailureReasons:
         result = batch_init([album])
 
         assert [f.album_dir for f in result.failures] == [album]
-        assert ALBUM_YAML in result.failures[0].reason
+        (failure,) = result.failures
+        assert isinstance(failure.error, InvalidMetadataError)
+        assert failure.error.path.name == ALBUM_YAML
 
     def test_fix_failure_reason_names_the_unreadable_metadata(
         self,
@@ -156,4 +159,6 @@ class TestHandlerFailureReasons:
         result = batch_fix([album], fix_id=True)
 
         assert [f.album_dir for f in result.failures] == [album]
-        assert ALBUM_YAML in result.failures[0].reason
+        (failure,) = result.failures
+        assert isinstance(failure.error, InvalidMetadataError)
+        assert failure.error.path.name == ALBUM_YAML

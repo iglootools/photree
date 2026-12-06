@@ -16,7 +16,7 @@ from photree.album.store.media_sources_discovery import (
     find_media_source_conflicts,
     is_std_source_dir,
 )
-from photree.albums.cmd_handler.check import batch_check
+from photree.albums.cmd_handler.check import AlbumCheckEnd, batch_check
 from photree.foundation.linking import LinkMode
 from tests.testkit import write_file, write_files
 
@@ -219,27 +219,19 @@ class TestMediaSourceConflicts:
         write_file(conflicted / "std-main/orig-img/DSC_0001.JPG")
         healthy = tmp_path / "2024-07-15 - Next"
         write_file(healthy / "ios-main/orig-img/IMG_0002.HEIC")
-        ends: list[tuple[str, bool, tuple[str, ...], tuple[str, ...]]] = []
-
-        def record_end(
-            name: str,
-            *,
-            success: bool,
-            error_labels: tuple[str, ...],
-            warning_labels: tuple[str, ...],
-        ) -> None:
-            ends.append((name, success, error_labels, warning_labels))
+        ends: list[tuple[str, AlbumCheckEnd]] = []
 
         batch_check(
             [conflicted, healthy],
             link_mode_for=lambda _: LinkMode.HARDLINK,
             check_naming=False,
-            on_end=record_end,
+            on_end=lambda name, end: ends.append((name, end)),
         )
 
         assert len(ends) == 2
-        assert ends[0][:2] == (conflicted.name, False)
-        assert "media source conflict" in ends[0][2]
+        (name, end), _ = ends
+        assert (name, end.success) == (conflicted.name, False)
+        assert AlbumCheckFailureKind.MEDIA_SOURCE_CONFLICT in end.errors
 
     def test_distinct_names_do_not_conflict(self, tmp_path: Path) -> None:
         write_file(tmp_path / "ios-main/orig-img/IMG_0001.HEIC")

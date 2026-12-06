@@ -42,7 +42,7 @@ class TestComputeBatchCheckSummary:
             [_A, _B, _C],
             BatchCheckResult(passed=2, warned=0, failed_albums=(_A,)),
             _cross_album(colliding=frozenset({_A})),
-            (BatchFailure(_A, "boom"),),
+            (BatchFailure(_A, OSError("boom")),),
         )
 
         assert (summary.passed, summary.failed_albums) == (2, (_A,))

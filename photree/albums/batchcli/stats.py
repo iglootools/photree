@@ -9,7 +9,7 @@ from rich.console import RenderableType
 from photree.album.cli import stats_output
 from photree.album.naming import parse_album_name
 from photree.album.stats import models as stats_models
-from photree.albums.batchcli.failures import exit_with_failures
+from photree.albums.batchcli.failures import exit_with_failures, show_step_end
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.clihelpers.console import console, err_console
@@ -77,7 +77,7 @@ def run_batch_stats(
             albums,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=progress.on_end,
+            on_end=show_step_end(progress),
         )
 
     typer.echo("")

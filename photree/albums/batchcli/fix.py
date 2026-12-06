@@ -11,6 +11,7 @@ from photree.albums.batchcli.failures import (
     album_reports_block,
     exit_if_no_albums,
     exit_with_failures,
+    show_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.fix import batch_fix
@@ -110,7 +111,7 @@ def run_batch_fix(
             force=force,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=progress.on_end,
+            on_end=show_step_end(progress),
         )
 
     _print_reports(
@@ -167,7 +168,7 @@ def run_batch_fix_ios(
             mv_miscategorized=mv_miscategorized,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=progress.on_end,
+            on_end=show_step_end(progress),
         )
 
     _print_reports(

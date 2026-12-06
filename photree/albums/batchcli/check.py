@@ -1,5 +1,6 @@
 """``albums check`` / ``gallery check`` wrapper."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from photree.albums.batchcli.failures import batch_failures_report, investigate_
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler import BatchFailure
 from photree.albums.cmd_handler.check import (
+    AlbumCheckEnd,
     BatchCheckResult,
     CrossAlbumCheckResult,
     batch_check,
@@ -20,6 +22,7 @@ from photree.albums.cmd_handler.check import (
 )
 from photree.albums.output import check as batch_output
 from photree.albums.output.check import batch_check_summary
+from photree.albums.output.step import format_step_error_labels
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, run_with_spinner
 from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_deps
@@ -27,6 +30,31 @@ from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.formatting import format_flags
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import resolve_link_mode
+
+
+def show_check_end(progress: BatchProgressBar) -> Callable[[str, AlbumCheckEnd], None]:
+    """
+    Return the ``on_end`` callback that draws an album check's end on *progress*.
+
+    The album's ID follows its name when the check read one; a check that
+    crashed shows its error.
+    """
+
+    def on_end(name: str, end: AlbumCheckEnd) -> None:
+        progress.on_end(
+            f"{name} ({format_album_external_id(end.album_id)})"
+            if end.album_id is not None
+            else name,
+            success=end.success,
+            error_labels=(
+                format_step_error_labels(end.crash)
+                if end.crash is not None
+                else album_output.format_check_labels(end.errors)
+            ),
+            warning_labels=album_output.format_check_labels(end.warnings),
+        )
+
+    return on_end
 
 
 def check_retry_flags(
@@ -250,7 +278,7 @@ def _check_albums(
             check_naming=flags.check_naming,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=progress.on_end,
+            on_end=show_check_end(progress),
         )
 
 

@@ -4,7 +4,11 @@ from pathlib import Path
 
 import typer
 
-from photree.albums.batchcli.failures import exit_if_no_albums, exit_with_failures
+from photree.albums.batchcli.failures import (
+    exit_if_no_albums,
+    exit_with_failures,
+    show_step_end,
+)
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.init import batch_init
 from photree.clihelpers.progress import BatchProgressBar
@@ -35,7 +39,7 @@ def run_batch_init(
             dry_run=dry_run,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=progress.on_end,
+            on_end=show_step_end(progress),
             on_already_initialized=lambda name, album_id: progress.on_skipped(
                 name,
                 f"already initialized: {album_id}",

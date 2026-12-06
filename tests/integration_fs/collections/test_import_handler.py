@@ -12,7 +12,10 @@ from photree.collection.importer.selection import SELECTION_CSV
 from photree.collection.store.metadata import (
     load_collection_metadata,
 )
-from photree.collections.cmd_handler.import_members import batch_import
+from photree.collections.cmd_handler.import_members import (
+    CollectionImportOutcome,
+    batch_import,
+)
 from tests.testkit import make_gallery, make_gallery_album, make_gallery_collection
 
 
@@ -35,14 +38,10 @@ class TestBatchImport:
         bad = _setup_collection(gallery, "2024-09 - Bad", ["nonexistent"])
         events: list[tuple[str, str, tuple[str, ...]]] = []
 
-        def on_end(
-            name: str,
-            /,
-            *,
-            success: bool,
-            error_labels: tuple[str, ...],
-        ) -> None:
-            events.append((f"end success={success}", name, error_labels))
+        def on_end(name: str, outcome: CollectionImportOutcome) -> None:
+            events.append(
+                (f"end success={outcome.success}", name, (str(outcome.error_count),)),
+            )
 
         result = batch_import(
             [good, empty, bad],
@@ -60,9 +59,9 @@ class TestBatchImport:
         assert events == [
             ("skipped", empty.name, ()),
             ("start", good.name, ()),
-            ("end success=True", good.name, ()),
+            ("end success=True", good.name, ("0",)),
             ("start", bad.name, ()),
-            ("end success=False", bad.name, ("1 error(s)",)),
+            ("end success=False", bad.name, ("1",)),
         ]
         loaded = load_collection_metadata(good)
         assert loaded is not None

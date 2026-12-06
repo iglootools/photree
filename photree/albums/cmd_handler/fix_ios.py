@@ -44,7 +44,7 @@ def batch_fix_ios(
     """
     Fix iOS-specific issues on multiple albums.
 
-    Calls ``on_start(name)`` before and ``on_end(name, success, error_labels)`` after
+    Calls ``on_start(name)`` before and ``on_end(name, error)`` after
     each album.
     """
 

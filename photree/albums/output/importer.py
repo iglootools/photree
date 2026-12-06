@@ -1,9 +1,9 @@
 """
 User-facing messages for a batch import (``albums import``).
 
-:func:`failure_reason` is plain text; the other formatters return Rich markup
-with user-derived text (paths, reasons) escaped via ``markup_escape``, to
-print with markup enabled.
+:func:`failure_reason` and :func:`skip_reason` are plain text; the other
+formatters return Rich markup with user-derived text (paths, reasons) escaped
+via ``markup_escape``, to print with markup enabled.
 """
 
 from collections.abc import Sequence
@@ -20,10 +20,33 @@ from photree.album.importer.output import (
     import_refusal,
 )
 from photree.album.importer.selection import SelectionCsvError
-from photree.albums.cmd_handler.importer import AlbumFailure
+from photree.album.staging import ios_import_dir, std_import_dir
+from photree.albums.cmd_handler.importer import AlbumFailure, ImportSkip, ImportSkipKind
 from photree.albums.output.refresh import format_derived_failures
 from photree.common.formatting import indent, markup_escape
 from photree.common.fs import display_path
+
+
+def skip_reason(skip: ImportSkip) -> str:
+    """
+    Return why the batch left an album alone, as a short plain-text phrase.
+
+    Names each empty staging entry, so a likely user mistake (std files placed
+    directly in the directory instead of under ``orig/``) is easy to spot.
+    """
+    match skip.kind:
+        case ImportSkipKind.NO_STAGING:
+            return "no to-import-{ios,std}-<name> directory"
+        case ImportSkipKind.EMPTY_STAGING:
+            parts = [
+                (
+                    f"{ios_import_dir(t.name)} (empty selection)"
+                    if t.is_ios
+                    else f"{std_import_dir(t.name)} (no media in orig/ or edit/)"
+                )
+                for t in skip.empty_tasks
+            ]
+            return "; ".join(parts) if parts else "nothing to import"
 
 
 def failure_reason(failure: AlbumFailure, cwd: Path) -> str:

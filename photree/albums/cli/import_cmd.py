@@ -85,7 +85,14 @@ def _run_import(
             dry_run=dry_run,
             on_importing=progress.on_start,
             on_imported=lambda name: progress.on_end(name, success=True),
-            on_skipped=progress.on_skipped,
+            # An empty to-import-* entry is most likely a user mistake (std files
+            # placed directly instead of under orig/): warn, don't skip silently
+            # like an album with no staging entry at all.
+            on_skipped=lambda name, skip: progress.on_skipped(
+                name,
+                batch_import_output.skip_reason(skip),
+                warn=skip.kind is batch.ImportSkipKind.EMPTY_STAGING,
+            ),
             on_error=lambda name, failure: progress.on_end(
                 name,
                 success=False,

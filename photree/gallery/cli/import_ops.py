@@ -16,6 +16,7 @@ from photree.album.id import format_album_external_id
 from photree.album.refresh import RefreshFn
 from photree.album.store.album_discovery import discover_potential_albums
 from photree.album.store.metadata import load_album_metadata
+from photree.albums.batchcli.check import show_check_end
 from photree.albums.index import AlbumIndex
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, StageProgressBar
@@ -279,5 +280,5 @@ def run_batch_post_import_check(
             which=which,
             display_fn=lambda p: str(display_path(p, cwd)),
             on_start=check_progress.on_start,
-            on_end=check_progress.on_end,
+            on_end=show_check_end(check_progress),
         )
