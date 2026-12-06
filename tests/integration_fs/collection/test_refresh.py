@@ -6,10 +6,16 @@ import pytest
 
 from photree.collection.id import generate_collection_id
 from photree.collection.naming import check_collection_naming
-from photree.collection.refresh import refresh_collections
+from photree.collection.refresh import (
+    CollectionRefreshPlan,
+    plan_collection_refresh,
+    planned_refresh_result,
+    refresh_collections,
+)
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
+    CollectionRefreshResult,
 )
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import (
@@ -30,6 +36,15 @@ from tests.testkit import (
     make_gallery_collection,
     write_file,
 )
+
+
+def _dry_run(gallery: Path) -> CollectionRefreshResult:
+    """Return what a dry run of the refresh reports: the plan's result."""
+    match plan_collection_refresh(gallery):
+        case CollectionRefreshPlan() as plan:
+            return planned_refresh_result(plan)
+        case refused:
+            return refused
 
 
 def _load_metadata(collection_dir: Path) -> CollectionMetadata:
@@ -661,7 +676,7 @@ class TestAlbumTitleSync:
         make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
         col_dir, implicit = _strip_series_then_convert_back(gallery)
 
-        result = refresh_collections(gallery, dry_run=True)
+        result = _dry_run(gallery)
 
         assert result.album_renames == (
             ("2024-07-14 - 01 - Hiking", "2024-07-14 - 01 - Trip - Hiking"),
@@ -675,7 +690,7 @@ class TestDryRun:
         make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
         make_gallery_album(gallery, "2024-07-15 - 02 - Trip - Kayaking")
 
-        result = refresh_collections(gallery, dry_run=True)
+        result = _dry_run(gallery)
         assert result.success
         assert len(result.created) == 1
 
@@ -691,7 +706,7 @@ class TestDryRunMatchesRealRun:
         _, aid2 = make_gallery_album(gallery, "2024-07-15 - 02 - Trip - Kayaking")
         make_gallery_collection(gallery, "2024-07 - Trip", albums=[aid1, aid2])
 
-        dry = refresh_collections(gallery, dry_run=True)
+        dry = _dry_run(gallery)
 
         assert dry.success
         assert len(dry.album_renames) == 2
@@ -699,8 +714,7 @@ class TestDryRunMatchesRealRun:
         assert dry.created == ()
 
         real = refresh_collections(gallery)
-        assert real.album_renames == dry.album_renames
-        assert real.created == dry.created
+        assert real == dry
 
     def test_dry_run_smart_stage_sees_planned_collections(
         self,
@@ -724,11 +738,11 @@ class TestDryRunMatchesRealRun:
         # The new series creates an implicit collection inside July's range.
         album.rename(album.parent / "2024-07-14 - 01 - Trip - Hiking")
 
-        dry = refresh_collections(gallery, dry_run=True)
+        dry = _dry_run(gallery)
         real = refresh_collections(gallery)
 
         assert dry.updated == ("2024-07 - July",)
-        assert real.updated == dry.updated
+        assert real == dry
 
 
 def _move_series_to_2025(gallery: Path) -> None:

@@ -18,8 +18,12 @@ from photree.collection.refresh import (
     STAGE_SCAN_ALBUMS,
     STAGE_SMART_REFRESH,
     STAGE_TITLE_SYNC,
+    CollectionRefreshPlan,
+    plan_collection_refresh,
+    planned_refresh_result,
     refresh_collections,
 )
+from photree.collection.refresh.result import CollectionRefreshResult
 from photree.common.output.formatting import CHECK, format_dry_run, indent
 from photree.gallery.browsable_refresh import (
     refresh_browsable as refresh_gallery_browsable,
@@ -121,11 +125,14 @@ def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None
             STAGE_SMART_REFRESH: "Refreshing smart collections",
         },
     ) as progress:
-        result = refresh_collections(
-            gallery_dir,
-            dry_run=dry_run,
-            on_stage_start=progress.on_start,
-            on_stage_end=progress.on_end,
+        result = (
+            _planned_collection_refresh(gallery_dir, progress)
+            if dry_run
+            else refresh_collections(
+                gallery_dir,
+                on_stage_start=progress.on_start,
+                on_stage_end=progress.on_end,
+            )
         )
 
     # Report what was applied even on failure: a later stage's error does
@@ -140,6 +147,25 @@ def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None
             markup=False,
         )
         raise typer.Exit(code=1)
+
+
+def _planned_collection_refresh(
+    gallery_dir: Path,
+    progress: StageProgressBar,
+) -> CollectionRefreshResult:
+    match plan_collection_refresh(
+        gallery_dir,
+        on_stage_start=progress.on_start,
+        on_stage_end=progress.on_end,
+    ):
+        case CollectionRefreshPlan() as plan:
+            return planned_refresh_result(
+                plan,
+                on_stage_start=progress.on_start,
+                on_stage_end=progress.on_end,
+            )
+        case refused:
+            return refused
 
 
 def _refresh_browsable(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None:

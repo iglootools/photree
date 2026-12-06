@@ -48,7 +48,7 @@ class ImplicitChanges:
     """Deleted collections whose directory was kept: it holds other files."""
     errors: tuple[CollectionRefreshError, ...] = ()
     collections: tuple[ExistingCollection, ...] = ()
-    """Every collection in the gallery as the stage leaves it, even on dry run."""
+    """Every collection in the gallery as the stage leaves it."""
 
 
 def _implicit_metadata(
@@ -118,9 +118,14 @@ def _plan_orphan(col: ExistingCollection) -> _Orphan:
 
 
 @dataclass(frozen=True)
-class _ImplicitPlan:
-    """Every change the implicit stage makes, computed before any is applied."""
+class ImplicitPlan:
+    """
+    Every change the implicit stage makes, computed before any is applied.
 
+    *existing* holds the collections the plan was made from.
+    """
+
+    existing: tuple[ExistingCollection, ...]
     updates: tuple[_Update, ...]
     creates: tuple[_Create, ...]
     orphans: tuple[_Orphan, ...]
@@ -164,12 +169,14 @@ def _plan_create(
 
 def _plan(
     gallery_dir: Path,
-    index: ImplicitIndex,
+    existing: tuple[ExistingCollection, ...],
     matches: list[GroupMatch],
     new_id: Callable[[], str],
-) -> _ImplicitPlan:
+) -> ImplicitPlan:
+    index = ImplicitIndex.build(existing)
     kept = {m.existing.metadata.id for m in matches if m.existing is not None}
-    return _ImplicitPlan(
+    return ImplicitPlan(
+        existing=existing,
         updates=tuple(
             _plan_update(gallery_dir, m.existing, m.target)
             for m in matches
@@ -186,7 +193,7 @@ def _plan(
     )
 
 
-def _vacated(plan: _ImplicitPlan) -> tuple[Path, ...]:
+def _vacated(plan: ImplicitPlan) -> tuple[Path, ...]:
     """Return the collection directories the plan moves away or removes."""
     return (
         *(u.col.path for u in plan.updates if u.moves),
@@ -206,7 +213,7 @@ def _is_taken(target: Path, vacated: tuple[Path, ...]) -> bool:
     )
 
 
-def _target_errors(plan: _ImplicitPlan) -> tuple[CollectionRefreshError, ...]:
+def _target_errors(plan: ImplicitPlan) -> tuple[CollectionRefreshError, ...]:
     vacated = _vacated(plan)
     return (
         *(
@@ -338,7 +345,7 @@ class _Applied:
     How much of a plan was written: a leading part of each step, in order.
 
     ``orphans`` counts the orphans whose metadata was removed, ``saved`` the
-    changed updates (``_ImplicitPlan.changed_updates``) whose metadata was
+    changed updates (``ImplicitPlan.changed_updates``) whose metadata was
     written, and ``created`` the creations; ``moved`` says whether the moves
     were done (they are rolled back on failure, so it is all or nothing).
     """
@@ -350,7 +357,7 @@ class _Applied:
     error: CollectionRefreshError | None = None
 
     @classmethod
-    def all_of(cls, plan: _ImplicitPlan) -> _Applied:
+    def all_of(cls, plan: ImplicitPlan) -> _Applied:
         """Return the progress of a plan written in full."""
         return cls(
             orphans=len(plan.orphans),
@@ -393,7 +400,7 @@ def _create(create: _Create) -> None:
     save_collection_metadata(create.path, create.metadata)
 
 
-def _apply(gallery_dir: Path, plan: _ImplicitPlan) -> _Applied:
+def _apply(gallery_dir: Path, plan: ImplicitPlan) -> _Applied:
     """
     Write *plan* to disk: removals, then moves, then metadata and creations.
 
@@ -441,11 +448,8 @@ def _apply(gallery_dir: Path, plan: _ImplicitPlan) -> _Applied:
     )
 
 
-def _planned_collections(
-    existing: tuple[ExistingCollection, ...],
-    plan: _ImplicitPlan,
-) -> tuple[ExistingCollection, ...]:
-    """Return *existing* with the plan's renames, updates, creations and removals."""
+def _planned_collections(plan: ImplicitPlan) -> tuple[ExistingCollection, ...]:
+    """Return the collections as the plan leaves them."""
     updated = {
         u.col.metadata.id: ExistingCollection(u.path, u.metadata, u.name)
         for u in plan.updates
@@ -454,18 +458,14 @@ def _planned_collections(
     return (
         *(
             updated.get(col.metadata.id, col)
-            for col in existing
+            for col in plan.existing
             if col.metadata.id not in removed
         ),
         *(ExistingCollection(c.path, c.metadata, c.name) for c in plan.creates),
     )
 
 
-def _changes(
-    existing: tuple[ExistingCollection, ...],
-    plan: _ImplicitPlan,
-    applied: _Applied,
-) -> ImplicitChanges:
+def _changes(plan: ImplicitPlan, applied: _Applied) -> ImplicitChanges:
     """
     Return the changes *applied* made, and its error.
 
@@ -484,9 +484,7 @@ def _changes(
         deleted=tuple(o.col.name for o in removed),
         kept_directories=tuple(o.col.name for o in removed if not o.empties),
         errors=(applied.error,) if applied.error is not None else (),
-        collections=(
-            _planned_collections(existing, plan) if applied.error is None else ()
-        ),
+        collections=(_planned_collections(plan) if applied.error is None else ()),
     )
 
 
@@ -511,27 +509,23 @@ def _too_long_errors(
     )
 
 
-def refresh_implicit_collections(
+def plan_implicit_collections(
     gallery_dir: Path,
     albums: tuple[AlbumInfo, ...],
     existing: tuple[ExistingCollection, ...],
     *,
-    dry_run: bool,
     new_id: Callable[[], str],
-) -> ImplicitChanges:
+) -> ImplicitPlan | tuple[CollectionRefreshError, ...]:
     """
-    Create, update, rename, and delete implicit collections from album series.
+    Plan the implicit collections to create, update, rename, and delete.
 
-    Nothing is written when the plan has an error: series name conflicts,
-    collection names over the filesystem's limit, and occupied target
-    directories are detected on the whole plan first, taking into account the
-    directories the plan itself moves away or removes. A write that fails
-    while applying the plan stops it, and is returned as an error along with
-    the changes written before it.
+    Returns the errors instead when the plan cannot be carried out: series
+    name conflicts, collection names over the filesystem's limit, and occupied
+    target directories are detected on the whole plan, taking into account the
+    directories the plan itself moves away or removes.
     """
-    index = ImplicitIndex.build(existing)
     targets = series_targets(albums)
-    matches = match_groups(targets, index)
+    matches = match_groups(targets, ImplicitIndex.build(existing))
     conflicts = (
         *_too_long_errors(targets),
         *(
@@ -544,13 +538,24 @@ def refresh_implicit_collections(
         ),
     )
     if conflicts:
-        return ImplicitChanges(errors=conflicts)
-    plan = _plan(gallery_dir, index, matches, new_id)
-    target_errors = _target_errors(plan)
-    if target_errors:
-        return ImplicitChanges(errors=target_errors)
-    return _changes(
-        existing,
-        plan,
-        _Applied.all_of(plan) if dry_run else _apply(gallery_dir, plan),
-    )
+        return conflicts
+    plan = _plan(gallery_dir, existing, matches, new_id)
+    return _target_errors(plan) or plan
+
+
+def planned_implicit_changes(plan: ImplicitPlan) -> ImplicitChanges:
+    """Return the changes carrying out *plan* makes, without making them."""
+    return _changes(plan, _Applied.all_of(plan))
+
+
+def carry_out_implicit_collections(
+    gallery_dir: Path,
+    plan: ImplicitPlan,
+) -> ImplicitChanges:
+    """
+    Write *plan*, and return the changes made.
+
+    A write that fails stops it, and is returned as an error along with the
+    changes written before it.
+    """
+    return _changes(plan, _apply(gallery_dir, plan))
