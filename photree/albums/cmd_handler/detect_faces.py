@@ -10,15 +10,29 @@ from photree.album.faces.detect import (
     MakeThumbnailFn,
     generate_thumbnail,
 )
+from photree.album.faces.failures import FaceFailure
 from photree.album.faces.refresh import refresh_face_data
 from photree.albums.cmd_handler import (
-    AlbumStepError,
     BatchFailure,
     OnEnd,
     OnStart,
     failures_of,
     run_album_step,
 )
+
+
+class IncompleteFaceDetectionError(Exception):
+    """
+    An album whose face detection failed for some of its images.
+
+    *failures* pairs each failed image's media source name with its
+    :class:`FaceFailure`; the output layer words them.
+    """
+
+    def __init__(self, failures: tuple[tuple[str, FaceFailure], ...]) -> None:
+        """Keep the *failures* that leave the album's face data incomplete."""
+        self.failures = failures
+        super().__init__(f"face detection failed for {len(failures)} image(s)")
 
 
 @dataclass(frozen=True)
@@ -50,10 +64,7 @@ def _detect_one(
     )
     # Per-image failures leave the album's face data incomplete: a failure.
     if result.failures:
-        labels = tuple(
-            f"{ms}/{f.key} ({f.stage}): {f.reason}" for ms, f in result.failures
-        )
-        raise AlbumStepError("; ".join(labels), labels)
+        raise IncompleteFaceDetectionError(result.failures)
 
 
 def batch_detect_faces(
@@ -75,7 +86,7 @@ def batch_detect_faces(
     *analyzer_factory* is called only once an album has images to analyse,
     and should memoize the model so every album shares it.
     Calls ``on_start(name)`` before and
-    ``on_end(name, success, error_labels)`` after each album.
+    ``on_end(name, error)`` after each album.
     """
     detect = partial(
         _detect_one,

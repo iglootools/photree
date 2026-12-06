@@ -14,7 +14,7 @@ from photree.album.importer.output import import_problems
 from photree.album.refresh import AlbumRefreshResult
 from photree.albums.cmd_handler.importer import ImportFailureStage, result_failure
 from photree.albums.cmd_handler.refresh import IncompleteRefreshError, batch_refresh
-from photree.albums.output.refresh import describe_refresh_error
+from photree.albums.output.step import format_step_error, format_step_error_labels
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
 from photree.foundation.linking import LinkMode
 from photree.gallery.cmd_handler.importer import import_failure_of
@@ -62,10 +62,10 @@ def test_batch_refresh_counts_face_failures_as_failed(tmp_path: Path) -> None:
 def test_batch_refresh_words_face_failures() -> None:
     error = IncompleteRefreshError(AlbumRefreshResult(face_failures=_FACE_FAILURES))
 
-    assert describe_refresh_error(error) == (
-        "face detection failed: main/0001 (detection): model exploded",
-        ("main/0001 (detection): model exploded",),
+    assert format_step_error(error) == (
+        "face detection failed: main/0001 (detection): model exploded"
     )
+    assert format_step_error_labels(error) == ("main/0001 (detection): model exploded",)
 
 
 def test_gallery_import_exposes_face_failures(tmp_path: Path) -> None:

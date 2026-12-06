@@ -97,7 +97,7 @@ def batch_import(
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_skipped: Callable[[str], None] | None = None,
     on_start: Callable[[str], None] | None = None,
-    on_end: ItemEnd | None = None,
+    on_end: ItemEnd[CollectionImportOutcome] | None = None,
     scan: Callable[[Path], GalleryIndex] = scan_gallery,
 ) -> BatchImportResult:
     """
@@ -105,7 +105,7 @@ def batch_import(
 
     A candidate without a selection is skipped (``on_skipped(name)``); the
     others are imported in order, between ``on_start(name)`` and
-    ``on_end(name, success, error_labels)``. One collection failing never
+    ``on_end(name, outcome)``. One collection failing never
     stops the batch.
 
     The gallery is scanned (*scan*) once, when the first collection gets
@@ -174,7 +174,7 @@ def _run_one(
     exiftool: ExifTagReader | None,
     name: str,
     on_start: Callable[[str], None] | None,
-    on_end: ItemEnd | None,
+    on_end: ItemEnd[CollectionImportOutcome] | None,
 ) -> CollectionImportOutcome:
     if on_start:
         on_start(name)
@@ -185,11 +185,5 @@ def _run_one(
         exiftool=exiftool,
     )
     if on_end:
-        on_end(
-            name,
-            success=outcome.success,
-            error_labels=(
-                () if outcome.success else (f"{outcome.error_count} error(s)",)
-            ),
-        )
+        on_end(name, outcome)
     return outcome

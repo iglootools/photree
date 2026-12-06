@@ -276,5 +276,11 @@ def _import_all(
             display_fn=lambda p: str(display_path(p, cwd)),
             on_skipped=lambda name: progress.on_skipped(name, "no selection"),
             on_start=progress.on_start,
-            on_end=progress.on_end,
+            on_end=lambda name, outcome: progress.on_end(
+                name,
+                success=outcome.success,
+                error_labels=(
+                    () if outcome.success else (f"{outcome.error_count} error(s)",)
+                ),
+            ),
         )

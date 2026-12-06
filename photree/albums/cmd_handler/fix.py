@@ -80,7 +80,7 @@ def batch_fix(
     """
     Fix multiple albums and return aggregated results.
 
-    Calls ``on_start(name)`` before and ``on_end(name, success, error_labels)`` after
+    Calls ``on_start(name)`` before and ``on_end(name, error)`` after
     each album. *force* is passed to rm-upstream (see :func:`album.fix.run_fix`).
     """
     opts = _FixOptions(

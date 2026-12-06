@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from photree.album.fix.ios.miscategorized import MiscategorizedMoveConflictError
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -53,7 +54,9 @@ class TestBatchFixIos:
 
         assert result.fixed == 1
         assert [f.album_dir for f in result.failures] == [conflicting]
-        assert "IMG_E0002.HEIC" in result.failures[0].reason
+        (failure,) = result.failures
+        assert isinstance(failure.error, MiscategorizedMoveConflictError)
+        assert "IMG_E0002.HEIC" in failure.error.conflicts
         # --mv-miscategorized and --rm-orphan-sidecar both reached the album.
         assert _names(fixable, "orig-img") == {"IMG_0001.HEIC"}
         assert _names(fixable, "edit-img") == {"IMG_E0001.HEIC"}

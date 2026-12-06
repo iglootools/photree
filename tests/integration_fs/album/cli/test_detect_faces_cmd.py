@@ -2,11 +2,15 @@
 
 from pathlib import Path
 
+from photree.album.faces.failures import FaceFailureStage
 from photree.album.faces.store import load_face_data
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.albums.cmd_handler.detect_faces import batch_detect_faces
+from photree.albums.cmd_handler.detect_faces import (
+    IncompleteFaceDetectionError,
+    batch_detect_faces,
+)
 from tests.fakes import (
     FakeFaceDetector,
     fake_face_runtime,
@@ -104,7 +108,13 @@ class TestBatchDetectFaces:
         assert result.succeeded == 1
         ((failure),) = result.failures
         assert failure.album_dir == bad
-        assert failure.reason == "main/0002 (detection): cannot read image 0002.jpg"
+        assert isinstance(failure.error, IncompleteFaceDetectionError)
+        ((source, face_failure),) = failure.error.failures
+        assert (source, face_failure.key, face_failure.stage) == (
+            "main",
+            "0002",
+            FaceFailureStage.DETECTION,
+        )
 
     def test_model_is_shared_and_loaded_only_when_needed(
         self,

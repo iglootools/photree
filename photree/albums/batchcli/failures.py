@@ -10,13 +10,15 @@ an album tagged ``[private]`` is printed as-is instead of being swallowed as
 a markup tag.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from pathlib import Path
 
 import typer
 
 from photree.albums.cmd_handler import BatchFailure
+from photree.albums.output.step import format_step_error, format_step_error_labels
 from photree.clihelpers.console import err_console
+from photree.clihelpers.progress import BatchProgressBar
 from photree.common.formatting import indent, markup_escape
 from photree.common.fs import display_path
 
@@ -28,11 +30,30 @@ def batch_failures_report(failures: Iterable[BatchFailure], base: Path) -> str:
             "\nFailed albums:",
             *(
                 indent(f"{markup_escape(display_path(f.album_dir, base))}\n")
-                + indent(markup_escape(f.reason), 2)
+                + indent(markup_escape(format_step_error(f.error)), 2)
                 for f in failures
             ),
         ],
     )
+
+
+def show_step_end(
+    progress: BatchProgressBar,
+) -> Callable[[str, Exception | None], None]:
+    """
+    Return the ``on_end`` callback that draws an album step's end on *progress*.
+
+    The handler passes the error the step raised, or ``None``; this words it.
+    """
+
+    def on_end(name: str, error: Exception | None) -> None:
+        progress.on_end(
+            name,
+            success=error is None,
+            error_labels=() if error is None else format_step_error_labels(error),
+        )
+
+    return on_end
 
 
 def investigate_commands(

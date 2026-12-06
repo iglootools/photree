@@ -5,9 +5,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from photree.album import check as album_check
-from photree.album.check.output.album import format_check_labels
+from photree.albums.cmd_handler.check import AlbumCheckEnd, OnCheckEnd
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.progress import ItemEnd
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode
 
@@ -18,7 +17,7 @@ def run_batch_post_import_check(
     link_mode: LinkMode,
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_start: Callable[[str], None] | None = None,
-    on_end: ItemEnd | None = None,
+    on_end: OnCheckEnd = None,
     which: WhichFn = shutil.which,
 ) -> list[Path]:
     """
@@ -50,7 +49,7 @@ def _check_one(
     link_mode: LinkMode,
     exiftool: ExifTagReader | None,
     on_start: Callable[[str], None] | None,
-    on_end: ItemEnd | None,
+    on_end: OnCheckEnd,
 ) -> bool:
     """Check one imported album, notifying start and end. Returns success."""
     if on_start:
@@ -61,9 +60,5 @@ def _check_one(
         link_mode=link_mode,
     )
     if on_end:
-        on_end(
-            target_name,
-            success=check_result.success,
-            error_labels=format_check_labels(check_result.failures),
-        )
+        on_end(target_name, AlbumCheckEnd(errors=check_result.failures))
     return check_result.success

@@ -9,6 +9,8 @@ from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
 from photree.albums.cmd_handler.importer import (
     AlbumFailure,
     ImportFailureStage,
+    ImportSkip,
+    ImportSkipKind,
     categorize_albums,
     result_failure,
     run_batch_import,
@@ -327,25 +329,22 @@ class TestBatchImport:
         # album with no staging dir at all
         (albums_dir / "no-tasks").mkdir()
 
-        skips: list[tuple[str, str, bool]] = []
-
-        def on_skipped(album_name: str, reason: str, *, warn: bool = False) -> None:
-            skips.append((album_name, reason, warn))
+        skips: dict[str, ImportSkip] = {}
 
         result = run_batch_import(
             albums_dir=albums_dir,
             image_capture_dir=ic_dir,
-            on_skipped=on_skipped,
+            on_skipped=skips.__setitem__,
             convert_file=noop_convert,
         )
 
         assert result.imported == 0
-        by_name = {name: (reason, warn) for name, reason, warn in skips}
-        # Empty staging dir → warning, with the offending dir named
-        assert by_name["2024-07-01 - Trip"][1] is True
-        assert "to-import-std-gabriela" in by_name["2024-07-01 - Trip"][0]
-        # No staging dir at all → plain skip, not a warning
-        assert by_name["no-tasks"][1] is False
+        # Empty staging dir: the offending entry is named
+        trip = skips["2024-07-01 - Trip"]
+        assert trip.kind is ImportSkipKind.EMPTY_STAGING
+        assert [t.name for t in trip.empty_tasks] == ["gabriela"]
+        # No staging dir at all
+        assert skips["no-tasks"] == ImportSkip(ImportSkipKind.NO_STAGING)
 
 
 def _setup_album_csv(parent: Path, album_name: str, csv_entries: list[str]) -> Path:

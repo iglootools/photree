@@ -17,10 +17,8 @@ from photree.album.refresh import (
 )
 from photree.albums.cmd_handler import (
     BatchFailure,
-    DescribeErrorFn,
     OnEnd,
     OnStart,
-    describe_step_error,
     failures_of,
     run_album_step,
 )
@@ -110,13 +108,12 @@ def batch_refresh(
     refresh: RefreshFn = refresh_album_derived_data,
     which: WhichFn = shutil.which,
     max_workers: int | None = None,
-    describe_error: DescribeErrorFn = describe_step_error,
 ) -> BatchRefreshResult:
     """
     Refresh all derived data for multiple albums.
 
     Calls ``on_start(name)`` before and
-    ``on_end(name, success, error_labels)`` after each album.
+    ``on_end(name, error)`` after each album.
 
     A shared exiftool and a memoized face analyzer factory are reused across
     albums (the model loads once, on the first album with images to detect).
@@ -130,7 +127,7 @@ def batch_refresh(
     never loads the face model.
 
     An album that refreshed only in part fails with an
-    :class:`IncompleteRefreshError`, which *describe_error* words.
+    :class:`IncompleteRefreshError`, which the CLI words.
 
     *refresh* refreshes one album; tests pass a fake. *which* finds exiftool.
     """
@@ -161,7 +158,6 @@ def batch_refresh(
                 name=display_fn(album_dir),
                 on_start=on_start,
                 on_end=on_end,
-                describe_error=describe_error,
             )
             for album_dir in albums
         ]

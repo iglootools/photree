@@ -33,7 +33,7 @@ def batch_stats(
     """
     Compute aggregated stats for multiple albums.
 
-    Calls ``on_start(name)`` before and ``on_end(name, success, error_labels)``
+    Calls ``on_start(name)`` before and ``on_end(name, error)``
     after each album. An album whose stats cannot be computed is recorded as
     a failure and left out of the aggregate instead of aborting the batch.
     """

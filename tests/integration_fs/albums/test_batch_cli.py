@@ -10,7 +10,7 @@ from photree.album.jpeg import JpegConversionFailure
 from photree.album.refresh import refresh_album_derived_data
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.cli.import_cmd import retry_commands
-from photree.albums.cmd_handler import AlbumStepError, run_album_step
+from photree.albums.cmd_handler import run_album_step
 from photree.albums.cmd_handler.importer import AlbumFailure, ImportFailureStage
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.foundation.layout import PHOTREE_DIR
@@ -322,56 +322,36 @@ class TestBatchCheckExiftoolLine:
 
 class TestRunAlbumStep:
     def test_exception_becomes_failure(self, tmp_path: Path) -> None:
+        error = OSError("disk on fire")
+
         def boom() -> None:
-            message = "disk on fire"
-            raise OSError(message)
+            raise error
 
-        ends: list[tuple[str, bool, tuple[str, ...]]] = []
-
-        def record_end(
-            album: str,
-            *,
-            success: bool,
-            error_labels: tuple[str, ...],
-        ) -> None:
-            ends.append((album, success, error_labels))
+        ends: list[tuple[str, Exception | None]] = []
 
         outcome = run_album_step(
             tmp_path,
             boom,
             name="a",
-            on_end=record_end,
+            on_end=lambda name, err: ends.append((name, err)),
         )
 
         assert outcome.failure is not None
-        assert outcome.failure.reason == "disk on fire"
-        assert ends == [("a", False, ("disk on fire",))]
+        assert outcome.failure.error is error
+        assert ends == [("a", error)]
 
-    def test_step_error_keeps_labels(self, tmp_path: Path) -> None:
-        def soft_fail() -> None:
-            message = "2 files failed"
-            raise AlbumStepError(message, ("x", "y"))
-
-        ends: list[tuple[str, bool, tuple[str, ...]]] = []
-
-        def record_end(
-            album: str,
-            *,
-            success: bool,
-            error_labels: tuple[str, ...],
-        ) -> None:
-            ends.append((album, success, error_labels))
+    def test_success_ends_without_error(self, tmp_path: Path) -> None:
+        ends: list[tuple[str, Exception | None]] = []
 
         outcome = run_album_step(
             tmp_path,
-            soft_fail,
+            lambda: 42,
             name="a",
-            on_end=record_end,
+            on_end=lambda name, err: ends.append((name, err)),
         )
 
-        assert outcome.failure is not None
-        assert outcome.failure.reason == "2 files failed"
-        assert ends == [("a", False, ("x", "y"))]
+        assert (outcome.value, outcome.failure) == (42, None)
+        assert ends == [("a", None)]
 
 
 class TestBatchStats:

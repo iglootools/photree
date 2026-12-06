@@ -258,10 +258,13 @@ in three layers:
    commands, so it is a sibling of `albums/cli/` rather than part of it: the
    `gallery` CLI never imports the `albums` command group
 3. **Command handler** (`albums/cmd_handler/*.py`) — pure business logic with
-   callbacks, no `typer`/`rich`/`clihelpers`. It stays in `albums/` because
-   it is the domain of "a set of albums" (alongside `albums/index.py` and
-   `albums/renamer.py`); the batch wrappers and `gallery` depend on it, not
-   the other way round
+   callbacks, no `typer`/`rich`/`clihelpers`. A callback receives a record,
+   never a label: `on_end(name, error)` gets the exception an album's step
+   raised (or `None`), a check's `on_end` an `AlbumCheckEnd` with its problem
+   kinds, and the wrapper words them (`show_step_end`, `show_check_end`). It
+   stays in `albums/` because it is the domain of "a set of albums" (alongside
+   `albums/index.py` and `albums/renamer.py`); the batch wrappers and `gallery`
+   depend on it, not the other way round
 
 **Why:** the wrapper is shared by `albums` and `gallery`, so neither command
 group imports the other.

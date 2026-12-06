@@ -1,5 +1,11 @@
-"""Callbacks that report the end of one unit of work, with its success named."""
+"""
+Callbacks that report the end of one unit of work, as values.
 
+A callback receives what happened (the item's name, whether it succeeded, the
+record of how it ended), never a sentence: the CLI words it.
+"""
+
+from collections.abc import Callable
 from typing import Protocol
 
 
@@ -17,32 +23,9 @@ class FileEnd(Protocol):
         ...
 
 
-class ItemEnd(Protocol):
-    """Called when the work on one item ends, with the labels of what failed."""
+type ItemEnd[R] = Callable[[str, R], None]
+"""
+Called with an item's name when the work on it ends, and the record of how it ended.
 
-    def __call__(  # noqa: DC02 -- a Protocol member, called through ItemEnd
-        self,
-        name: str,
-        /,
-        *,
-        success: bool,
-        error_labels: tuple[str, ...],
-    ) -> None:
-        """Report that item *name* ended, with its *success* and *error_labels*."""
-        ...
-
-
-class CheckedItemEnd(Protocol):
-    """Called when the check of one item ends, with its errors and warnings."""
-
-    def __call__(  # noqa: DC02 -- a Protocol member, called through CheckedItemEnd
-        self,
-        name: str,
-        /,
-        *,
-        success: bool,
-        error_labels: tuple[str, ...],
-        warning_labels: tuple[str, ...],
-    ) -> None:
-        """Report that item *name*'s check ended, with its success and labels."""
-        ...
+*R* is that record: the item's error, its outcome or its check's findings.
+"""

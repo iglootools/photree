@@ -73,15 +73,15 @@ def _init_album(
         on_start=on_start,
     )
     match outcome:
-        case StepOutcome(failure=BatchFailure(reason=reason)):
+        case StepOutcome(failure=BatchFailure(error=error)):
             if on_end:
-                on_end(name, success=False, error_labels=(reason,))
+                on_end(name, error)
         case StepOutcome(value=str() as existing_id):
             if on_already_initialized:
                 on_already_initialized(name, existing_id)
         case _:
             if on_end:
-                on_end(name, success=True, error_labels=())
+                on_end(name, None)
     return outcome
 
 
@@ -102,7 +102,7 @@ def batch_init(
     re-running init over a directory must not fail on the albums a previous
     run initialized. Calls ``on_start(name)`` before each album, then
     ``on_already_initialized(name, external_id)`` for a skipped album and
-    ``on_end(name, success, error_labels)`` for any other.
+    ``on_end(name, error)`` for any other.
     """
     outcomes = [
         _init_album(
