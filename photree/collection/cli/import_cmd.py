@@ -17,7 +17,8 @@ from photree.collection.id import format_collection_external_id
 from photree.collection.importer.import_members import (
     CollectionImportError,
     CollectionImportResult,
-    import_collection_members,
+    carry_out_collection_import,
+    plan_collection_import,
 )
 from photree.collection.importer.output import (
     format_import_error,
@@ -32,6 +33,21 @@ from photree.common.fs import display_path
 from photree.common.output.formatting import format_dry_run, indent
 
 
+def _import(
+    collection_dir: Path,
+    gallery_dir: Path,
+    *,
+    dry_run: bool,
+    exiftool: ExifTagReader | None,
+) -> CollectionImportResult:
+    plan = plan_collection_import(
+        collection_dir,
+        lambda: scan_gallery(gallery_dir),
+        exiftool=exiftool,
+    )
+    return plan.result if dry_run else carry_out_collection_import(plan)
+
+
 def _run_import(
     collection_dir: Path,
     gallery_dir: Path,
@@ -44,9 +60,9 @@ def _run_import(
     try:
         return run_with_spinner(
             "Resolving members...",
-            lambda: import_collection_members(
+            lambda: _import(
                 collection_dir,
-                lambda: scan_gallery(gallery_dir),
+                gallery_dir,
                 dry_run=dry_run,
                 exiftool=exiftool,
             ),

@@ -8,7 +8,8 @@ from pathlib import Path
 from photree.collection.importer.import_members import (
     CollectionImportError,
     CollectionImportResult,
-    import_collection_members,
+    carry_out_collection_import,
+    plan_collection_import,
 )
 from photree.collection.importer.resolve import (
     GalleryIndex,
@@ -77,12 +78,12 @@ def _import_one(
 ) -> CollectionImportOutcome:
     """Import one collection; a failure is captured so the batch carries on."""
     try:
-        result = import_collection_members(
+        plan = plan_collection_import(
             collection_dir,
             gallery_index,
-            dry_run=dry_run,
             exiftool=exiftool,
         )
+        result = plan.result if dry_run else carry_out_collection_import(plan)
     except (CollectionImportError, InvalidMetadataError, OSError) as exc:
         return CollectionImportOutcome(collection_dir, None, exc)
     return CollectionImportOutcome(collection_dir, result)
