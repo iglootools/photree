@@ -151,52 +151,148 @@ class _Run:
             self.end(stage)
 
 
+@dataclass(frozen=True)
+class FaceClusterPlan:
+    """
+    How a face clustering refresh runs, decided before anything is clustered.
+
+    *mode* is ``NONE`` when nothing changed, ``INCREMENTAL`` when *saved*
+    holds the clustered faces the new ones extend, else ``FULL``.
+    *new_faces* counts the faces of the new face data.
+    """
+
+    mode: FaceRefreshMode
+    threshold: float
+    changes: _ChangeSet
+    existing: FaceClusteringResult | None
+    saved: _SavedFaces | None = None
+    new_faces: int = 0
+
+    def result(self) -> GalleryFaceRefreshResult:
+        """Return what the plan tells of the refresh before it clusters anything."""
+        match self.mode:
+            case FaceRefreshMode.NONE:
+                return GalleryFaceRefreshResult(
+                    total_faces=self.existing.face_count if self.existing else 0,
+                    total_clusters=self.existing.cluster_count if self.existing else 0,
+                    mode=FaceRefreshMode.NONE,
+                )
+            case _:
+                return GalleryFaceRefreshResult(
+                    new_faces=self.new_faces,
+                    mode=self.mode,
+                )
+
+
+def _notify(callback: Callable[[str], None] | None, stage: str) -> None:
+    if callback is not None:
+        callback(stage)
+
+
+def plan_face_clusters(
+    gallery_dir: Path,
+    *,
+    distance_threshold: float | None = None,
+    force_full: bool = False,
+    on_stage_start: Callable[[str], None] | None = None,
+    on_stage_end: Callable[[str], None] | None = None,
+) -> FaceClusterPlan:
+    """
+    Decide how to refresh the gallery's face clustering, clustering nothing.
+
+    *distance_threshold* ``None`` means the default; ``0.0`` is a valid
+    (strictest) threshold, not a missing one. The face data is scanned as the
+    ``scan-face-data`` stage.
+    """
+    threshold = (
+        DEFAULT_CLUSTER_THRESHOLD if distance_threshold is None else distance_threshold
+    )
+    _notify(on_stage_start, STAGE_SCAN_FACE_DATA)
+    changes = _scan_face_data(gallery_dir)
+    _notify(on_stage_end, STAGE_SCAN_FACE_DATA)
+
+    # Loaded once and threaded through: every later step needs the same view.
+    existing = load_clusters(gallery_dir)
+    if not (changes.has_changes or force_full or _is_stale_empty(changes, existing)):
+        return FaceClusterPlan(FaceRefreshMode.NONE, threshold, changes, existing)
+    saved = _extendable_faces(
+        gallery_dir,
+        threshold,
+        changes,
+        existing,
+        force_full=force_full,
+    )
+    return FaceClusterPlan(
+        mode=FaceRefreshMode.FULL if saved is None else FaceRefreshMode.INCREMENTAL,
+        threshold=threshold,
+        changes=changes,
+        existing=existing,
+        saved=saved,
+        new_faces=sum(read_face_count(s.npz_path) for s in changes.new_sources),
+    )
+
+
+def planned_face_cluster_result(
+    plan: FaceClusterPlan,
+    *,
+    on_stage_start: Callable[[str], None] | None = None,
+    on_stage_end: Callable[[str], None] | None = None,
+) -> GalleryFaceRefreshResult:
+    """
+    Return what *plan* tells of the refresh, without clustering.
+
+    Goes through the stages after the scan, so a dry run's progress reads as
+    the real run's.
+    """
+    for stage in _POST_SCAN_STAGES:
+        _notify(on_stage_start, stage)
+        _notify(on_stage_end, stage)
+    return plan.result()
+
+
+def carry_out_face_clusters(
+    gallery_dir: Path,
+    plan: FaceClusterPlan,
+    *,
+    on_stage_start: Callable[[str], None] | None = None,
+    on_stage_end: Callable[[str], None] | None = None,
+    new_id: Callable[[], str] = _new_cluster_id,
+) -> GalleryFaceRefreshResult:
+    """Cluster the gallery's faces as *plan* says, and save the result."""
+    run = _Run(gallery_dir, plan.threshold, new_id, on_stage_start, on_stage_end)
+    match plan.mode, plan.saved:
+        case FaceRefreshMode.NONE, _:
+            run.skip(*_POST_SCAN_STAGES)
+            return plan.result()
+        case _, None:
+            return _run_full_cluster(run, plan.changes, plan.existing)
+        case _, saved:
+            return _run_incremental(run, plan.changes, saved)
+
+
 def refresh_face_clusters(
     gallery_dir: Path,
     *,
     distance_threshold: float | None = None,
-    dry_run: bool = False,
     force_full: bool = False,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
     new_id: Callable[[], str] = _new_cluster_id,
 ) -> GalleryFaceRefreshResult:
-    """
-    Refresh face clustering for the entire gallery.
-
-    *distance_threshold* ``None`` means the default; ``0.0`` is a valid
-    (strictest) threshold, not a missing one.
-    """
-    threshold = (
-        DEFAULT_CLUSTER_THRESHOLD if distance_threshold is None else distance_threshold
+    """Refresh face clustering for the entire gallery: plan it, then carry it out."""
+    return carry_out_face_clusters(
+        gallery_dir,
+        plan_face_clusters(
+            gallery_dir,
+            distance_threshold=distance_threshold,
+            force_full=force_full,
+            on_stage_start=on_stage_start,
+            on_stage_end=on_stage_end,
+        ),
+        on_stage_start=on_stage_start,
+        on_stage_end=on_stage_end,
+        new_id=new_id,
     )
-    run = _Run(gallery_dir, threshold, new_id, on_stage_start, on_stage_end)
-    run.start(STAGE_SCAN_FACE_DATA)
-    changes = _scan_face_data(gallery_dir)
-    run.end(STAGE_SCAN_FACE_DATA)
-
-    # Loaded once and threaded through: every later step needs the same view.
-    existing = load_clusters(gallery_dir)
-    if not (changes.has_changes or force_full or _is_stale_empty(changes, existing)):
-        run.skip(*_POST_SCAN_STAGES)
-        return GalleryFaceRefreshResult(
-            total_faces=existing.face_count if existing else 0,
-            total_clusters=existing.cluster_count if existing else 0,
-            mode=FaceRefreshMode.NONE,
-        )
-
-    saved = _extendable_faces(run, changes, existing, force_full=force_full)
-    if dry_run:
-        run.skip(*_POST_SCAN_STAGES)
-        return GalleryFaceRefreshResult(
-            new_faces=sum(read_face_count(s.npz_path) for s in changes.new_sources),
-            mode=FaceRefreshMode.FULL if saved is None else FaceRefreshMode.INCREMENTAL,
-        )
-    match saved:
-        case None:
-            return _run_full_cluster(run, changes, existing)
-        case _:
-            return _run_incremental(run, changes, saved)
 
 
 @dataclass(frozen=True)
@@ -209,7 +305,8 @@ class _SavedFaces:
 
 
 def _extendable_faces(
-    run: _Run,
+    gallery_dir: Path,
+    threshold: float,
     changes: _ChangeSet,
     existing: FaceClusteringResult | None,
     *,
@@ -225,11 +322,11 @@ def _extendable_faces(
         changes,
         existing,
         force_full=force_full,
-        threshold=run.threshold,
+        threshold=threshold,
     ):
         return None
-    index = load_faiss_index(faiss_index_path(run.gallery_dir))
-    manifest = load_manifest(run.gallery_dir)
+    index = load_faiss_index(faiss_index_path(gallery_dir))
+    manifest = load_manifest(gallery_dir)
     return (
         _SavedFaces(index, manifest, existing)
         if index is not None

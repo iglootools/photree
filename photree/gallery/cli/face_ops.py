@@ -42,6 +42,8 @@ def run_face_clustering(
         STAGE_CLUSTER,
         STAGE_SAVE,
         STAGE_SCAN_FACE_DATA,
+        plan_face_clusters,
+        planned_face_cluster_result,
         refresh_face_clusters,
     )
 
@@ -55,13 +57,26 @@ def run_face_clustering(
             STAGE_SAVE: "Saving results",
         },
     ) as progress:
-        result = refresh_face_clusters(
-            gallery_dir,
-            distance_threshold=distance_threshold,
-            dry_run=dry_run,
-            force_full=force_full,
-            on_stage_start=progress.on_start,
-            on_stage_end=progress.on_end,
+        result = (
+            planned_face_cluster_result(
+                plan_face_clusters(
+                    gallery_dir,
+                    distance_threshold=distance_threshold,
+                    force_full=force_full,
+                    on_stage_start=progress.on_start,
+                    on_stage_end=progress.on_end,
+                ),
+                on_stage_start=progress.on_start,
+                on_stage_end=progress.on_end,
+            )
+            if dry_run
+            else refresh_face_clusters(
+                gallery_dir,
+                distance_threshold=distance_threshold,
+                force_full=force_full,
+                on_stage_start=progress.on_start,
+                on_stage_end=progress.on_end,
+            )
         )
 
     console.print(_face_clustering_line(result))

@@ -26,6 +26,7 @@ from photree.gallery.faces.clustering import (
 from photree.gallery.faces.face_refresh import (
     FACE_REFRESH_STAGES,
     FaceRefreshMode,
+    plan_face_clusters,
     refresh_face_clusters,
 )
 from photree.gallery.faces.manifest import (
@@ -89,6 +90,40 @@ class TestThreshold:
         assert first.mode is FaceRefreshMode.FULL
         # Same threshold again: nothing to do (no spurious full re-cluster).
         assert second.mode is FaceRefreshMode.NONE
+
+
+class TestPlanFaceClusters:
+    @pytest.mark.parametrize(
+        "second_album_axes",
+        [None, [2]],
+        ids=["unchanged", "new-album"],
+    )
+    def test_plan_picks_the_mode_the_refresh_runs(
+        self,
+        tmp_path: Path,
+        second_album_axes: list[int] | None,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _setup_album_with_faces(gallery, "2024-07-14 - Trip", [0, 1])
+        refresh_face_clusters(gallery)
+        if second_album_axes is not None:
+            _setup_album_with_faces(gallery, "2024-07-15 - Hike", second_album_axes)
+
+        plan = plan_face_clusters(gallery)
+        result = refresh_face_clusters(gallery)
+
+        assert plan.mode is result.mode
+        assert plan.new_faces == len(second_album_axes or [])
+
+    def test_first_refresh_plans_a_full_clustering(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _setup_album_with_faces(gallery, "2024-07-14 - Trip", [0, 1])
+
+        plan = plan_face_clusters(gallery)
+
+        assert not clusters_path(gallery).exists()
+        assert plan.mode is FaceRefreshMode.FULL
+        assert refresh_face_clusters(gallery).mode is plan.mode
 
 
 class TestCorruptState:
