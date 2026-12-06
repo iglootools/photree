@@ -172,19 +172,26 @@ def _leave_out_cycles(
     }
 
 
-def refresh_smart_collections(
+@dataclass(frozen=True)
+class SmartPlan:
+    """The smart collections whose members change, with their new metadata."""
+
+    changed: tuple[tuple[ExistingCollection, CollectionMetadata], ...] = ()
+
+    def result(self) -> SmartChanges:
+        """Return the changes carrying out the plan makes."""
+        return SmartChanges(updated=tuple(col.name for col, _ in self.changed))
+
+
+def plan_smart_collections(
     albums: tuple[AlbumInfo, ...],
     all_collections: tuple[ExistingCollection, ...],
-    *,
-    dry_run: bool,
-) -> SmartChanges:
+) -> SmartPlan:
     """
-    Materialize members for smart collections by date range.
+    Plan the members of smart collections by date range, saving nothing.
 
     A collection that would close a membership cycle is left out (see
-    :func:`_leave_out_cycles`). Returns the names of the updated collections;
-    a save that fails stops the stage, and the collections saved before it
-    are still returned.
+    :func:`_leave_out_cycles`).
     """
     dated_albums = tuple(
         _DatedMember(album.album_id, *rng, album.parsed.private)
@@ -212,26 +219,26 @@ def refresh_smart_collections(
         },
         all_collections,
     )
-    changed = [
-        (col, materialized[col.path])
-        for col in all_collections
-        if col.path in materialized and materialized[col.path] != col.metadata
-    ]
-    return (
-        SmartChanges(updated=tuple(col.name for col, _ in changed))
-        if dry_run
-        else _save_changed(changed)
+    return SmartPlan(
+        changed=tuple(
+            (col, materialized[col.path])
+            for col in all_collections
+            if col.path in materialized and materialized[col.path] != col.metadata
+        ),
     )
 
 
-def _save_changed(
-    changed: list[tuple[ExistingCollection, CollectionMetadata]],
-) -> SmartChanges:
-    """Save each changed collection, stopping at the first save that fails."""
+def carry_out_smart_collections(plan: SmartPlan) -> SmartChanges:
+    """
+    Save each changed collection of *plan*, stopping at the first save that fails.
+
+    Returns the names of the updated collections; the collections saved
+    before a failed save are still returned.
+    """
     # Documented exception (docs/guidelines.md): per-item try/except, recording
     # the collections saved before a failure.
     saved: list[str] = []
-    for col, new_meta in changed:
+    for col, new_meta in plan.changed:
         try:
             save_collection_metadata(col.path, new_meta)
         except OSError as exc:

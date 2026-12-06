@@ -14,6 +14,7 @@ before its first member is renamed, and phase 3 clears the mark when it
 rewrites the collection's metadata, so an interrupted restore resumes.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from photree.album.naming import ParsedAlbumName, reconstruct_name
@@ -33,10 +34,10 @@ class TitleSync:
     """The albums after syncing their series titles, the renames made and the errors."""
 
     albums: tuple[AlbumInfo, ...]
-    """Albums as they are after the sync (renames applied, even on dry run)."""
+    """Albums as they are after the sync, its renames applied."""
 
     collections: tuple[ExistingCollection, ...]
-    """Collections as they are after the sync (restores marked, even on dry run)."""
+    """Collections as they are after the sync, its restores marked."""
 
     renames: tuple[tuple[str, str], ...] = ()
     errors: tuple[CollectionRefreshError, ...] = ()
@@ -152,41 +153,80 @@ def _rename_conflicts(
     )
 
 
-def sync_album_titles(
+@dataclass(frozen=True)
+class TitleSyncPlan:
+    """
+    The album renames and restore marks the title sync makes, before any is made.
+
+    *albums* and *collections* are what the plan was made from.
+    """
+
+    albums: tuple[AlbumInfo, ...]
+    collections: tuple[ExistingCollection, ...]
+    renames: tuple[tuple[AlbumInfo, AlbumInfo], ...] = ()
+    to_mark: tuple[ExistingCollection, ...] = ()
+
+
+def plan_title_sync(
     albums: tuple[AlbumInfo, ...],
     existing: tuple[ExistingCollection, ...],
-    *,
-    dry_run: bool,
-) -> TitleSync:
+) -> TitleSyncPlan | tuple[CollectionRefreshError, ...]:
     """
-    Sync album titles with collection lifecycle changes.
+    Plan the album renames that sync titles with collection lifecycle changes.
 
-    Returns the albums with their post-sync names, so later stages see the
-    same names in a dry run as in a real one.
+    Returns the errors instead when a rename's target is taken.
     """
-    plan = _plan_title_sync(albums, existing)
-    conflicts = _rename_conflicts(plan)
-    if conflicts:
-        return TitleSync(albums=albums, collections=existing, errors=conflicts)
-    to_mark = _unmarked_restores(albums, existing, plan)
-    try:
-        if not dry_run:
-            _mark_restoring(to_mark)
-    except OSError as exc:
-        return TitleSync(
-            albums=albums,
-            collections=existing,
-            errors=(filesystem_error(exc),),
-        )
-    marked = {col.path: _marked(col) for col in to_mark}
-    applied, error = (plan, None) if dry_run else _apply_renames(plan)
+    renames = _plan_title_sync(albums, existing)
+    return _rename_conflicts(renames) or TitleSyncPlan(
+        albums=albums,
+        collections=existing,
+        renames=tuple(renames),
+        to_mark=_unmarked_restores(albums, existing, renames),
+    )
+
+
+def _synced(
+    plan: TitleSyncPlan,
+    applied: Sequence[tuple[AlbumInfo, AlbumInfo]],
+    error: CollectionRefreshError | None,
+) -> TitleSync:
+    marked = {col.path: _marked(col) for col in plan.to_mark}
     renamed = {old.path: new for old, new in applied}
     return TitleSync(
-        albums=tuple(renamed.get(a.path, a) for a in albums),
-        collections=tuple(marked.get(col.path, col) for col in existing),
+        albums=tuple(renamed.get(a.path, a) for a in plan.albums),
+        collections=tuple(marked.get(col.path, col) for col in plan.collections),
         renames=tuple((old.path.name, new.path.name) for old, new in applied),
         errors=(error,) if error is not None else (),
     )
+
+
+def planned_title_sync(plan: TitleSyncPlan) -> TitleSync:
+    """
+    Return the sync carrying out *plan* makes, without making it.
+
+    Its albums and collections are as the sync leaves them, so later stages
+    plan from the names the sync gives.
+    """
+    return _synced(plan, plan.renames, None)
+
+
+def carry_out_title_sync(plan: TitleSyncPlan) -> TitleSync:
+    """
+    Mark the restoring collections, then rename the albums of *plan*.
+
+    A write that fails stops the sync, which returns it as an error with the
+    renames made before it.
+    """
+    try:
+        _mark_restoring(plan.to_mark)
+    except OSError as exc:
+        return TitleSync(
+            albums=plan.albums,
+            collections=plan.collections,
+            errors=(filesystem_error(exc),),
+        )
+    applied, error = _apply_renames(plan.renames)
+    return _synced(plan, applied, error)
 
 
 def _unmarked_restores(
@@ -226,7 +266,7 @@ def _mark_restoring(collections: tuple[ExistingCollection, ...]) -> None:
 
 
 def _apply_renames(
-    plan: list[tuple[AlbumInfo, AlbumInfo]],
+    plan: Sequence[tuple[AlbumInfo, AlbumInfo]],
 ) -> tuple[list[tuple[AlbumInfo, AlbumInfo]], CollectionRefreshError | None]:
     """
     Rename the albums of *plan* in order, stopping at the first that fails.
