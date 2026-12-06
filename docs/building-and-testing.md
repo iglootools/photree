@@ -37,6 +37,7 @@ own tasks are settings under `[tool.iglootools]` in pyproject.toml.
 | `mise run fmt` | Format every file (rewrites files; lint verifies only) |
 | `mise run fmt-dprint` | Format the JSON, TOML, YAML and Dockerfiles with dprint |
 | `mise run fmt-ruff` | Format the Python with ruff |
+| `mise run fmt-ruff-imports` | Sort the Python imports with ruff |
 | `mise run fmt-rumdl` | Format the Markdown with rumdl |
 | `mise run gen` | Regenerate every generated file and section |
 | `mise run install` | Install dependencies |
