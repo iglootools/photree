@@ -23,6 +23,7 @@ from photree.album.importer.collision import (
 )
 from photree.album.importer.image_capture import (
     DedupWarning,
+    IosSourceImportPlan,
     IosSourceImportResult,
     ValidationError,
     ValidationWarning,
@@ -35,16 +36,13 @@ from photree.album.importer.selection import (
 )
 from photree.album.importer.std import (
     StdImportResult,
+    StdSourceImportPlan,
     StdValidationError,
     validate_std_task,
 )
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
-from photree.album.refresh import (
-    AlbumRefreshResult,
-    plan_album_refresh,
-    refresh_album_derived_data,
-)
+from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
@@ -401,55 +399,124 @@ def _ensure_album_metadata(album_dir: Path, new_id: Callable[[], str]) -> None:
         save_album_metadata(album_dir, AlbumMetadata(id=new_id()))
 
 
-def _import_task(
+type SourceImportPlan = IosSourceImportPlan | StdSourceImportPlan
+
+
+@dataclass(frozen=True)
+class AlbumImportPlan:
+    """
+    What importing an album does, decided before anything is copied.
+
+    One plan per ``to-import-*`` task, in the order they are imported; the
+    derived-data refresh that follows is decided when it runs, as the
+    imported files are what it refreshes.
+    """
+
+    sources: tuple[SourceImportPlan, ...]
+
+    def result(self) -> AlbumImportResult:
+        """Return the import's result as the plan describes it, nothing left behind."""
+        return AlbumImportResult(
+            ios_results=tuple(
+                p.result() for p in self.sources if isinstance(p, IosSourceImportPlan)
+            ),
+            std_results=tuple(
+                p.result() for p in self.sources if isinstance(p, StdSourceImportPlan)
+            ),
+        )
+
+
+def _plan_source_import(
     album_dir: Path,
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
-    *,
-    dry_run: bool,
-) -> IosSourceImportResult | StdImportResult:
+) -> SourceImportPlan:
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
-            return image_capture.import_ios_source(
+            return image_capture.plan_ios_source_import(
                 album_dir,
                 task,
                 image_capture_dir,
                 image_capture_files,
-                dry_run=dry_run,
             )
         case MediaSourceType.STD:
-            return std.import_std_source(album_dir, task, dry_run=dry_run)
+            return std.plan_std_source_import(album_dir, task)
 
 
-def _run_task_stage(
-    album_dir: Path,
-    task: ImportTask,
-    image_capture_dir: Path,
-    image_capture_files: list[str],
+def plan_album_import(*, album_dir: Path, image_capture_dir: Path) -> AlbumImportPlan:
+    """
+    Decide what importing every task of an album does, copying nothing.
+
+    The Image Capture directory is only consulted when at least one iOS task
+    is present.
+
+    Raises :class:`NoImportTasksError` / :class:`EmptyImageCaptureDirError`
+    when there is nothing to import, :class:`MediaSourceClashError` when a
+    task's media source name is claimed by the other type,
+    :class:`ImportCollisionError` when any task would overwrite archive keys,
+    and :class:`~photree.album.importer.selection.SelectionCsvError` when a
+    selection CSV cannot be read.
+    """
+    tasks = _require_tasks(album_dir)
+    image_capture_files = _image_capture_files(tasks, image_capture_dir)
+    _raise_on_clash(album_dir, tasks)
+    _raise_on_collision(album_dir, tasks, image_capture_dir, image_capture_files)
+    return AlbumImportPlan(
+        sources=tuple(
+            _plan_source_import(album_dir, task, image_capture_dir, image_capture_files)
+            for task in tasks
+        ),
+    )
+
+
+def planned_import_result(
+    plan: AlbumImportPlan,
     *,
-    dry_run: bool,
+    on_stage_start: Callable[[str], None] | None = None,
+    on_stage_end: Callable[[str], None] | None = None,
+) -> AlbumImportResult:
+    """
+    Return what carrying out *plan* reports, without carrying it out.
+
+    Goes through the same stages as :func:`carry_out_album_import`, so a dry
+    run's progress reads as the real run's.
+    """
+    for stage in [*(_stage(p.task) for p in plan.sources), STAGE_REFRESH_DERIVED]:
+        _notify(on_stage_start, stage)
+        _notify(on_stage_end, stage)
+    return plan.result()
+
+
+def _carry_out_source_import(
+    album_dir: Path,
+    plan: SourceImportPlan,
+) -> IosSourceImportResult | StdImportResult:
+    match plan:
+        case IosSourceImportPlan():
+            return image_capture.carry_out_ios_source_import(album_dir, plan)
+        case StdSourceImportPlan():
+            return std.carry_out_std_source_import(album_dir, plan)
+
+
+def _run_source_stage(
+    album_dir: Path,
+    plan: SourceImportPlan,
+    *,
     on_stage_start: Callable[[str], None] | None,
     on_stage_end: Callable[[str], None] | None,
 ) -> IosSourceImportResult | StdImportResult:
-    _notify(on_stage_start, _stage(task))
-    result = _import_task(
-        album_dir,
-        task,
-        image_capture_dir,
-        image_capture_files,
-        dry_run=dry_run,
-    )
-    _notify(on_stage_end, _stage(task))
+    _notify(on_stage_start, _stage(plan.task))
+    result = _carry_out_source_import(album_dir, plan)
+    _notify(on_stage_end, _stage(plan.task))
     return result
 
 
-def run_import(
-    *,
+def carry_out_album_import(
     album_dir: Path,
-    image_capture_dir: Path,
+    plan: AlbumImportPlan,
+    *,
     link_mode: LinkMode = LinkMode.HARDLINK,
-    dry_run: bool = False,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
     convert_file: ConvertFile = convert_single_file,
@@ -459,48 +526,28 @@ def run_import(
     new_id: Callable[[], str] = generate_album_id,
 ) -> AlbumImportResult:
     """
-    Import every task of an album, then refresh its derived data.
+    Import every task of an album as *plan* says, then refresh its derived data.
 
     Stages: one ``import-ios-<name>`` / ``import-std-<name>`` stage per task,
-    then a final ``refresh-derived`` stage. The Image Capture directory is only
-    consulted when at least one iOS task is present.
-
-    Raises :class:`NoImportTasksError` / :class:`EmptyImageCaptureDirError`
-    when there is nothing to import, and — before touching the filesystem —
-    :class:`MediaSourceClashError` when a task's media source name is
-    claimed by the other type, :class:`ImportCollisionError` when any task
-    would overwrite archive keys, and
-    :class:`~photree.album.importer.selection.SelectionCsvError` when a
-    selection CSV cannot be read.
+    then a final ``refresh-derived`` stage.
 
     Callbacks:
 
     - ``on_stage_start(stage)`` / ``on_stage_end(stage)`` — per-stage hooks.
     """
-    tasks = _require_tasks(album_dir)
-    image_capture_files = _image_capture_files(tasks, image_capture_dir)
-    _raise_on_clash(album_dir, tasks)
-    _raise_on_collision(album_dir, tasks, image_capture_dir, image_capture_files)
-
-    if not dry_run:
-        _ensure_album_metadata(album_dir, new_id)
-
+    _ensure_album_metadata(album_dir, new_id)
     results = [
-        _run_task_stage(
+        _run_source_stage(
             album_dir,
-            task,
-            image_capture_dir,
-            image_capture_files,
-            dry_run=dry_run,
+            source,
             on_stage_start=on_stage_start,
             on_stage_end=on_stage_end,
         )
-        for task in tasks
+        for source in plan.sources
     ]
     refresh_result = _refresh_derived(
         album_dir,
         link_mode=link_mode,
-        dry_run=dry_run,
         on_stage_start=on_stage_start,
         on_stage_end=on_stage_end,
         convert_file=convert_file,
@@ -517,11 +564,44 @@ def run_import(
     )
 
 
+def run_import(
+    *,
+    album_dir: Path,
+    image_capture_dir: Path,
+    link_mode: LinkMode = LinkMode.HARDLINK,
+    on_stage_start: Callable[[str], None] | None = None,
+    on_stage_end: Callable[[str], None] | None = None,
+    convert_file: ConvertFile = convert_single_file,
+    max_workers: int | None = None,
+    exiftool: ExifTagReader | None = None,
+    analyzer_factory: FaceAnalyzerFactory | None = None,
+    new_id: Callable[[], str] = generate_album_id,
+) -> AlbumImportResult:
+    """
+    Import every task of an album, then refresh its derived data.
+
+    Plans the import (:func:`plan_album_import`, which raises every refusal
+    before the filesystem is touched), then carries the plan out
+    (:func:`carry_out_album_import`).
+    """
+    return carry_out_album_import(
+        album_dir,
+        plan_album_import(album_dir=album_dir, image_capture_dir=image_capture_dir),
+        link_mode=link_mode,
+        on_stage_start=on_stage_start,
+        on_stage_end=on_stage_end,
+        convert_file=convert_file,
+        max_workers=max_workers,
+        exiftool=exiftool,
+        analyzer_factory=analyzer_factory,
+        new_id=new_id,
+    )
+
+
 def _refresh_derived(
     album_dir: Path,
     *,
     link_mode: LinkMode,
-    dry_run: bool,
     on_stage_start: Callable[[str], None] | None,
     on_stage_end: Callable[[str], None] | None,
     convert_file: ConvertFile,
@@ -537,17 +617,13 @@ def _refresh_derived(
     detection failures the import surfaces.
     """
     _notify(on_stage_start, STAGE_REFRESH_DERIVED)
-    refresh_result = (
-        AlbumRefreshResult(plan=plan_album_refresh(album_dir, link_mode=link_mode))
-        if dry_run
-        else refresh_album_derived_data(
-            album_dir,
-            link_mode=link_mode,
-            max_workers=max_workers,
-            convert_file=convert_file,
-            exiftool=exiftool,
-            analyzer_factory=analyzer_factory,
-        )
+    refresh_result = refresh_album_derived_data(
+        album_dir,
+        link_mode=link_mode,
+        max_workers=max_workers,
+        convert_file=convert_file,
+        exiftool=exiftool,
+        analyzer_factory=analyzer_factory,
     )
     _notify(on_stage_end, STAGE_REFRESH_DERIVED)
     return refresh_result

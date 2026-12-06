@@ -279,33 +279,58 @@ def _consume_staging(staging: Path, copied: Sequence[Path]) -> None:
         remove_dir_if_only_hidden_files(directory)
 
 
-def import_std_source(
+@dataclass(frozen=True)
+class StdSourceImportPlan:
+    """
+    What importing one std media source does, decided before anything is copied.
+
+    *copies* lists each staged media file with the archive directory it goes to.
+    """
+
+    task: ImportTask
+    copies: tuple[tuple[Path, Path], ...]
+
+    def result(self) -> StdImportResult:
+        """Return the import's result: the media files it copies."""
+        return StdImportResult(
+            media_source_name=self.task.media_source.name,
+            imported=len(self.copies),
+        )
+
+
+def plan_std_source_import(album_dir: Path, task: ImportTask) -> StdSourceImportPlan:
+    """List the staged media files of one std media source, copying nothing."""
+    return StdSourceImportPlan(
+        task=task,
+        copies=tuple(_plan_copies(album_dir, _staging_dir(task), task.media_source)),
+    )
+
+
+def carry_out_std_source_import(
     album_dir: Path,
-    task: ImportTask,
-    *,
-    dry_run: bool = False,
+    plan: StdSourceImportPlan,
 ) -> StdImportResult:
     """
-    Import one std media source from its staging directory.
+    Import one std media source from its staging directory, as *plan* says.
 
     Splits each staging subfolder by extension into the archive's image/video
     directories, all or nothing
-    (:func:`~photree.album.importer.archive_copy.copy_into_archive`), then (on
-    a non-dry run) removes the copied files from the staging directory, and
-    the directory once nothing else is left in it.
+    (:func:`~photree.album.importer.archive_copy.copy_into_archive`), then
+    removes the copied files from the staging directory, and the directory
+    once nothing else is left in it.
 
     The archive collision check (:func:`find_std_collision`) is the caller's
     job, before any mutation: :func:`photree.album.importer.album_import.run_import`
     runs it for every task up front.
     """
-    staging = _staging_dir(task)
-    copies = _plan_copies(album_dir, staging, task.media_source)
+    copy_into_archive(album_dir, list(plan.copies))
+    _consume_staging(_staging_dir(plan.task), [src for src, _ in plan.copies])
+    return plan.result()
 
-    if not dry_run:
-        copy_into_archive(album_dir, copies)
-        _consume_staging(staging, [src for src, _ in copies])
 
-    return StdImportResult(
-        media_source_name=task.media_source.name,
-        imported=len(copies),
+def import_std_source(album_dir: Path, task: ImportTask) -> StdImportResult:
+    """Import one std media source: plan it, then carry the plan out."""
+    return carry_out_std_source_import(
+        album_dir,
+        plan_std_source_import(album_dir, task),
     )

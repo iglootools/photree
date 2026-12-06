@@ -626,16 +626,69 @@ def _leftover_entries(
     )
 
 
-def import_ios_source(
+@dataclass(frozen=True)
+class IosSourceImportPlan:
+    """
+    What importing one iOS media source does, decided before anything is copied.
+
+    *matches* pairs each selection entry with its Image Capture files;
+    *copies* lists each file copied, with the archive directory it goes to.
+    *selection* is the selection read, whose imported entries are removed.
+    """
+
+    task: ImportTask
+    selection: SelectionSources
+    matches: ImportPlan
+    copies: tuple[tuple[Path, Path], ...]
+
+    @property
+    def processed_numbers(self) -> frozenset[str]:
+        """Return the image numbers the import brings in."""
+        return frozenset(m.img_number for m in self.matches.matches)
+
+    def result(self, unprocessed: tuple[str, ...] = ()) -> IosSourceImportResult:
+        """Return the import's result, with the *unprocessed* entries left behind."""
+        return IosSourceImportResult(
+            media_source_name=self.task.media_source.name,
+            plan=self.matches,
+            processed=frozenset(m.selection_file for m in self.matches.matches),
+            unprocessed=unprocessed,
+        )
+
+
+def plan_ios_source_import(
     album_dir: Path,
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
-    *,
-    dry_run: bool = False,
+) -> IosSourceImportPlan:
+    """
+    Match one iOS media source's selection with Image Capture, copying nothing.
+
+    Raises :class:`~photree.album.importer.selection.SelectionCsvError` when
+    the selection CSV cannot be read.
+    """
+    ms = task.media_source
+    sources = read_selection(task.selection_dir, task.selection_csv)
+    matches = plan_import(list(sources.merged), image_capture_files)
+    return IosSourceImportPlan(
+        task=task,
+        selection=sources,
+        matches=matches,
+        copies=tuple(
+            c
+            for match in matches.matches
+            for c in _match_copies(album_dir, ms, image_capture_dir, match)
+        ),
+    )
+
+
+def carry_out_ios_source_import(
+    album_dir: Path,
+    plan: IosSourceImportPlan,
 ) -> IosSourceImportResult:
     """
-    Import one iOS media source from Image Capture.
+    Import one iOS media source from Image Capture, as *plan* says.
 
     Copies matched originals and edits into the ``ios-<name>/`` archive, all
     or nothing (:func:`~photree.album.importer.archive_copy.copy_into_archive`),
@@ -646,25 +699,6 @@ def import_ios_source(
     runs it for every task up front. Browsable, JPEG, and other derived data
     are refreshed once by that orchestrator after all sources are imported.
     """
-    ms = task.media_source
-    sources = read_selection(task.selection_dir, task.selection_csv)
-    plan = plan_import(list(sources.merged), image_capture_files)
-    processed_numbers = frozenset(m.img_number for m in plan.matches)
-
-    if not dry_run:
-        copy_into_archive(
-            album_dir,
-            [
-                c
-                for match in plan.matches
-                for c in _match_copies(album_dir, ms, image_capture_dir, match)
-            ],
-        )
-        _consume_selection(task, sources, processed_numbers)
-
-    return IosSourceImportResult(
-        media_source_name=ms.name,
-        plan=plan,
-        processed=frozenset(m.selection_file for m in plan.matches),
-        unprocessed=() if dry_run else _leftover_entries(task, processed_numbers),
-    )
+    copy_into_archive(album_dir, list(plan.copies))
+    _consume_selection(plan.task, plan.selection, plan.processed_numbers)
+    return plan.result(_leftover_entries(plan.task, plan.processed_numbers))

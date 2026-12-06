@@ -310,6 +310,29 @@ def result_failure(album_dir: Path, result: AlbumImportResult) -> AlbumFailure |
     )
 
 
+def _import_album(album_dir: Path, options: _ImportOptions) -> AlbumImportResult:
+    plan = album_import.plan_album_import(
+        album_dir=album_dir,
+        image_capture_dir=options.image_capture_dir,
+    )
+    if options.dry_run:
+        return plan.result()
+    else:
+        return album_import.carry_out_album_import(
+            album_dir,
+            plan,
+            link_mode=options.link_mode_for(album_dir),
+            convert_file=options.convert_file,
+            max_workers=options.max_workers,
+            analyzer_factory=(
+                options.analyzer_factory
+                if options.faces_enabled_for(album_dir)
+                else None
+            ),
+            exiftool=options.exiftool,
+        )
+
+
 def _import_one(
     album_dir: Path,
     options: _ImportOptions,
@@ -318,23 +341,7 @@ def _import_one(
     if callbacks.on_importing:
         callbacks.on_importing(album_dir.name)
     try:
-        failure = result_failure(
-            album_dir,
-            album_import.run_import(
-                album_dir=album_dir,
-                image_capture_dir=options.image_capture_dir,
-                link_mode=options.link_mode_for(album_dir),
-                dry_run=options.dry_run,
-                convert_file=options.convert_file,
-                max_workers=options.max_workers,
-                analyzer_factory=(
-                    options.analyzer_factory
-                    if options.faces_enabled_for(album_dir)
-                    else None
-                ),
-                exiftool=options.exiftool,
-            ),
-        )
+        failure = result_failure(album_dir, _import_album(album_dir, options))
     # OSError rather than FileNotFoundError alone: a batch should report
     # any per-album filesystem failure and carry on, matching the gallery
     # batch importer. A missing system dependency is deliberately not
