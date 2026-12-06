@@ -7,6 +7,7 @@ from photree.album.exporter.single import (
     ExportedAlbumType,
     compute_target_dir,
     export_album,
+    plan_export,
 )
 from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
@@ -450,12 +451,11 @@ class TestExportIosAllLivePhotos:
         album_dir = self._setup_live_photo_album(tmp_path / "trip")
         target = tmp_path / "share" / "trip"
 
-        preview = export_album(
+        preview = plan_export(
             album_dir,
             target,
             album_layout=AlbumShareLayout.ALL,
-            dry_run=True,
-        )
+        ).result()
 
         assert preview == export_album(
             album_dir,
@@ -543,12 +543,7 @@ class TestDryRun:
         _setup_photree_metadata(album_dir)
         target = tmp_path / "share" / "trip"
 
-        preview = export_album(
-            album_dir,
-            target,
-            album_layout=album_layout,
-            dry_run=True,
-        )
+        preview = plan_export(album_dir, target, album_layout=album_layout).result()
 
         assert not target.exists()
         assert preview == export_album(album_dir, target, album_layout=album_layout)
@@ -559,7 +554,7 @@ class TestDryRun:
         export_album(album_dir, target)
         (album_dir / MAIN_MEDIA_SOURCE.jpg_dir / "IMG_0002.JPEG").unlink()
 
-        preview = export_album(album_dir, target, dry_run=True)
+        preview = plan_export(album_dir, target).result()
 
         assert preview.files_removed == 1
         assert (target / MAIN_MEDIA_SOURCE.jpg_dir / "IMG_0002.JPEG").exists()

@@ -5,7 +5,11 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.exporter.single import compute_target_dir, export_album
+from photree.album.exporter.single import (
+    carry_out_export,
+    compute_target_dir,
+    plan_export,
+)
 from photree.album.store.album_discovery import AlbumSelectionError, discover_albums
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
@@ -95,13 +99,9 @@ def _export_one(
             album_name,
             options.share_layout,
         )
-        export_album(
-            album_dir,
-            target_dir,
-            album_layout=options.album_layout,
-            link_mode=options.link_mode,
-            dry_run=options.dry_run,
-        )
+        plan = plan_export(album_dir, target_dir, album_layout=options.album_layout)
+        if not options.dry_run:
+            carry_out_export(plan, link_mode=options.link_mode)
     # A per-album filesystem failure, or a name the share layout cannot place
     # (ValueError from the date parsing), is reported and the batch carries
     # on. Anything else is a bug and propagates.
