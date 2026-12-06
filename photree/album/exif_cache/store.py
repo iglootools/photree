@@ -36,7 +36,7 @@ def load_exif_cache(album_dir: Path, media_source_name: str) -> ExifCache | None
         raw = load_yaml_mapping(path)
         return validate_metadata(path, ExifCache, raw) if raw is not None else None
     except InvalidMetadataError as exc:
-        raise InvalidMetadataError(exc.path, exc.reason, derived=True) from exc
+        raise exc.as_derived() from exc
 
 
 def save_exif_cache(album_dir: Path, media_source_name: str, cache: ExifCache) -> None:

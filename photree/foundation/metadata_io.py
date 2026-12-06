@@ -10,6 +10,7 @@ one.
 
 import os
 from collections.abc import Callable
+from enum import StrEnum
 from pathlib import Path
 from typing import cast
 
@@ -25,22 +26,62 @@ _SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 _SAFE_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
 
 
+class MetadataErrorKind(StrEnum):
+    """Why a metadata file that exists cannot be used."""
+
+    UNREADABLE = "unreadable"  # the OS refused to read it: *detail* is its message
+    NOT_UTF8 = "not-utf8"  # *detail* is the decoder's message
+    NOT_YAML = "not-yaml"  # *detail* is the YAML parser's message
+    NOT_MAPPING = "not-mapping"  # parsed, but to *found*, not a mapping
+    INVALID_CONTENT = "invalid-content"  # *detail* is pydantic's validation report
+    MISSING = "missing"  # resolution found it, the read did not
+    DISAPPEARED = "disappeared"  # listed, then gone before it was read
+    UNREADABLE_FACE_DATA = "unreadable-face-data"  # *detail* is numpy's or zip's
+    LEGACY_FACE_DATA = "legacy-face-data"  # written in a format no longer read
+
+
 class InvalidMetadataError(ValueError):
     """
     A metadata file exists but its content cannot be used.
 
-    Carries the path and reason as structured data so the CLI can render the
-    path with ``display_path`` and tests can assert on fields, not prose.
+    Carries the path and the *kind* of problem as structured data, so the CLI
+    words it and renders the path with ``display_path``, and tests assert on
+    fields, not prose. *detail* is the text of the library that refused the
+    file (the YAML parser, pydantic, the OS), kept as it is for the edge to
+    print; *found* is the YAML type a ``NOT_MAPPING`` file holds instead.
     *derived* marks a cache photree rebuilds from the album's files, which
     the user can delete, unlike a file holding IDs nothing else records.
     """
 
-    def __init__(self, path: Path, reason: str, *, derived: bool = False) -> None:
-        """Build the error from the metadata file's path and why it cannot be used."""
+    def __init__(
+        self,
+        path: Path,
+        kind: MetadataErrorKind,
+        *,
+        detail: str | None = None,
+        found: str | None = None,
+        derived: bool = False,
+    ) -> None:
+        """Build the error from the file's path, the kind of problem and its fields."""
         self.path = path
-        self.reason = reason
+        self.kind = kind
+        self.detail = detail
+        self.found = found
         self.derived = derived
-        super().__init__(f"Invalid metadata in {path}: {reason}")
+        super().__init__(
+            f"Invalid metadata in {path}: {kind}"
+            + (f" ({detail})" if detail is not None else ""),
+        )
+
+    def as_derived(self) -> InvalidMetadataError:
+        """Return the same error, marked as one about a derived cache."""
+        return InvalidMetadataError(
+            self.path,
+            self.kind,
+            detail=self.detail,
+            found=self.found,
+            derived=True,
+        )
 
 
 def load_yaml_mapping(path: Path) -> dict[str, object] | None:
@@ -59,16 +100,28 @@ def load_yaml_mapping(path: Path) -> dict[str, object] | None:
         # ruff cannot tell that _SAFE_LOADER is a safe loader.
         raw = yaml.load(text, Loader=_SAFE_LOADER)  # noqa: S506
     except OSError as exc:
-        reason = exc.strerror or type(exc).__name__
-        raise InvalidMetadataError(path, f"cannot be read ({reason})") from exc
+        raise InvalidMetadataError(
+            path,
+            MetadataErrorKind.UNREADABLE,
+            detail=exc.strerror or type(exc).__name__,
+        ) from exc
     except UnicodeDecodeError as exc:
-        raise InvalidMetadataError(path, f"not valid UTF-8 ({exc})") from exc
+        raise InvalidMetadataError(
+            path,
+            MetadataErrorKind.NOT_UTF8,
+            detail=str(exc),
+        ) from exc
     except yaml.YAMLError as exc:
-        raise InvalidMetadataError(path, f"not valid YAML ({exc})") from exc
+        raise InvalidMetadataError(
+            path,
+            MetadataErrorKind.NOT_YAML,
+            detail=str(exc),
+        ) from exc
     if not isinstance(raw, dict):
         raise InvalidMetadataError(
             path,
-            f"expected a YAML mapping, got {type(raw).__name__}",
+            MetadataErrorKind.NOT_MAPPING,
+            found=type(raw).__name__,
         )
     # isinstance cannot check the keys' type; the models callers validate *raw* against
     # do.
@@ -80,7 +133,11 @@ def validate_metadata[M: BaseModel](path: Path, model_cls: type[M], raw: object)
     try:
         return model_cls.model_validate(raw)
     except ValidationError as exc:
-        raise InvalidMetadataError(path, str(exc)) from exc
+        raise InvalidMetadataError(
+            path,
+            MetadataErrorKind.INVALID_CONTENT,
+            detail=str(exc),
+        ) from exc
 
 
 def write_yaml(path: Path, data: object) -> None:

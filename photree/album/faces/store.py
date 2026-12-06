@@ -16,6 +16,7 @@ from photree.album.faces.protocol import (
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
+    MetadataErrorKind,
     load_yaml_mapping,
     validate_metadata,
     write_yaml,
@@ -89,15 +90,16 @@ class LegacyFaceDataError(InvalidMetadataError):
 
     def __init__(self, path: Path) -> None:
         """Build the error from the path of the outdated face data file."""
-        super().__init__(
-            path,
-            "written by an older photree in a format it no longer reads",
-            derived=True,
-        )
+        super().__init__(path, MetadataErrorKind.LEGACY_FACE_DATA, derived=True)
 
 
-def _face_data_error(path: Path, reason: str) -> InvalidMetadataError:
-    return InvalidMetadataError(path, reason, derived=True)
+def _face_data_error(path: Path, exc: Exception) -> InvalidMetadataError:
+    return InvalidMetadataError(
+        path,
+        MetadataErrorKind.UNREADABLE_FACE_DATA,
+        detail=str(exc),
+        derived=True,
+    )
 
 
 def read_face_count(path: Path) -> int:
@@ -134,7 +136,7 @@ def _read_keys_header(path: Path) -> tuple[tuple[int, ...], np.dtype[np.generic]
         with zipfile.ZipFile(path) as archive, archive.open("keys.npy") as f:
             return _read_npy_header(f)
     except (zipfile.BadZipFile, KeyError, ValueError, OSError, EOFError) as exc:
-        raise _face_data_error(path, f"not a readable face data file ({exc})") from exc
+        raise _face_data_error(path, exc) from exc
 
 
 def has_legacy_face_data(album_dir: Path, media_source_name: str) -> bool:
@@ -177,7 +179,7 @@ def load_face_data(album_dir: Path, media_source_name: str) -> FaceData | None:
                 embeddings=npz["embeddings"],
             )
     except (zipfile.BadZipFile, KeyError, ValueError, OSError, EOFError) as exc:
-        raise _face_data_error(path, f"not a readable face data file ({exc})") from exc
+        raise _face_data_error(path, exc) from exc
 
 
 def save_face_data(album_dir: Path, media_source_name: str, data: FaceData) -> None:
@@ -223,7 +225,7 @@ def load_face_state(
             else None
         )
     except InvalidMetadataError as exc:
-        raise InvalidMetadataError(exc.path, exc.reason, derived=True) from exc
+        raise exc.as_derived() from exc
 
 
 def save_face_state(

@@ -19,7 +19,7 @@ from photree.albums.cmd_handler.importer import (
 )
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
-from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.metadata_io import InvalidMetadataError, MetadataErrorKind
 from tests.fakes import noop_convert
 
 SEL_DIR = ios_import_dir("main")
@@ -192,7 +192,11 @@ class TestBatchImport:
 
         def link_mode_for(album_dir: Path) -> LinkMode:
             if album_dir == broken:
-                raise InvalidMetadataError(album_dir / "gallery.yaml", "not valid YAML")
+                raise InvalidMetadataError(
+                    album_dir / "gallery.yaml",
+                    MetadataErrorKind.NOT_YAML,
+                    detail="mapping values are not allowed here",
+                )
             return LinkMode.HARDLINK
 
         errors: list[tuple[str, AlbumFailure]] = []

@@ -25,10 +25,15 @@ from photree.collection.store.protocol import (
 )
 from photree.common.fs import display_path
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.output import format_metadata_problem
 
 
 def _metadata_problem(issue: CollectionCheckIssue) -> str:
-    return issue.metadata_error.reason if issue.metadata_error is not None else "?"
+    return (
+        format_metadata_problem(issue.metadata_error)
+        if issue.metadata_error is not None
+        else "?"
+    )
 
 
 def format_unreadable_album(album_dir: Path, cwd: Path) -> str:

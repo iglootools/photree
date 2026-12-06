@@ -15,6 +15,7 @@ from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
+    MetadataErrorKind,
     load_yaml_mapping,
     validate_metadata,
     write_yaml,
@@ -69,7 +70,7 @@ def load_gallery_metadata(gallery_yaml_path: Path) -> GalleryMetadata:
     """
     raw = load_yaml_mapping(gallery_yaml_path)
     if raw is None:
-        raise InvalidMetadataError(gallery_yaml_path, "file not found")
+        raise InvalidMetadataError(gallery_yaml_path, MetadataErrorKind.MISSING)
     return validate_metadata(gallery_yaml_path, GalleryMetadata, raw)
 
 

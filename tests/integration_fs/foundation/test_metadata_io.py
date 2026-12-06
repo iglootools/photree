@@ -8,6 +8,7 @@ from photree.foundation.gallery_metadata import (
 )
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
+    MetadataErrorKind,
     load_yaml_mapping,
     write_yaml,
 )
@@ -49,9 +50,10 @@ class TestYamlMetadataIO:
                 load_yaml_mapping(path)
         finally:
             path.chmod(0o600)
-        assert (info.value.path, info.value.reason) == (
+        assert (info.value.path, info.value.kind, info.value.detail) == (
             path,
-            "cannot be read (Permission denied)",
+            MetadataErrorKind.UNREADABLE,
+            "Permission denied",
         )
 
     def test_corrupt_gallery_yaml_raises(self, tmp_path: Path) -> None:

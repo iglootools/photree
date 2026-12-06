@@ -21,6 +21,7 @@ from photree.foundation.gallery_metadata import (
 )
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.output import format_metadata_problem
 
 
 def format_gallery_not_found(exc: GalleryNotFoundError, cwd: Path) -> str:
@@ -64,7 +65,8 @@ def format_invalid_metadata(exc: InvalidMetadataError, cwd: Path) -> str:
         else "Restore the file from a backup or fix its content; photree does not "
         "regenerate it, because a fresh file would carry fresh IDs."
     )
-    return f"Invalid metadata in {display_path(exc.path, cwd)}: {exc.reason}\n{fix}"
+    problem = format_metadata_problem(exc)
+    return f"Invalid metadata in {display_path(exc.path, cwd)}: {problem}\n{fix}"
 
 
 def _derived_cache_fix(path: Path, cwd: Path) -> str:
