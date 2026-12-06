@@ -183,6 +183,20 @@ class TestRmUpstreamHeic:
         assert "IMG_0001.HEIC" in file_names(tmp_path / "ios-main/orig-img")
         assert "IMG_0001.HEIC" in file_names(tmp_path / "main-img")
 
+    def test_dry_run_reports_what_the_real_run_deletes(self, tmp_path: Path) -> None:
+        write_files(
+            tmp_path / "ios-main/orig-img",
+            ["IMG_0001.HEIC", "IMG_0002.HEIC"],
+        )
+        write_files(tmp_path / "main-img", ["IMG_0001.HEIC"])
+        write_files(tmp_path / "main-jpg", ["IMG_0001.jpg", "IMG_0002.jpg"])
+
+        dry = rm_upstream(tmp_path, [MC], dry_run=True, force=False)
+        real = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
+
+        assert dry == real
+        assert file_names(tmp_path / "ios-main/orig-img") == {"IMG_0001.HEIC"}
+
     def test_missing_dirs_are_safe(self, tmp_path: Path) -> None:
         """No crash when directories don't exist."""
         [result] = rm_upstream(tmp_path, [MC], dry_run=False, force=False)
