@@ -1,3 +1,4 @@
+import errno
 from pathlib import Path
 
 import pytest
@@ -94,7 +95,7 @@ class TestDeleteFiles:
             deleted=("a.jpg",),
             failed="b.jpg",
             remaining=("c.jpg",),
-            reason="Permission denied",
+            cause=PermissionError(errno.EACCES, "Permission denied"),
         )
 
         assert format_file_deletion_error(exc, tmp_path).splitlines() == [

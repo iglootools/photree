@@ -27,6 +27,10 @@ from photree.common.fs import display_path
 from photree.foundation.layout import PHOTREE_DIR
 
 
+def _metadata_problem(issue: CollectionCheckIssue) -> str:
+    return issue.metadata_error.reason if issue.metadata_error is not None else "?"
+
+
 def format_unreadable_album(album_dir: Path, cwd: Path) -> str:
     """
     Return the warning for an album a collection check could not read.
@@ -102,7 +106,9 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
         case CollectionIssueCode.NO_METADATA:
             return f"missing {PHOTREE_DIR}/{COLLECTION_YAML}"
         case CollectionIssueCode.INVALID_METADATA:
-            return f"invalid {PHOTREE_DIR}/{COLLECTION_YAML}: {issue.reason}"
+            return (
+                f"invalid {PHOTREE_DIR}/{COLLECTION_YAML}: {_metadata_problem(issue)}"
+            )
         case CollectionIssueCode.INVALID_COLLECTION_CONFIG:
             return (
                 format_invalid_collection_config(*issue.config)

@@ -24,6 +24,7 @@ from photree.albums.renamer import (
 from photree.clihelpers.console import err_console
 from photree.common.fs import display_path
 from photree.common.output.formatting import format_dry_run, indent
+from photree.common.output.fs import format_os_error
 
 
 def format_rename_plan_error(error: RenamePlanError) -> str:
@@ -58,6 +59,18 @@ def format_rename_plan_error(error: RenamePlanError) -> str:
     return f"row {error.row}: {reason}"
 
 
+def _failure_cause(failure: RenameFailure) -> str:
+    match failure.cause:
+        case None:
+            return "staging path already exists"
+        case OSError() as exc:
+            return format_os_error(exc)
+        case KeyboardInterrupt():
+            return "interrupted"
+        case exc:
+            return type(exc).__name__
+
+
 def format_rename_failure(failure: RenameFailure, cwd: Path) -> str:
     """Describe a failed rename run, listing anything left out of place."""
     action = failure.action
@@ -68,7 +81,7 @@ def format_rename_failure(failure: RenameFailure, cwd: Path) -> str:
     }[failure.phase]
     header = (
         f"Rename failed while {what} {display_path(action.album_path, cwd)} "
-        f"→ {action.new_name}: {failure.reason}"
+        f"→ {action.new_name}: {_failure_cause(failure)}"
     )
     stranded = (
         [
@@ -111,7 +124,7 @@ def format_rename_csv_format_error(
             return f"{shown} is not UTF-8 text. Save it as CSV UTF-8 and re-run."
         case RenameCsvFormatErrorKind.MALFORMED:
             return (
-                f"{shown}, line {error.line}: malformed CSV ({error.reason})."
+                f"{shown}, line {error.line}: malformed CSV ({error.cause})."
                 " Fix the file and re-run."
             )
 

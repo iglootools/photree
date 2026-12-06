@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from photree.album.faces.detect import ThumbnailResult, UnreadableThumbnailError
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
 from photree.album.faces.protocol import (
     FaceProcessedKey,
     FaceProcessingState,
@@ -336,7 +336,7 @@ class TestFailureReporting:
     counted, indistinguishable from an image with no faces.
     """
 
-    def test_detection_failure_carries_key_stage_and_reason(self) -> None:
+    def test_detection_failure_carries_key_stage_and_cause(self) -> None:
         class _Boom:
             def get(self, img: np.ndarray) -> list[Any]:  # noqa: ARG002 - FaceDetector's signature
                 message = "model exploded"
@@ -357,13 +357,15 @@ class TestFailureReporting:
         assert failure is not None
         assert failure.key == "0410"
         assert failure.stage == FaceFailureStage.DETECTION
-        assert failure.reason
+        assert failure.kind == FaceFailureKind.ERROR
+        assert isinstance(failure.cause, UnreadableThumbnailError)
 
     def test_result_exposes_failures_per_media_source(self) -> None:
         failure = FaceFailure(
             key="0410",
             stage=FaceFailureStage.THUMBNAIL,
-            reason="sips said no",
+            kind=FaceFailureKind.ERROR,
+            cause=OSError("sips said no"),
         )
         result = FaceRefreshResult(
             by_media_source=(
@@ -421,11 +423,14 @@ class TestFailureAccounting:
         assert analyzer.calls == []
         assert faces is None
         assert state_key is None
-        assert failure == FaceFailure(
-            key="0410",
-            stage=FaceFailureStage.DETECTION,
-            reason=str(UnreadableThumbnailError(thumb)),
+        assert failure is not None
+        assert (failure.key, failure.stage, failure.kind) == (
+            "0410",
+            FaceFailureStage.DETECTION,
+            FaceFailureKind.ERROR,
         )
+        assert isinstance(failure.cause, UnreadableThumbnailError)
+        assert failure.cause.image_path == thumb
 
     def test_failed_keys_are_not_counted_as_processed(self, tmp_path: Path) -> None:
         """Placeholder bytes cannot be thumbnailed: 1 failure, 0 processed."""
@@ -502,11 +507,14 @@ class TestDetectSingle:
         faces, state_key, failure = detect_single(tr, tmp_path / "orig", _OpenCvFails())
 
         assert (faces, state_key) == (None, None)
-        assert failure == FaceFailure(
-            key="0410",
-            stage=FaceFailureStage.DETECTION,
-            reason=str(UnreadableThumbnailError(tr.thumb_path)),
+        assert failure is not None
+        assert (failure.key, failure.stage, failure.kind) == (
+            "0410",
+            FaceFailureStage.DETECTION,
+            FaceFailureKind.ERROR,
         )
+        assert isinstance(failure.cause, UnreadableThumbnailError)
+        assert failure.cause.image_path == tr.thumb_path
 
     def test_defect_propagates_instead_of_failing_the_image(
         self,

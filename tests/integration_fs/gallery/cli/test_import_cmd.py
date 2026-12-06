@@ -16,7 +16,7 @@ import pytest
 from typer.testing import Result
 
 from photree.album.cli.runtime import AlbumRuntime
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
 from photree.album.id import generate_album_id
 from photree.album.refresh import (
     AlbumRefreshResult,
@@ -71,7 +71,15 @@ def _refresh_with_face_failure(
     )
     return AlbumRefreshResult(
         face_failures=(
-            ("main", FaceFailure("0001", FaceFailureStage.DETECTION, "model exploded")),
+            (
+                "main",
+                FaceFailure(
+                    "0001",
+                    FaceFailureStage.DETECTION,
+                    FaceFailureKind.ERROR,
+                    ValueError("model exploded"),
+                ),
+            ),
         ),
     )
 

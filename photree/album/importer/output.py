@@ -73,7 +73,7 @@ def _selection_csv_message(problem: SelectionCsvProblem, path: str) -> str:
         case SelectionCsvErrorKind.NOT_UTF8:
             return f"{location}: not UTF-8 text (save it as CSV UTF-8)"
         case SelectionCsvErrorKind.MALFORMED:
-            return f"{location}: malformed CSV ({problem.reason})"
+            return f"{location}: malformed CSV ({problem.cause})"
 
 
 def format_selection_csv_problem(problem: SelectionCsvProblem, cwd: Path) -> str:

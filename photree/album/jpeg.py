@@ -116,10 +116,14 @@ def noop_convert_single(_src: Path, _dst_dir: Path, *, dry_run: bool) -> Path | 
 
 @dataclass(frozen=True)
 class JpegConversionFailure:
-    """A file whose JPEG variant could not be produced, with the reason."""
+    """
+    A file whose JPEG variant could not be produced, and the error that stopped it.
+
+    *cause* is ``None`` when the conversion failed without raising.
+    """
 
     filename: str
-    reason: str
+    cause: Exception | None = None
 
 
 @dataclass(frozen=True)
@@ -240,7 +244,7 @@ def _summarize(
         copied=sum(1 for r in landed if jpeg_action(r.key) == JpegAction.COPY),
         skipped=skipped + sum(1 for r in results if r.success and r.value is None),
         failed=tuple(
-            JpegConversionFailure(filename=r.key, reason=r.error or "unknown error")
+            JpegConversionFailure(filename=r.key, cause=r.exception)
             for r in results
             if not r.success
         ),

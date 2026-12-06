@@ -20,6 +20,7 @@ from photree.album.importer.output import (
     import_refusal,
 )
 from photree.album.importer.selection import SelectionCsvError
+from photree.album.output import format_album_error
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.albums.cmd_handler.importer import AlbumFailure, ImportSkip, ImportSkipKind
 from photree.albums.output.refresh import format_derived_failures
@@ -71,7 +72,7 @@ def failure_reason(failure: AlbumFailure, cwd: Path) -> str:
                 f"{display_path(Path(filename), cwd)}"
             )
         case error:
-            return str(error)
+            return format_album_error(error)
 
 
 def _partial_failure_reason(failure: AlbumFailure) -> str:

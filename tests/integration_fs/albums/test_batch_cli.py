@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 import typer
 
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
 from photree.album.id import format_album_external_id
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.refresh import refresh_album_derived_data
@@ -442,9 +442,19 @@ class TestBatchImportRetryCommands:
         # would only report that there is nothing to import.
         failure = AlbumFailure(
             tmp_path / "A",
-            jpeg_failures=(("main", JpegConversionFailure("IMG_0001.HEIC", "bad")),),
+            jpeg_failures=(
+                ("main", JpegConversionFailure("IMG_0001.HEIC", OSError("bad"))),
+            ),
             face_failures=(
-                ("main", FaceFailure("0001", FaceFailureStage.DETECTION, "boom")),
+                (
+                    "main",
+                    FaceFailure(
+                        "0001",
+                        FaceFailureStage.DETECTION,
+                        FaceFailureKind.ERROR,
+                        ValueError("boom"),
+                    ),
+                ),
             ),
         )
 

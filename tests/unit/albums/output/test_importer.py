@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
 from photree.album.importer.album_import import (
     EmptyImageCaptureDirError,
     NoImportTasksError,
@@ -76,9 +76,19 @@ class TestFailureReason:
         failure = AlbumFailure(
             tmp_path / "A",
             unprocessed=("IMG_0001.HEIC",),
-            jpeg_failures=(("main", JpegConversionFailure("IMG_0002.HEIC", "bad")),),
+            jpeg_failures=(
+                ("main", JpegConversionFailure("IMG_0002.HEIC", OSError("bad"))),
+            ),
             face_failures=(
-                ("main", FaceFailure("0003", FaceFailureStage.DETECTION, "boom")),
+                (
+                    "main",
+                    FaceFailure(
+                        "0003",
+                        FaceFailureStage.DETECTION,
+                        FaceFailureKind.ERROR,
+                        ValueError("boom"),
+                    ),
+                ),
             ),
         )
 

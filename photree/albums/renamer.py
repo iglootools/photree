@@ -1,5 +1,6 @@
 """Planning, checking and executing album renames from an edited CSV."""
 
+import csv
 import unicodedata
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -102,7 +103,7 @@ class RenameCsvFormatError(ValueError):
     A rename CSV is not UTF-8 text, or the CSV parser rejects it.
 
     *line* is the line the parser stopped at (``None`` when the file is not
-    UTF-8), and *reason* the parser's own explanation of a malformed file.
+    UTF-8), and *cause* the parser's error for a malformed file.
     """
 
     def __init__(
@@ -110,12 +111,12 @@ class RenameCsvFormatError(ValueError):
         kind: RenameCsvFormatErrorKind,
         *,
         line: int | None = None,
-        reason: str = "",
+        cause: csv.Error | None = None,
     ) -> None:
         """Build the error from its *kind*, and where and why parsing stopped."""
         self.kind = kind
         self.line = line
-        self.reason = reason
+        self.cause = cause
         super().__init__(f"Unreadable rename CSV: {kind}")
 
 
@@ -382,12 +383,15 @@ class RenameFailure:
     Every rename done before the failure is rolled back (best effort);
     ``stranded`` lists the directories that could not be put back, each with
     the path it belongs at, and needs manual attention (empty when the
-    rollback was complete).
+    rollback was complete). ``cause`` is the error that stopped the run: an
+    :class:`OSError`, or the :class:`KeyboardInterrupt` of a Ctrl-C. It is
+    ``None`` for a :attr:`RenamePhase.PREFLIGHT` failure, which stops on a
+    staging path already taken.
     """
 
     action: RenameAction
     phase: RenamePhase
-    reason: str
+    cause: BaseException | None
     stranded: tuple[tuple[Path, Path], ...] = ()
 
 
@@ -462,16 +466,6 @@ def _undo(
     )
 
 
-def _reason(exc: BaseException) -> str:
-    match exc:
-        case OSError() if exc.strerror:
-            return exc.strerror
-        case KeyboardInterrupt():
-            return "interrupted"
-        case _:
-            return type(exc).__name__
-
-
 def _failed_staging(
     actions: tuple[RenameAction, ...],
     temps: list[Path],
@@ -481,7 +475,7 @@ def _failed_staging(
 ) -> RenameExecution:
     sources = [a.album_path for a in actions]
     stranded = _undo(list(zip(sources[:staged], temps[:staged], strict=True)), rename)
-    failure = RenameFailure(actions[staged], RenamePhase.STAGE, _reason(exc), stranded)
+    failure = RenameFailure(actions[staged], RenamePhase.STAGE, exc, stranded)
     return RenameExecution(renamed=0, failure=failure)
 
 
@@ -511,7 +505,7 @@ def _failed_finalizing(
         *((a.target, a.album_path) for a in actions if a.target in unrestored),
         *_undo(restorable, rename),
     )
-    failure = RenameFailure(actions[done], RenamePhase.FINALIZE, _reason(exc), stranded)
+    failure = RenameFailure(actions[done], RenamePhase.FINALIZE, exc, stranded)
     return RenameExecution(renamed=0, failure=failure)
 
 
@@ -578,7 +572,7 @@ def _staged_and_renamed(
         failure = RenameFailure(
             actions[occupied],
             RenamePhase.PREFLIGHT,
-            "staging path already exists",
+            None,
             ((temp, staged_rename_home(roots[occupied], temp)),),
         )
         return RenameExecution(renamed=0, failure=failure)

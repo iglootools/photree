@@ -59,7 +59,7 @@ class BrowsableRefreshErrorKind(StrEnum):
     """``path``: link that two different ``targets`` would both claim."""
 
     FILESYSTEM_ERROR = "filesystem-error"
-    """``path``: what a failed write named; ``reason``: why. The tree is partial."""
+    """``path``: what a failed write named, ``cause`` its error; the tree is partial."""
 
 
 @dataclass(frozen=True)
@@ -73,7 +73,7 @@ class BrowsableRefreshError:
     album_id: str | None = None
     albums: tuple[Path, ...] = ()
     collections: tuple[Path, ...] = ()
-    reason: str | None = None
+    cause: OSError | None = None
 
 
 class DanglingMemberKind(StrEnum):
@@ -712,6 +712,6 @@ def _render(
         return created, BrowsableRefreshError(
             BrowsableRefreshErrorKind.FILESYSTEM_ERROR,
             Path(exc.filename) if exc.filename is not None else browsable_dir,
-            reason=exc.strerror or str(exc),
+            cause=exc,
         )
     return created, None

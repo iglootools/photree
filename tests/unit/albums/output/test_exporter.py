@@ -23,7 +23,7 @@ class TestFormatExportFailureReason:
         )
 
     def test_error_keeps_its_message(self, tmp_path: Path) -> None:
-        failure = ExportFailure(tmp_path / "A", "No space left on device")
+        failure = ExportFailure(tmp_path / "A", OSError("No space left on device"))
 
         assert (
             format_export_failure_reason(failure, tmp_path) == "No space left on device"

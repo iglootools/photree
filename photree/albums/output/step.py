@@ -4,7 +4,8 @@ Text for an album step of a batch that failed: its reason and its progress label
 Plain text: the progress bar and the failure report escape it.
 """
 
-from photree.album.faces.failures import format_face_failures
+from photree.album.faces.output import format_face_failures
+from photree.album.output import format_album_error
 from photree.albums.cmd_handler.detect_faces import IncompleteFaceDetectionError
 from photree.albums.cmd_handler.refresh import IncompleteRefreshError
 from photree.albums.output.refresh import format_derived_failures, format_jpeg_failures
@@ -26,7 +27,7 @@ def format_step_error_labels(exc: Exception) -> tuple[str, ...]:
         case IncompleteFaceDetectionError(failures=failures):
             return tuple(format_face_failures(failures))
         case _:
-            return (str(exc),)
+            return (format_album_error(exc),)
 
 
 def format_step_error(exc: Exception) -> str:

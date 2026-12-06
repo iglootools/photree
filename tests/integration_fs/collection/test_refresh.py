@@ -996,7 +996,7 @@ class TestRefreshFilesystemErrors:
         [error] = result.errors
         assert error.kind is CollectionRefreshErrorKind.FILESYSTEM_ERROR
         assert error.path == stuck
-        assert error.reason
+        assert isinstance(error.cause, PermissionError)
 
     @_ROOT_WRITES_ANYWHERE
     def test_series_restore_stopped_part_way_resumes_on_the_next_refresh(

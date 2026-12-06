@@ -417,7 +417,9 @@ class TestBatchImportFailures:
 
 class TestResultFailure:
     def test_jpeg_failure_is_a_jpeg_stage_failure(self, tmp_path: Path) -> None:
-        jpeg_failures = (("main", JpegConversionFailure("IMG_0001.HEIC", "bad")),)
+        jpeg_failures = (
+            ("main", JpegConversionFailure("IMG_0001.HEIC", OSError("bad"))),
+        )
 
         failure = result_failure(
             tmp_path,

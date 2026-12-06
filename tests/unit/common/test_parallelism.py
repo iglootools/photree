@@ -33,7 +33,6 @@ class TestRunParallel:
         exc = parallel_results[0].exception
         assert isinstance(exc, RuntimeError)
         assert exc.args == ("boom",)
-        assert parallel_results[0].error == "boom"
 
     def test_calls_on_start_and_on_end(self) -> None:
         started: list[str] = []
