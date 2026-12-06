@@ -43,13 +43,13 @@ class SelectionCsvProblem:
     A selection CSV that exists but cannot be read.
 
     *line* is the 1-based line the CSV parser rejected, ``None`` when the
-    problem is the whole file's (not UTF-8); *reason* is the parser's.
+    problem is the whole file's (not UTF-8); *cause* is the parser's error.
     """
 
     kind: SelectionCsvErrorKind
     csv_path: Path
     line: int | None = None
-    reason: str = ""
+    cause: csv.Error | None = None
 
 
 class SelectionCsvError(ValueError):
@@ -91,7 +91,7 @@ def read_selection_csv(csv_path: Path) -> list[str]:
                         SelectionCsvErrorKind.MALFORMED,
                         csv_path,
                         line=rows.line_num,
-                        reason=str(exc),
+                        cause=exc,
                     ),
                 ) from exc
     except UnicodeDecodeError as exc:

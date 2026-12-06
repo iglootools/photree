@@ -19,11 +19,6 @@ class ParallelResult[T]:
     # attributes (e.g. a SipsError's path/stderr) instead of parsing prose.
     exception: Exception | None = None
 
-    @property
-    def error(self) -> str | None:
-        """The failure message (``str(exception)``), or ``None`` on success."""
-        return str(self.exception) if self.exception is not None else None
-
 
 def run_parallel[T](
     tasks: Sequence[tuple[str, Callable[[], T]]],

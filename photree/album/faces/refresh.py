@@ -15,7 +15,11 @@ from photree.album.faces.detect import (
     generate_thumbnail,
     thumb_filename,
 )
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
 from photree.album.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DEFAULT_MODEL_VERSION,
@@ -458,7 +462,12 @@ def detect_single(
         return (
             None,
             None,
-            FaceFailure(key=tr.key, stage=FaceFailureStage.DETECTION, reason=str(exc)),
+            FaceFailure(
+                key=tr.key,
+                stage=FaceFailureStage.DETECTION,
+                kind=FaceFailureKind.ERROR,
+                cause=exc,
+            ),
         )
     else:
         state_key = FaceProcessedKey(
@@ -517,8 +526,12 @@ def _generate_new_thumbnails(
     return run_parallel(tasks, max_workers=max_workers) if tasks else []
 
 
-def _thumbnail_failure(key: str, reason: str) -> FaceFailure:
-    return FaceFailure(key=key, stage=FaceFailureStage.THUMBNAIL, reason=reason)
+def _thumbnail_failure(
+    key: str,
+    kind: FaceFailureKind,
+    cause: Exception | None = None,
+) -> FaceFailure:
+    return FaceFailure(key, FaceFailureStage.THUMBNAIL, kind, cause)
 
 
 def _generate_thumbnails(
@@ -587,9 +600,10 @@ def _failures(
     generated: list[ParallelResult[ThumbnailResult]],
 ) -> list[FaceFailure]:
     return [
-        _thumbnail_failure(
-            pr.key,
-            pr.error or "thumbnail generation produced no result",
+        (
+            _thumbnail_failure(pr.key, FaceFailureKind.ERROR, pr.exception)
+            if pr.exception is not None
+            else _thumbnail_failure(pr.key, FaceFailureKind.NO_THUMBNAIL)
         )
         for pr in generated
         if not (pr.success and pr.value is not None)
@@ -612,7 +626,7 @@ def reuse_thumbnail(
     read here: detection decodes it, and records an unreadable one as failed.
     """
     if previous is None:
-        return _thumbnail_failure(key, "no previous state to reuse thumbnail from")
+        return _thumbnail_failure(key, FaceFailureKind.NO_PREVIOUS_STATE)
     else:
         return ThumbnailResult(
             key=key,

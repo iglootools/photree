@@ -42,7 +42,7 @@ class TestSequentialPath:
             "IMG_0001.HEIC",
             "IMG_0002.HEIC",
         ]
-        assert "boom" in result.failed[0].reason
+        assert all(isinstance(f.cause, OSError) for f in result.failed)
 
     def test_one_bad_file_does_not_abandon_the_rest(self, tmp_path: Path) -> None:
         src, dst = tmp_path / "img", tmp_path / "jpg"
@@ -84,7 +84,7 @@ class TestParallelPath:
         assert not result.success
         assert result.converted == 0, "a file that never converted must not be counted"
         assert len(result.failed) == 2
-        assert all(f.reason for f in result.failed), "each failure carries a reason"
+        assert all(f.cause for f in result.failed), "each failure carries its error"
 
     def test_success_is_still_counted(self, tmp_path: Path) -> None:
         src, dst = tmp_path / "img", tmp_path / "jpg"

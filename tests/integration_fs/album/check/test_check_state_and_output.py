@@ -43,7 +43,7 @@ from photree.album.check.testkit import (
 )
 from photree.album.exif_cache.protocol import ExifCache
 from photree.album.exif_cache.store import save_exif_cache
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
 from photree.album.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DEFAULT_MODEL_VERSION,
@@ -366,8 +366,23 @@ class TestMediaSourceConflictTroubleshoot:
 class TestDerivedFailuresReport:
     def test_each_failure_is_listed_with_a_retry_command(self) -> None:
         report = derived_failures_report(
-            (("main", JpegConversionFailure("IMG_0001 [a].HEIC", "sips failed")),),
-            (("main", FaceFailure("0002", FaceFailureStage.DETECTION, "bad image")),),
+            (
+                (
+                    "main",
+                    JpegConversionFailure("IMG_0001 [a].HEIC", OSError("sips failed")),
+                ),
+            ),
+            (
+                (
+                    "main",
+                    FaceFailure(
+                        "0002",
+                        FaceFailureStage.DETECTION,
+                        FaceFailureKind.ERROR,
+                        ValueError("bad image"),
+                    ),
+                ),
+            ),
             "2024 [trip]",
         )
 

@@ -8,7 +8,7 @@ refresh, gallery import) reports it and exits 1 rather than claiming success.
 
 from pathlib import Path
 
-from photree.album.faces.failures import FaceFailure, FaceFailureStage
+from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
 from photree.album.importer.album_import import AlbumImportResult
 from photree.album.importer.output import import_problems
 from photree.album.refresh import AlbumRefreshResult
@@ -27,7 +27,15 @@ from photree.gallery.output import format_import_failure_labels
 from tests.testkit import write_file
 
 _FACE_FAILURES = (
-    ("main", FaceFailure("0001", FaceFailureStage.DETECTION, "model exploded")),
+    (
+        "main",
+        FaceFailure(
+            "0001",
+            FaceFailureStage.DETECTION,
+            FaceFailureKind.ERROR,
+            ValueError("model exploded"),
+        ),
+    ),
 )
 
 

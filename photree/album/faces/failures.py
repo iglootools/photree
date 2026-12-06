@@ -16,20 +16,22 @@ class FaceFailureStage(StrEnum):
     DETECTION = "detection"
 
 
+class FaceFailureKind(StrEnum):
+    """How an image failed at its stage."""
+
+    ERROR = "error"
+    """The step raised :attr:`FaceFailure.cause`."""
+    NO_THUMBNAIL = "no-thumbnail"
+    """Thumbnail generation returned no thumbnail."""
+    NO_PREVIOUS_STATE = "no-previous-state"
+    """A thumbnail to reuse, but no processing state to take its size from."""
+
+
 @dataclass(frozen=True)
 class FaceFailure:
-    """One image that could not be thumbnailed or analysed."""
+    """One image that could not be thumbnailed or analysed, and how."""
 
     key: str
     stage: FaceFailureStage
-    reason: str
-
-
-def format_face_failures(
-    failures: tuple[tuple[str, FaceFailure], ...],
-) -> list[str]:
-    """One unindented ``source/key (stage): reason`` line per failed image."""
-    return [
-        f"{ms_name}/{failure.key} ({failure.stage}): {failure.reason}"
-        for ms_name, failure in failures
-    ]
+    kind: FaceFailureKind
+    cause: Exception | None = None

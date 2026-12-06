@@ -1,10 +1,11 @@
 """
-Text rendering for album naming issues.
+Text rendering for album naming issues and failed JPEG conversions.
 
 Formatters return plain, unindented text: callers indent it, and escape it
 when they print with Rich markup on.
 """
 
+from photree.album.jpeg import JpegConversionFailure
 from photree.album.naming import (
     MAX_NAME_BYTES,
     PART_DIGITS,
@@ -80,3 +81,9 @@ def _format_malformed_part(digits: str) -> str:
     """Explain a part number of the wrong length, suggesting its padded form."""
     fix = f'; write "{digits.zfill(PART_DIGITS)}"' if len(digits) < PART_DIGITS else ""
     return f'part number "{digits}" must be exactly two digits (01, 02, ...){fix}'
+
+
+def format_jpeg_failure(source: str, failure: JpegConversionFailure) -> str:
+    """Return the ``source/file: reason`` line for a JPEG that failed to convert."""
+    reason = str(failure.cause) if failure.cause is not None else "unknown error"
+    return f"{source}/{failure.filename}: {reason}"

@@ -14,8 +14,10 @@ source names, paths, filenames, issue messages) is escaped with
 result with markup enabled and must not escape it again.
 """
 
-from photree.album.faces.failures import FaceFailure, format_face_failures
+from photree.album.faces.failures import FaceFailure
+from photree.album.faces.output import format_face_failures
 from photree.album.jpeg import JpegConversionFailure
+from photree.album.output import format_jpeg_failure
 from photree.common.output.formatting import (
     CROSS,
     indent,
@@ -32,7 +34,7 @@ def jpeg_failures_report(
             f"{CROSS} jpeg: {len(failures)} file(s) could not be converted",
             *(
                 indent(
-                    markup_escape(f"{source}/{failure.filename}: {failure.reason}"),
+                    markup_escape(format_jpeg_failure(source, failure)),
                     2,
                 )
                 for source, failure in failures

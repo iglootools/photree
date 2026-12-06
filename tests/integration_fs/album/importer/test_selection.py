@@ -1,3 +1,4 @@
+import csv
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -81,7 +82,7 @@ class TestReadSelectionCsv:
 
         problem = raised.value.problem
         assert (problem.kind, problem.line) == (SelectionCsvErrorKind.MALFORMED, 2)
-        assert "field limit" in problem.reason
+        assert isinstance(problem.cause, csv.Error)
 
 
 class _DiskFullError(OSError):

@@ -129,7 +129,9 @@ class TestJpegRefresh:
         result = refresh_jpeg_dir(src, dst, convert_file=failing_sips)
 
         assert [f.filename for f in result.failed] == ["IMG_0001.HEIC"]
-        assert "not an image" in result.failed[0].reason
+        cause = result.failed[0].cause
+        assert isinstance(cause, SipsError)
+        assert cause.stderr == "not an image"
 
     @pytest.mark.parametrize("max_workers", [None, 4])
     def test_skipped_file_is_not_reported_as_failure(

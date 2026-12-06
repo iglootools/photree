@@ -8,7 +8,7 @@ import typer
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import album_runtime_of
-from photree.album.faces.failures import format_face_failures
+from photree.album.faces.output import format_face_failures
 from photree.album.faces.refresh import FaceSourceRefreshResult, refresh_face_data
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION

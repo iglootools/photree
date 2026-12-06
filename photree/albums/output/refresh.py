@@ -5,17 +5,17 @@ Also words the derived-data failures of a batch import, which ends with the
 same refresh. Plain text.
 """
 
-from photree.album.faces.failures import FaceFailure, format_face_failures
+from photree.album.faces.failures import FaceFailure
+from photree.album.faces.output import format_face_failures
 from photree.album.jpeg import JpegConversionFailure
+from photree.album.output import format_jpeg_failure
 
 
 def format_jpeg_failures(
     failures: tuple[tuple[str, JpegConversionFailure], ...],
 ) -> list[str]:
     """One unindented ``source/file: reason`` line per JPEG that failed to convert."""
-    return [
-        f"{source}/{failure.filename}: {failure.reason}" for source, failure in failures
-    ]
+    return [format_jpeg_failure(source, failure) for source, failure in failures]
 
 
 def format_derived_failures(
