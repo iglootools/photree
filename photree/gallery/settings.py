@@ -32,25 +32,28 @@ class GalleryAlreadyInitializedError(Exception):
         super().__init__(f"gallery already initialized: {gallery_yaml}")
 
 
-def init_gallery(
-    gallery_dir: Path,
-    *,
-    link_mode: LinkMode,
-    dry_run: bool = False,
-) -> GalleryMetadata:
+def plan_gallery_init(gallery_dir: Path, *, link_mode: LinkMode) -> GalleryMetadata:
     """
-    Create *gallery_dir*'s ``gallery.yaml`` with *link_mode*, and return it.
+    Return the ``gallery.yaml`` initializing *gallery_dir* writes, writing nothing.
 
-    A dry run writes nothing. Raises :class:`GalleryAlreadyInitializedError`
-    when the gallery already has one: its settings change through
-    :func:`update_gallery_settings` instead.
+    Raises :class:`GalleryAlreadyInitializedError` when the gallery already
+    has one: its settings change through :func:`update_gallery_settings`
+    instead.
     """
     gallery_yaml = gallery_metadata_path(gallery_dir)
     if gallery_yaml.is_file():
         raise GalleryAlreadyInitializedError(gallery_yaml)
-    metadata = GalleryMetadata(link_mode=link_mode)
-    if not dry_run:
-        save_gallery_metadata(gallery_dir, metadata)
+    return GalleryMetadata(link_mode=link_mode)
+
+
+def init_gallery(gallery_dir: Path, *, link_mode: LinkMode) -> GalleryMetadata:
+    """
+    Create *gallery_dir*'s ``gallery.yaml`` with *link_mode*, and return it.
+
+    Raises as :func:`plan_gallery_init` does.
+    """
+    metadata = plan_gallery_init(gallery_dir, link_mode=link_mode)
+    save_gallery_metadata(gallery_dir, metadata)
     return metadata
 
 
@@ -67,19 +70,14 @@ class GallerySettingsUpdate:
         return self.updated != self.current
 
 
-def update_gallery_settings(
+def plan_gallery_settings_update(
     gallery_dir: Path,
     *,
     link_mode: LinkMode | None = None,
     faces_enabled: bool | None = None,
     face_cluster_threshold: float | None = None,
-    dry_run: bool = False,
 ) -> GallerySettingsUpdate:
-    """
-    Set the settings given (``None``: not given) in *gallery_dir*'s ``gallery.yaml``.
-
-    Writes the file only when a setting changes, and never on a dry run.
-    """
+    """Return the settings given (``None``: not given) would make, writing nothing."""
     current = load_gallery_metadata(gallery_metadata_path(gallery_dir))
     updated = current.model_copy(
         update={
@@ -92,7 +90,27 @@ def update_gallery_settings(
             if value is not None
         },
     )
-    update = GallerySettingsUpdate(current, updated)
-    if update.changed and not dry_run:
-        save_gallery_metadata(gallery_dir, updated)
+    return GallerySettingsUpdate(current, updated)
+
+
+def update_gallery_settings(
+    gallery_dir: Path,
+    *,
+    link_mode: LinkMode | None = None,
+    faces_enabled: bool | None = None,
+    face_cluster_threshold: float | None = None,
+) -> GallerySettingsUpdate:
+    """
+    Set the settings given (``None``: not given) in *gallery_dir*'s ``gallery.yaml``.
+
+    Writes the file only when a setting changes.
+    """
+    update = plan_gallery_settings_update(
+        gallery_dir,
+        link_mode=link_mode,
+        faces_enabled=faces_enabled,
+        face_cluster_threshold=face_cluster_threshold,
+    )
+    if update.changed:
+        save_gallery_metadata(gallery_dir, update.updated)
     return update

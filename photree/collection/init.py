@@ -38,19 +38,16 @@ class InvalidCollectionNameError(ValueError):
         super().__init__(f"Invalid collection name: {collection_dir.name}")
 
 
-def init_collection(
+def plan_collection_init(
     collection_dir: Path,
     *,
     members: CollectionMembers,
     lifecycle: CollectionLifecycle,
     strategy: CollectionStrategy,
     new_id: Callable[[], str] = generate_collection_id,
-    dry_run: bool = False,
 ) -> CollectionMetadata:
     """
-    Write fresh metadata for *collection_dir* and return it.
-
-    With *dry_run*, check and build the metadata but write nothing.
+    Return the fresh metadata initializing *collection_dir* writes, writing nothing.
 
     Raises :class:`InvalidCollectionNameError` when the folder name breaks
     the naming convention, since every command reading the collection would
@@ -66,12 +63,33 @@ def init_collection(
     existing = load_collection_metadata(collection_dir)
     if existing is not None:
         raise CollectionAlreadyInitializedError(collection_dir, existing.id)
-    metadata = CollectionMetadata(
+    return CollectionMetadata(
         id=new_id(),
         members=members,
         lifecycle=lifecycle,
         strategy=strategy,
     )
-    if not dry_run:
-        save_collection_metadata(collection_dir, metadata)
+
+
+def init_collection(
+    collection_dir: Path,
+    *,
+    members: CollectionMembers,
+    lifecycle: CollectionLifecycle,
+    strategy: CollectionStrategy,
+    new_id: Callable[[], str] = generate_collection_id,
+) -> CollectionMetadata:
+    """
+    Write fresh metadata for *collection_dir* and return it.
+
+    Raises as :func:`plan_collection_init` does.
+    """
+    metadata = plan_collection_init(
+        collection_dir,
+        members=members,
+        lifecycle=lifecycle,
+        strategy=strategy,
+        new_id=new_id,
+    )
+    save_collection_metadata(collection_dir, metadata)
     return metadata

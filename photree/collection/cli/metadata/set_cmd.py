@@ -15,6 +15,7 @@ from photree.collection.output import format_invalid_collection_config
 from photree.collection.settings import (
     CollectionSettingsError,
     CollectionSettingsErrorKind,
+    plan_collection_settings_update,
     update_collection_settings,
 )
 from photree.collection.store.protocol import (
@@ -162,13 +163,14 @@ def set_cmd(
 
     cwd = runtime_of(ctx).cwd()
     try:
-        update = update_collection_settings(
+        update = (
+            plan_collection_settings_update if dry_run else update_collection_settings
+        )(
             collection_dir,
             members=members,
             lifecycle=lifecycle,
             strategy=strategy,
             force=force,
-            dry_run=dry_run,
         )
     except CollectionSettingsError as exc:
         raise _exit_on_settings_error(exc, cwd) from exc

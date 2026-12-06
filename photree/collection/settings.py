@@ -162,22 +162,20 @@ def _media_dropped_by(
     return (len(updated.images), len(updated.videos)) if switching else (0, 0)
 
 
-def update_collection_settings(
+def plan_collection_settings_update(
     collection_dir: Path,
     *,
     members: CollectionMembers | None,
     lifecycle: CollectionLifecycle | None,
     strategy: CollectionStrategy | None,
     force: bool = False,
-    dry_run: bool = False,
 ) -> CollectionSettingsUpdate:
     """
-    Give *collection_dir* the settings given (``None``: not given), and return them.
+    Return the update the settings given (``None``: not given) make, writing nothing.
 
     The settings not given follow :func:`plan_collection_settings`, and the
     member lists are kept as they are: an implicit collection converted to
-    explicit keeps its members as the list the user now owns. Writes
-    ``collection.yaml`` only when a setting changes, and never on a dry run.
+    explicit keeps its members as the list the user now owns.
 
     Raises :class:`CollectionSettingsError` when the collection has no
     metadata, when the settings do not go together, or when switching to
@@ -217,6 +215,30 @@ def update_collection_settings(
             dropped_images=images,
             dropped_videos=videos,
         )
-    if update.changed and not dry_run:
-        save_collection_metadata(collection_dir, updated)
+    return update
+
+
+def update_collection_settings(
+    collection_dir: Path,
+    *,
+    members: CollectionMembers | None,
+    lifecycle: CollectionLifecycle | None,
+    strategy: CollectionStrategy | None,
+    force: bool = False,
+) -> CollectionSettingsUpdate:
+    """
+    Give *collection_dir* the settings given (``None``: not given), and return them.
+
+    Plans the update (:func:`plan_collection_settings_update`, which raises
+    every refusal), then writes ``collection.yaml`` when a setting changes.
+    """
+    update = plan_collection_settings_update(
+        collection_dir,
+        members=members,
+        lifecycle=lifecycle,
+        strategy=strategy,
+        force=force,
+    )
+    if update.changed:
+        save_collection_metadata(collection_dir, update.updated)
     return update

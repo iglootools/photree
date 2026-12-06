@@ -18,7 +18,11 @@ from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.gallery_metadata import GalleryMetadata
 from photree.gallery.cli.face_ops import require_valid_threshold
 from photree.gallery.cli.metadata.app import app
-from photree.gallery.settings import gallery_metadata_path, update_gallery_settings
+from photree.gallery.settings import (
+    gallery_metadata_path,
+    plan_gallery_settings_update,
+    update_gallery_settings,
+)
 
 
 @app.command("set")
@@ -57,12 +61,11 @@ def set_cmd(
     require_valid_threshold(face_cluster_threshold, "--face-cluster-threshold")
 
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
-    update = update_gallery_settings(
+    update = (plan_gallery_settings_update if dry_run else update_gallery_settings)(
         resolved,
         link_mode=link_mode,
         faces_enabled=faces_enabled,
         face_cluster_threshold=face_cluster_threshold,
-        dry_run=dry_run,
     )
     if not update.changed:
         typer.echo("No changes — metadata is already up to date.")
