@@ -149,25 +149,35 @@ def _merged_metadata(
     )
 
 
-def import_collection_members(
+@dataclass(frozen=True)
+class CollectionImportPlan:
+    """
+    What importing a collection's selection does, resolved before anything is written.
+
+    *merged* is the metadata the import saves, ``None`` when the import
+    fails and writes nothing; *result* is what the import reports.
+    """
+
+    result: CollectionImportResult
+    merged: CollectionMetadata | None = None
+
+
+def plan_collection_import(
     collection_dir: Path,
     gallery_index: Callable[[], GalleryIndex],
     *,
-    dry_run: bool = False,
     exiftool: ExifTagReader | None = None,
-) -> CollectionImportResult:
+) -> CollectionImportPlan:
     """
-    Resolve selection entries and merge into collection metadata.
+    Resolve selection entries against the gallery, writing nothing.
 
     *gallery_index* returns the gallery to resolve against. It is called
     only once the collection and its selection are known to be usable, so a
     collection that cannot be imported into fails without a gallery scan.
-    Returns the result with resolved members or errors. On success (and
-    not dry_run), saves updated metadata and cleans up selection sources.
     Unusable selection rows (e.g. an unparseable date) fail the import
-    before anything is resolved or written, and so does a resolved member
-    the collection must not hold (see :mod:`.member_rules`): a private one in
-    a non-private collection, or one that contains the collection back.
+    before anything is resolved, and so does a resolved member the
+    collection must not hold (see :mod:`.member_rules`): a private one in a
+    non-private collection, or one that contains the collection back.
 
     Raises :class:`CollectionImportError` when the collection has no
     metadata, cannot be imported into (implicit/smart), or has no
@@ -177,12 +187,14 @@ def import_collection_members(
 
     sources = read_selection(collection_dir, exiftool=exiftool)
     if sources.errors:
-        return CollectionImportResult(
-            collection_dir,
-            metadata.id,
-            _EMPTY_MEMBERS,
-            errors=(),
-            selection_errors=sources.errors,
+        return CollectionImportPlan(
+            CollectionImportResult(
+                collection_dir,
+                metadata.id,
+                _EMPTY_MEMBERS,
+                errors=(),
+                selection_errors=sources.errors,
+            ),
         )
     if not sources.merged:
         raise CollectionImportError(
@@ -191,27 +203,57 @@ def import_collection_members(
         )
 
     index = gallery_index()
-    result = resolve_entries(sources.merged, index)
+    resolution = resolve_entries(sources.merged, index)
     member_errors = check_member_rules(
         metadata.id,
-        result.resolved,
+        resolution.resolved,
         index,
         private=parse_collection_name(collection_dir.name).private,
     )
-    if result.success and not member_errors and not dry_run:
-        save_collection_metadata(
-            collection_dir,
-            _merged_metadata(metadata, result.members),
-        )
-        _cleanup_selection(collection_dir)
+    return CollectionImportPlan(
+        result=CollectionImportResult(
+            collection_dir=collection_dir,
+            collection_id=metadata.id,
+            members=resolution.members,
+            errors=resolution.errors,
+            warnings=resolution.warnings,
+            member_errors=member_errors,
+            unreadable_albums=index.unreadable_albums,
+            unreadable_collections=index.unreadable_collections,
+        ),
+        merged=(
+            _merged_metadata(metadata, resolution.members)
+            if resolution.success and not member_errors
+            else None
+        ),
+    )
 
-    return CollectionImportResult(
-        collection_dir=collection_dir,
-        collection_id=metadata.id,
-        members=result.members,
-        errors=result.errors,
-        warnings=result.warnings,
-        member_errors=member_errors,
-        unreadable_albums=index.unreadable_albums,
-        unreadable_collections=index.unreadable_collections,
+
+def carry_out_collection_import(plan: CollectionImportPlan) -> CollectionImportResult:
+    """
+    Save the merged metadata of *plan* and clean up the selection sources.
+
+    A plan whose import fails writes nothing.
+    """
+    if plan.merged is not None:
+        save_collection_metadata(plan.result.collection_dir, plan.merged)
+        _cleanup_selection(plan.result.collection_dir)
+    return plan.result
+
+
+def import_collection_members(
+    collection_dir: Path,
+    gallery_index: Callable[[], GalleryIndex],
+    *,
+    exiftool: ExifTagReader | None = None,
+) -> CollectionImportResult:
+    """
+    Resolve selection entries and merge into collection metadata.
+
+    Plans the import (:func:`plan_collection_import`, which raises its
+    refusals), then carries the plan out: on success, saves the updated
+    metadata and cleans up the selection sources.
+    """
+    return carry_out_collection_import(
+        plan_collection_import(collection_dir, gallery_index, exiftool=exiftool),
     )

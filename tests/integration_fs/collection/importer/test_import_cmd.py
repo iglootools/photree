@@ -17,6 +17,7 @@ from photree.collection.importer.import_members import (
     CollectionImportError,
     CollectionImportErrorKind,
     import_collection_members,
+    plan_collection_import,
 )
 from photree.collection.importer.resolve import scan_gallery
 from photree.collection.importer.selection import (
@@ -366,6 +367,23 @@ class TestSelectionCsvErrors:
         assert result.exit_code == 1
         assert "0 collection(s) imported, 0 skipped, 1 failed." in result.output
         assert "not UTF-8" in result.output
+
+
+class TestPlanCollectionImport:
+    def test_plan_reports_what_the_import_does(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
+        col_dir, _ = make_collection(tmp_path, "my-collection")
+        _write_csv(col_dir / SELECTION_CSV, [format_album_external_id(album_id)])
+        before = _load(col_dir)
+
+        plan = plan_collection_import(col_dir, lambda: scan_gallery(gallery))
+
+        assert _load(col_dir) == before
+        assert (col_dir / SELECTION_CSV).exists()
+        result = import_collection_members(col_dir, lambda: scan_gallery(gallery))
+        assert result == plan.result
+        assert _load(col_dir) == plan.merged
 
 
 class TestImportMembersErrors:
