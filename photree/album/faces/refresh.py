@@ -100,7 +100,6 @@ def refresh_face_data(
     model_version: str = DEFAULT_MODEL_VERSION,
     redetect: bool = False,
     refresh_thumbs: bool = False,
-    dry_run: bool = False,
     on_source_start: Callable[[str], None] | None = None,
     on_source_end: FileEnd | None = None,
     max_workers: int | None = None,
@@ -137,7 +136,6 @@ def refresh_face_data(
                 model_version=model_version,
                 redetect=redetect,
                 refresh_thumbs=refresh_thumbs,
-                dry_run=dry_run,
                 on_source_start=on_source_start,
                 on_source_end=on_source_end,
                 max_workers=max_workers,
@@ -151,8 +149,8 @@ def refresh_face_data(
 
 
 @dataclass(frozen=True)
-class _SourcePlan:
-    """What a per-source refresh has to do, computed before any detection."""
+class FaceSourcePlan:
+    """What one media source's face refresh does, decided before any detection."""
 
     existing_state: FaceProcessingState
     current_files: Mapping[str, str]  # key -> orig filename
@@ -165,11 +163,55 @@ class _SourcePlan:
 
     @property
     def current_keys(self) -> frozenset[str]:
+        """Return the keys of every image the source holds."""
         return frozenset(self.current_files)
 
     @property
     def is_noop(self) -> bool:
+        """Return whether the refresh would neither detect, prune nor rebuild."""
         return not self.keys_to_process and not self.stale_keys and not self.rebuild
+
+
+@dataclass(frozen=True)
+class FaceRefreshPlan:
+    """What a face refresh does to each media source, by media source name."""
+
+    by_media_source: tuple[tuple[str, FaceSourcePlan], ...]
+
+
+def plan_face_refresh(
+    album_dir: Path,
+    *,
+    model_name: str = DEFAULT_MODEL_NAME,
+    model_version: str = DEFAULT_MODEL_VERSION,
+    redetect: bool = False,
+    refresh_thumbs: bool = False,
+) -> FaceRefreshPlan:
+    """
+    Decide which images of each media source a face refresh detects again.
+
+    Reads the face state and the originals' mtimes, and writes nothing:
+    what a dry run of :func:`refresh_face_data` reports, which plans each
+    source the same way as it reaches it. Raises
+    :class:`~photree.foundation.metadata_io.InvalidMetadataError` for a
+    corrupt face state, unless *redetect* or *refresh_thumbs*.
+    """
+    return FaceRefreshPlan(
+        by_media_source=tuple(
+            (
+                ms.name,
+                _plan_source(
+                    album_dir,
+                    ms,
+                    model_name=model_name,
+                    model_version=model_version,
+                    redetect=redetect,
+                    refresh_thumbs=refresh_thumbs,
+                ),
+            )
+            for ms in discover_media_sources(album_dir)
+        ),
+    )
 
 
 def _plan_source(
@@ -179,12 +221,16 @@ def _plan_source(
     model_name: str,
     model_version: str,
     redetect: bool,
-) -> _SourcePlan:
+    refresh_thumbs: bool,
+) -> FaceSourcePlan:
+    # A regenerated thumbnail is only read by detection: without
+    # re-detecting, an unchanged image would keep its old thumbnail.
+    redetect = redetect or refresh_thumbs
     existing_state = _load_existing_state(album_dir, ms, redetect=redetect)
     rebuild = redetect or has_legacy_face_data(album_dir, ms.name)
     current_files = _scan_current_images(album_dir, ms)
     model_changed = _model_version_changed(existing_state, model_name, model_version)
-    return _SourcePlan(
+    return FaceSourcePlan(
         existing_state=existing_state,
         current_files=current_files,
         keys_to_process=tuple(
@@ -233,7 +279,6 @@ def _refresh_source(
     model_version: str,
     redetect: bool,
     refresh_thumbs: bool,
-    dry_run: bool,
     on_source_start: Callable[[str], None] | None,
     on_source_end: FileEnd | None,
     max_workers: int | None,
@@ -247,13 +292,12 @@ def _refresh_source(
         ms,
         model_name=model_name,
         model_version=model_version,
-        # A regenerated thumbnail is only read by detection: without
-        # re-detecting, an unchanged image would keep its old thumbnail.
-        redetect=redetect or refresh_thumbs,
+        redetect=redetect,
+        refresh_thumbs=refresh_thumbs,
     )
     result = (
-        _no_change_result(plan)
-        if plan.is_noop or dry_run
+        planned_result(plan)
+        if plan.is_noop
         else _detect_and_save(
             album_dir,
             ms,
@@ -275,7 +319,7 @@ def _refresh_source(
 def _detect_and_save(
     album_dir: Path,
     ms: MediaSource,
-    plan: _SourcePlan,
+    plan: FaceSourcePlan,
     *,
     get_analyzer: FaceAnalyzerFactory,
     refresh_thumbs: bool,
@@ -677,8 +721,13 @@ def _save_updated_state(
     save_face_state(album_dir, ms.name, updated_state)
 
 
-def _no_change_result(plan: _SourcePlan) -> FaceSourceRefreshResult:
-    """Return the result when nothing is written: a no-op, or a dry run of *plan*."""
+def planned_result(plan: FaceSourcePlan) -> FaceSourceRefreshResult:
+    """
+    Return the counts *plan* leads to, before any detection runs.
+
+    The result of a no-op refresh, and what a dry run reports: every image
+    the plan detects counts as processed, and none has failed yet.
+    """
     return FaceSourceRefreshResult(
         processed=len(plan.keys_to_process),
         skipped=len(plan.current_keys) - len(plan.keys_to_process),

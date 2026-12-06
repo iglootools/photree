@@ -9,7 +9,12 @@ from photree.album.check.output.derived import derived_failures_report
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import album_runtime_of
-from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
+from photree.album.refresh import (
+    AlbumRefreshResult,
+    FaceRefreshStep,
+    plan_album_refresh,
+    refresh_album_derived_data,
+)
 from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.metadata import album_metadata_path
 from photree.clihelpers.console import console, err_console
@@ -87,24 +92,48 @@ def refresh_cmd(
     _require_album(album_dir, cwd)
     require_system_deps(refresh_deps(), which=which)
 
+    link_mode = resolve_link_mode(None, album_dir)
+    faces_enabled = resolve_faces_enabled(album_dir)
+    if dry_run:
+        with exit_on_media_source_conflict(cwd):
+            run_with_spinner(
+                "Refreshing album...",
+                lambda: plan_album_refresh(
+                    album_dir,
+                    link_mode=link_mode,
+                    force_browsable=refresh_browsable,
+                    force_jpeg=refresh_jpeg,
+                    force_exif_cache=refresh_exif_cache,
+                    faces=(
+                        FaceRefreshStep(
+                            redetect=redetect_faces,
+                            refresh_thumbs=refresh_face_thumbs,
+                        )
+                        if faces_enabled
+                        else None
+                    ),
+                ),
+            )
+        console.print(
+            format_dry_run(f"{CHECK} album refresh planned", dry_run=True, markup=True),
+        )
+        return
+
     with exiftool_session(which=which) as exiftool, exit_on_media_source_conflict(cwd):
         result = run_with_spinner(
             "Refreshing album...",
             lambda: refresh_album_derived_data(
                 album_dir,
-                link_mode=resolve_link_mode(None, album_dir),
+                link_mode=link_mode,
                 exiftool=exiftool,
                 analyzer_factory=(
-                    runtime.face_analyzer_factory
-                    if resolve_faces_enabled(album_dir)
-                    else None
+                    runtime.face_analyzer_factory if faces_enabled else None
                 ),
                 force_browsable=refresh_browsable,
                 force_jpeg=refresh_jpeg,
                 force_exif_cache=refresh_exif_cache,
                 redetect_faces=redetect_faces,
                 refresh_face_thumbs=refresh_face_thumbs,
-                dry_run=dry_run,
                 max_workers=runtime.cpu_count(),
             ),
         )
@@ -113,13 +142,7 @@ def refresh_cmd(
         _report_failures(result, album_dir=display_path(album_dir, cwd))
         raise typer.Exit(code=1)
 
-    console.print(
-        format_dry_run(
-            f"{CHECK} album refresh {'planned' if dry_run else 'complete'}",
-            dry_run=dry_run,
-            markup=True,
-        ),
-    )
+    console.print(f"{CHECK} album refresh complete")
 
 
 def _require_album(album_dir: Path, cwd: Path) -> None:

@@ -8,7 +8,7 @@ from tests.testkit import file_names, write_files
 _MS = ios_media_source("main")
 
 
-def _augment(album: Path, *, dry_run: bool) -> int:
+def _augment(album: Path) -> int:
     return augment_browsable_img_with_live_photo_videos(
         album / _MS.orig_img_dir,
         album / _MS.edit_img_dir,
@@ -17,7 +17,6 @@ def _augment(album: Path, *, dry_run: bool) -> int:
         vid_extensions=_MS.vid_extensions,
         key_fn=_MS.key_fn,
         link_mode=LinkMode.COPY,
-        dry_run=dry_run,
     )
 
 
@@ -26,15 +25,8 @@ class TestAugmentBrowsableImg:
         write_files(tmp_path / _MS.orig_img_dir, ["IMG_0001.JPG", "IMG_0001.MOV"])
         write_files(tmp_path / _MS.img_dir, ["IMG_0001.JPG"])
 
-        assert _augment(tmp_path, dry_run=False) == 1
+        assert _augment(tmp_path) == 1
         assert file_names(tmp_path / _MS.img_dir) == {"IMG_0001.JPG", "IMG_0001.MOV"}
-
-    def test_dry_run_counts_without_placing(self, tmp_path: Path) -> None:
-        write_files(tmp_path / _MS.orig_img_dir, ["IMG_0001.JPG", "IMG_0001.MOV"])
-        write_files(tmp_path / _MS.img_dir, ["IMG_0001.JPG"])
-
-        assert _augment(tmp_path, dry_run=True) == 1
-        assert file_names(tmp_path / _MS.img_dir) == {"IMG_0001.JPG"}
 
     def test_lone_video_in_orig_img_is_not_placed(self, tmp_path: Path) -> None:
         write_files(
@@ -43,5 +35,5 @@ class TestAugmentBrowsableImg:
         )
         write_files(tmp_path / _MS.img_dir, ["IMG_0001.JPG"])
 
-        assert _augment(tmp_path, dry_run=False) == 1
+        assert _augment(tmp_path) == 1
         assert file_names(tmp_path / _MS.img_dir) == {"IMG_0001.JPG", "IMG_0001.MOV"}

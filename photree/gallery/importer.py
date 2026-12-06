@@ -23,8 +23,11 @@ from photree.album.faces.failures import FaceFailure
 from photree.album.id import generate_album_id
 from photree.album.jpeg import ConvertFile, JpegConversionFailure
 from photree.album.refresh import (
+    AlbumRefreshPlan,
     AlbumRefreshResult,
+    FaceRefreshStep,
     RefreshFn,
+    plan_album_refresh,
     refresh_album_derived_data,
 )
 from photree.album.store.hidden_names import (
@@ -146,7 +149,7 @@ class ImportPipeline:
                 save_album_metadata(work_dir, AlbumMetadata(id=self.new_id()))
             return True
 
-    def refresh_derived(self, work_dir: Path, *, dry_run: bool) -> AlbumRefreshResult:
+    def refresh_derived(self, work_dir: Path) -> AlbumRefreshResult:
         """
         Rebuild derived data (browsable, JPEG, media IDs, EXIF, faces).
 
@@ -161,7 +164,15 @@ class ImportPipeline:
                 convert_file=self.convert_file,
                 exiftool=self.exiftool,
                 analyzer_factory=self.analyzer_factory,
-                dry_run=dry_run,
+            )
+
+    def plan_refresh(self, work_dir: Path) -> AlbumRefreshPlan:
+        """Plan the refresh :meth:`refresh_derived` would carry out, writing nothing."""
+        with self.stage(STAGE_REFRESH_DERIVED):
+            return plan_album_refresh(
+                work_dir,
+                link_mode=self.link_mode,
+                faces=FaceRefreshStep() if self.analyzer_factory is not None else None,
             )
 
     def dry_run(self, source_dir: Path, target_dir: Path) -> AlbumImportResult:
@@ -169,12 +180,12 @@ class ImportPipeline:
         with self.stage(STAGE_COPY):
             pass
         id_generated = self.generate_id(source_dir, dry_run=True)
-        refreshed = self.refresh_derived(source_dir, dry_run=True)
+        planned = AlbumRefreshResult(plan=self.plan_refresh(source_dir))
         return _import_result(
             source_dir,
             target_dir,
             id_generated=id_generated,
-            refreshed=refreshed,
+            refreshed=planned,
         )
 
     def build(
@@ -198,7 +209,7 @@ class ImportPipeline:
             if preserve_from is not None:
                 _restore_photree(preserve_from, staging)
         id_generated = self.generate_id(staging, dry_run=False)
-        return id_generated, self.refresh_derived(staging, dry_run=False)
+        return id_generated, self.refresh_derived(staging)
 
 
 def _import_result(

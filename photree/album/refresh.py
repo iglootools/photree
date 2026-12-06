@@ -1,10 +1,10 @@
 """Refresh of an album's derived data: media IDs, browsable dirs, JPEGs, caches."""
 
 from collections.abc import Callable
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from photree.album.browsable import refresh_browsable_dir
+from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
 from photree.album.check.browsable import (
     check_browsable_dir,
     filter_live_photo_extras,
@@ -47,6 +47,35 @@ from photree.foundation.linking import LinkMode
 
 
 @dataclass(frozen=True)
+class FaceRefreshStep:
+    """The face step of an album refresh, and how far it redetects."""
+
+    redetect: bool = False
+    refresh_thumbs: bool = False
+
+
+@dataclass(frozen=True)
+class AlbumRefreshPlan:
+    """
+    The steps a refresh of one album takes, decided before any is carried out.
+
+    Each tuple names the media sources whose directory the step rebuilds:
+    ``{name}-img/``, ``{name}-vid/`` and ``{name}-jpg/``. *media_ids* says
+    whether the media IDs are reconciled with the archive. The EXIF cache step
+    always runs, and the face step whenever *faces* is set: each re-reads only
+    the files whose mtime changed, which the rebuilds before it change, so they
+    choose their files as they run.
+    """
+
+    browsable_img: tuple[str, ...] = ()
+    browsable_vid: tuple[str, ...] = ()
+    jpeg: tuple[str, ...] = ()
+    media_ids: bool = False
+    force_exif_cache: bool = False
+    faces: FaceRefreshStep | None = None
+
+
+@dataclass(frozen=True)
 class AlbumRefreshResult:
     """
     The outcome of a refresh, with the per-file failures it survived.
@@ -56,9 +85,11 @@ class AlbumRefreshResult:
     ``album check``; an image whose face detection failed is silently missing
     from face clustering.
 
-    Both fields are ``(media_source_name, failure)`` pairs.
+    Both failure fields are ``(media_source_name, failure)`` pairs; *plan* is
+    the plan the refresh carried out.
     """
 
+    plan: AlbumRefreshPlan = field(default_factory=AlbumRefreshPlan)
     jpeg_failures: tuple[tuple[str, JpegConversionFailure], ...] = ()
     face_failures: tuple[tuple[str, FaceFailure], ...] = ()
 
@@ -110,11 +141,6 @@ class RefreshResult:
     """The outcome of refreshing an album's media IDs, per media source name."""
 
     by_media_source: tuple[tuple[str, MediaSourceRefreshResult], ...]
-
-    @property
-    def total_new(self) -> int:
-        """Return the number of new media IDs across every media source."""
-        return sum(r.new_images + r.new_videos for _, r in self.by_media_source)
 
     @property
     def changed(self) -> bool:
@@ -223,7 +249,6 @@ def _reassign_duplicate_ids(
 def refresh_media_metadata(
     album_dir: Path,
     *,
-    dry_run: bool = False,
     new_id: Callable[[], str] = generate_media_id,
 ) -> RefreshResult:
     """
@@ -254,14 +279,120 @@ def refresh_media_metadata(
         MediaMetadata(media_sources={name: meta for name, meta, _ in refreshed}),
         new_id=new_id,
     )
-    if not dry_run:
-        save_media_metadata(album_dir, updated)
+    save_media_metadata(album_dir, updated)
 
     return RefreshResult(
         by_media_source=tuple(
             (name, replace(result, reassigned=reassigned[name]))
             for name, _, result in refreshed
         ),
+    )
+
+
+def plan_album_refresh(
+    album_dir: Path,
+    *,
+    link_mode: LinkMode,
+    force_browsable: bool = False,
+    force_jpeg: bool = False,
+    force_exif_cache: bool = False,
+    faces: FaceRefreshStep | None = None,
+) -> AlbumRefreshPlan:
+    """
+    Decide the steps a refresh of *album_dir* takes, reading only.
+
+    1. **Browsable dirs** (``{name}-img/``, ``{name}-vid/``), when forced,
+       left incomplete by an earlier rebuild, or stale by
+       ``check_browsable_dir`` (no checksum, fast file-listing check).
+    2. **JPEG dirs** (``{name}-jpg/``), when forced, left incomplete, stale
+       by ``check_jpeg_dir`` (file presence check), or when step 1 rebuilds
+       the source's img dir: the presence check cannot see an image whose
+       content changed under the same name.
+    3. **Media IDs**, when ``check_media_metadata`` finds them out of sync.
+    4. **EXIF cache** and 5. **face detection**, which always run (faces
+       only when *faces* is set), each with its own per-file mtime gate.
+
+    What a dry run returns: :func:`refresh_album_derived_data` carries out
+    the same plan. *link_mode* is resolved by the caller (CLI option or
+    ``gallery.yaml``): looking up the gallery is the CLI layer's job.
+    """
+    media_sources = discover_media_sources(album_dir)
+    browsable_img = tuple(
+        ms.name
+        for ms in media_sources
+        if force_browsable
+        or is_incomplete(album_dir, ms.img_dir)
+        or not _browsable_img_is_fresh(album_dir, ms, link_mode=link_mode)
+    )
+    return AlbumRefreshPlan(
+        browsable_img=browsable_img,
+        browsable_vid=tuple(
+            ms.name
+            for ms in media_sources
+            if force_browsable
+            or is_incomplete(album_dir, ms.vid_dir)
+            or not _browsable_is_fresh(
+                album_dir,
+                ms.orig_vid_dir,
+                ms.edit_vid_dir,
+                ms.vid_dir,
+                extensions=ms.vid_extensions,
+                key_fn=ms.key_fn,
+                link_mode=link_mode,
+            )
+        ),
+        jpeg=tuple(
+            ms.name
+            for ms in media_sources
+            if _jpeg_dir_is_due(
+                album_dir,
+                ms,
+                force=force_jpeg,
+                img_rebuilt=ms.name in browsable_img,
+            )
+        ),
+        media_ids=not check_media_metadata(
+            album_dir,
+            media_sources=media_sources,
+        ).in_sync,
+        force_exif_cache=force_exif_cache,
+        faces=faces,
+    )
+
+
+def _jpeg_dir_is_due(
+    album_dir: Path,
+    ms: MediaSource,
+    *,
+    force: bool,
+    img_rebuilt: bool,
+) -> bool:
+    """
+    Tell whether ``{name}-jpg/`` is rebuilt, once ``{name}-img/`` is in place.
+
+    Only from an img dir that exists then: one that exists now, or one the
+    rebuild creates because the archive holds images.
+    """
+    img_dir = album_dir / ms.img_dir
+    return (
+        img_rebuilt and (img_dir.is_dir() or bool(_browsable_img_files(album_dir, ms)))
+    ) or (
+        img_dir.is_dir()
+        and (
+            force
+            or is_incomplete(album_dir, ms.jpg_dir)
+            or not check_jpeg_dir(img_dir, album_dir / ms.jpg_dir).success
+        )
+    )
+
+
+def _browsable_img_files(album_dir: Path, ms: MediaSource) -> list[tuple[str, Path]]:
+    """Return the files a rebuild puts in ``{name}-img/``, as ``(name, source dir)``."""
+    return compute_browsable_files(
+        album_dir / ms.orig_img_dir,
+        album_dir / ms.edit_img_dir,
+        ms.img_extensions,
+        ms.key_fn,
     )
 
 
@@ -278,147 +409,98 @@ def refresh_album_derived_data(
     convert_file: ConvertFile | None = None,
     redetect_faces: bool = False,
     refresh_face_thumbs: bool = False,
-    dry_run: bool = False,
 ) -> AlbumRefreshResult:
     """
     Refresh an album's derived data, skipping each step that is up to date.
 
-    Runs 5 steps in order, each gated by a check:
-
-    1. **Browsable dirs** (main-img, main-vid) — gated by
-       ``check_browsable_dir`` (no checksum, fast file-listing check).
-    2. **JPEG dirs** (main-jpg) — gated by ``check_jpeg_dir``
-       (file presence check), and always regenerated for a media source
-       whose browsable img dir step 1 rebuilt: the presence check cannot
-       see an image whose content changed under the same name.
-    3. **Media IDs** — gated by ``check_media_metadata`` (``.in_sync``).
-    4. **EXIF cache** — built-in mtime gate per file (more precise than
-       the album check, which trusts the cache; the refresh checks
-       actual mtimes because correctness matters more than speed here).
-    5. **Face detection** — built-in mtime gate per file (same tradeoff
-       as EXIF cache).
-
-    The ``force_*`` flags bypass the check gate for the corresponding step.
-    Steps 1 and 2 mark each directory incomplete before emptying it, and
-    clear the mark once every file is in place
-    (:mod:`photree.album.store.incomplete`). They also rebuild a directory an
-    earlier rebuild left marked, even when its files now pass the check.
-
-    *link_mode* is resolved by the caller (CLI option or ``gallery.yaml``):
-    looking up the gallery is the CLI layer's job.
+    Plans the refresh with :func:`plan_album_refresh` (the ``force_*`` flags
+    bypass a step's check), then carries the plan out with
+    :func:`carry_out_album_refresh`. Face detection is planned only when an
+    *analyzer_factory* is given.
 
     A shared *exiftool* instance and a memoized *analyzer_factory* can be
-    passed to amortize startup cost across albums in batch operations. When
-    *analyzer_factory* is ``None``, face detection is skipped.
+    passed to amortize startup cost across albums in batch operations.
+    """
+    plan = plan_album_refresh(
+        album_dir,
+        link_mode=link_mode,
+        force_browsable=force_browsable,
+        force_jpeg=force_jpeg,
+        force_exif_cache=force_exif_cache,
+        faces=(
+            FaceRefreshStep(redetect=redetect_faces, refresh_thumbs=refresh_face_thumbs)
+            if analyzer_factory is not None
+            else None
+        ),
+    )
+    return carry_out_album_refresh(
+        album_dir,
+        plan,
+        link_mode=link_mode,
+        max_workers=max_workers,
+        exiftool=exiftool,
+        analyzer_factory=analyzer_factory,
+        convert_file=convert_file or convert_single_file,
+    )
+
+
+def carry_out_album_refresh(
+    album_dir: Path,
+    plan: AlbumRefreshPlan,
+    *,
+    link_mode: LinkMode,
+    max_workers: int | None = None,
+    exiftool: ExifTagReader | None = None,
+    analyzer_factory: FaceAnalyzerFactory | None = None,
+    convert_file: ConvertFile = convert_single_file,
+) -> AlbumRefreshResult:
+    """
+    Carry out *plan*'s steps in order, returning the plan and its failures.
+
+    The browsable and JPEG steps mark each directory incomplete before
+    emptying it, and clear the mark once every file is in place
+    (:mod:`photree.album.store.incomplete`); the marks of directories no
+    media source owns any more are dropped first.
     """
     media_sources = discover_media_sources(album_dir)
-    if not dry_run:
-        drop_stale_marks(
+    by_name = {ms.name: ms for ms in media_sources}
+    drop_stale_marks(
+        album_dir,
+        (d for ms in media_sources for d in (ms.img_dir, ms.vid_dir, ms.jpg_dir)),
+    )
+    for name in plan.browsable_img:
+        _rebuild_browsable_img(album_dir, by_name[name], link_mode)
+    for name in plan.browsable_vid:
+        _rebuild_browsable_vid(album_dir, by_name[name], link_mode)
+    jpeg_failures = tuple(
+        (name, failure)
+        for name in plan.jpeg
+        for failure in _rebuild_jpeg_dir(
             album_dir,
-            (d for ms in media_sources for d in (ms.img_dir, ms.vid_dir, ms.jpg_dir)),
+            by_name[name],
+            max_workers=max_workers,
+            convert_file=convert_file,
         )
-
-    rebuilt_img = _refresh_browsable_dirs(
-        album_dir,
-        media_sources,
-        link_mode=link_mode,
-        force=force_browsable,
-        dry_run=dry_run,
     )
-    jpeg_failures = _refresh_jpeg_dirs(
-        album_dir,
-        media_sources,
-        max_workers=max_workers,
-        convert_file=convert_file or convert_single_file,
-        force=force_jpeg,
-        forced_sources=rebuilt_img,
-        dry_run=dry_run,
+    if plan.media_ids:
+        refresh_media_metadata(album_dir)
+    refresh_exif_cache(album_dir, exiftool=exiftool, force=plan.force_exif_cache)
+    faces = (
+        refresh_face_data(
+            album_dir,
+            analyzer_factory=analyzer_factory,
+            redetect=plan.faces.redetect,
+            refresh_thumbs=plan.faces.refresh_thumbs,
+            max_workers=max_workers,
+        )
+        if plan.faces is not None
+        else None
     )
-    _refresh_media_ids_if_stale(album_dir, media_sources, dry_run=dry_run)
-    refresh_exif_cache(
-        album_dir,
-        exiftool=exiftool,
-        force=force_exif_cache,
-        dry_run=dry_run,
+    return AlbumRefreshResult(
+        plan=plan,
+        jpeg_failures=jpeg_failures,
+        face_failures=faces.failures if faces is not None else (),
     )
-    faces = refresh_face_data(
-        album_dir,
-        analyzer_factory=analyzer_factory,
-        redetect=redetect_faces,
-        refresh_thumbs=refresh_face_thumbs,
-        dry_run=dry_run,
-        max_workers=max_workers,
-    )
-
-    return AlbumRefreshResult(jpeg_failures=jpeg_failures, face_failures=faces.failures)
-
-
-def _refresh_media_ids_if_stale(
-    album_dir: Path,
-    media_sources: list[MediaSource],
-    *,
-    dry_run: bool,
-) -> None:
-
-    meta_check = check_media_metadata(album_dir, media_sources=media_sources)
-    if not meta_check.in_sync:
-        refresh_media_metadata(album_dir, dry_run=dry_run)
-
-
-def _refresh_browsable_dirs(
-    album_dir: Path,
-    media_sources: list[MediaSource],
-    *,
-    link_mode: LinkMode,
-    force: bool,
-    dry_run: bool,
-) -> frozenset[str]:
-    """
-    Rebuild each stale browsable dir; return the sources whose img dir was rebuilt.
-
-    Dry runs return before any staleness check: nothing below it is called.
-    """
-    if dry_run:
-        return frozenset()
-    rebuilt_img = frozenset(
-        ms.name
-        for ms in media_sources
-        if _refresh_browsable_img(album_dir, ms, link_mode=link_mode, force=force)
-    )
-    for ms in media_sources:
-        if (
-            force
-            or is_incomplete(album_dir, ms.vid_dir)
-            or not _browsable_is_fresh(
-                album_dir,
-                ms.orig_vid_dir,
-                ms.edit_vid_dir,
-                ms.vid_dir,
-                extensions=ms.vid_extensions,
-                key_fn=ms.key_fn,
-                link_mode=link_mode,
-            )
-        ):
-            _rebuild_browsable_vid(album_dir, ms, link_mode)
-    return rebuilt_img
-
-
-def _refresh_browsable_img(
-    album_dir: Path,
-    ms: MediaSource,
-    *,
-    link_mode: LinkMode,
-    force: bool,
-) -> bool:
-    """Rebuild ``{name}-img/`` when forced or stale; return whether it was rebuilt."""
-    stale = (
-        force
-        or is_incomplete(album_dir, ms.img_dir)
-        or not _browsable_img_is_fresh(album_dir, ms, link_mode=link_mode)
-    )
-    if stale:
-        _rebuild_browsable_img(album_dir, ms, link_mode)
-    return stale
 
 
 def _rebuild_browsable_img(
@@ -445,7 +527,6 @@ def _rebuild_browsable_img(
             vid_extensions=ms.vid_extensions,
             key_fn=ms.key_fn,
             link_mode=link_mode,
-            dry_run=False,
         )
     mark_complete(album_dir, ms.img_dir)
 
@@ -541,59 +622,12 @@ def _live_photo_vid_filenames(album_dir: Path, ms: MediaSource) -> frozenset[str
     return frozenset(name for name, _ in videos)
 
 
-def _refresh_jpeg_dirs(
-    album_dir: Path,
-    media_sources: list[MediaSource],
-    *,
-    max_workers: int | None,
-    convert_file: ConvertFile,
-    force: bool,
-    forced_sources: frozenset[str],
-    dry_run: bool,
-) -> tuple[tuple[str, JpegConversionFailure], ...]:
-    """
-    Refresh each JPEG dir, returning the files that could not be converted.
-
-    A JPEG dir is refreshed when *force* is set, when its source is in
-    *forced_sources*, or when a JPEG is missing or extra. Returns
-    ``(media_source_name, failure)`` pairs, so the caller can report which
-    source they belong to.
-    """
-    stale = [
-        ms
-        for ms in media_sources
-        if (album_dir / ms.img_dir).is_dir()
-        and (
-            force
-            or ms.name in forced_sources
-            or is_incomplete(album_dir, ms.jpg_dir)
-            or not check_jpeg_dir(
-                album_dir / ms.img_dir,
-                album_dir / ms.jpg_dir,
-            ).success
-        )
-    ]
-
-    return tuple(
-        (ms.name, failure)
-        for ms in stale
-        for failure in _rebuild_jpeg_dir(
-            album_dir,
-            ms,
-            max_workers=max_workers,
-            convert_file=convert_file,
-            dry_run=dry_run,
-        )
-    )
-
-
 def _rebuild_jpeg_dir(
     album_dir: Path,
     ms: MediaSource,
     *,
     max_workers: int | None,
     convert_file: ConvertFile,
-    dry_run: bool,
 ) -> tuple[JpegConversionFailure, ...]:
     """
     Rebuild ``{name}-jpg/``, returning the files that could not be converted.
@@ -602,16 +636,14 @@ def _rebuild_jpeg_dir(
     rm-upstream never reads a JPEG that failed to convert as one the user
     deleted.
     """
-    if not dry_run:
-        mark_incomplete(album_dir, ms.jpg_dir)
+    mark_incomplete(album_dir, ms.jpg_dir)
     result = refresh_jpeg_dir(
         album_dir / ms.img_dir,
         album_dir / ms.jpg_dir,
-        dry_run=dry_run,
         convert_file=convert_file,
         max_workers=max_workers,
     )
-    if not dry_run and result.success:
+    if result.success:
         mark_complete(album_dir, ms.jpg_dir)
     return result.failed
 

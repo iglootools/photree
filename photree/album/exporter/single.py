@@ -26,7 +26,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from photree.album.browsable import refresh_browsable_dir
+from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
 from photree.album.live_photo import (
     augment_browsable_img_with_live_photo_videos,
     compute_live_photo_videos,
@@ -287,61 +287,19 @@ def _copy_file(src: Path, dst: Path) -> None:
     shutil.copy2(src, dst)
 
 
-def _live_photo_videos(
-    archive_dir: Path,
-    target_dir: Path,
-    ms: MediaSource,
-    link_mode: LinkMode,
-    *,
-    dry_run: bool,
-) -> int:
-    """
-    Place an iOS source's Live Photo videos in ``{name}-img/``, as refresh does.
-
-    A dry run counts them from the archive: the img dir they would go into
-    does not exist yet.
-    """
-    orig, edit = archive_dir / ms.orig_img_dir, archive_dir / ms.edit_img_dir
-    if not ms.is_ios:
-        return 0
-    elif dry_run:
-        return len(
-            compute_live_photo_videos(
-                orig,
-                edit,
-                ms.img_extensions,
-                ms.vid_extensions,
-                ms.key_fn,
-            ),
-        )
-    else:
-        return augment_browsable_img_with_live_photo_videos(
-            orig,
-            edit,
-            target_dir / ms.img_dir,
-            img_extensions=ms.img_extensions,
-            vid_extensions=ms.vid_extensions,
-            key_fn=ms.key_fn,
-            link_mode=link_mode,
-            dry_run=False,
-        )
-
-
 def _rebuild_browsable(
     archive_dir: Path,
     target_dir: Path,
     ms: MediaSource,
     link_mode: LinkMode,
-    *,
-    dry_run: bool,
 ) -> int:
     """
     Recreate ``{name}-img/`` and ``{name}-vid/`` in *target_dir*, as refresh does.
 
-    From the archive under *archive_dir*: the exported one, or the album's own
-    for a dry run, which has not exported it and only counts the files. Like
-    refresh, it uses an iOS source's own extensions and places its Live Photo
-    videos in ``{name}-img/``, so ``album check`` finds the export fresh.
+    From the archive exported under *archive_dir*. Like refresh, it uses an
+    iOS source's own extensions and places its Live Photo videos in
+    ``{name}-img/``, so ``album check`` finds the export fresh. Returns the
+    number of files placed.
     """
     img = refresh_browsable_dir(
         archive_dir / ms.orig_img_dir,
@@ -350,14 +308,19 @@ def _rebuild_browsable(
         media_extensions=ms.img_extensions,
         key_fn=ms.key_fn,
         link_mode=link_mode,
-        dry_run=dry_run,
     )
-    live = _live_photo_videos(
-        archive_dir,
-        target_dir,
-        ms,
-        link_mode,
-        dry_run=dry_run,
+    live = (
+        augment_browsable_img_with_live_photo_videos(
+            archive_dir / ms.orig_img_dir,
+            archive_dir / ms.edit_img_dir,
+            target_dir / ms.img_dir,
+            img_extensions=ms.img_extensions,
+            vid_extensions=ms.vid_extensions,
+            key_fn=ms.key_fn,
+            link_mode=link_mode,
+        )
+        if ms.is_ios
+        else 0
     )
     vid = refresh_browsable_dir(
         archive_dir / ms.orig_vid_dir,
@@ -366,9 +329,38 @@ def _rebuild_browsable(
         media_extensions=ms.vid_extensions,
         key_fn=ms.key_fn,
         link_mode=link_mode,
-        dry_run=dry_run,
     )
     return img.copied + live + vid.copied
+
+
+def _count_browsable(album_dir: Path, ms: MediaSource) -> int:
+    """
+    Return how many files :func:`_rebuild_browsable` places, from the album's archive.
+
+    What a dry run reports: the export, and the archive the rebuild reads
+    from it, do not exist yet. Live Photo videos count only when the
+    ``{name}-img/`` they go into has files, as the rebuild places them.
+    """
+    orig_img, edit_img = album_dir / ms.orig_img_dir, album_dir / ms.edit_img_dir
+    img = compute_browsable_files(orig_img, edit_img, ms.img_extensions, ms.key_fn)
+    live = (
+        compute_live_photo_videos(
+            orig_img,
+            edit_img,
+            ms.img_extensions,
+            ms.vid_extensions,
+            ms.key_fn,
+        )
+        if ms.is_ios and img
+        else []
+    )
+    vid = compute_browsable_files(
+        album_dir / ms.orig_vid_dir,
+        album_dir / ms.edit_vid_dir,
+        ms.vid_extensions,
+        ms.key_fn,
+    )
+    return len(img) + len(live) + len(vid)
 
 
 def _album_type(media_sources: Sequence[MediaSource]) -> ExportedAlbumType:
@@ -412,10 +404,11 @@ def export_album(
             _remove_empty_dirs(target_dir)
         for src, dst in copies:
             _copy_file(src, dst)
-    archive_dir = album_dir if dry_run else target_dir
     rebuilt = (
         sum(
-            _rebuild_browsable(archive_dir, target_dir, ms, link_mode, dry_run=dry_run)
+            _count_browsable(album_dir, ms)
+            if dry_run
+            else _rebuild_browsable(target_dir, target_dir, ms, link_mode)
             for ms in media_sources
         )
         if rebuilt_dirs

@@ -31,8 +31,8 @@ class ExifCacheSourceResult:
     """
     The outcome of one media source's EXIF cache refresh, as file counts.
 
-    *cached* entries were kept as they were, *refreshed* ones were (or, in a dry
-    run, would be) re-read, and *pruned* ones dropped because their file is gone.
+    *cached* entries were kept as they were, *refreshed* ones were re-read, and
+    *pruned* ones dropped because their file is gone.
     """
 
     cached: int
@@ -62,7 +62,6 @@ def refresh_exif_cache(
     *,
     exiftool: ExifTagReader | None = None,
     force: bool = False,
-    dry_run: bool = False,
     which: WhichFn = shutil.which,
 ) -> ExifCacheRefreshResult:
     """
@@ -92,7 +91,6 @@ def refresh_exif_cache(
                         ms,
                         exiftool=et,
                         force=force,
-                        dry_run=dry_run,
                         which=which,
                     ),
                 )
@@ -148,7 +146,6 @@ def _refresh_source(
     *,
     exiftool: ExifTagReader | None,
     force: bool,
-    dry_run: bool,
     which: WhichFn,
 ) -> ExifCacheSourceResult:
     plan = _plan_source(album_dir, ms, force=force)
@@ -157,21 +154,12 @@ def _refresh_source(
         # Ensure the cache file exists (and is current) even when empty, so the
         # check path knows this source was processed. A forced refresh writes
         # without reading the old file, which may be corrupt.
-        if not dry_run and (
-            force or load_exif_cache(album_dir, ms.name) != plan.existing
-        ):
+        if force or load_exif_cache(album_dir, ms.name) != plan.existing:
             save_exif_cache(album_dir, ms.name, plan.existing)
         return ExifCacheSourceResult(
             cached=len(plan.current_files),
             refreshed=0,
             pruned=0,
-        )
-
-    if dry_run:
-        return ExifCacheSourceResult(
-            cached=len(plan.current_files) - len(plan.keys_to_refresh),
-            refreshed=len(plan.keys_to_refresh),
-            pruned=len(plan.stale_keys),
         )
 
     return _apply_plan(album_dir, ms, plan, exiftool=exiftool, which=which)

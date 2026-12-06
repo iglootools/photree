@@ -70,10 +70,8 @@ class ConvertFile(Protocol):
         src: Path,
         dst_dir: Path,
         /,
-        *,
-        dry_run: bool,
     ) -> Path | None:
-        """Return the JPEG written (in a dry run, to write), or ``None`` if skipped."""
+        """Return the JPEG written, or ``None`` if skipped."""
         ...
 
 
@@ -81,7 +79,6 @@ def _produce_jpeg(
     src: Path,
     dst_dir: Path,
     *,
-    dry_run: bool,
     convert: Callable[[Path, Path], object],
 ) -> Path | None:
     """Shared body of the converters: classify, then convert or copy."""
@@ -89,16 +86,15 @@ def _produce_jpeg(
     if target is None:
         return None
     dst = dst_dir / target
-    if not dry_run:
-        match jpeg_action(src.name):
-            case JpegAction.CONVERT:
-                convert(src, dst)
-            case _:
-                shutil.copy(src, dst)
+    match jpeg_action(src.name):
+        case JpegAction.CONVERT:
+            convert(src, dst)
+        case _:
+            shutil.copy(src, dst)
     return dst
 
 
-def convert_single_file(src: Path, dst_dir: Path, *, dry_run: bool) -> Path | None:
+def convert_single_file(src: Path, dst_dir: Path) -> Path | None:
     """
     Convert or copy a single file to the JPEG output directory.
 
@@ -106,10 +102,10 @@ def convert_single_file(src: Path, dst_dir: Path, *, dry_run: bool) -> Path | No
     - JPEG/JPG/PNG → copied as-is
     - Other → skipped (returns None)
     """
-    return _produce_jpeg(src, dst_dir, dry_run=dry_run, convert=convert_to_jpeg)
+    return _produce_jpeg(src, dst_dir, convert=convert_to_jpeg)
 
 
-def noop_convert_single(_src: Path, _dst_dir: Path, *, dry_run: bool) -> Path | None:  # noqa: ARG001 - ConvertFile's signature
+def noop_convert_single(_src: Path, _dst_dir: Path) -> Path | None:
     """No-op converter that skips HEIC-to-JPEG conversion entirely."""
     return None
 
@@ -158,7 +154,6 @@ def refresh_jpeg_dir(
     src_dir: Path,
     dst_dir: Path,
     *,
-    dry_run: bool = False,
     on_file_start: Callable[[str], None] | None = None,
     on_file_end: FileEnd | None = None,
     convert_file: ConvertFile = convert_single_file,
@@ -178,13 +173,13 @@ def refresh_jpeg_dir(
     (the default). Both paths call *convert_file* and record a per-file
     failure instead of abandoning the directory.
     """
-    if not dry_run and (src_dir.is_dir() or dst_dir.is_dir()):
+    if src_dir.is_dir() or dst_dir.is_dir():
         _clear_dir(dst_dir)
 
     all_files = list_files(src_dir)
     src_files = [f for f in all_files if jpeg_action(f) != JpegAction.SKIP]
     tasks = [
-        (filename, partial(convert_file, src_dir / filename, dst_dir, dry_run=dry_run))
+        (filename, partial(convert_file, src_dir / filename, dst_dir))
         for filename in src_files
     ]
     results = (

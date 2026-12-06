@@ -38,7 +38,6 @@ def _copy_refresh(
     link_mode: LinkMode,
     max_workers: int | None,
     exiftool: ExifTagReader | None,
-    dry_run: bool,
     **_converter_and_faces: object,
 ) -> AlbumRefreshResult:
     """Run the real refresh, copying images instead of converting, with no faces."""
@@ -48,7 +47,6 @@ def _copy_refresh(
         max_workers=max_workers,
         exiftool=exiftool,
         convert_file=copy_convert_single,
-        dry_run=dry_run,
     )
 
 
@@ -58,7 +56,6 @@ def _refresh_with_face_failure(
     link_mode: LinkMode,
     max_workers: int | None,
     exiftool: ExifTagReader | None,
-    dry_run: bool,
     **_converter_and_faces: object,
 ) -> AlbumRefreshResult:
     """Refresh as :func:`_copy_refresh` does, then report a failed face detection."""
@@ -67,7 +64,6 @@ def _refresh_with_face_failure(
         link_mode=link_mode,
         max_workers=max_workers,
         exiftool=exiftool,
-        dry_run=dry_run,
     )
     return AlbumRefreshResult(
         face_failures=(
@@ -547,7 +543,6 @@ class TestFaceDetection:
             link_mode: LinkMode,
             max_workers: int | None,
             exiftool: ExifTagReader | None,
-            dry_run: bool,
             analyzer_factory: object,
             **_converter: object,
         ) -> AlbumRefreshResult:
@@ -557,7 +552,6 @@ class TestFaceDetection:
                 link_mode=link_mode,
                 max_workers=max_workers,
                 exiftool=exiftool,
-                dry_run=dry_run,
             )
 
         result = invoke_cli(

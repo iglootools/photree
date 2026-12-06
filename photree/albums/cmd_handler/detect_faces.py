@@ -11,7 +11,7 @@ from photree.album.faces.detect import (
     generate_thumbnail,
 )
 from photree.album.faces.failures import FaceFailure
-from photree.album.faces.refresh import refresh_face_data
+from photree.album.faces.refresh import plan_face_refresh, refresh_face_data
 from photree.albums.cmd_handler import (
     BatchFailure,
     OnEnd,
@@ -53,12 +53,16 @@ def _detect_one(
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
 ) -> None:
+    if dry_run:
+        # Plan only: what the real run would detect, which also reports a
+        # corrupt face state as the real run does.
+        plan_face_refresh(album_dir, redetect=redetect, refresh_thumbs=refresh_thumbs)
+        return
     result = refresh_face_data(
         album_dir,
         analyzer_factory=analyzer_factory,
         redetect=redetect,
         refresh_thumbs=refresh_thumbs,
-        dry_run=dry_run,
         max_workers=max_workers,
         make_thumbnail=make_thumbnail,
     )

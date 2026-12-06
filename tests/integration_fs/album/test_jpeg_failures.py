@@ -23,7 +23,7 @@ from photree.foundation.linking import LinkMode
 from tests.testkit import write_file
 
 
-def _exploding_convert(src: Path, _dst_dir: Path, *, dry_run: bool) -> Path | None:  # noqa: ARG001 - ConvertFile's signature
+def _exploding_convert(src: Path, _dst_dir: Path) -> Path | None:
     message = f"boom: {src.name}"
     raise OSError(message)
 
@@ -49,11 +49,11 @@ class TestSequentialPath:
         write_file(src / "good.jpg")
         write_file(src / "bad.HEIC")
 
-        def convert(s: Path, d: Path, *, dry_run: bool) -> Path | None:
+        def convert(s: Path, d: Path) -> Path | None:
             if s.suffix == ".HEIC":
                 message = "nope"
                 raise OSError(message)
-            return convert_single_file(s, d, dry_run=dry_run)
+            return convert_single_file(s, d)
 
         result = refresh_jpeg_dir(src, dst, convert_file=convert)
 

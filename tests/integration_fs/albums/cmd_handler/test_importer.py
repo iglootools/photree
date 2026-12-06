@@ -394,7 +394,7 @@ class TestBatchImportCsv:
         assert not (albums_dir / "2024-07-06 - CSV Trip" / SEL_CSV).exists()
 
 
-def _failing_convert(src: Path, _dst_dir: Path, *, dry_run: bool) -> Path | None:  # noqa: ARG001 - ConvertFile's signature
+def _failing_convert(src: Path, _dst_dir: Path) -> Path | None:
     raise OSError(errno.EIO, os.strerror(errno.EIO), str(src))
 
 

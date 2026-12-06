@@ -37,12 +37,12 @@ def _ios_album_without_jpg(album: Path) -> None:
 _THREE_HEICS = ["IMG_0001.HEIC", "IMG_0002.HEIC", "IMG_0003.HEIC"]
 
 
-def _convert_only_the_first(src: Path, dst_dir: Path, *, dry_run: bool) -> Path | None:
+def _convert_only_the_first(src: Path, dst_dir: Path) -> Path | None:
     """Stand in for sips failing on every image but IMG_0001."""
     if src.stem != "IMG_0001":
         message = f"sips failed on {src.name}"
         raise OSError(message)
-    return copy_convert_single(src, dst_dir, dry_run=dry_run)
+    return copy_convert_single(src, dst_dir)
 
 
 class _InterruptedError(Exception):
@@ -52,13 +52,11 @@ class _InterruptedError(Exception):
 def _interrupt_after_the_first(
     src: Path,
     dst_dir: Path,
-    *,
-    dry_run: bool,
 ) -> Path | None:
     """Convert IMG_0001, then stand in for a Ctrl-C on the next image."""
     if src.stem != "IMG_0001":
         raise _InterruptedError
-    return copy_convert_single(src, dst_dir, dry_run=dry_run)
+    return copy_convert_single(src, dst_dir)
 
 
 def _refresh(
