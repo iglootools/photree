@@ -17,6 +17,7 @@ from photree.collection.init import (
     CollectionAlreadyInitializedError,
     InvalidCollectionNameError,
     init_collection,
+    plan_collection_init,
 )
 from photree.collection.output import format_invalid_collection_config
 from photree.collection.store.protocol import (
@@ -83,12 +84,11 @@ def init_cmd(
         )
 
     try:
-        metadata = init_collection(
+        metadata = (plan_collection_init if dry_run else init_collection)(
             collection_dir,
             members=members,
             lifecycle=lifecycle,
             strategy=resolved_strategy,
-            dry_run=dry_run,
         )
     except CollectionAlreadyInitializedError as exc:
         err_console.print(

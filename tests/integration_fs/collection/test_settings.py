@@ -5,6 +5,7 @@ import pytest
 from photree.collection.settings import (
     CollectionSettingsError,
     CollectionSettingsErrorKind,
+    plan_collection_settings_update,
     update_collection_settings,
 )
 from photree.collection.store.metadata import load_collection_metadata
@@ -46,16 +47,24 @@ class TestUpdateCollectionSettings:
         collection_dir, _ = _smart_collection(tmp_path)
         before = load_collection_metadata(collection_dir)
 
-        update = update_collection_settings(
+        update = plan_collection_settings_update(
             collection_dir,
             members=None,
             lifecycle=None,
             strategy=CollectionStrategy.CHAPTER,
-            dry_run=True,
         )
 
         assert update.changed
         assert load_collection_metadata(collection_dir) == before
+        assert (
+            update_collection_settings(
+                collection_dir,
+                members=None,
+                lifecycle=None,
+                strategy=CollectionStrategy.CHAPTER,
+            )
+            == update
+        )
 
     def test_missing_metadata_is_refused(self, tmp_path: Path) -> None:
         with pytest.raises(CollectionSettingsError) as raised:

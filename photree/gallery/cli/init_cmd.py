@@ -18,6 +18,7 @@ from photree.gallery.settings import (
     GalleryAlreadyInitializedError,
     gallery_metadata_path,
     init_gallery,
+    plan_gallery_init,
 )
 
 
@@ -49,7 +50,10 @@ def init_cmd(
     cwd = runtime.cwd()
     gallery_yaml = gallery_metadata_path(gallery_dir)
     try:
-        init_gallery(gallery_dir, link_mode=link_mode, dry_run=dry_run)
+        (plan_gallery_init if dry_run else init_gallery)(
+            gallery_dir,
+            link_mode=link_mode,
+        )
     except GalleryAlreadyInitializedError as exc:
         err_console.print(
             f"Gallery already initialized: {display_path(exc.gallery_yaml, cwd)}\n"
