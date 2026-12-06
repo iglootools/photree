@@ -7,8 +7,8 @@ proprietary database. Python, uv, Typer; tasks run through mise.
 ## Commands
 
 - `mise run preflight-quick`: every lint and the fast tests, before each commit.
-- `mise run preflight`: every lint and test CI runs, every few commits and
-  before review.
+- `mise run preflight`: every lint and test CI runs, before review and after a
+  change it might break.
 - `mise tasks` lists the rest.
 - `uv run --no-sync iglootools --help` lists the shared commands for the jobs
   every iglootools project has, such as merging a pull request once green or
