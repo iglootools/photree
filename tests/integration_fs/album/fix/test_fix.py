@@ -69,7 +69,6 @@ class TestFixReporting:
 
         result = run_fix_ios(
             tmp_path,
-            dry_run=False,
             prefer_higher_quality_when_dups=True,
         )
 
@@ -78,7 +77,7 @@ class TestFixReporting:
     def test_no_ios_media_sources_is_reported(self, tmp_path: Path) -> None:
         write_files(tmp_path / "std-nelu/orig-img", ["sunset.heic"])
 
-        result = run_fix_ios(tmp_path, dry_run=False, rm_orphan_sidecar=True)
+        result = run_fix_ios(tmp_path, rm_orphan_sidecar=True)
 
         assert result.no_ios_media_sources
         assert format_fix_ios_result(result) == [

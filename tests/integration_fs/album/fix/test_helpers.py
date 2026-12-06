@@ -41,7 +41,6 @@ class TestIosOnlyFixesRefuseStdSources:
                 tmp_path,
                 [STD],
                 action=MiscategorizedAction.RM,
-                dry_run=False,
             )
 
         assert file_names(tmp_path / "std-nelu/orig-img") == {"IMG_E0001.HEIC"}

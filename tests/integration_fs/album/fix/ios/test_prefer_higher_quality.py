@@ -3,6 +3,8 @@ from pathlib import Path
 from photree.album.fix.ios import (
     prefer_higher_quality_when_dups,
 )
+from photree.album.fix.ios.prefer_higher_quality import plan_prefer_higher_quality
+from photree.album.fix.removed_files import removed_files
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from tests.testkit import file_names, write_files
 
@@ -59,7 +61,7 @@ class TestPreferHigherQualityWhenDups:
     def test_dry_run_does_not_modify(self, tmp_path: Path) -> None:
         write_files(tmp_path / "ios-main/orig-img", ["IMG_0001.HEIC", "IMG_0001.JPG"])
 
-        result = prefer_higher_quality_when_dups(tmp_path, MC, dry_run=True)
+        result = removed_files(plan_prefer_higher_quality(tmp_path, MC))
 
         assert result.total == 1
         assert "IMG_0001.JPG" in file_names(tmp_path / "ios-main/orig-img")

@@ -10,7 +10,8 @@ from photree.album.cli.media_source_conflict import exit_on_media_source_conflic
 from photree.album.fix.ios import (
     FixIosValidationError,
     MiscategorizedMoveConflictError,
-    run_fix_ios,
+    carry_out_fix_ios,
+    plan_fix_ios,
     validate_fix_flags,
 )
 from photree.album.fix.ios.output import format_fix_ios_result
@@ -88,7 +89,8 @@ def fix_ios_cmd(
     cwd = runtime_of(ctx).cwd()
     with exit_on_media_source_conflict(cwd):
         try:
-            result = run_fix_ios(album_dir, dry_run=dry_run, **flags)
+            plan = plan_fix_ios(album_dir, **flags)
+            result = plan.result() if dry_run else carry_out_fix_ios(album_dir, plan)
         except MiscategorizedMoveConflictError as exc:
             _report_move_conflict(exc, display_path(album_dir, cwd))
             raise typer.Exit(code=1) from exc

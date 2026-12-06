@@ -3,6 +3,8 @@ from pathlib import Path
 from photree.album.fix.ios import (
     rm_orphan_sidecar,
 )
+from photree.album.fix.ios.rm_orphan_sidecar import plan_rm_orphan_sidecar
+from photree.album.fix.removed_files import removed_files
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from tests.testkit import write_files
 
@@ -45,7 +47,7 @@ class TestRmOrphanSidecar:
         write_files(tmp_path / "ios-main/orig-img", ["IMG_9999.AAE"])
         write_files(tmp_path / "ios-main/edit-img", [])
 
-        result = rm_orphan_sidecar(tmp_path, MC, dry_run=True)
+        result = removed_files(plan_rm_orphan_sidecar(tmp_path, MC))
         assert result.total == 1
         assert (tmp_path / "ios-main/orig-img" / "IMG_9999.AAE").exists()
 

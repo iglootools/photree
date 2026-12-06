@@ -6,7 +6,6 @@ from sources, and returning a structured result. CLI concerns (progress bars,
 output formatting, exit codes) are handled by the caller.
 """
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -15,21 +14,32 @@ from photree.album.fix.ios.miscategorized import (
     MiscategorizedAction,
     MiscategorizedDirResult,
     MiscategorizedMoveConflictError,
+    MiscategorizedPlan,
     MiscategorizedResult,
-    fix_miscategorized,
+    apply_miscategorized,
+    check_miscategorized_plans,
+    miscategorized_result,
+    plan_miscategorized,
 )
 from photree.album.fix.ios.prefer_higher_quality import (
+    plan_prefer_higher_quality,
     prefer_higher_quality_when_dups,
 )
 from photree.album.fix.ios.rm_orphan_sidecar import (
+    plan_rm_orphan_sidecar,
     rm_orphan_sidecar,
 )
-from photree.album.fix.removed_files import RemovedFiles
-from photree.album.store.media_source import MediaSource
+from photree.album.fix.removed_files import (
+    DirectoryFiles,
+    delete_planned,
+    planned_paths,
+    removed_files,
+)
 from photree.album.store.media_sources_discovery import discover_media_sources
 
 __all__ = [
     "FixIosMiscategorizedResult",
+    "FixIosPlan",
     "FixIosResult",
     "FixIosValidationError",
     "FixIosValidationErrorKind",
@@ -37,6 +47,8 @@ __all__ = [
     "MiscategorizedDirResult",
     "MiscategorizedMoveConflictError",
     "MiscategorizedResult",
+    "carry_out_fix_ios",
+    "plan_fix_ios",
     "prefer_higher_quality_when_dups",
     "rm_orphan_sidecar",
     "run_fix_ios",
@@ -165,19 +177,10 @@ class FixIosResult:
     no_ios_media_sources: bool = False
 
 
-def _run_miscategorized(
-    album_dir: Path,
-    media_sources: list[MediaSource],
+def _miscategorized_counts(
     action: MiscategorizedAction,
-    *,
-    dry_run: bool,
+    results: list[MiscategorizedResult],
 ) -> FixIosMiscategorizedResult:
-    results = fix_miscategorized(
-        album_dir,
-        media_sources,
-        action=action,
-        dry_run=dry_run,
-    )
     return FixIosMiscategorizedResult(
         action=action,
         heic_from_orig=sum(len(r.heic.fixed_from_orig) for r in results),
@@ -187,84 +190,163 @@ def _run_miscategorized(
     )
 
 
-def _removed_by_dir(
-    fix: Callable[..., RemovedFiles],
-    album_dir: Path,
-    media_sources: list[MediaSource],
-    *,
-    dry_run: bool,
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    """Run a per-source removal fix on every source and concatenate the results."""
-    return tuple(
-        entry
-        for ms in media_sources
-        for entry in fix(album_dir, ms, dry_run=dry_run).removed_by_dir
+def _by_dir(
+    planned: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None,
+) -> tuple[tuple[str, tuple[str, ...]], ...] | None:
+    return (
+        tuple(
+            entry
+            for _, files in planned
+            for entry in removed_files(files).removed_by_dir
+        )
+        if planned is not None
+        else None
     )
 
 
-# run_fix_ios's flags are named after these fixes and shadow them in its body.
-def _run_rm_orphan_sidecar(
-    album_dir: Path,
-    media_sources: list[MediaSource],
-    *,
-    dry_run: bool,
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    return _removed_by_dir(rm_orphan_sidecar, album_dir, media_sources, dry_run=dry_run)
+@dataclass(frozen=True)
+class FixIosPlan:
+    """
+    The files each requested iOS fix acts on, decided before any is touched.
 
+    Per iOS media source name, in the order they run: the orphan sidecars
+    deleted, the lower-quality duplicates deleted, then the miscategorized
+    files deleted or moved. Each fix is planned against what the ones before
+    it leave. ``None`` means the fix was not requested.
+    """
 
-def _run_prefer_higher_quality(
-    album_dir: Path,
-    media_sources: list[MediaSource],
-    *,
-    dry_run: bool,
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    return _removed_by_dir(
-        prefer_higher_quality_when_dups,
-        album_dir,
-        media_sources,
-        dry_run=dry_run,
+    rm_orphan_sidecar: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None = None
+    prefer_higher_quality: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None = (
+        None
     )
+    miscategorized: tuple[tuple[str, MiscategorizedPlan], ...] | None = None
+    no_ios_media_sources: bool = False
+
+    def result(self) -> FixIosResult:
+        """Return what carrying out the plan does, as a run reports it."""
+        return FixIosResult(
+            rm_orphan_sidecar_removed_by_dir=_by_dir(self.rm_orphan_sidecar),
+            prefer_higher_quality_removed_by_dir=_by_dir(self.prefer_higher_quality),
+            miscategorized_result=(
+                _miscategorized_counts(
+                    self.miscategorized[0][1].action,
+                    [miscategorized_result(p) for _, p in self.miscategorized],
+                )
+                if self.miscategorized
+                else None
+            ),
+            no_ios_media_sources=self.no_ios_media_sources,
+        )
+
+
+def _deleted_by(
+    planned: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None,
+) -> frozenset[str]:
+    return frozenset(
+        path for _, files in planned or () for path in planned_paths(files)
+    )
+
+
+def plan_fix_ios(
+    album_dir: Path,
+    *,
+    rm_orphan_sidecar: bool = False,
+    prefer_higher_quality_when_dups: bool = False,
+    rm_miscategorized: bool = False,
+    rm_miscategorized_safe: bool = False,
+    mv_miscategorized: bool = False,
+) -> FixIosPlan:
+    """
+    Decide what the requested iOS fixes do to one album, touching nothing.
+
+    An album without iOS media sources is reported through
+    ``no_ios_media_sources`` rather than an empty plan. Raises
+    :class:`MiscategorizedMoveConflictError` when a move would overwrite a
+    file, and :class:`FixIosValidationError` for exclusive flags.
+    """
+    media_sources = [ms for ms in discover_media_sources(album_dir) if ms.is_ios]
+    if not media_sources:
+        return FixIosPlan(no_ios_media_sources=True)
+    action = _miscategorized_action(
+        rm=rm_miscategorized,
+        rm_safe=rm_miscategorized_safe,
+        mv=mv_miscategorized,
+    )
+    sidecars = (
+        tuple((ms.name, plan_rm_orphan_sidecar(album_dir, ms)) for ms in media_sources)
+        if rm_orphan_sidecar
+        else None
+    )
+    dups = (
+        tuple(
+            (
+                ms.name,
+                plan_prefer_higher_quality(
+                    album_dir,
+                    ms,
+                    excluding=_deleted_by(sidecars),
+                ),
+            )
+            for ms in media_sources
+        )
+        if prefer_higher_quality_when_dups
+        else None
+    )
+    deleted_first = _deleted_by(sidecars) | _deleted_by(dups)
+    miscategorized = (
+        tuple(
+            (
+                ms.name,
+                plan_miscategorized(
+                    album_dir,
+                    ms,
+                    action=action,
+                    excluding=deleted_first,
+                ),
+            )
+            for ms in media_sources
+        )
+        if action is not None
+        else None
+    )
+    check_miscategorized_plans([p for _, p in miscategorized or ()])
+    return FixIosPlan(
+        rm_orphan_sidecar=sidecars,
+        prefer_higher_quality=dups,
+        miscategorized=miscategorized,
+    )
+
+
+def carry_out_fix_ios(album_dir: Path, plan: FixIosPlan) -> FixIosResult:
+    """Carry out *plan*'s fixes, in order, and return what they did."""
+    for _, files in (
+        *(plan.rm_orphan_sidecar or ()),
+        *(plan.prefer_higher_quality or ()),
+    ):
+        delete_planned(album_dir, files)
+    for _, misc in plan.miscategorized or ():
+        apply_miscategorized(album_dir, misc)
+    return plan.result()
 
 
 def run_fix_ios(
     album_dir: Path,
     *,
-    dry_run: bool,
     rm_orphan_sidecar: bool = False,
     prefer_higher_quality_when_dups: bool = False,
     rm_miscategorized: bool = False,
     rm_miscategorized_safe: bool = False,
     mv_miscategorized: bool = False,
 ) -> FixIosResult:
-    """
-    Run the requested iOS fixes on one album.
-
-    An album without iOS media sources is reported through
-    ``no_ios_media_sources`` rather than an empty result.
-    """
-    media_sources = [ms for ms in discover_media_sources(album_dir) if ms.is_ios]
-    if not media_sources:
-        return FixIosResult(no_ios_media_sources=True)
-
-    action = _miscategorized_action(
-        rm=rm_miscategorized,
-        rm_safe=rm_miscategorized_safe,
-        mv=mv_miscategorized,
-    )
-    return FixIosResult(
-        rm_orphan_sidecar_removed_by_dir=(
-            _run_rm_orphan_sidecar(album_dir, media_sources, dry_run=dry_run)
-            if rm_orphan_sidecar
-            else None
-        ),
-        prefer_higher_quality_removed_by_dir=(
-            _run_prefer_higher_quality(album_dir, media_sources, dry_run=dry_run)
-            if prefer_higher_quality_when_dups
-            else None
-        ),
-        miscategorized_result=(
-            _run_miscategorized(album_dir, media_sources, action, dry_run=dry_run)
-            if action is not None
-            else None
+    """Run the requested iOS fixes on one album: plan them, then carry them out."""
+    return carry_out_fix_ios(
+        album_dir,
+        plan_fix_ios(
+            album_dir,
+            rm_orphan_sidecar=rm_orphan_sidecar,
+            prefer_higher_quality_when_dups=prefer_higher_quality_when_dups,
+            rm_miscategorized=rm_miscategorized,
+            rm_miscategorized_safe=rm_miscategorized_safe,
+            mv_miscategorized=mv_miscategorized,
         ),
     )
