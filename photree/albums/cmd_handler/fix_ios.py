@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from photree.album.fix.ios import FixIosResult, run_fix_ios
+from photree.album.fix.ios import FixIosResult, carry_out_fix_ios, plan_fix_ios
 from photree.albums.cmd_handler import (
     BatchFailure,
     OnEnd,
@@ -49,15 +49,15 @@ def batch_fix_ios(
     """
 
     def fix_one(album_dir: Path) -> FixIosResult:
-        return run_fix_ios(
+        plan = plan_fix_ios(
             album_dir,
-            dry_run=dry_run,
             rm_orphan_sidecar=rm_orphan_sidecar,
             prefer_higher_quality_when_dups=prefer_higher_quality_when_dups,
             rm_miscategorized=rm_miscategorized,
             rm_miscategorized_safe=rm_miscategorized_safe,
             mv_miscategorized=mv_miscategorized,
         )
+        return plan.result() if dry_run else carry_out_fix_ios(album_dir, plan)
 
     outcomes = [
         run_album_step(

@@ -4,10 +4,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from photree.album.fix.helpers import require_archive
-from photree.album.fix.removed_files import RemovedFiles
+from photree.album.fix.removed_files import (
+    DirectoryFiles,
+    RemovedFiles,
+    delete_planned,
+    removed_files,
+)
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
 from photree.album.store.media_source import KeyFn, MediaSource
-from photree.common.fs import delete_files, file_ext, list_files
+from photree.common.fs import file_ext, list_files
 
 
 def _extract_keys(
@@ -36,29 +41,18 @@ class RmOrphanResult:
 
 
 @dataclass(frozen=True)
-class OrphanFiles:
-    """The orphan files of one directory, *directory* album-relative."""
-
-    directory: str
-    files: tuple[str, ...]
-
-
-@dataclass(frozen=True)
 class RmOrphanPlan:
     """The orphan files rm-orphan deletes from one media source, by directory."""
 
-    heic: tuple[OrphanFiles, ...]
-    mov: tuple[OrphanFiles, ...]
+    heic: tuple[DirectoryFiles, ...]
+    mov: tuple[DirectoryFiles, ...]
 
     def result(self) -> RmOrphanResult:
         """Return the files removed per directory name, as a run reports them."""
-        return RmOrphanResult(heic=_removed(self.heic), mov=_removed(self.mov))
-
-
-def _removed(orphans: tuple[OrphanFiles, ...]) -> RemovedFiles:
-    return RemovedFiles(
-        removed_by_dir=tuple((Path(o.directory).name, o.files) for o in orphans),
-    )
+        return RmOrphanResult(
+            heic=removed_files(self.heic),
+            mov=removed_files(self.mov),
+        )
 
 
 def _orphans_in_dirs(
@@ -68,7 +62,7 @@ def _orphans_in_dirs(
     key_fn: KeyFn,
     *,
     excluding: frozenset[str],
-) -> tuple[OrphanFiles, ...]:
+) -> tuple[DirectoryFiles, ...]:
     """
     Return the files of each of *subdirs* whose key has no orig counterpart.
 
@@ -87,7 +81,7 @@ def _orphans_in_dirs(
         for subdir in subdirs
         if (album_dir / subdir).is_dir()
     )
-    return tuple(OrphanFiles(subdir, files) for subdir, files in found if files)
+    return tuple(DirectoryFiles(subdir, files) for subdir, files in found if files)
 
 
 def plan_rm_orphan(
@@ -130,8 +124,7 @@ def plan_rm_orphan(
 
 def apply_rm_orphan(album_dir: Path, plan: RmOrphanPlan) -> None:
     """Delete the orphan files *plan* lists."""
-    for orphans in (*plan.heic, *plan.mov):
-        delete_files(album_dir / orphans.directory, list(orphans.files), dry_run=False)
+    delete_planned(album_dir, (*plan.heic, *plan.mov))
 
 
 def rm_orphan(album_dir: Path, ms: MediaSource) -> RmOrphanResult:

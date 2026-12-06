@@ -2,6 +2,7 @@ from pathlib import Path
 
 from photree.album.fix.ios import (
     MiscategorizedAction,
+    plan_fix_ios,
     run_fix_ios,
 )
 from photree.album.fix.ios.output import format_fix_ios_result
@@ -21,7 +22,7 @@ class TestRunFixIosMiscategorized:
     def test_mv_sums_every_source(self, tmp_path: Path) -> None:
         _two_sources_with_miscategorized_files(tmp_path)
 
-        result = run_fix_ios(tmp_path, dry_run=False, mv_miscategorized=True)
+        result = run_fix_ios(tmp_path, mv_miscategorized=True)
 
         assert result.miscategorized_result is not None
         assert result.miscategorized_result.action == MiscategorizedAction.MV
@@ -48,7 +49,7 @@ class TestRunFixIosMiscategorized:
     def test_rm_dry_run_reports_without_deleting(self, tmp_path: Path) -> None:
         _two_sources_with_miscategorized_files(tmp_path)
 
-        result = run_fix_ios(tmp_path, dry_run=True, rm_miscategorized=True)
+        result = plan_fix_ios(tmp_path, rm_miscategorized=True).result()
 
         assert format_fix_ios_result(result, dry_run=True) == [
             (
@@ -63,7 +64,7 @@ class TestRunFixIosMiscategorized:
         _two_sources_with_miscategorized_files(tmp_path)
         write_files(tmp_path / "ios-nelu/edit-img", ["IMG_E0004.HEIC"])
 
-        result = run_fix_ios(tmp_path, dry_run=False, rm_miscategorized_safe=True)
+        result = run_fix_ios(tmp_path, rm_miscategorized_safe=True)
 
         assert result.miscategorized_result is not None
         assert result.miscategorized_result.action == MiscategorizedAction.RM_SAFE
@@ -73,3 +74,26 @@ class TestRunFixIosMiscategorized:
         ]
         assert file_names(tmp_path / "ios-nelu/orig-img") == {"IMG_0004.HEIC"}
         assert "IMG_E0001.HEIC" in file_names(tmp_path / "ios-main/orig-img")
+
+
+class TestFixIosPlan:
+    def test_fix_does_what_its_plan_reports(self, tmp_path: Path) -> None:
+        # An orphan sidecar, a lower-quality duplicate and an edited file in
+        # orig-img/: each fix has work, and the duplicate IMG_E0002.JPG is
+        # also miscategorized, so the move must leave it to the fix before.
+        write_files(
+            tmp_path / "ios-main/orig-img",
+            ["IMG_0001.HEIC", "IMG_9999.AAE", "IMG_E0002.HEIC", "IMG_E0002.JPG"],
+        )
+        write_files(tmp_path / "ios-main/edit-img", [])
+        flags = {
+            "rm_orphan_sidecar": True,
+            "prefer_higher_quality_when_dups": True,
+            "mv_miscategorized": True,
+        }
+
+        planned = plan_fix_ios(tmp_path, **flags)
+        result = run_fix_ios(tmp_path, **flags)
+
+        assert result == planned.result()
+        assert file_names(tmp_path / "ios-main/edit-img") == {"IMG_E0002.HEIC"}

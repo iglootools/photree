@@ -7,7 +7,11 @@ from photree.album.fix.ios import (
     MiscategorizedMoveConflictError,
     run_fix_ios,
 )
-from photree.album.fix.ios.miscategorized import fix_miscategorized
+from photree.album.fix.ios.miscategorized import (
+    fix_miscategorized,
+    miscategorized_result,
+    plan_miscategorized,
+)
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from tests.testkit import file_names, write_files
 
@@ -26,7 +30,6 @@ class TestRmMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM,
-            dry_run=False,
         )
 
         assert set(result.heic.fixed_from_orig) == {"IMG_E0001.HEIC", "IMG_O0001.AAE"}
@@ -43,7 +46,6 @@ class TestRmMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM,
-            dry_run=False,
         )
 
         assert result.heic.fixed_from_rendered == ("IMG_0001.HEIC",)
@@ -58,7 +60,6 @@ class TestRmMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM,
-            dry_run=False,
         )
 
         assert result.total == 0
@@ -71,7 +72,6 @@ class TestRmMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM,
-            dry_run=False,
         )
 
         assert result.mov.fixed_from_orig == ("IMG_E0001.MOV",)
@@ -80,11 +80,8 @@ class TestRmMiscategorized:
         write_files(tmp_path / "ios-main/orig-img", ["IMG_E0001.HEIC"])
         write_files(tmp_path / "ios-main/edit-img", [])
 
-        [result] = fix_miscategorized(
-            tmp_path,
-            [MC],
-            action=MiscategorizedAction.RM,
-            dry_run=True,
+        result = miscategorized_result(
+            plan_miscategorized(tmp_path, MC, action=MiscategorizedAction.RM),
         )
 
         assert result.total == 1
@@ -95,7 +92,6 @@ class TestRmMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM,
-            dry_run=False,
         )
 
         assert result.total == 0
@@ -110,7 +106,6 @@ class TestRmMiscategorizedSafe:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM_SAFE,
-            dry_run=False,
         )
 
         assert result.heic.fixed_from_orig == ("IMG_E0001.HEIC",)
@@ -125,7 +120,6 @@ class TestRmMiscategorizedSafe:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM_SAFE,
-            dry_run=False,
         )
 
         assert result.total == 0
@@ -146,7 +140,6 @@ class TestRmMiscategorizedSafe:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM_SAFE,
-            dry_run=False,
         )
 
         # IMG_E0001 is in rendered → safe to remove from orig
@@ -161,7 +154,6 @@ class TestRmMiscategorizedSafe:
             tmp_path,
             [MC],
             action=MiscategorizedAction.RM_SAFE,
-            dry_run=False,
         )
 
         assert result.total == 0
@@ -179,7 +171,6 @@ class TestMvMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.MV,
-            dry_run=False,
         )
 
         assert set(result.heic.fixed_from_orig) == {"IMG_E0001.HEIC", "IMG_O0001.AAE"}
@@ -197,7 +188,6 @@ class TestMvMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.MV,
-            dry_run=False,
         )
 
         assert result.heic.fixed_from_rendered == ("IMG_0001.HEIC",)
@@ -212,7 +202,6 @@ class TestMvMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.MV,
-            dry_run=False,
         )
 
         assert result.heic.fixed_from_orig == ("IMG_E0001.HEIC",)
@@ -222,11 +211,8 @@ class TestMvMiscategorized:
         write_files(tmp_path / "ios-main/orig-img", ["IMG_E0001.HEIC"])
         write_files(tmp_path / "ios-main/edit-img", [])
 
-        [result] = fix_miscategorized(
-            tmp_path,
-            [MC],
-            action=MiscategorizedAction.MV,
-            dry_run=True,
+        result = miscategorized_result(
+            plan_miscategorized(tmp_path, MC, action=MiscategorizedAction.MV),
         )
 
         assert result.total == 1
@@ -238,7 +224,6 @@ class TestMvMiscategorized:
             tmp_path,
             [MC],
             action=MiscategorizedAction.MV,
-            dry_run=False,
         )
 
         assert result.total == 0
@@ -255,7 +240,6 @@ class TestMvMiscategorizedOverwrite:
                 tmp_path,
                 [MC],
                 action=MiscategorizedAction.MV,
-                dry_run=False,
             )
 
         assert exc_info.value.target_dir == "ios-main/edit-img"
@@ -274,7 +258,6 @@ class TestMvMiscategorizedOverwrite:
                 tmp_path,
                 [MC],
                 action=MiscategorizedAction.MV,
-                dry_run=False,
             )
 
         assert exc_info.value.target_dir == "ios-main/edit-vid"
@@ -290,7 +273,7 @@ class TestMvMiscategorizedOverwrite:
         write_files(tmp_path / "ios-nelu/edit-img", ["IMG_E0002.HEIC"])
 
         with pytest.raises(MiscategorizedMoveConflictError) as exc_info:
-            run_fix_ios(tmp_path, dry_run=False, mv_miscategorized=True)
+            run_fix_ios(tmp_path, mv_miscategorized=True)
 
         assert exc_info.value.target_dir == "ios-nelu/edit-img"
         assert "IMG_E0001.HEIC" in file_names(tmp_path / "ios-main/orig-img")

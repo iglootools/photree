@@ -5,9 +5,10 @@ from enum import StrEnum
 from pathlib import Path
 
 from photree.album.fix.helpers import require_ios
+from photree.album.fix.removed_files import list_remaining
 from photree.album.store.file_matching import ios_file_prefix
 from photree.album.store.media_source import MediaSource
-from photree.common.fs import delete_files, list_files, move_files
+from photree.common.fs import delete_files, move_files
 
 
 class MiscategorizedAction(StrEnum):
@@ -38,8 +39,8 @@ class MiscategorizedMoveConflictError(FileExistsError):
 
 
 def _find_miscategorized(
-    orig_dir: Path,
-    edit_dir: Path,
+    orig_files: list[str],
+    edit_files: list[str],
 ) -> tuple[list[str], list[str]]:
     """
     Return ``(edited_in_orig, orig_in_edit)``: the files that are in the wrong dir.
@@ -47,9 +48,6 @@ def _find_miscategorized(
     Edited files are those with IMG_E or IMG_O prefix.
     Original files are those without E/O prefix.
     """
-    orig_files = list_files(orig_dir)
-    edit_files = list_files(edit_dir)
-
     edited_in_orig = sorted(f for f in orig_files if ios_file_prefix(f) in ("E", "O"))
     orig_in_edit = sorted(f for f in edit_files if ios_file_prefix(f) == "")
 
@@ -87,51 +85,37 @@ class MiscategorizedResult:
         )
 
 
-def _filter_safe(files: list[str], target_dir: Path) -> list[str]:
-    """Keep only files that already exist in the target directory."""
-    target_files = set(list_files(target_dir))
-    return [f for f in files if f in target_files]
+def _in(files: list[str], target_files: list[str]) -> tuple[str, ...]:
+    """Keep only the *files* that already exist among *target_files*."""
+    present = set(target_files)
+    return tuple(f for f in files if f in present)
 
 
 @dataclass(frozen=True)
 class _PairPlan:
-    """The files to fix in one orig/edit directory pair, computed without moving."""
+    """
+    The files to fix in one orig/edit directory pair, decided without moving.
 
-    orig_dir: Path
-    edit_dir: Path
+    The directories are album-relative. *move_conflicts* pairs each directory
+    a move would overwrite files in with those files.
+    """
+
+    orig_dir: str
+    edit_dir: str
     from_orig: tuple[str, ...]
     from_edit: tuple[str, ...]
+    move_conflicts: tuple[tuple[str, tuple[str, ...]], ...]
 
-    def move_conflicts(self) -> list[tuple[Path, tuple[str, ...]]]:
-        """Return each target directory a move would overwrite files in, with them."""
-        return [
-            (target, conflicts)
-            for files, target in (
-                (self.from_orig, self.edit_dir),
-                (self.from_edit, self.orig_dir),
-            )
-            if (conflicts := tuple(_filter_safe(list(files), target)))
-        ]
-
-    def apply(self, action: MiscategorizedAction, *, dry_run: bool) -> None:
+    def apply(self, album_dir: Path, action: MiscategorizedAction) -> None:
         """Delete or move the planned files, as *action* says."""
+        orig, edit = album_dir / self.orig_dir, album_dir / self.edit_dir
         match action:
             case MiscategorizedAction.RM | MiscategorizedAction.RM_SAFE:
-                delete_files(self.orig_dir, list(self.from_orig), dry_run=dry_run)
-                delete_files(self.edit_dir, list(self.from_edit), dry_run=dry_run)
+                delete_files(orig, list(self.from_orig), dry_run=False)
+                delete_files(edit, list(self.from_edit), dry_run=False)
             case MiscategorizedAction.MV:
-                move_files(
-                    self.orig_dir,
-                    self.edit_dir,
-                    list(self.from_orig),
-                    dry_run=dry_run,
-                )
-                move_files(
-                    self.edit_dir,
-                    self.orig_dir,
-                    list(self.from_edit),
-                    dry_run=dry_run,
-                )
+                move_files(orig, edit, list(self.from_orig), dry_run=False)
+                move_files(edit, orig, list(self.from_edit), dry_run=False)
 
     def result(self) -> MiscategorizedDirResult:
         """Return the files this pair's fix acts on."""
@@ -142,20 +126,29 @@ class _PairPlan:
 
 
 def _plan_pair(
-    orig_dir: Path,
-    edit_dir: Path,
+    album_dir: Path,
+    orig_dir: str,
+    edit_dir: str,
     action: MiscategorizedAction,
+    *,
+    excluding: frozenset[str],
 ) -> _PairPlan:
-    edited_in_orig, orig_in_edit = _find_miscategorized(orig_dir, edit_dir)
+    orig_files = list_remaining(album_dir, orig_dir, excluding)
+    edit_files = list_remaining(album_dir, edit_dir, excluding)
+    edited_in_orig, orig_in_edit = _find_miscategorized(orig_files, edit_files)
     safe = action == MiscategorizedAction.RM_SAFE
     return _PairPlan(
         orig_dir=orig_dir,
         edit_dir=edit_dir,
-        from_orig=tuple(
-            _filter_safe(edited_in_orig, edit_dir) if safe else edited_in_orig,
-        ),
-        from_edit=tuple(
-            _filter_safe(orig_in_edit, orig_dir) if safe else orig_in_edit,
+        from_orig=_in(edited_in_orig, edit_files) if safe else tuple(edited_in_orig),
+        from_edit=_in(orig_in_edit, orig_files) if safe else tuple(orig_in_edit),
+        move_conflicts=tuple(
+            (target, conflicts)
+            for files, target, target_files in (
+                (edited_in_orig, edit_dir, edit_files),
+                (orig_in_edit, orig_dir, orig_files),
+            )
+            if (conflicts := _in(files, target_files))
         ),
     )
 
@@ -164,7 +157,6 @@ def _plan_pair(
 class MiscategorizedPlan:
     """The miscategorized files of one media source, and the action to take."""
 
-    album_dir: Path
     action: MiscategorizedAction
     heic: _PairPlan
     mov: _PairPlan
@@ -172,15 +164,12 @@ class MiscategorizedPlan:
     def move_conflict(self) -> MiscategorizedMoveConflictError | None:
         """Return the error a move would raise for overwriting files, if any."""
         conflicts = (
-            [*self.heic.move_conflicts(), *self.mov.move_conflicts()]
+            [*self.heic.move_conflicts, *self.mov.move_conflicts]
             if self.action == MiscategorizedAction.MV
             else []
         )
         return (
-            MiscategorizedMoveConflictError(
-                conflicts[0][0].relative_to(self.album_dir).as_posix(),
-                conflicts[0][1],
-            )
+            MiscategorizedMoveConflictError(conflicts[0][0], conflicts[0][1])
             if conflicts
             else None
         )
@@ -191,26 +180,32 @@ def plan_miscategorized(
     ms: MediaSource,
     *,
     action: MiscategorizedAction,
+    excluding: frozenset[str] = frozenset(),
 ) -> MiscategorizedPlan:
     """
     Find the files of *ms* in the wrong archive directory, without touching them.
 
-    Raises :class:`~photree.album.fix.helpers.NotAnIosMediaSourceError` for std
+    *excluding* holds the album-relative paths a fix planned earlier in the
+    same run deletes first. Raises
+    :class:`~photree.album.fix.helpers.NotAnIosMediaSourceError` for std
     sources.
     """
     require_ios(ms)
     return MiscategorizedPlan(
-        album_dir=album_dir,
         action=action,
         heic=_plan_pair(
-            album_dir / ms.orig_img_dir,
-            album_dir / ms.edit_img_dir,
+            album_dir,
+            ms.orig_img_dir,
+            ms.edit_img_dir,
             action,
+            excluding=excluding,
         ),
         mov=_plan_pair(
-            album_dir / ms.orig_vid_dir,
-            album_dir / ms.edit_vid_dir,
+            album_dir,
+            ms.orig_vid_dir,
+            ms.edit_vid_dir,
             action,
+            excluding=excluding,
         ),
     )
 
@@ -225,20 +220,20 @@ def check_miscategorized_plans(plans: list[MiscategorizedPlan]) -> None:
         raise conflict
 
 
-def apply_miscategorized(
-    plan: MiscategorizedPlan,
-    *,
-    dry_run: bool,
-) -> MiscategorizedResult:
+def miscategorized_result(plan: MiscategorizedPlan) -> MiscategorizedResult:
+    """Return the files *plan* fixes, as a run reports them."""
+    return MiscategorizedResult(heic=plan.heic.result(), mov=plan.mov.result())
+
+
+def apply_miscategorized(album_dir: Path, plan: MiscategorizedPlan) -> None:
     """
     Delete or move the planned files.
 
     Does not check for move conflicts: run :func:`check_miscategorized_plans`
     on every plan first, so a conflict leaves all of them untouched.
     """
-    plan.heic.apply(plan.action, dry_run=dry_run)
-    plan.mov.apply(plan.action, dry_run=dry_run)
-    return MiscategorizedResult(heic=plan.heic.result(), mov=plan.mov.result())
+    plan.heic.apply(album_dir, plan.action)
+    plan.mov.apply(album_dir, plan.action)
 
 
 def fix_miscategorized(
@@ -246,7 +241,6 @@ def fix_miscategorized(
     media_sources: list[MediaSource],
     *,
     action: MiscategorizedAction,
-    dry_run: bool,
 ) -> tuple[MiscategorizedResult, ...]:
     """
     Delete or move the files of *media_sources* in the wrong archive directory.
@@ -259,4 +253,6 @@ def fix_miscategorized(
     """
     plans = [plan_miscategorized(album_dir, ms, action=action) for ms in media_sources]
     check_miscategorized_plans(plans)
-    return tuple(apply_miscategorized(plan, dry_run=dry_run) for plan in plans)
+    for plan in plans:
+        apply_miscategorized(album_dir, plan)
+    return tuple(miscategorized_result(plan) for plan in plans)
