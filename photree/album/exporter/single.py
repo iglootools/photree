@@ -22,7 +22,7 @@ copies only the archive dirs and ``.photree/`` metadata.
 
 import shutil
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
@@ -337,7 +337,7 @@ def _count_browsable(album_dir: Path, ms: MediaSource) -> int:
     """
     Return how many files :func:`_rebuild_browsable` places, from the album's archive.
 
-    What a dry run reports: the export, and the archive the rebuild reads
+    What the plan reports: the export, and the archive the rebuild reads
     from it, do not exist yet. Live Photo videos count only when the
     ``{name}-img/`` they go into has files, as the rebuild places them.
     """
@@ -373,50 +373,107 @@ def _album_type(media_sources: Sequence[MediaSource]) -> ExportedAlbumType:
             return ExportedAlbumType.STD
 
 
-def export_album(
+@dataclass(frozen=True)
+class ExportPlan:
+    """
+    What exporting an album writes, decided before anything is written.
+
+    *copies* are the files copied, *stale* the files an earlier export left
+    that this one removes, and *rebuilds* whether the browsable directories
+    are rebuilt from the exported archive, placing *rebuilt* files.
+    """
+
+    album_dir: Path
+    target_dir: Path
+    media_sources: tuple[MediaSource, ...]
+    copies: tuple[_Copy, ...]
+    stale: tuple[Path, ...]
+    rebuilds: bool
+    rebuilt: int
+
+    def result(self) -> ExportResult:
+        """Return the counts carrying out the plan reports."""
+        return ExportResult(
+            album_name=self.album_dir.name,
+            album_type=_album_type(self.media_sources),
+            files_copied=len(self.copies) + self.rebuilt,
+            files_removed=len(self.stale),
+        )
+
+
+def plan_export(
     album_dir: Path,
     target_dir: Path,
     *,
     album_layout: AlbumShareLayout = AlbumShareLayout.BROWSABLE_JPG,
-    link_mode: LinkMode = LinkMode.HARDLINK,
-    dry_run: bool = False,
-) -> ExportResult:
+) -> ExportPlan:
     """
-    Export one album into *target_dir*, mirroring it.
+    Decide what exporting one album into *target_dir* writes, writing nothing.
 
     The caller is responsible for computing *target_dir* (e.g. via
     :func:`compute_target_dir`).
     Albums with archives (iOS or std) are exported according to *album_layout*.
     Files an earlier export left in *target_dir* that this one does not write
     are removed, so media deleted from the album since does not survive in
-    the share. A dry run writes nothing and returns the same counts.
+    the share.
     """
     media_sources = discover_media_sources(album_dir)
     copies = _planned_copies(album_dir, target_dir, media_sources, album_layout)
     rebuilt_dirs = _rebuilt_dirs(target_dir, media_sources, album_layout)
-    stale = _stale_files(target_dir, copies, rebuilt_dirs)
-    if not dry_run:
-        # Stale files go first: the ``all`` layout rebuilds its browsable dirs
-        # from the exported archive, which must no longer hold deleted media.
-        for path in stale:
-            path.unlink()
-        if stale:
-            _remove_empty_dirs(target_dir)
-        for src, dst in copies:
-            _copy_file(src, dst)
+    return ExportPlan(
+        album_dir=album_dir,
+        target_dir=target_dir,
+        media_sources=tuple(media_sources),
+        copies=tuple(copies),
+        stale=tuple(_stale_files(target_dir, copies, rebuilt_dirs)),
+        rebuilds=bool(rebuilt_dirs),
+        rebuilt=(
+            sum(_count_browsable(album_dir, ms) for ms in media_sources)
+            if rebuilt_dirs
+            else 0
+        ),
+    )
+
+
+def carry_out_export(
+    plan: ExportPlan,
+    *,
+    link_mode: LinkMode = LinkMode.HARDLINK,
+) -> ExportResult:
+    """Remove the stale files of *plan*, copy its files, then rebuild browsable."""
+    # Stale files go first: the ``all`` layout rebuilds its browsable dirs
+    # from the exported archive, which must no longer hold deleted media.
+    for path in plan.stale:
+        path.unlink()
+    if plan.stale:
+        _remove_empty_dirs(plan.target_dir)
+    for src, dst in plan.copies:
+        _copy_file(src, dst)
     rebuilt = (
         sum(
-            _count_browsable(album_dir, ms)
-            if dry_run
-            else _rebuild_browsable(target_dir, target_dir, ms, link_mode)
-            for ms in media_sources
+            _rebuild_browsable(plan.target_dir, plan.target_dir, ms, link_mode)
+            for ms in plan.media_sources
         )
-        if rebuilt_dirs
+        if plan.rebuilds
         else 0
     )
-    return ExportResult(
-        album_name=album_dir.name,
-        album_type=_album_type(media_sources),
-        files_copied=len(copies) + rebuilt,
-        files_removed=len(stale),
+    return replace(plan.result(), files_copied=len(plan.copies) + rebuilt)
+
+
+def export_album(
+    album_dir: Path,
+    target_dir: Path,
+    *,
+    album_layout: AlbumShareLayout = AlbumShareLayout.BROWSABLE_JPG,
+    link_mode: LinkMode = LinkMode.HARDLINK,
+) -> ExportResult:
+    """
+    Export one album into *target_dir*, mirroring it.
+
+    Plans the export (:func:`plan_export`), then carries it out
+    (:func:`carry_out_export`).
+    """
+    return carry_out_export(
+        plan_export(album_dir, target_dir, album_layout=album_layout),
+        link_mode=link_mode,
     )

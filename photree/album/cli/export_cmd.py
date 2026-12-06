@@ -189,12 +189,15 @@ def _export_or_exit(
 ) -> album_export.ExportResult:
     """Export the album to *target_dir*, or exit 1 on a filesystem error."""
     try:
-        return album_export.export_album(
+        plan = album_export.plan_export(
             album_dir,
             target_dir,
             album_layout=settings.album_layout,
-            link_mode=settings.link_mode,
-            dry_run=dry_run,
+        )
+        return (
+            plan.result()
+            if dry_run
+            else album_export.carry_out_export(plan, link_mode=settings.link_mode)
         )
     except OSError as exc:
         # A full or read-only share, or one that refuses links (exFAT, SMB).
