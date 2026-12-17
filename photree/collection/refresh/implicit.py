@@ -245,7 +245,7 @@ def _move_all(moves: list[_Move]) -> tuple[int, OSError | None]:
 
     Returns how many moves were done and the error that stopped the run.
     """
-    # Documented exception (docs/guidelines.md): a per-item try/except that
+    # Documented exception (docs/guidelines/README.md): a per-item try/except that
     # must stop the run cannot be a comprehension.
     for done, (src, dst) in enumerate(moves):
         try:
@@ -372,7 +372,7 @@ def _run_each[T](
     items: tuple[T, ...],
 ) -> tuple[int, OSError | None]:
     """Run *action* on each item in order, stopping at the first failed write."""
-    # Documented exception (docs/guidelines.md): a per-item try/except that
+    # Documented exception (docs/guidelines/README.md): a per-item try/except that
     # must stop the run and count the items done cannot be a comprehension.
     for done, item in enumerate(items):
         try:

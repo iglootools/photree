@@ -363,7 +363,7 @@ def _match_new_to_old(
     new_labels = sorted(new_medoids)
     queries = np.stack([new_embeddings[new_medoids[label]] for label in new_labels])
     batch = _nearest_candidates(old_index, old_uuids, queries, _MATCH_CANDIDATES)
-    # Documented exception (docs/guidelines.md): loop-carried state — the old
+    # Documented exception (docs/guidelines/README.md): loop-carried state — the old
     # UUIDs the earlier matches already used.
     matched: dict[int, str] = {}
     used_old_uuids: set[str] = set()

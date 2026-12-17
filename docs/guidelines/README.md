@@ -26,9 +26,9 @@ Read the linked document in full before changing files under these paths.
 
 | Paths | Conventions |
 |-------|-------------|
-| `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/` — and adding a command anywhere | [cli.md](./guidelines/cli.md) — command hierarchy, options, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
-| `tests/` — and adding a parameter a test needs to control | [testing.md](./guidelines/testing.md) — suites, deciders, the CLI runtime, fakes, factories, patches |
-| Introducing a new concept photree manages, such as collections or a future entity type | [adding-a-concept.md](./guidelines/adding-a-concept.md) — the checklist to run first |
+| `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/` — and adding a command anywhere | [cli.md](cli.md) — command hierarchy, options, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
+| `tests/` — and adding a parameter a test needs to control | [testing.md](testing.md) — suites, deciders, the CLI runtime, fakes, factories, patches |
+| Introducing a new concept photree manages, such as collections or a future entity type | [adding-a-concept.md](adding-a-concept.md) — the checklist to run first |
 
 ## Exceptions
 
@@ -58,8 +58,8 @@ cp315 wheels: these imports then become `lazy import`s.
 Overrides
 [python.md › Build a collection in one expression, not by appending](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#build-a-collection-in-one-expression-not-by-appending),
 and its filtering instead of `continue`: photree keeps an accumulator in two
-shapes only, each marked with a `# Documented exception (docs/guidelines.md)`
-comment:
+shapes only, each marked with a
+`# Documented exception (docs/guidelines/README.md)` comment:
 
 - **Loop-carried state.** Deduplicating files by inode while stat'ing them
   (`album/stats/scan.py::_stat_files`) needs every inode seen before to decide
@@ -146,5 +146,5 @@ Before calling a change done, update the documents its kind of change reaches:
 | Toolchain, editor or Claude Code setup | setup-development-environment.md |
 | Release or publish pipeline, trusted publisher | releasing-and-publishing.md |
 | GitHub repository setting | continuous-integration.md "GitHub Config" |
-| Major release | new scenarios in demo/demo.sh (see [releasing-and-publishing.md › Release a Version](./releasing-and-publishing.md#release-a-version)) |
+| Major release | new scenarios in demo/demo.sh (see [releasing-and-publishing.md › Release a Version](../releasing-and-publishing.md#release-a-version)) |
 | Renaming or moving a document | every file that points at it, as [layout.md › Write the documents the project's shape calls for, one name per role](https://github.com/iglootools/common/blob/main/guidelines/documentation/layout.md#write-the-documents-the-projects-shape-calls-for-one-name-per-role) lists |

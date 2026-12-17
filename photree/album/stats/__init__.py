@@ -90,7 +90,7 @@ def _scan_role_dirs(
     role: StorageRole,
 ) -> tuple[_RoleStats, frozenset[InodeKey]]:
     """Scan the directories of one role, threading the seen-inode set through."""
-    # Documented exception (docs/guidelines.md): loop-carried state — inode
+    # Documented exception (docs/guidelines/README.md): loop-carried state — inode
     # dedup depends on every directory scanned before.
     dirs: list[DirStats] = []
     seen = seen_inodes
@@ -182,7 +182,7 @@ def _compute_all_media_source_stats(
     album_dir: Path,
     media_sources: list[MediaSource],
 ) -> tuple[MediaSourceStats, ...]:
-    # Documented exception (docs/guidelines.md): loop-carried state — the
+    # Documented exception (docs/guidelines/README.md): loop-carried state — the
     # seen-inode set flows from one media source to the next.
     stats: list[MediaSourceStats] = []
     seen: frozenset[InodeKey] = frozenset()

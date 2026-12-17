@@ -742,7 +742,7 @@ def _render(
     Returns how many links were created and the failure, if any: the tree is
     then partial, and the next refresh rebuilds it whole.
     """
-    # Documented exception (docs/guidelines.md): per-item try/except, counting
+    # Documented exception (docs/guidelines/README.md): per-item try/except, counting
     # the links created before a failure.
     created = 0
     try:

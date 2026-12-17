@@ -4,7 +4,7 @@ How photree's command-line layer applies the shared
 [cli.md](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md):
 its command hierarchy, the helpers that implement the shared rules, and where
 CLI code ends and the domain begins.
-[guidelines.md](../guidelines.md#area-conventions) lists the paths these
+[README.md](README.md#area-conventions) lists the paths these
 conventions govern; read this before changing any of them, or adding a command
 anywhere.
 
@@ -121,7 +121,7 @@ The listing commands select `human` (the default) or `csv` with `-o/--output`,
 and write to a file with `-f/--file FILE`, as
 [cli.md › Select the output format](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file)
 asks, without its `json` format, a
-[documented exception](../guidelines.md#offer-no-json-output-yet):
+[documented exception](README.md#offer-no-json-output-yet):
 
 - `-o/--output` is the shared `OUTPUT_FORMAT_OPTION`, an `OutputFormat` enum.
 - `-f/--file` is `OUTPUT_FILE_OPTION`, for every format: write the output with
