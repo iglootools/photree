@@ -13,7 +13,7 @@ from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, override
 
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
@@ -66,6 +66,7 @@ class ConfigError(Exception):
         self.expected = expected
         super().__init__(self.__str__())
 
+    @override
     def __str__(self) -> str:
         """Return the message for this error's kind, naming the profile if any."""
         where = f' in profile "{self.profile}"' if self.profile is not None else ""

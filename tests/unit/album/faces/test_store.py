@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from typing import override
 
 import numpy as np
 import pytest
@@ -144,6 +145,7 @@ class _RunsCodeWhenUnpickled:
     def __init__(self, marker: Path) -> None:
         self.marker = marker
 
+    @override
     def __reduce__(self) -> tuple[object, tuple[str]]:
         return (os.mkdir, (str(self.marker),))
 

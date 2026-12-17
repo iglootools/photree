@@ -7,6 +7,7 @@ issues.
 
 import subprocess
 from pathlib import Path
+from typing import override
 
 
 class SipsError(OSError):
@@ -33,6 +34,7 @@ class SipsError(OSError):
         self.stderr = stderr
         super().__init__(self.__str__())
 
+    @override
     def __str__(self) -> str:
         """Return the image's name and sips' stderr, or its exit code without one."""
         detail = self.stderr.strip() or f"sips exited {self.returncode}"
