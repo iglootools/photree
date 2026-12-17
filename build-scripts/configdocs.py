@@ -101,7 +101,7 @@ def _format_default(field: dataclasses.Field[object]) -> str:
 
 
 def _format_description(field: dataclasses.Field[object], annotation: object) -> str:
-    description: str = field.metadata["description"]
+    description = str(field.metadata["description"])
     allowed = (
         [" Allowed values: " + ", ".join(f"`{e.value}`" for e in annotation) + "."]
         if _is_enum(annotation)

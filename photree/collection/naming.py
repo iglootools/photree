@@ -59,7 +59,7 @@ def parse_collection_name(name: str) -> ParsedCollectionName:
 
     dm = DATE_PREFIX_RE.match(remaining)
     if dm is not None:
-        collection_date: str | None = dm.group(1)
+        collection_date: str | None = str(dm.group(1))
         body = remaining[dm.end() :].strip()
     else:
         collection_date = None

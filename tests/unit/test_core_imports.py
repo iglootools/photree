@@ -16,6 +16,7 @@ import json
 import pkgutil
 import subprocess
 import sys
+from typing import cast
 
 import pytest
 
@@ -66,7 +67,7 @@ def _loaded_after_import(modules: list[str]) -> list[str]:
         text=True,
         check=True,
     )
-    return json.loads(result.stdout)
+    return cast("list[str]", json.loads(result.stdout))
 
 
 @pytest.mark.parametrize("package", CORE_PACKAGES)

@@ -292,7 +292,7 @@ def _parse_exporter(raw: Mapping[str, object], home: Path) -> ExporterConfig:
 def _read_toml(path: Path) -> dict[str, object]:
     try:
         with Path(path).open("rb") as f:
-            return tomllib.load(f)
+            return cast("dict[str, object]", tomllib.load(f))
     except OSError as e:
         raise ConfigError(
             ConfigErrorKind.UNREADABLE_FILE,

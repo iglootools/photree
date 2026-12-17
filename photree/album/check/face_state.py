@@ -183,7 +183,7 @@ def _consistent_lengths(data: FaceData) -> bool:
         len(data.keys)
         == len(data.face_indices)
         == len(data.det_scores)
-        == data.bboxes.shape[0]
-        == data.landmarks.shape[0]
-        == data.embeddings.shape[0]
+        == int(data.bboxes.shape[0])
+        == int(data.landmarks.shape[0])
+        == int(data.embeddings.shape[0])
     )
