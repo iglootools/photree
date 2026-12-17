@@ -161,11 +161,8 @@ max-statements = 30
 # Part of common's shared ruff block (python-tooling.md, "Lint and format with ruff").
 combine-as-imports = true
 
-# TID251: tests inject fakes through parameters instead of patching
-# (docs/guidelines/testing.md, Patches). unittest.mock is banned, and so is
-# pytest.MonkeyPatch: tests/conftest.py replaces the monkeypatch fixture with one that
-# fails, so the class is the only way left to patch. Each documented exception carries `# noqa: TID251` on its import, and
-# RUF100 reports a noqa that is no longer needed.
+# TID251: tests inject fakes instead of patching; each documented exception carries
+# `# noqa: TID251` on its import (docs/guidelines/testing.md, Patches).
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "unittest.mock".msg = "Inject a fake through a parameter instead of patching (docs/guidelines/testing.md, Patches)."
 "pytest.MonkeyPatch".msg = "Inject a fake through a parameter instead of patching (docs/guidelines/testing.md, Patches)."
@@ -212,11 +209,8 @@ ignore-names = [
   "pytestmark", # read by pytest
 ]
 
-# Module boundaries, enforced by `mise run lint-boundaries` (part of `lint`). These
-# contracts are the source of truth for the layering described in
-# docs/architecture.md#layering; change them deliberately, in the same commit as the
-# restructuring that motivates the change, and never by adding an ignore_imports entry to
-# make a new edge pass.
+# Module boundaries, the source of truth for docs/architecture.md#layering, which says how
+# to change them.
 [tool.importlinter]
 root_package = "photree"
 # Needed so the contracts below can name typer and rich, the CLI-only dependencies.

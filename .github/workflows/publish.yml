@@ -3,10 +3,9 @@ name: publish
 # Builds the release tag and publishes it to PyPI when release.yml completes or a v* tag is
 # pushed; dispatch it with the tag to re-run a publish that never happened.
 #
-# Test this workflow by making similar changes to `publish-test.yml` and triggering it manually
-#
-# OIDC authentication does not work with shared workflows,
-# so the code essentially needs to be duplicated in the `publish.yml` and `publish-test.yml` workflows.
+# Kept in step with publish-test.yml, since trusted publishing cannot run in a reusable
+# workflow (pypi-publishing.md › Publish with trusted publishing, never an API token, in
+# iglootools/common).
 
 on:
   push:
@@ -30,15 +29,8 @@ on:
   repository_dispatch:
 
 concurrency:
-  # Deliberately unlike preflight.yml: this workflow mutates state outside the repository and is
-  # neither idempotent nor reversible, so it must never be cancelled part-way through. A
-  # second run queues behind the one in flight instead of killing it.
-  #
-  # The key is the workflow name alone, with no ref or sha, so that two runs can never
-  # overlap even when they carry different refs — a manual `gh workflow run` and an automatic
-  # trigger can both aim at the same version, and a half-finished or doubled release costs far
-  # more than a short wait. GitHub keeps at most one run pending per group, so a third arrival
-  # supersedes the *pending* run, never the running one.
+  # Queue, never cancel: a publish cut short cannot be redone (workflows.md › Queue runs whose
+  # partial state cannot be redone, in iglootools/common).
   group: ${{ github.workflow }}
   cancel-in-progress: false
 
@@ -59,14 +51,11 @@ jobs:
       || github.event_name != 'workflow_run'
     environment:
       name: pypi
-      # cosmetic URL displayed in the GitHub UI for the environment,
-      # not to be confused with the repository-url used by the pypa/gh-action-pypi-publish action,
-      # which is the actual URL of the repository where the package is published
+      # Only the link GitHub displays; the upload goes to the action's repository-url.
       url: https://pypi.org/p/photree/
     permissions:
-      # Declaring any permission zeroes the ones left out, so contents: read is listed
-      # explicitly for the checkout. The public repository would still clone anonymously
-      # without it, but a repository that later goes private would start failing at checkout.
+      # For the checkout, which declaring id-token alone would deny (workflows.md › Declare
+      # `permissions` on every job, at least privilege, in iglootools/common).
       contents: read
       id-token: write # IMPORTANT: this permission is mandatory for trusted publishing
     steps:
@@ -85,11 +74,8 @@ jobs:
           # No cache in a publishing job: a poisoned entry would build the release
           # (workflows.md › Turn the mise cache off, in iglootools/common).
           cache: false
-      # Build the release tag, never whatever the branch head has become: a manual re-run
-      # from main after a newer merge would otherwise publish that commit under the release's
-      # name. A `release` run also completes successfully when it released nothing (a dry run,
-      # a run dispatched on another branch), and then this skips. See "Build what a release
-      # triggers from its tag" in guidelines/project-setup/workflows.md in iglootools/common.
+      # Build the release tag, never the branch head, and skip when the release pushed no tag
+      # (pypi-publishing.md › Build the release tag, never a branch head, in iglootools/common).
       # `uv run` rather than `--no-sync`: nothing synced the environment before this step.
       - name: Check out the release tag
         id: release

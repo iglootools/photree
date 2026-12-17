@@ -3,33 +3,10 @@ rm-upstream fix operation.
 
 Deleting a file from a browsable directory (``{name}-img/``, ``{name}-jpg/``,
 ``{name}-vid/``) is how a user curates an album; ``rm-upstream`` propagates
-those deletions back to the archive.
-
-Because the browsable directories are the *only* signal, a directory that was
-never generated (e.g. ``{name}-jpg/`` after ``--skip-heic-to-jpeg``) looks
-exactly like one whose every file was deleted. Taking that at face value used
-to wipe the whole archive. So:
-
-- a missing signal directory is never used as a signal (reported as skipped);
-- ``{name}-jpg/`` is derived, and an empty one is just as ambiguous (it is
-  created empty when conversion is skipped): when it holds none of the JPEGs
-  it should, it is skipped too, unless ``force`` is set;
-- a plan that would delete every item of an archive — e.g. after emptying
-  ``{name}-img/`` or ``{name}-vid/`` — is refused unless ``force`` is set;
-- a source whose signal directory the last refresh left incomplete (it
-  failed to convert some JPEGs, or was interrupted while rebuilding the
-  directory: see :mod:`photree.album.store.incomplete`) is
-  refused, even with ``force``: its gaps are files refresh never wrote, not
-  files the user deleted, and ``force`` only vouches for the user's own
-  deletions.
-
-Directories are compared with their source by item key, never by filename: a
-browsable directory older than the archive (an edit added or moved since the
-last refresh renames the item's browsable file) still holds every item the
-user kept, and must not read as deletions.
-
-Every source is planned before anything is deleted, so a refusal leaves the
-album untouched.
+those deletions back to the archive. Every source is planned before anything is
+deleted, so a refusal leaves the album untouched. Which directories are trusted
+as a signal, and what ``force`` overrides, is in docs/internals.md, Carrying
+deletions back to the archive.
 """
 
 from dataclasses import dataclass
