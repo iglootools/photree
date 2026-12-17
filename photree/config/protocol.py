@@ -13,9 +13,14 @@ from dataclasses import dataclass, field, fields
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
+from typing import TYPE_CHECKING
 
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
+
+if TYPE_CHECKING:
+    # Annotations only: _typeshed exists for type checkers, not at runtime.
+    from _typeshed import DataclassInstance
 
 
 class ConfigErrorKind(StrEnum):
@@ -93,7 +98,7 @@ def toml_key(field_name: str) -> str:
     return field_name.replace("_", "-")
 
 
-def toml_keys(config_cls: type) -> tuple[str, ...]:
+def toml_keys(config_cls: type[DataclassInstance]) -> tuple[str, ...]:
     """Return the TOML keys of a config dataclass, in declaration order."""
     return tuple(toml_key(f.name) for f in fields(config_cls))
 
