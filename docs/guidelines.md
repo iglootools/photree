@@ -17,7 +17,6 @@ them.
 - [Rules](#rules)
   - [Read `.photree/*.yaml` through `metadata_io`](#read-photreeyaml-through-metadata_io)
   - [Render errors and output with photree's helpers](#render-errors-and-output-with-photrees-helpers)
-- [Tests](#tests)
 - [Documentation](#documentation)
 <!-- tocstop -->
 
@@ -28,7 +27,7 @@ Read the linked document in full before changing files under these paths.
 | Paths | Conventions |
 |-------|-------------|
 | `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/` — and adding a command anywhere | [cli.md](./guidelines/cli.md) — command hierarchy, options, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
-| `tests/` — and adding a parameter a test needs to control | [testing.md](./guidelines/testing.md) — deciders, the CLI runtime, fakes |
+| `tests/` — and adding a parameter a test needs to control | [testing.md](./guidelines/testing.md) — suites, deciders, the CLI runtime, fakes, factories, patches |
 | Introducing a new concept photree manages, such as collections or a future entity type | [adding-a-concept.md](./guidelines/adding-a-concept.md) — the checklist to run first |
 
 ## Exceptions
@@ -129,23 +128,6 @@ photree's helpers for them:
 **Why:** one helper per concern makes every command escape, indent and print
 paths the same way; a format written by hand drifts from the others, and is
 where unescaped user text slips into Rich markup.
-
-## Tests
-
-Every new behaviour gets a test, as
-[general.md › Give every new behaviour a test](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#give-every-new-behaviour-a-test)
-asks: [testing.md](./guidelines/testing.md) says which suite it goes in, and
-holds photree's deciders, CLI runtime and fakes.
-
-The patches the
-[patching rule](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#patch-only-in-the-three-documented-cases-and-list-each-one)
-allows, enforced as
-[python-tooling.md › Enforce the patching rule](https://github.com/iglootools/common/blob/main/guidelines/project-setup/python-tooling.md#enforce-the-patching-rule)
-sets up:
-
-| File | What it replaces | Category | Why | Retires when |
-|---|---|---|---|---|
-| `tests/integration_fs/album/importer/test_preflight.py` | `PATH`, emptied | (c) | The test asserts that `run_preflight` does not read `PATH`, since its caller owns the probing: it takes process-global state away from the developer's machine to show the outcome does not depend on it. | Never, while the test exists: changing the process's `PATH` is the only way to show that a function ignores it. |
 
 ## Documentation
 
