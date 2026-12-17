@@ -166,14 +166,14 @@ def _check_npz_yaml_sync(
         case data:
             return (
                 *(
-                    [FaceSyncIssue(ms_name, FaceSyncIssueKind.KEYS_MISMATCH)]
+                    (FaceSyncIssue(ms_name, FaceSyncIssueKind.KEYS_MISMATCH),)
                     if set(data.keys) != state_keys_with_faces
-                    else []
+                    else ()
                 ),
                 *(
-                    [FaceSyncIssue(ms_name, FaceSyncIssueKind.ARRAY_LENGTHS)]
+                    (FaceSyncIssue(ms_name, FaceSyncIssueKind.ARRAY_LENGTHS),)
                     if not _consistent_lengths(data)
-                    else []
+                    else ()
                 ),
             )
 
@@ -183,7 +183,7 @@ def _consistent_lengths(data: FaceData) -> bool:
         len(data.keys)
         == len(data.face_indices)
         == len(data.det_scores)
-        == data.bboxes.shape[0]
-        == data.landmarks.shape[0]
-        == data.embeddings.shape[0]
+        == int(data.bboxes.shape[0])
+        == int(data.landmarks.shape[0])
+        == int(data.embeddings.shape[0])
     )

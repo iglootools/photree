@@ -156,14 +156,14 @@ def split_tags(name: str) -> tuple[str, tuple[str, ...]]:
         return name, ()
     return (
         name[: tags_match.start()],
-        tuple(t.strip() for t in tags_match.group(1).split(",")),
+        tuple(t.strip() for t in str(tags_match.group(1)).split(",")),
     )
 
 
 def _split_part_prefix(remainder: str) -> tuple[str | None, str]:
     """Split ``"XX - body"`` into ``(part, body)``; ``(None, remainder)`` otherwise."""
     m = _PREFIX_PART_RE.match(remainder)
-    return (m.group(1), m.group(2)) if m is not None else (None, remainder)
+    return (str(m.group(1)), str(m.group(2))) if m is not None else (None, remainder)
 
 
 def _split_series(body: str, part: str | None) -> tuple[str | None, str | None, str]:
@@ -351,16 +351,16 @@ def check_name_fields(
         NameField.LOCATION: location,
     }
     return (
-        *([NamingIssue(NamingIssueCode.EMPTY_TITLE)] if not title.strip() else []),
+        *((NamingIssue(NamingIssueCode.EMPTY_TITLE),) if not title.strip() else ()),
         *(
             NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
             for field, value in fields.items()
             if value is not None and "@" in value
         ),
         *(
-            [NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series)]
-            if series is not None and _TAGS_RE.search(series)
-            else []
+            (NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series),)
+            if series is not None and _TAGS_RE.search(series) is not None
+            else ()
         ),
     )
 

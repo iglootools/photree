@@ -564,7 +564,12 @@ def _collect_all_faces(
 ) -> tuple[list[FaceReference], list[np.ndarray]]:
     """Load and flatten face refs + embeddings from multiple sources."""
     loaded = [_load_source_faces(src) for src in sources]
-    refs = [ref for source_refs, _ in loaded if source_refs for ref in source_refs]
+    refs = [
+        ref
+        for source_refs, _ in loaded
+        if source_refs is not None
+        for ref in source_refs
+    ]
     embeddings = [emb for _, emb in loaded if emb is not None]
     return (refs, embeddings)
 

@@ -21,19 +21,23 @@ from enum import StrEnum
 from functools import reduce
 from pathlib import Path
 from types import NoneType, UnionType
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import typer
 from rich.console import Console
 
 from photree.config.protocol import ExporterProfile, ImporterConfig, toml_key
 
+if TYPE_CHECKING:
+    # Annotations only: _typeshed exists for type checkers, not at runtime.
+    from _typeshed import DataclassInstance
+
 CONFIG_REFERENCE_MD = (
     Path(__file__).resolve().parent.parent / "docs" / "config-reference.md"
 )
 
 # Marker name -> the dataclass whose fields are that TOML table's keys.
-_TABLES: dict[str, type] = {
+_TABLES: dict[str, type[DataclassInstance]] = {
     "CONFIGREF:IMPORTER": ImporterConfig,
     "CONFIGREF:EXPORTER_PROFILE": ExporterProfile,
 }
@@ -101,7 +105,7 @@ def _format_default(field: dataclasses.Field[object]) -> str:
 
 
 def _format_description(field: dataclasses.Field[object], annotation: object) -> str:
-    description: str = field.metadata["description"]
+    description = str(field.metadata["description"])
     allowed = (
         [" Allowed values: " + ", ".join(f"`{e.value}`" for e in annotation) + "."]
         if _is_enum(annotation)
@@ -110,7 +114,7 @@ def _format_description(field: dataclasses.Field[object], annotation: object) ->
     return "".join([description, *allowed])
 
 
-def _generate_table(config_cls: type) -> str:
+def _generate_table(config_cls: type[DataclassInstance]) -> str:
     """Return the Markdown table of *config_cls*'s TOML keys."""
     hints = typing.get_type_hints(config_cls)
 

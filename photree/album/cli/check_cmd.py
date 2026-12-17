@@ -224,7 +224,7 @@ def _print_troubleshooting(
         result,
         album_dir=album_dir_display,
     )
-    if troubleshoot:
+    if troubleshoot is not None:
         typer.echo("")
         err_console.print(troubleshoot)
     if result.success and result.has_fatal_warnings(

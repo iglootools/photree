@@ -22,7 +22,7 @@ from collections.abc import Callable, Mapping
 from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
-from typing import cast
+from typing import TYPE_CHECKING, cast
 
 from platformdirs import site_config_dir, user_config_dir
 
@@ -37,6 +37,10 @@ from photree.config.protocol import (
 )
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
+
+if TYPE_CHECKING:
+    # Annotations only: _typeshed exists for type checkers, not at runtime.
+    from _typeshed import DataclassInstance
 
 _APP = "photree"
 _FILENAME = "config.toml"
@@ -201,7 +205,7 @@ def _enum[E: StrEnum](
 
 def _reject_unknown_keys(
     table: Mapping[str, object],
-    config_cls: type,
+    config_cls: type[DataclassInstance],
     *,
     prefix: str = "",
     profile: str | None = None,
@@ -292,7 +296,7 @@ def _parse_exporter(raw: Mapping[str, object], home: Path) -> ExporterConfig:
 def _read_toml(path: Path) -> dict[str, object]:
     try:
         with Path(path).open("rb") as f:
-            return tomllib.load(f)
+            return cast("dict[str, object]", tomllib.load(f))
     except OSError as e:
         raise ConfigError(
             ConfigErrorKind.UNREADABLE_FILE,

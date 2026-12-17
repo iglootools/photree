@@ -235,7 +235,7 @@ class TestRunBatchCheck:
 
 
 requires_exiftool = pytest.mark.skipif(
-    not shutil.which("exiftool"),
+    shutil.which("exiftool") is None,
     reason="exiftool not installed",
 )
 

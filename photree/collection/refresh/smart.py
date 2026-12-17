@@ -76,14 +76,14 @@ def _smart_metadata(
         return None
     private = parse_collection_name(col.name).private
 
-    def contained(members: tuple[_DatedMember, ...]) -> list[str]:
+    def contained(members: tuple[_DatedMember, ...], rng: DateRange) -> list[str]:
         return sorted(
             m.member_id
             for m in members
             if m.member_id != col.metadata.id
             and m.private == private
-            and range_contains(col_range, (m.start, m.end))
-            and not (m.date_derived and (m.start, m.end) == col_range)
+            and range_contains(rng, (m.start, m.end))
+            and not (m.date_derived and (m.start, m.end) == rng)
         )
 
     return CollectionMetadata(
@@ -91,8 +91,8 @@ def _smart_metadata(
         members=col.metadata.members,
         lifecycle=col.metadata.lifecycle,
         strategy=col.metadata.strategy,
-        albums=contained(albums),
-        collections=contained(collections),
+        albums=contained(albums, col_range),
+        collections=contained(collections, col_range),
         images=[],
         videos=[],
     )

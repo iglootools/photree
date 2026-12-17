@@ -12,7 +12,7 @@ from photree.common.exif import read_exif_timestamps, set_exif_date_time
 from tests.fakes import invoke_cli
 
 requires_exiftool = pytest.mark.skipif(
-    not shutil.which("exiftool"),
+    shutil.which("exiftool") is None,
     reason="exiftool not installed",
 )
 

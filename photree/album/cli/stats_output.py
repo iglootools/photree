@@ -444,7 +444,7 @@ def _format_aggregate_tables(
     *,
     album_count: int | None = None,
     unique_media_source_names: tuple[str, ...] | None = None,
-    media_sources: tuple[MediaSourceStats, ...] | None = None,
+    media_sources: tuple[MediaSourceStats, ...] = (),
     cache_storage: SizeStats | None = None,
 ) -> list[Panel | Table | Text]:
     sep = Text("")
@@ -576,7 +576,7 @@ def albums_stats_renderables(
             if cache_storage is not None
             else stats.cache_storage,
         ),
-        *([Text(""), _year_table(stats.by_year)] if stats.by_year else []),
+        *((Text(""), _year_table(stats.by_year)) if stats.by_year else ()),
     ]
 
 

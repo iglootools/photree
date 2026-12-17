@@ -44,7 +44,7 @@ def _join_options(options: Sequence[str], conjunction: str) -> str:
 
 
 def _help_hint(command: str | None, purpose: str) -> str:
-    return f"\nRun 'photree {command} --help' {purpose}." if command else ""
+    return f"\nRun 'photree {command} --help' {purpose}." if command is not None else ""
 
 
 def mutually_exclusive_error(
@@ -59,7 +59,7 @@ def mutually_exclusive_error(
     *advice*, when given, says how to choose between them; *command*
     (``albums import``) adds a pointer to its help.
     """
-    reason = f": {advice}." if advice else "."
+    reason = f": {advice}." if advice is not None else "."
     return usage_error(
         f"{_join_options(options, 'and')} are mutually exclusive{reason}"
         + _help_hint(command, "for usage"),

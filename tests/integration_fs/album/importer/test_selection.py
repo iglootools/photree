@@ -1,6 +1,7 @@
 import csv
 from collections.abc import Iterator
 from pathlib import Path
+from typing import override
 
 import pytest
 
@@ -92,6 +93,7 @@ class _DiskFullError(OSError):
 class _FailingAfterFirst(list[str]):
     """A selection whose iteration fails after one row, as a full disk would."""
 
+    @override
     def __iter__(self) -> Iterator[str]:
         yield self[0]
         raise _DiskFullError
@@ -124,6 +126,7 @@ class TestWriteSelectionCsv:
         written: list[Path] = []
 
         class _RecordingRows(list[str]):
+            @override
             def __iter__(self) -> Iterator[str]:
                 written.extend((tmp_path / ".photree").iterdir())
                 return super().__iter__()

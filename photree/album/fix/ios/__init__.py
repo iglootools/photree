@@ -138,7 +138,7 @@ def validate_fix_flags(
         rm_safe=rm_miscategorized_safe,
         mv=mv_miscategorized,
     )
-    if not (rm_orphan_sidecar or prefer_higher_quality_when_dups or action):
+    if not (rm_orphan_sidecar or prefer_higher_quality_when_dups or action is not None):
         raise FixIosValidationError(FixIosValidationErrorKind.NO_FIX_SPECIFIED)
 
 
@@ -232,7 +232,7 @@ class FixIosPlan:
                     self.miscategorized[0][1].action,
                     [miscategorized_result(p) for _, p in self.miscategorized],
                 )
-                if self.miscategorized
+                if self.miscategorized is not None and len(self.miscategorized) > 0
                 else None
             ),
             no_ios_media_sources=self.no_ios_media_sources,

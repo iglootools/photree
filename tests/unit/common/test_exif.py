@@ -28,7 +28,7 @@ from photree.common.exif import (
 )
 
 requires_exiftool = pytest.mark.skipif(
-    not shutil.which("exiftool"),
+    shutil.which("exiftool") is None,
     reason="exiftool not installed",
 )
 
@@ -122,7 +122,10 @@ class TestTryStartExiftool:
     def test_returns_none_when_not_installed(self) -> None:
         assert try_start_exiftool(which=lambda _name: None) is None
 
-    @pytest.mark.skipif(not shutil.which("exiftool"), reason="exiftool not installed")
+    @pytest.mark.skipif(
+        shutil.which("exiftool") is None,
+        reason="exiftool not installed",
+    )
     def test_returns_helper_when_installed(self) -> None:
         et = try_start_exiftool()
         assert et is not None

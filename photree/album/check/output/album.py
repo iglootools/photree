@@ -763,7 +763,7 @@ def format_album_preflight_checks(
         _format_naming_section(result, fatal_exif=fatal_exif, album_dir=album_dir),
         _format_cache_section(result, album_dir=album_dir),
     ]
-    return "\n\n".join(s for s in sections if s)
+    return "\n\n".join(s for s in sections if s is not None)
 
 
 def _format_structure_section(

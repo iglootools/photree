@@ -143,6 +143,9 @@ def match_groups(targets: list[SeriesTarget], index: ImplicitIndex) -> list[Grou
         )
         claimed_names |= {target.collection_name}
         if group_match.existing is not None:
-            claimed_ids |= {group_match.existing.metadata.id}
+            # Declared: ty cannot infer the ID's type through a loop that feeds
+            # claimed_ids back into _match_existing.
+            claimed_id: str = group_match.existing.metadata.id
+            claimed_ids |= {claimed_id}
         matches.append(group_match)
     return matches

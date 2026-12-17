@@ -190,7 +190,7 @@ def parse_year_prefix(name: str) -> str:
     if m is None:
         raise DatePrefixError(name, DatePrefixKind.YEAR)
     else:
-        return m.group(1)
+        return str(m.group(1))
 
 
 def parse_month_prefix(name: str) -> str:
@@ -205,4 +205,4 @@ def parse_month_prefix(name: str) -> str:
     if m is None:
         raise DatePrefixError(name, DatePrefixKind.MONTH)
     else:
-        return m.group(1)
+        return str(m.group(1))

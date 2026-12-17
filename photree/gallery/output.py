@@ -237,7 +237,7 @@ def format_import_failure_labels(
 ) -> tuple[str, ...]:
     """One label per reason an album of a batch did not import cleanly (plain text)."""
     return (
-        *([format_import_error(failure.error, cwd)] if failure.error else []),
+        *((format_import_error(failure.error, cwd),) if failure.error else ()),
         *(format_jpeg_failure(source, jpeg) for source, jpeg in failure.jpeg_failures),
         *format_face_failures(failure.face_failures),
     )

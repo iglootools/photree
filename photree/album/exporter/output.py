@@ -40,7 +40,7 @@ def format_export_settings_error(
                 " for the export options."
             )
         case ExportSettingsErrorKind.ALBUMS_LAYOUT_NEEDS_ALL:
-            layout = exc.album_layout.value if exc.album_layout else "?"
+            layout = exc.album_layout.value if exc.album_layout is not None else "?"
             return (
                 'The "albums" share layout requires --album-layout=all, '
                 f"but got --album-layout={layout}.\n"

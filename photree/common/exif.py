@@ -14,7 +14,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Protocol
+from typing import Protocol, cast
 
 # PyExifTool ships neither stubs nor a py.typed marker. This module is the only one
 # that imports it: the others take an ExifTagReader.
@@ -421,8 +421,9 @@ def _read_tags(
 
     Raises :class:`ExifToolError` when exiftool fails to read a file.
     """
-    entries: list[dict[str, object]] = json.loads(
-        _run_exiftool(["-json", *args], files),
+    entries = cast(
+        "list[dict[str, object]]",
+        json.loads(_run_exiftool(["-json", *args], files)),
     )
     given = {str(f.absolute()): f for f in files}
     return tuple(
