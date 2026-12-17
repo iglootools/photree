@@ -40,13 +40,11 @@ def is_ort_device_discovery_noise(line: str) -> bool:
     return "device_discovery" in line and "GetPciBusId" in line
 
 
-# insightface and onnxruntime ship no type information, so each import, and each call
-# whose signature pyright infers with Unknown parts, carries a suppression.
 if TYPE_CHECKING:
     # Annotations only: the CLI imports this module at startup, and numpy and
     # insightface belong to the face ML stack it must not load.
     import numpy as np
-    from insightface.app import FaceAnalysis  # pyright: ignore[reportMissingTypeStubs]
+    from insightface.app import FaceAnalysis
 
 # A zero-argument factory that produces a prepared :class:`FaceAnalysis`, or a
 # test fake. Face detection is injected as a *factory* (not an instance) so the
@@ -123,8 +121,8 @@ def create_face_analyzer(
     # Imported here, not at module level: insightface and onnxruntime take
     # ~0.5 s to import, which every CLI invocation would otherwise pay.
     with filter_native_stderr(is_ort_device_discovery_noise):
-        import onnxruntime  # pyright: ignore[reportMissingTypeStubs]  # noqa: PLC0415 - ML stack, kept out of CLI startup
-        from insightface.app import FaceAnalysis  # pyright: ignore[reportMissingTypeStubs]  # noqa: PLC0415 - ML stack, kept out of CLI startup
+        import onnxruntime  # noqa: PLC0415 - ML stack, kept out of CLI startup
+        from insightface.app import FaceAnalysis  # noqa: PLC0415 - ML stack, kept out of CLI startup
 
     # Suppress insightface's verbose stdout (model loading messages) and
     # FutureWarning from deprecated scikit-image API calls.
@@ -135,14 +133,14 @@ def create_face_analyzer(
         warnings.filterwarnings("ignore", category=FutureWarning, module="insightface")
         # onnxruntime defines get_available_providers in a try block, and raises
         # the import's error later in __init__, so it is never missing here.
-        available = cast("list[str]", onnxruntime.get_available_providers())  # pyright: ignore[reportUnknownMemberType]  # ty: ignore[possibly-missing-attribute]
+        available = cast("list[str]", onnxruntime.get_available_providers())  # ty: ignore[possibly-missing-attribute]
         app = FaceAnalysis(
             name=model_name,
             root=str(model_root),
             providers=select_providers(available),
             allowed_modules=list(ANALYSIS_MODULES),
         )
-        app.prepare(ctx_id=0, det_size=(640, 640))  # pyright: ignore[reportUnknownMemberType]
+        app.prepare(ctx_id=0, det_size=(640, 640))
     return app
 
 

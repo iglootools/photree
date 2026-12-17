@@ -615,9 +615,7 @@ def _recover_old_uuid_map(
         return {}
 
     old_embeddings = np.zeros((old_index.ntotal, old_index.d), dtype=np.float32)
-    # faiss's stubs overload reconstruct_n for torch.Tensor, which photree does not
-    # install, so pyright reads the method's type as partially Unknown.
-    old_index.reconstruct_n(0, old_index.ntotal, old_embeddings)  # pyright: ignore[reportUnknownMemberType]
+    old_index.reconstruct_n(0, old_index.ntotal, old_embeddings)
     old_labels = _labels_from_clusters(existing, old_manifest)
     old_id_map = {
         label: c.id

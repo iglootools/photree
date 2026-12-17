@@ -18,7 +18,7 @@ from typing import Protocol, cast
 
 # PyExifTool ships neither stubs nor a py.typed marker. This module is the only one
 # that imports it: the others take an ExifTagReader.
-from exiftool import ExifToolHelper  # pyright: ignore[reportMissingTypeStubs]
+from exiftool import ExifToolHelper
 
 from photree.common.sysdeps import SystemDependency, WhichFn, is_available, require
 
@@ -72,7 +72,7 @@ def exiftool_session(
     finally:
         if et is not None:
             # PyExifTool leaves __exit__'s parameters unannotated.
-            et.__exit__(None, None, None)  # pyright: ignore[reportUnknownMemberType]
+            et.__exit__(None, None, None)
 
 
 def parse_timestamp(value: str) -> datetime | None:

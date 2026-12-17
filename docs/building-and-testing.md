@@ -91,7 +91,7 @@ Running a tool directly:
 uv run --no-sync pytest tests/ -v                         # all tests
 uv run --no-sync ruff format .                            # formatting
 uv run --no-sync ruff check .                             # linting
-uv run --no-sync pyright                                  # type-checking, strict, tests included
+uv run --no-sync ty check                                 # type-checking, every rule an error, tests included
 uv run --no-sync lint-imports                             # module boundaries
 uv run --no-sync pytest tests/integration_fs/cli/test_cli.py::TestVersionCommand::test_version_flag -v   # run a single test
 ```
@@ -123,8 +123,8 @@ photree runs on one Python version, everywhere: the `python` pin in `mise.toml`
 is the local development version, the version CI tests (the `preflight` workflow
 has no version matrix), and the only version `requires-python` in
 `pyproject.toml` accepts. There is no older floor to stay compatible with, so
-code may use any feature of that version; ruff's `target-version` and pyright's
-`pythonVersion` are set to match.
+code may use any feature of that version; ruff's `target-version` follows
+`requires-python`, as does ty.
 
 The shared rule is for an application to
 [target the latest stable Python](https://github.com/iglootools/common/blob/main/guidelines/project-setup/python-tooling.md#target-the-latest-stable-python-unless-others-install-the-package),
@@ -135,7 +135,7 @@ onnxruntime (pulled in by the face-detection stack) publishes no cp315 wheels,
 so `uv lock` cannot resolve on 3.15. Move to 3.15 when it does — check
 [onnxruntime's files on PyPI](https://pypi.org/project/onnxruntime/#files) for
 `cp315` wheels. Moving means changing, together: `[tools] python` in `mise.toml`
-(then `mise lock`), `requires-python`, ruff `target-version` and pyright
-`pythonVersion` in `pyproject.toml` (then `uv lock`), and the `python`
+(then `mise lock`), `requires-python`, ruff `target-version` in
+`pyproject.toml` (then `uv lock`), and the `python`
 `allowedVersions` rule in `renovate.json`, which holds Renovate back from
 proposing 3.15 until then.
