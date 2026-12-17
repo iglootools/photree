@@ -435,6 +435,20 @@ def _nearest_candidates(
             distances=tuple(1.0 - float(sim) for sim in row_similarities[found]),
             complete=k == old_index.ntotal,
         )
-        for row_similarities, row_indices in zip(similarities, indices, strict=True)
+        for row_similarities, row_indices in zip(
+            _rows(similarities),
+            _rows(indices),
+            strict=True,
+        )
         for found in [row_indices >= 0]
     ]
+
+
+def _rows[T: np.generic](matrix: npt.NDArray[T]) -> list[npt.NDArray[T]]:
+    """
+    Return the rows of the 2-D *matrix*.
+
+    Iterating it directly would do the same, but numpy's stubs type each item of an
+    array of unknown shape as a scalar, which cannot then be indexed by a mask.
+    """
+    return [matrix[i, :] for i in range(len(matrix))]

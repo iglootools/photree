@@ -8,6 +8,7 @@ lookups) as parameters, so these tests pass values instead of patching.
 import os
 from pathlib import Path
 from textwrap import dedent
+from typing import cast
 
 import pytest
 
@@ -203,9 +204,11 @@ class TestLoadConfig:
         cfg = load_config(
             _write_config(tmp_path, '[exporter.profiles.a]\nshare-dir = "/x"\n'),
         )
+        # Deliberately invalid: the cast gets the write past the type checker, so
+        # the test checks the runtime refuses it too.
+        profiles = cast("dict[str, object]", cfg.exporter.profiles)
         with pytest.raises(TypeError):
-            # Deliberately invalid: the test checks the runtime refuses the write too.
-            cfg.exporter.profiles["b"] = cfg.exporter.profiles["a"]  # pyright: ignore[reportIndexIssue]
+            profiles["b"] = cfg.exporter.profiles["a"]
 
     def test_profile_defaults(self, tmp_path: Path) -> None:
         cfg = load_config(

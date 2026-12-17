@@ -133,7 +133,9 @@ def create_face_analyzer(
         contextlib.redirect_stdout(io.StringIO()),
     ):
         warnings.filterwarnings("ignore", category=FutureWarning, module="insightface")
-        available = cast("list[str]", onnxruntime.get_available_providers())  # pyright: ignore[reportUnknownMemberType]
+        # onnxruntime defines get_available_providers in a try block, and raises
+        # the import's error later in __init__, so it is never missing here.
+        available = cast("list[str]", onnxruntime.get_available_providers())  # pyright: ignore[reportUnknownMemberType]  # ty: ignore[possibly-missing-attribute]
         app = FaceAnalysis(
             name=model_name,
             root=str(model_root),
