@@ -46,6 +46,7 @@ in the [CLI reference](./cli-reference.md).
   - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
   - [Collection import](#collection-import)
   - [Moving and removing media](#moving-and-removing-media)
+  - [Carrying deletions back to the archive](#carrying-deletions-back-to-the-archive)
   - [Format priority](#format-priority)
 - [External Tools](#external-tools)
   - [System dependencies](#system-dependencies)
@@ -599,8 +600,9 @@ Matching:
 - **Two files of one capture are taken as one**, with a warning: an original
   DNG with one HEIC, HEIF or JPEG (a RAW and its processed image) keeps the
   DNG, and an edit saved as both HEIC and JPEG keeps the HEIC. Formats are
-  compared, not capture times, so an unrelated photo that happens to share a
-  DNG's number is also taken for its processed image.
+  compared, not capture times, so the plan depends on the file names alone. An
+  unrelated photo that happens to share a DNG's number is therefore also taken
+  for its processed image: only EXIF capture times could tell the two apart.
 - **A Live Photo** is an image whose number also has a video original; the
   video goes into `orig-img/` beside it.
 
@@ -1264,6 +1266,32 @@ sources of the same type, in one album or two:
 
 `album rm-media` removes items with all their variants. Both commands refuse a
 path that matches no file, and treat a Live Photo's video as part of its image.
+
+### Carrying deletions back to the archive
+
+`album fix --rm-upstream` deletes from the archive each item the user deleted
+from a browsable directory (`<name>-img/`, `<name>-jpg/` or `<name>-vid/`),
+with all its variants. Those directories are its only signal, and a directory
+that was never generated, such as `<name>-jpg/` after `--skip-heic-to-jpeg`,
+looks exactly like one whose every file was deleted: taking it at face value
+once wiped a whole archive. So every media source is planned before anything
+is deleted, and a refusal leaves the album untouched:
+
+- **A missing browsable directory is never a signal**: its source is reported
+  as skipped.
+- **An empty `<name>-jpg/` is skipped too**, as is one holding none of the
+  JPEGs it should, unless `--force` is given: it is derived, and created empty
+  when conversion is skipped.
+- **A plan that would delete every item of an archive is refused** unless
+  `--force` is given, such as after emptying `<name>-img/`.
+- **A [marked](#mark-a-directory-incomplete-while-rebuilding-it) directory
+  refuses the run, even with `--force`**: its gaps are files refresh never
+  wrote, and `--force` only vouches for the user's own deletions.
+
+A browsable directory is compared with the archive by item key, never by file
+name. An edit added or moved since the last refresh renames the item's
+browsable file, so a directory older than the archive still holds every item
+the user kept, and must not read as deletions.
 
 ### Format priority
 

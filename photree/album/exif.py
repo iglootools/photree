@@ -10,21 +10,8 @@ from photree.common.exif import (
     read_exif_timestamps_by_file as _generic_read_by_file,
 )
 
-# Tag priority for timestamp extraction (first match wins):
-#
-# 1. CreationDate — QuickTime tag with timezone info. For edited iOS videos
-#    (IMG_E*.MOV), this is the only tag that reflects the original capture
-#    date. The other tags (CreateDate, ModifyDate) contain the UTC date/time
-#    when the edit was rendered, which can be days after the shoot.
-#
-# 2. DateTimeOriginal — standard EXIF tag for photos (HEIC, JPEG, DNG).
-#    Not present in QuickTime containers.
-#
-# 3. CreateDate — fallback for videos without CreationDate, or photos
-#    without DateTimeOriginal.
-#
-# For photos, CreationDate is simply absent (QuickTime-only tag), so the
-# priority naturally falls through to DateTimeOriginal.
+# First match wins. CreationDate leads because an edited iOS video's CreateDate is
+# when the edit was rendered (docs/internals.md, EXIF date matching).
 TIMESTAMP_TAGS = ["CreationDate", "DateTimeOriginal", "CreateDate"]
 
 

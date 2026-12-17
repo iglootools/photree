@@ -191,15 +191,8 @@ def _build_ic_index(image_capture_files: list[str]) -> dict[str, list[str]]:
     return _group_by_number(f for f in image_capture_files if _is_img_prefixed(f))
 
 
-# The formats Image Capture exports side by side for one capture, so a number
-# holding exactly one file of each is one photo, not a collision: a RAW+JPEG
-# pair (the DNG and the HEIC or JPEG Photos keeps with it as one asset), and an
-# edit iOS rendered both as HEIC and as JPEG. Any other set of several files is
-# refused, which covers the collisions seen in practice (an AirDropped JPG next
-# to an iPhone HEIC, a counter that wrapped). The rule reads extensions only,
-# so the plan stays a pure function of filenames; the one collision it cannot
-# tell apart, an unrelated HEIC or JPEG next to a DNG, would need EXIF capture
-# times to separate.
+# The format pairs Image Capture exports for one capture, taken as one photo rather
+# than a collision (docs/internals.md, iOS selection).
 _RAW_EXTENSIONS = frozenset({".dng"})
 _PROCESSED_EXTENSIONS = frozenset({".heic", ".heif", ".jpeg", ".jpg"})
 _HEIC_EXTENSIONS = frozenset({".heic"})
