@@ -351,16 +351,16 @@ def check_name_fields(
         NameField.LOCATION: location,
     }
     return (
-        *([NamingIssue(NamingIssueCode.EMPTY_TITLE)] if not title.strip() else []),
+        *((NamingIssue(NamingIssueCode.EMPTY_TITLE),) if not title.strip() else ()),
         *(
             NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
             for field, value in fields.items()
             if value is not None and "@" in value
         ),
         *(
-            [NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series)]
-            if series is not None and _TAGS_RE.search(series)
-            else []
+            (NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series),)
+            if series is not None and _TAGS_RE.search(series) is not None
+            else ()
         ),
     )
 

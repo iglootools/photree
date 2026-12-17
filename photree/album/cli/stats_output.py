@@ -576,7 +576,7 @@ def albums_stats_renderables(
             if cache_storage is not None
             else stats.cache_storage,
         ),
-        *([Text(""), _year_table(stats.by_year)] if stats.by_year else []),
+        *((Text(""), _year_table(stats.by_year)) if stats.by_year else ()),
     ]
 
 

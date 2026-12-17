@@ -166,14 +166,14 @@ def _check_npz_yaml_sync(
         case data:
             return (
                 *(
-                    [FaceSyncIssue(ms_name, FaceSyncIssueKind.KEYS_MISMATCH)]
+                    (FaceSyncIssue(ms_name, FaceSyncIssueKind.KEYS_MISMATCH),)
                     if set(data.keys) != state_keys_with_faces
-                    else []
+                    else ()
                 ),
                 *(
-                    [FaceSyncIssue(ms_name, FaceSyncIssueKind.ARRAY_LENGTHS)]
+                    (FaceSyncIssue(ms_name, FaceSyncIssueKind.ARRAY_LENGTHS),)
                     if not _consistent_lengths(data)
-                    else []
+                    else ()
                 ),
             )
 
