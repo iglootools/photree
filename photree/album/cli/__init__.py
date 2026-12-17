@@ -1,7 +1,7 @@
 """The ``photree album`` commands, each registered on the group's app on import."""
 
 # Imported for their side effect: each module registers its commands on `app`.
-# The redundant `x as x` alias tells ruff and pyright the import is intentional.
+# The redundant `x as x` alias tells ruff and ty the import is intentional.
 from photree.album.cli import (
     check_cmd as check_cmd,
     detect_faces_cmd as detect_faces_cmd,

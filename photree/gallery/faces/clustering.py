@@ -24,13 +24,12 @@ _MATRIX_NDIM = 2
 _EMBEDDING_DIM = 512
 
 
-# faiss's stubs overload add and search for torch.Tensor as well as numpy arrays.
-# photree does not install torch, so pyright reads those overloads as Unknown and
-# matches them first, whatever the argument. These two functions hold the faiss calls
-# and give the numpy overload's types to everything downstream.
+# faiss's stubs overload add and search for torch.Tensor as well as numpy arrays, and
+# photree does not install torch. These two functions hold the faiss calls and give the
+# numpy overload's types to everything downstream.
 def add_to_index(index: faiss.IndexFlatIP, vectors: npt.NDArray[np.float32]) -> None:
     """Append *vectors* to *index*."""
-    index.add(vectors)  # pyright: ignore[reportUnknownMemberType]
+    index.add(vectors)
 
 
 def _search_index(
@@ -39,7 +38,7 @@ def _search_index(
     k: int,
 ) -> tuple[npt.NDArray[np.float32], npt.NDArray[np.int64]]:
     """Return the similarities and row indices of each query's *k* nearest rows."""
-    return index.search(queries, k)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    return index.search(queries, k)
 
 
 def build_faiss_index(embeddings: np.ndarray) -> faiss.IndexFlatIP:
@@ -95,7 +94,7 @@ def cluster_embeddings(
         return np.array([0], dtype=np.int32)
 
     # scikit-learn ships no type information.
-    from sklearn.cluster import (  # pyright: ignore[reportMissingTypeStubs]  # noqa: PLC0415 - ML stack, kept out of CLI startup
+    from sklearn.cluster import (  # noqa: PLC0415 - ML stack, kept out of CLI startup
         AgglomerativeClustering,
     )
 
@@ -111,14 +110,14 @@ def cluster_embeddings(
     clustering = AgglomerativeClustering(
         # sklearn documents None (with distance_threshold), but its signature, inferred
         # from the int default, takes an int only.
-        n_clusters=None,  # pyright: ignore[reportArgumentType]
+        n_clusters=None,
         metric="cosine",
         linkage="average",
         distance_threshold=distance_threshold,
         connectivity=connectivity,
     )
     # scikit-learn leaves fit_predict's parameters and result unannotated.
-    labels = cast("np.ndarray", clustering.fit_predict(embeddings))  # pyright: ignore[reportUnknownMemberType]
+    labels = cast("np.ndarray", clustering.fit_predict(embeddings))
     return labels.astype(np.int32)
 
 
@@ -132,7 +131,7 @@ def build_knn_connectivity(embeddings: np.ndarray, *, k: int) -> object:
     import faiss  # noqa: PLC0415 - ML stack, kept out of CLI startup
 
     # SciPy ships no type information for scipy.sparse.
-    from scipy.sparse import coo_matrix  # pyright: ignore[reportMissingTypeStubs]  # noqa: PLC0415 - ML stack, kept out of CLI startup
+    from scipy.sparse import coo_matrix  # noqa: PLC0415 - ML stack, kept out of CLI startup
 
     index = faiss.IndexFlatIP(embeddings.shape[1])
     add_to_index(index, embeddings.astype(np.float32))
@@ -154,7 +153,7 @@ def build_knn_connectivity(embeddings: np.ndarray, *, k: int) -> object:
         shape=(n, n),
     ).tocsr()
     # SciPy leaves minimum's parameters unannotated, so its result is partly Unknown.
-    return both_ways.minimum(1)  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
+    return both_ways.minimum(1)
 
 
 def assign_to_nearest_cluster(

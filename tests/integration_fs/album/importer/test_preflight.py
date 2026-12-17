@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from pytest import MonkeyPatch  # noqa: PT013, TID251 -- (c) PATH emptied, to show preflight does not read it, see docs/guidelines.md (Tests)
+from pytest import MonkeyPatch  # noqa: PT013, TID251 -- (c) PATH emptied, to show preflight does not read it, see docs/guidelines/testing.md (Patches)
 
 from photree.album.importer.preflight import (
     check_image_capture_dir,
@@ -16,7 +16,7 @@ from photree.config import ConfigError, ConfigErrorKind
 
 @pytest.fixture
 def monkeypatch() -> Iterator[MonkeyPatch]:
-    """Patching is allowed in this file only: see docs/guidelines.md (Tests)."""
+    """Patching is allowed in this file only (docs/guidelines/testing.md, Patches)."""
     with MonkeyPatch.context() as patch:
         yield patch
 

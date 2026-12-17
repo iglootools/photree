@@ -36,14 +36,14 @@ photree = "photree.cli:main"
 [dependency-groups]
 dev = [
   "ruff>=0.17,<0.18",
-  "pyright>=1.1,<2.0",
+  "ty>=1.4,<2.0",
   "pytest>=9.1.1,<10.0",
   "pytest-xdist>=3.8,<4.0",
   "import-linter>=2.15,<3.0",
   "deadcode>=2.7.0,<3.0",
   # The shared build, docs and check commands (guidelines/project-setup/iglootools-cli.md in
   # iglootools/common). Pinned to the release tag; uv.lock records the commit it resolved to.
-  "iglootools @ git+https://github.com/iglootools/common@v4.8.0",
+  "iglootools @ git+https://github.com/iglootools/common@v5.0.0",
 ]
 
 [build-system]
@@ -161,14 +161,14 @@ max-statements = 30
 # Part of common's shared ruff block (python-tooling.md, "Lint and format with ruff").
 combine-as-imports = true
 
-# TID251: tests inject fakes through parameters instead of patching (docs/guidelines.md,
-# Tests). unittest.mock is banned, and so is pytest.MonkeyPatch: tests/conftest.py
-# replaces the monkeypatch fixture with one that fails, so the class is the only way
-# left to patch. Each documented exception carries `# noqa: TID251` on its import, and
+# TID251: tests inject fakes through parameters instead of patching
+# (docs/guidelines/testing.md, Patches). unittest.mock is banned, and so is
+# pytest.MonkeyPatch: tests/conftest.py replaces the monkeypatch fixture with one that
+# fails, so the class is the only way left to patch. Each documented exception carries `# noqa: TID251` on its import, and
 # RUF100 reports a noqa that is no longer needed.
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
-"unittest.mock".msg = "Inject a fake through a parameter instead of patching (docs/guidelines.md, Tests)."
-"pytest.MonkeyPatch".msg = "Inject a fake through a parameter instead of patching (docs/guidelines.md, Tests)."
+"unittest.mock".msg = "Inject a fake through a parameter instead of patching (docs/guidelines/testing.md, Patches)."
+"pytest.MonkeyPatch".msg = "Inject a fake through a parameter instead of patching (docs/guidelines/testing.md, Patches)."
 # A CLI test runs on a fake runtime: invoked without one, a command reads the developer's
 # PATH, home directory and config file. tests.fakes.invoke_cli always passes one.
 "typer.testing.CliRunner".msg = "Run the CLI with tests.fakes.invoke_cli, which passes a fake runtime (docs/guidelines/testing.md)."
@@ -179,15 +179,22 @@ filterwarnings = [
   "ignore::DeprecationWarning:importlib._bootstrap", # FAISS SWIG bindings
 ]
 
-[tool.pyright]
+# Type-checked with ty, every rule an error (iglootools/common's
+# guidelines/project-setup/python-tooling.md › Type-check with ty).
+[tool.ty.environment]
+python = ".venv"
+
+[tool.ty.src]
 include = ["photree", "tests", "build-scripts"]
-typeCheckingMode = "strict"
-reportUnnecessaryTypeIgnoreComment = "error"
-pythonVersion = "3.14"
-# uv creates the project venv at .venv; restating it here is what lets editors and
-# language servers resolve imports against it, since they inherit no shell activation.
-venvPath = "."
-venv = ".venv"
+
+[tool.ty.rules]
+all = "error"
+
+[tool.ty.analysis]
+respect-type-ignore-comments = false
+
+[tool.ty.terminal]
+error-on-warning = true
 
 # Unused code, enforced by `mise run lint-dead-code` (part of `lint`). Each entry is code
 # that runs without being named in the project, so the scan cannot see it used.
@@ -338,3 +345,10 @@ paths = ["tests/integration_fs/"]
 [tool.iglootools.tasks]
 lint = ["lint-configdocs"]
 gen = ["configdocs"]
+
+# The system packages the demo needs on the CI runner, passed to the generated demo.yml.
+# pv: demo-magic's simulated typing. tree: the directory listings the demo shows.
+# libimage-exiftool-perl: exiftool, required by the import preflight (sips is shimmed in
+# demo.sh).
+[tool.iglootools.demo]
+apt-packages = ["pv", "tree", "libimage-exiftool-perl"]

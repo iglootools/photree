@@ -1,4 +1,4 @@
-"""Fakes injected in place of real dependencies (docs/guidelines.md, Tests)."""
+"""Fakes injected in place of real dependencies (docs/guidelines/testing.md)."""
 
 import shutil
 from collections.abc import Mapping, Sequence

@@ -130,7 +130,7 @@ class TestTryStartExiftool:
         et = try_start_exiftool()
         assert et is not None
         # PyExifTool leaves __exit__'s parameters unannotated.
-        et.__exit__(None, None, None)  # pyright: ignore[reportUnknownMemberType]
+        et.__exit__(None, None, None)
 
 
 class TestExiftoolSession:
