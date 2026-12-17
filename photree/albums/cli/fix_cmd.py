@@ -69,7 +69,7 @@ def fix_cmd(
         )
     except FixValidationError as exc:
         raise invalid_fix_error(exc, command="albums fix") from exc
-    if new_id and not album_dirs:
+    if new_id and (album_dirs is None or len(album_dirs) == 0):
         raise usage_error(_NEW_ID_NEEDS_ALBUM_DIRS, markup=False)
 
     albums, display_base = resolve_check_batch_albums(base_dir, album_dirs, cwd=cwd)

@@ -64,7 +64,7 @@ def run_import_preflight(
 
     if not result.success:
         troubleshoot = importer_output.format_preflight_troubleshoot(result, cwd=cwd)
-        if troubleshoot:
+        if troubleshoot is not None:
             typer.echo("")
             err_console.print(troubleshoot)
         # Preflight runs before any filesystem mutation, so an all-or-nothing

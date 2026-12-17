@@ -261,7 +261,7 @@ def _wrong_sources(
     return tuple(
         WrongSource(filename=orig_name, expected=edit_name)
         for key, edit_name in edit_by_key.items()
-        if (orig_name := orig_by_key.get(key))
+        if (orig_name := orig_by_key.get(key)) is not None
         and orig_name in browsable_files
         and orig_name != edit_name
     )
