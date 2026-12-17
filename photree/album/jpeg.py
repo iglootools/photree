@@ -202,7 +202,7 @@ def _run_sequential(
     on_end: FileEnd | None,
 ) -> list[ParallelResult[Path | None]]:
     """Run *tasks* one by one, with the same per-file contract as run_parallel."""
-    # Documented exception (docs/guidelines.md): a per-item try/except in a
+    # Documented exception (docs/guidelines/README.md): a per-item try/except in a
     # batch loop cannot be a comprehension.
     results: list[ParallelResult[Path | None]] = []
     for key, fn in tasks:

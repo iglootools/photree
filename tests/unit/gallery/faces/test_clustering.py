@@ -218,7 +218,7 @@ def _reference_matching(
     old_emb, old_labels, old_ids = old
     new_emb, new_labels = new
     old_medoids = _reference_medoids(old_emb, old_labels)
-    # Documented exception (docs/guidelines.md): loop-carried state, the UUIDs
+    # Documented exception (docs/guidelines/README.md): loop-carried state, the UUIDs
     # earlier new clusters already took.
     matched: dict[int, str] = {}
     for new_label, new_idx in sorted(_reference_medoids(new_emb, new_labels).items()):

@@ -130,7 +130,7 @@ def match_groups(targets: list[SeriesTarget], index: ImplicitIndex) -> list[Grou
     series (A, B, A) build the same name and the second silently overwrites
     the first's collection.
     """
-    # Documented exception (docs/guidelines.md): loop-carried state — the IDs
+    # Documented exception (docs/guidelines/README.md): loop-carried state — the IDs
     # and names claimed by the earlier matches.
     matches: list[GroupMatch] = []
     claimed_ids: frozenset[str] = frozenset()

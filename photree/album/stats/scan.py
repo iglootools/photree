@@ -65,7 +65,7 @@ def _stat_files(
     seen_inodes: frozenset[InodeKey],
 ) -> tuple[tuple[_FileInfo, ...], frozenset[InodeKey]]:
     """Return the infos and the updated set of seen inodes."""
-    # Documented exception (docs/guidelines.md): loop-carried state — whether
+    # Documented exception (docs/guidelines/README.md): loop-carried state — whether
     # an inode is new depends on the files stat'ed before it.
     infos: list[_FileInfo] = []
     seen = set(seen_inodes)

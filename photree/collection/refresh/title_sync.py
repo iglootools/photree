@@ -274,7 +274,7 @@ def _apply_renames(
     Returns the renames done and the failure, so a refresh that stops part-way
     still reports the albums it already renamed.
     """
-    # Documented exception (docs/guidelines.md): per-item try/except, recording
+    # Documented exception (docs/guidelines/README.md): per-item try/except, recording
     # the renames done before a failure.
     done: list[tuple[AlbumInfo, AlbumInfo]] = []
     for old, new in plan:

@@ -235,7 +235,7 @@ def carry_out_smart_collections(plan: SmartPlan) -> SmartChanges:
     Returns the names of the updated collections; the collections saved
     before a failed save are still returned.
     """
-    # Documented exception (docs/guidelines.md): per-item try/except, recording
+    # Documented exception (docs/guidelines/README.md): per-item try/except, recording
     # the collections saved before a failure.
     saved: list[str] = []
     for col, new_meta in plan.changed:
