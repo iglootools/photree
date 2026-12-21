@@ -53,7 +53,7 @@ def check_cmd(
             "-a",
             help="Album directory to check.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     *,

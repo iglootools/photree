@@ -46,7 +46,7 @@ def fix_cmd(
             "-a",
             help="Album directory to fix.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     *,

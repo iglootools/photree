@@ -40,7 +40,7 @@ def fix_ios_cmd(
             "-a",
             help="iOS album directory to fix.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     *,

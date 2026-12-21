@@ -22,7 +22,7 @@ def import_check_cmd(
             "-a",
             help="Album directory (with to-import-{ios,std}-<name> staging dirs).",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     source: Annotated[
@@ -32,7 +32,7 @@ def import_check_cmd(
             "-s",
             help="Image Capture output directory. Overrides config and default.",
             file_okay=False,
-            callback=expand_user_path(),
+            callback=expand_user_path(file_okay=False),
         ),
     ] = None,
     config: CONFIG_OPTION = None,

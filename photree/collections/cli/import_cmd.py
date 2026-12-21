@@ -203,7 +203,7 @@ def import_cmd(
             "-d",
             help="Parent directory to scan for collections with selections.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = None,
     collection_dirs: Annotated[
@@ -213,7 +213,7 @@ def import_cmd(
             "-c",
             help="Collection directory to import (repeatable).",
             file_okay=False,
-            callback=expand_user_paths(exists=True),
+            callback=expand_user_paths(exists=True, file_okay=False),
         ),
     ] = None,
     gallery_dir: GALLERY_DIR_OPTION = None,

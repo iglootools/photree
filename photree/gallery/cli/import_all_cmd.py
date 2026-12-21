@@ -54,7 +54,7 @@ def import_all_cmd(
             "-d",
             help="Base directory to scan for album subdirectories.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = None,
     album_dirs: Annotated[
@@ -64,7 +64,7 @@ def import_all_cmd(
             "-a",
             help="Album directory to import (repeatable).",
             file_okay=False,
-            callback=expand_user_paths(exists=True),
+            callback=expand_user_paths(exists=True, file_okay=False),
         ),
     ] = None,
     gallery_dir: GALLERY_DIR_OPTION = None,

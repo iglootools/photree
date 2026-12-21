@@ -353,7 +353,7 @@ def seed_cmd(
             "-d",
             help="Directory to create the demo in. Default: creates a temp directory.",
             file_okay=False,
-            callback=expand_user_path(resolve=False),
+            callback=expand_user_path(resolve=False, file_okay=False),
         ),
     ] = None,
     album_name: Annotated[

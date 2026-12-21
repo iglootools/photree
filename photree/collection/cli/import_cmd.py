@@ -126,7 +126,7 @@ def import_cmd(
             "-c",
             help="Collection directory (must be initialized).",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     gallery_dir: GALLERY_DIR_OPTION = None,
