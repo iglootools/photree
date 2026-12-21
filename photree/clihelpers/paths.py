@@ -70,9 +70,11 @@ def _check(
     param: typer.CallbackParam,
     *,
     exists: bool,
+    file_okay: bool | None,
+    dir_okay: bool | None,
     resolve: bool,
 ) -> Path:
-    file_okay, dir_okay = (
+    declared_file_okay, declared_dir_okay = (
         (param.type.file_okay, param.type.dir_okay)
         if isinstance(param.type, TyperPath)
         else (True, True)
@@ -80,8 +82,8 @@ def _check(
     return check_user_path(
         value,
         exists=exists,
-        file_okay=file_okay,
-        dir_okay=dir_okay,
+        file_okay=declared_file_okay if file_okay is None else file_okay,
+        dir_okay=declared_dir_okay if dir_okay is None else dir_okay,
         resolve=resolve,
     )
 
@@ -89,6 +91,8 @@ def _check(
 def expand_user_path(
     *,
     exists: bool = False,
+    file_okay: bool | None = None,
+    dir_okay: bool | None = None,
     resolve: bool = True,
 ) -> Callable[[typer.CallbackParam, Path | None], Path | None]:
     """
@@ -104,7 +108,14 @@ def expand_user_path(
         return (
             None
             if value is None
-            else _check(value, param, exists=exists, resolve=resolve)
+            else _check(
+                value,
+                param,
+                exists=exists,
+                file_okay=file_okay,
+                dir_okay=dir_okay,
+                resolve=resolve,
+            )
         )
 
     return callback
@@ -113,6 +124,8 @@ def expand_user_path(
 def expand_user_paths(
     *,
     exists: bool = False,
+    file_okay: bool | None = None,
+    dir_okay: bool | None = None,
     resolve: bool = True,
 ) -> Callable[[typer.CallbackParam, list[Path] | None], list[Path] | None]:
     """Return the :func:`expand_user_path` callback for a repeatable option."""
@@ -124,7 +137,17 @@ def expand_user_paths(
         return (
             None
             if values is None
-            else [_check(v, param, exists=exists, resolve=resolve) for v in values]
+            else [
+                _check(
+                    v,
+                    param,
+                    exists=exists,
+                    file_okay=file_okay,
+                    dir_okay=dir_okay,
+                    resolve=resolve,
+                )
+                for v in values
+            ]
         )
 
     return callback
