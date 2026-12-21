@@ -31,7 +31,7 @@ def mv_media_cmd(
             "-s",
             help="Source album directory.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ],
     dest_album: Annotated[
@@ -41,7 +41,7 @@ def mv_media_cmd(
             "-d",
             help="Destination album directory.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ],
     files: Annotated[

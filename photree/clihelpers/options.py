@@ -35,7 +35,7 @@ OUTPUT_FILE_OPTION = Annotated[
         "-f",
         help="Write output to a file instead of stdout.",
         dir_okay=False,
-        callback=expand_user_path(),
+        callback=expand_user_path(dir_okay=False),
     ),
 ]
 
@@ -107,7 +107,7 @@ GALLERY_DIR_OPTION = Annotated[
             "Gallery root directory (or resolved from cwd via .photree/gallery.yaml)."
         ),
         file_okay=False,
-        callback=expand_user_path(exists=True),
+        callback=expand_user_path(exists=True, file_okay=False),
     ),
 ]
 
@@ -230,7 +230,7 @@ SHARE_DIR_OPTION = Annotated[
             "with album names are created)."
         ),
         file_okay=False,
-        callback=expand_user_path(),
+        callback=expand_user_path(file_okay=False),
     ),
 ]
 

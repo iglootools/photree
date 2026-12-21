@@ -33,7 +33,7 @@ def detect_faces_cmd(
             "-a",
             help="Album directory.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     *,

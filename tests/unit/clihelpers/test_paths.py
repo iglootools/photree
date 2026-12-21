@@ -4,7 +4,11 @@ from pathlib import Path
 import pytest
 import typer
 
-from photree.clihelpers.paths import check_user_path
+from photree.clihelpers.paths import (
+    check_user_path,
+    expand_user_path,
+    expand_user_paths,
+)
 
 
 class TestCheckUserPath:
@@ -38,3 +42,25 @@ class TestCheckUserPath:
     ) -> None:
         with pytest.raises(typer.BadParameter, match=r"File .* is a directory"):
             check_user_path(tmp_path, dir_okay=False)
+
+
+class TestExpandUserPath:
+    def test_omitted_option_stays_omitted(self) -> None:
+        assert expand_user_path()(None) is None
+        assert expand_user_paths()(None) is None
+
+    def test_tilde_is_expanded(self) -> None:
+        assert expand_user_path()(Path("~/x")) == Path.home() / "x"
+
+    def test_named_kind_is_checked_on_the_expanded_path(self, tmp_path: Path) -> None:
+        with pytest.raises(typer.BadParameter, match=r"File .* is a directory"):
+            expand_user_path(dir_okay=False)(tmp_path)
+
+    def test_every_value_of_a_repeatable_option_is_checked(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        file = tmp_path / "f.txt"
+        file.write_text("", encoding="utf-8")
+        with pytest.raises(typer.BadParameter, match=r"Directory .* is a file"):
+            expand_user_paths(file_okay=False)([tmp_path, file])

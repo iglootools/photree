@@ -26,7 +26,7 @@ def rename_from_csv_cmd(
                 "CSV with desired album state (from list-albums --output csv, edited)."
             ),
             dir_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, dir_okay=False),
         ),
     ],
     gallery_dir: GALLERY_DIR_OPTION = None,

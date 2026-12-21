@@ -32,7 +32,7 @@ def init_cmd(
             "-g",
             help="Gallery root directory.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
     link_mode: Annotated[

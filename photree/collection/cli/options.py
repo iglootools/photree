@@ -20,6 +20,6 @@ COLLECTION_DIR_OPTION = Annotated[
         "-d",
         help="Collection directory.",
         file_okay=False,
-        callback=expand_user_path(exists=True),
+        callback=expand_user_path(exists=True, file_okay=False),
     ),
 ]

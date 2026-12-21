@@ -25,7 +25,7 @@ def stats_cmd(
             "-a",
             help="Album directory to analyze.",
             file_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, file_okay=False),
         ),
     ] = Path(),
 ) -> None:

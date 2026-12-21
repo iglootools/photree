@@ -32,7 +32,7 @@ def rename_from_csv_cmd(
         typer.Argument(
             help="CSV with desired album state (from list --output csv, edited).",
             dir_okay=False,
-            callback=expand_user_path(exists=True),
+            callback=expand_user_path(exists=True, dir_okay=False),
         ),
     ],
     base_dir: DIR_OPTION = None,

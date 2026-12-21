@@ -14,7 +14,7 @@ DIR_OPTION = Annotated[
         "-d",
         help="Base directory to recursively scan for albums.",
         file_okay=False,
-        callback=expand_user_path(exists=True),
+        callback=expand_user_path(exists=True, file_okay=False),
     ),
 ]
 
@@ -25,6 +25,6 @@ ALBUM_DIR_OPTION = Annotated[
         "-a",
         help="Album directory (repeatable).",
         file_okay=False,
-        callback=expand_user_paths(exists=True),
+        callback=expand_user_paths(exists=True, file_okay=False),
     ),
 ]

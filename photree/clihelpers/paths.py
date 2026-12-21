@@ -8,14 +8,14 @@ typed, before any callback sees it, and would resolve that to ``<cwd>/~/g``.
 A path parameter therefore passes ``exists`` and ``resolve`` to these
 callbacks instead. It keeps ``file_okay``/``dir_okay`` on the Typer
 declaration, which names the metavar and the shell completion from them, and
-the callback reads them from there to check the expanded path again.
+repeats them to the callback, which checks the expanded path again: Typer
+keeps them on no public attribute a callback could read.
 """
 
 from collections.abc import Callable
 from pathlib import Path
 
 import typer
-from typer.models import TyperPath
 
 
 def _kind(*, file_okay: bool, dir_okay: bool) -> str:
@@ -65,46 +65,33 @@ def check_user_path(
         return path.resolve() if resolve else path
 
 
-def _check(
-    value: Path,
-    param: typer.CallbackParam,
-    *,
-    exists: bool,
-    resolve: bool,
-) -> Path:
-    file_okay, dir_okay = (
-        (param.type.file_okay, param.type.dir_okay)
-        if isinstance(param.type, TyperPath)
-        else (True, True)
-    )
-    return check_user_path(
-        value,
-        exists=exists,
-        file_okay=file_okay,
-        dir_okay=dir_okay,
-        resolve=resolve,
-    )
-
-
 def expand_user_path(
     *,
     exists: bool = False,
+    file_okay: bool = True,
+    dir_okay: bool = True,
     resolve: bool = True,
-) -> Callable[[typer.CallbackParam, Path | None], Path | None]:
+) -> Callable[[Path | None], Path | None]:
     """
     Return a callback that expands ``~`` in a path option, checks it and resolves it.
 
     *exists* requires the path to exist, and *resolve* makes it absolute, as
-    Typer's ``exists`` and ``resolve_path`` would. The declaration's
-    ``file_okay`` and ``dir_okay`` are checked on the expanded path too. A
-    failed check raises :class:`typer.BadParameter`, which exits 2.
+    Typer's ``exists`` and ``resolve_path`` would. *file_okay* and *dir_okay*
+    repeat the declaration's, and are checked on the expanded path. A failed
+    check raises :class:`typer.BadParameter`, which exits 2.
     """
 
-    def callback(param: typer.CallbackParam, value: Path | None) -> Path | None:
+    def callback(value: Path | None) -> Path | None:
         return (
             None
             if value is None
-            else _check(value, param, exists=exists, resolve=resolve)
+            else check_user_path(
+                value,
+                exists=exists,
+                file_okay=file_okay,
+                dir_okay=dir_okay,
+                resolve=resolve,
+            )
         )
 
     return callback
@@ -113,18 +100,26 @@ def expand_user_path(
 def expand_user_paths(
     *,
     exists: bool = False,
+    file_okay: bool = True,
+    dir_okay: bool = True,
     resolve: bool = True,
-) -> Callable[[typer.CallbackParam, list[Path] | None], list[Path] | None]:
+) -> Callable[[list[Path] | None], list[Path] | None]:
     """Return the :func:`expand_user_path` callback for a repeatable option."""
 
-    def callback(
-        param: typer.CallbackParam,
-        values: list[Path] | None,
-    ) -> list[Path] | None:
+    def callback(values: list[Path] | None) -> list[Path] | None:
         return (
             None
             if values is None
-            else [_check(v, param, exists=exists, resolve=resolve) for v in values]
+            else [
+                check_user_path(
+                    v,
+                    exists=exists,
+                    file_okay=file_okay,
+                    dir_okay=dir_okay,
+                    resolve=resolve,
+                )
+                for v in values
+            ]
         )
 
     return callback
