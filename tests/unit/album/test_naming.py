@@ -388,6 +388,15 @@ class TestCheckAlbumNaming:
             ("malformed-separator", "Rockies- Hike"),
         ]
 
+    def test_arrow_is_fine(self) -> None:
+        assert check_album_naming("2024-06-15 - Banff -> Jasper") == ()
+        assert (
+            check_album_naming(
+                "2024-06-15 - 01 - Banff -> Jasper - Lake Louise -> Jasper @ AB, CA",
+            )
+            == ()
+        )
+
     def test_hyphenated_words_are_fine(self) -> None:
         assert check_album_naming("2024-06-15 - Saint-Jean - Hike") == ()
         assert check_album_naming("2024-06--2024-08-15 - Summer Trip") == ()

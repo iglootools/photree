@@ -218,7 +218,8 @@ Constraints:
 - **` - ` separates the fields**, so it never appears inside the series or the
   title; a hyphenated word without the spaces is fine. A dash spaced on one side
   only (`01- Hiking`, `Canada Trip -Hiking`) is rejected: it would otherwise be
-  read as title text, silently losing the part or the series.
+  read as title text, silently losing the part or the series. An arrow
+  (`Banff -> Jasper`) is not a separator and is fine.
 - **`@` is reserved** for the one ` @ ` between the title and the location, and
   appears nowhere else.
 - **One tag group**, at the very end; a series must not end with a bracketed

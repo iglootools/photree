@@ -43,8 +43,9 @@ _DIGITS_SEGMENT_RE = re.compile(r"^(\d+) - ")
 
 # A dash spaced on one side only ("01- Title", "Series -Title"): a " - "
 # separator missing a space, which would otherwise be read as title text and
-# silently drop a part number or series
-_LOPSIDED_SEPARATOR_RE = re.compile(r"\S+- \S*|\S* -\S+")
+# silently drop a part number or series. An arrow ("Here -> There") is not a
+# separator, so a dash followed by ">" is left alone.
+_LOPSIDED_SEPARATOR_RE = re.compile(r"\S+- \S*|\S* -(?!>)\S+")
 
 # Date-like prefixes that predate the accepted forms (day ranges, enumerated
 # days, old-style dash-separated ranges). Matched only to give a better error
