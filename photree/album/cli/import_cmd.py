@@ -147,7 +147,7 @@ def import_cmd(
             ),
         )
 
-    problems = importer_output.import_problems(result, album_display)
+    problems = importer_output.import_problems(result, str(album_display))
     if problems is not None:
         err_console.print(problems)
         raise typer.Exit(code=1)
@@ -159,7 +159,7 @@ def import_cmd(
 
 def _require_valid_name(
     album_dir: Path,
-    album_display: str,
+    album_display: Path,
     *,
     cwd: Path,
 ) -> None:
@@ -187,7 +187,7 @@ def _require_valid_name(
 def _require_valid_tasks(
     album_dir: Path,
     image_capture_dir: Path,
-    album_display: str,
+    album_display: Path,
 ) -> None:
     """Pre-validate every staging entry before importing any of them."""
     if not discover_import_tasks(album_dir):

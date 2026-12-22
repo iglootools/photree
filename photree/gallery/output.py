@@ -222,7 +222,7 @@ def format_import_error(exc: ValueError | OSError, cwd: Path) -> str:
             # its own, the move out of the staging area fails with EXDEV, and
             # the two paths say which filesystems differ.
             paths = " -> ".join(
-                format_path(Path(path), cwd)
+                str(format_path(Path(path), cwd))
                 for path in (filename, exc.filename2)
                 if path is not None
             )

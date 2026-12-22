@@ -50,7 +50,7 @@ def format_media_op_error(exc: MediaOpError, cwd: Path) -> str:
             )
 
 
-def _format_move_conflicts(conflicts: tuple[str, ...], album: str) -> str:
+def _format_move_conflicts(conflicts: tuple[str, ...], album: Path) -> str:
     shown = conflicts[:_MAX_LISTED_CONFLICTS]
     hidden = len(conflicts) - len(shown)
     return "\n".join(

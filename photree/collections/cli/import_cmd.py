@@ -273,7 +273,7 @@ def _import_all(
             gallery_dir,
             dry_run=dry_run,
             exiftool=exiftool,
-            display_fn=lambda p: format_path(p, cwd),
+            display_fn=lambda p: str(format_path(p, cwd)),
             on_skipped=lambda name: progress.on_skipped(name, "no selection"),
             on_start=progress.on_start,
             on_end=lambda name, outcome: progress.on_end(

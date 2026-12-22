@@ -82,7 +82,7 @@ def format_selection_csv_problem(problem: SelectionCsvProblem, cwd: Path) -> str
 
     The path is relative to *cwd*, so the user can open the file as shown.
     """
-    return _selection_csv_message(problem, format_path(problem.csv_path, cwd))
+    return _selection_csv_message(problem, str(format_path(problem.csv_path, cwd)))
 
 
 def import_tasks_check(

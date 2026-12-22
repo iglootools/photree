@@ -171,7 +171,7 @@ def _report_exiftool_error(exc: common_exif.ExifToolError, cwd: Path) -> None:
     )
     if exc.stderr:
         err_console.print(indent(markup_escape(exc.stderr)))
-    first = shlex.quote(format_path(exc.paths[0], cwd)) if exc.paths else "<file>"
+    first = shlex.quote(str(format_path(exc.paths[0], cwd))) if exc.paths else "<file>"
     err_console.print(
         "Check that the files exist and are writable media files,"
         f" e.g. run 'exiftool {markup_escape(first)}'.",
@@ -212,7 +212,7 @@ def _format_retry(
             "album",
             "fix-exif",
             *_option_args(operation),
-            *(format_path(p, cwd) for p in failed),
+            *(str(format_path(p, cwd)) for p in failed),
         ],
     )
     is_shift = isinstance(operation, _ShiftDate | _ShiftTime)

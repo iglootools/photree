@@ -81,8 +81,8 @@ def mv_media_cmd(
     typer.echo(
         format_media_op_check_suggestions(
             [
-                format_path(source_album, cwd),
-                format_path(dest_album, cwd),
+                str(format_path(source_album, cwd)),
+                str(format_path(dest_album, cwd)),
             ],
         ),
     )
