@@ -11,7 +11,7 @@ class MissingArchiveError(FileNotFoundError):
 
     Archive-dependent operations (rebuilding or pruning browsable dirs) would
     otherwise run against an incomplete media source. Carries the album and
-    archive name; the CLI renders the path with ``format_path``.
+    archive name; the CLI renders the path with ``relative_path``.
     """
 
     def __init__(self, album_dir: Path, archive_dir: str) -> None:

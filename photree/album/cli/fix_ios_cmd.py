@@ -27,7 +27,7 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import invalid_fix_error
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 
 
 @app.command("fix-ios")
@@ -92,7 +92,7 @@ def fix_ios_cmd(
             plan = plan_fix_ios(album_dir, **flags)
             result = plan.result() if dry_run else carry_out_fix_ios(album_dir, plan)
         except MiscategorizedMoveConflictError as exc:
-            _report_move_conflict(exc, format_path(album_dir, cwd))
+            _report_move_conflict(exc, relative_path(album_dir, cwd))
             raise typer.Exit(code=1) from exc
 
     if result.no_ios_media_sources:

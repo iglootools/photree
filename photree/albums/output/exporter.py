@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from photree.albums.cmd_handler.exporter import ExportFailure
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 
 
@@ -29,10 +29,10 @@ def format_export_failure_reason(failure: ExportFailure, cwd: Path) -> str:
     """
     match failure:
         case ExportFailure(target_dir=Path() as target, colliding_albums=others):
-            shown = ", ".join(f'"{format_path(other, cwd)}"' for other in others)
+            shown = ", ".join(f'"{relative_path(other, cwd)}"' for other in others)
             return (
                 f"not exported: {shown} would export to the same directory,"
-                f" {format_path(target, cwd)}; rename one of them"
+                f" {relative_path(target, cwd)}; rename one of them"
             )
         case _:
             return str(failure.cause)
@@ -49,7 +49,7 @@ def format_batch_export_failures(failed: Sequence[ExportFailure], cwd: Path) -> 
             "\nFailed albums:",
             *(
                 indent(
-                    f"{format_path(failure.album_dir, cwd)}\n"
+                    f"{relative_path(failure.album_dir, cwd)}\n"
                     f"{indent(format_export_failure_reason(failure, cwd))}",
                 )
                 for failure in failed
@@ -58,7 +58,7 @@ def format_batch_export_failures(failed: Sequence[ExportFailure], cwd: Path) -> 
             *(
                 indent(
                     "photree album export --album-dir "
-                    f'"{format_path(failure.album_dir, cwd)}"',
+                    f'"{relative_path(failure.album_dir, cwd)}"',
                 )
                 for failure in failed
             ),

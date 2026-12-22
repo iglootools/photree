@@ -29,7 +29,7 @@ from photree.collection.importer.output import (
 )
 from photree.collection.importer.resolve import scan_gallery
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 
 
@@ -95,7 +95,7 @@ def _print_result(result: CollectionImportResult, *, dry_run: bool, cwd: Path) -
         console.print(indent(format_resolution_warning(warning)), markup=False)
 
     into = "Would import into" if dry_run else "Imported into"
-    typer.echo(f"{into}: {format_path(result.collection_dir, cwd)}")
+    typer.echo(f"{into}: {relative_path(result.collection_dir, cwd)}")
     typer.echo(
         indent(
             "\n".join(

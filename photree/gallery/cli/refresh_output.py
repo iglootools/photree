@@ -23,7 +23,7 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     CollectionRefreshResult,
 )
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.common.output.fs import format_os_error
 from photree.gallery.browsable_refresh import (
@@ -39,7 +39,7 @@ def _cause(cause: OSError | None) -> str:
 
 
 def _path(path: Path | None, cwd: Path) -> str:
-    return str(format_path(path, cwd)) if path is not None else "?"
+    return str(relative_path(path, cwd)) if path is not None else "?"
 
 
 def _album_check(path: Path | None, cwd: Path) -> str:

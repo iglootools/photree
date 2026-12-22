@@ -20,7 +20,7 @@ from photree.collection.naming import ParsedCollectionName, parse_collection_nam
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.gallery.cli.app import app
@@ -100,7 +100,7 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
     parsed = parse_collection_name(col_dir.name)
     return [
         format_collection_external_id(meta.id) if meta is not None else "",
-        str(format_path(col_dir, cwd)),
+        str(relative_path(col_dir, cwd)),
         parsed.date or "",
         parsed.title,
         parsed.location or "",
@@ -158,7 +158,7 @@ def _member_count_parts(meta: CollectionMetadata | None) -> list[str]:
 def _text_block(col_dir: Path, cwd: Path, *, show_metadata: bool) -> str:
     """Format the collection's path, then (optionally) its indented metadata."""
     if not show_metadata:
-        return str(format_path(col_dir, cwd))
+        return str(relative_path(col_dir, cwd))
     meta = load_collection_metadata(col_dir)
     member_counts = _member_count_parts(meta)
     details = [
@@ -166,7 +166,7 @@ def _text_block(col_dir: Path, cwd: Path, *, show_metadata: bool) -> str:
         _name_line(parse_collection_name(col_dir.name)),
         *([f"members: {', '.join(member_counts)}"] if member_counts else []),
     ]
-    return "\n".join([str(format_path(col_dir, cwd)), *(indent(d) for d in details)])
+    return "\n".join([str(relative_path(col_dir, cwd)), *(indent(d) for d in details)])
 
 
 def _text_lines(

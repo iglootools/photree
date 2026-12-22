@@ -21,7 +21,7 @@ from photree.albums.index import AlbumIndex
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, StageProgressBar
 from photree.common.exif import exiftool_session
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode
@@ -137,7 +137,7 @@ def print_single_import_result(
         meta = load_album_metadata(result.target_dir)
         if meta is not None:
             typer.echo(f"Album ID: {format_album_external_id(meta.id)}")
-    typer.echo(f"Target: {format_path(result.target_dir, cwd)}")
+    typer.echo(f"Target: {relative_path(result.target_dir, cwd)}")
 
     if not result.complete:
         err_console.print(
@@ -145,7 +145,7 @@ def print_single_import_result(
             + derived_output.derived_failures_report(
                 result.jpeg_failures,
                 result.face_failures,
-                str(format_path(result.target_dir, cwd)),
+                str(relative_path(result.target_dir, cwd)),
             ),
         )
     if result.leftover_backup is not None:
@@ -172,7 +172,7 @@ def post_import_check(
             exiftool=exiftool,
             link_mode=link_mode,
         )
-    target_display = str(format_path(target_dir, cwd))
+    target_display = str(relative_path(target_dir, cwd))
     console.print(
         album_output.format_album_preflight_checks(
             check_result,
@@ -278,7 +278,7 @@ def run_batch_post_import_check(
             imported_targets,
             link_mode=link_mode,
             which=which,
-            display_fn=lambda p: str(format_path(p, cwd)),
+            display_fn=lambda p: str(relative_path(p, cwd)),
             on_start=check_progress.on_start,
             on_end=on_check_end(check_progress),
         )

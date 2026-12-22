@@ -28,7 +28,7 @@ from photree.collection.store.protocol import (
     default_strategy,
     is_valid_collection_config,
 )
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -72,7 +72,7 @@ def init_cmd(
 ) -> None:
     """Initialize collection metadata (.photree/collection.yaml)."""
     cwd = runtime_of(ctx).cwd()
-    collection_yaml = format_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
+    collection_yaml = relative_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
     resolved_strategy = (
         strategy if strategy is not None else default_strategy(members, lifecycle)
     )
@@ -96,7 +96,7 @@ def init_cmd(
             f"{format_collection_external_id(exc.existing_id)}\n"
             f"{indent(str(collection_yaml))}\n"
             "Run 'photree collection metadata set --collection-dir "
-            f'"{format_path(collection_dir, cwd)}"\' to change settings.',
+            f'"{relative_path(collection_dir, cwd)}"\' to change settings.',
             markup=False,
         )
         raise typer.Exit(code=1) from exc
@@ -106,7 +106,7 @@ def init_cmd(
                 [
                     (
                         "Collection name breaks the naming convention: "
-                        f"{format_path(exc.collection_dir, cwd)}"
+                        f"{relative_path(exc.collection_dir, cwd)}"
                     ),
                     *(indent(format_naming_issue(i)) for i in exc.issues),
                     (

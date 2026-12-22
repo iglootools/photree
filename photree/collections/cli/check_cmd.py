@@ -18,13 +18,13 @@ from photree.collection.output import (
     format_unreadable_album,
 )
 from photree.collections.cli.app import app
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 
 
 def _format_result(result: CollectionCheckResult, cwd: Path) -> str:
     """One check line, followed by the indented issues on failure (Rich markup)."""
-    name = markup_escape(format_path(result.collection_dir, cwd))
+    name = markup_escape(relative_path(result.collection_dir, cwd))
     return (
         f"{CHECK} {name}"
         if result.success
@@ -70,7 +70,7 @@ def check_cmd(
                     *(
                         indent(
                             "photree collection check --collection-dir "
-                            f'"{format_path(r.collection_dir, cwd)}"',
+                            f'"{relative_path(r.collection_dir, cwd)}"',
                         )
                         for r in failed
                     ),

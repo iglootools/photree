@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 
-def format_path(path: Path, cwd: Path) -> Path:
+def relative_path(path: Path, cwd: Path) -> Path:
     """Return *path* relative to *cwd* when possible, otherwise unchanged."""
     return path.relative_to(cwd) if path.is_relative_to(cwd) else path
 

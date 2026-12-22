@@ -30,7 +30,7 @@ from photree.clihelpers.options import (
     SHARE_LAYOUT_OPTION,
 )
 from photree.clihelpers.runtime import runtime_of
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import markup_escape
 from photree.config import ConfigError, PhotreeConfig
 from photree.dates import DatePrefixError
@@ -107,7 +107,7 @@ def export_cmd(
             result.album_type,
             files_copied=result.files_copied,
             files_removed=result.files_removed,
-            target=format_path(target_dir, cwd),
+            target=relative_path(target_dir, cwd),
             dry_run=dry_run,
         ),
     )
@@ -170,7 +170,7 @@ def _target_dir_or_exit(
             f"Cannot place album under the '{settings.share_layout}' share"
             f" layout: {markup_escape(exc)}.",
         )
-        album_display = markup_escape(format_path(album_dir, cwd))
+        album_display = markup_escape(relative_path(album_dir, cwd))
         err_console.print(
             "Rename the album to follow the naming convention, or run"
             f" 'photree album export --album-dir \"{album_display}\"'"

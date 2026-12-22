@@ -18,7 +18,7 @@ from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import no_files_error
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
 
 
@@ -72,4 +72,4 @@ def rm_media_cmd(
             dry_run=dry_run,
         ),
     )
-    typer.echo(format_media_op_check_suggestions([str(format_path(album_dir, cwd))]))
+    typer.echo(format_media_op_check_suggestions([str(relative_path(album_dir, cwd))]))

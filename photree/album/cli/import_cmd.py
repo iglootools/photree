@@ -37,7 +37,7 @@ from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import StageProgressBar
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.fs import format_path, list_files
+from photree.common.fs import list_files, relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -118,7 +118,7 @@ def import_cmd(
         skip_heic_to_jpeg=skip_heic_to_jpeg,
         runtime=runtime,
     )
-    album_display = format_path(album_dir, cwd)
+    album_display = relative_path(album_dir, cwd)
 
     if not dry_run:
         clear_interrupted_import(album_dir)

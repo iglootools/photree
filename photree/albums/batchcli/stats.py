@@ -14,7 +14,7 @@ from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 
 
@@ -26,7 +26,7 @@ def _exit_if_unparseable(
     unparseable = [a for a in albums if parse_album_name(a.name) is None]
     if unparseable:
         target = (
-            f' --dir "{format_path(display_base, cwd)}"'
+            f' --dir "{relative_path(display_base, cwd)}"'
             if display_base is not None
             else ""
         )
@@ -34,7 +34,7 @@ def _exit_if_unparseable(
             "\n".join(
                 [
                     f"{len(unparseable)} album(s) have unparseable names:",
-                    *(indent(str(format_path(a, cwd))) for a in unparseable),
+                    *(indent(str(relative_path(a, cwd))) for a in unparseable),
                     (
                         f"Run 'photree albums check{target}' to identify and fix "
                         "naming issues."

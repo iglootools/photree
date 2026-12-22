@@ -26,7 +26,7 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 
 _CSV_HEADER = ["album_id", "media_source", "type", "id", "key"]
@@ -59,7 +59,7 @@ def list_media_cmd(
     if media_meta is None or not media_meta.media_sources:
         message = (
             "No media metadata found. Run 'photree album refresh "
-            f'--album-dir "{format_path(album_dir, cwd)}"\' first.'
+            f'--album-dir "{relative_path(album_dir, cwd)}"\' first.'
         )
         # Keep stdout pure CSV: anything else goes to stderr in CSV mode.
         match output_format:
@@ -135,5 +135,5 @@ def _format_text(
         ),
     ]
     return "\n".join(
-        [f"Album: {format_path(album_dir, cwd)}", *(indent(line) for line in body)],
+        [f"Album: {relative_path(album_dir, cwd)}", *(indent(line) for line in body)],
     )

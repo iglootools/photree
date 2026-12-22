@@ -28,7 +28,7 @@ from photree.clihelpers.resolution import (
 from photree.clihelpers.runtime import runtime_of
 from photree.collection.check import build_gallery_lookup, check_all_collections
 from photree.collection.output import format_collection_issue
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 from photree.gallery.cli.app import app
 from photree.gallery.cli.check_output import format_gallery_leftovers
@@ -164,7 +164,7 @@ def _check_collections(gallery_dir: Path, cwd: Path) -> bool:
             for result in col_results
             for icon in [CHECK if result.success else CROSS]
             for line in [
-                f"{icon} {markup_escape(format_path(result.collection_dir, cwd))}",
+                f"{icon} {markup_escape(relative_path(result.collection_dir, cwd))}",
                 *(
                     indent(markup_escape(format_collection_issue(issue)), 2)
                     for issue in result.issues
@@ -182,7 +182,7 @@ def _check_collections(gallery_dir: Path, cwd: Path) -> bool:
                     *(
                         indent(
                             "'photree collection check --dir "
-                            f'"{format_path(d, cwd)}"{gallery_flag}\'',
+                            f'"{relative_path(d, cwd)}"{gallery_flag}\'',
                         )
                         for d in failed
                     ),
@@ -240,10 +240,11 @@ def format_face_issue(issue: FaceClusterIssue, cwd: Path) -> str:
             )
         case AlbumFaceDataNotIndexed(album_dir=album_dir, media_source=ms):
             return (
-                f"{format_path(album_dir, cwd)} ({ms}): face data not in gallery index"
+                f"{relative_path(album_dir, cwd)} ({ms}): "
+                "face data not in gallery index"
             )
         case AlbumFaceDataChanged(album_dir=album_dir, media_source=ms):
             return (
-                f"{format_path(album_dir, cwd)} ({ms}): checksum mismatch "
+                f"{relative_path(album_dir, cwd)} ({ms}): checksum mismatch "
                 "(album face data changed)"
             )

@@ -14,7 +14,7 @@ anywhere.
 - [Commands](#commands)
   - [Scope each command by its group: album, albums or gallery](#scope-each-command-by-its-group-album-albums-or-gallery)
   - [Offer the standard operations under the same names at every scope](#offer-the-standard-operations-under-the-same-names-at-every-scope)
-  - [Suggest the next command with `format_path` paths](#suggest-the-next-command-with-format_path-paths)
+  - [Suggest the next command with `relative_path` paths](#suggest-the-next-command-with-relative_path-paths)
 - [Options](#options)
   - [Declare options through `clihelpers`](#declare-options-through-clihelpers)
   - [Write listings through `clihelpers/sink.py`](#write-listings-through-clihelperssinkpy)
@@ -71,11 +71,11 @@ asks:
 **Why:** the reason is the shared rule's; this table is the vocabulary a new
 entity type reuses.
 
-### Suggest the next command with `format_path` paths
+### Suggest the next command with `relative_path` paths
 
 A suggested command follows
 [cli.md › Make the CLI navigable from its own output](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#make-the-cli-navigable-from-its-own-output),
-with its paths printed through `format_path`:
+with its paths printed through `relative_path`:
 
 ```text
 Albums with missing IDs found:
@@ -83,7 +83,7 @@ Albums with missing IDs found:
 Run 'photree gallery fix --id' to generate missing album IDs.
 ```
 
-**Why:** `format_path` shows a path relative to where the user stands, which
+**Why:** `relative_path` shows a path relative to where the user stands, which
 is what a copied command needs.
 
 ## Options

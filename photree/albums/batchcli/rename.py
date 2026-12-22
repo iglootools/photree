@@ -22,7 +22,7 @@ from photree.albums.renamer import (
     StrandedRenameError,
 )
 from photree.clihelpers.console import err_console
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.common.output.fs import format_os_error
 
@@ -80,14 +80,14 @@ def format_rename_failure(failure: RenameFailure, cwd: Path) -> str:
         RenamePhase.FINALIZE: "renaming",
     }[failure.phase]
     header = (
-        f"Rename failed while {what} {format_path(action.album_path, cwd)} "
+        f"Rename failed while {what} {relative_path(action.album_path, cwd)} "
         f"→ {action.new_name}: {_failure_cause(failure)}"
     )
     stranded = (
         [
             "These directories could not be restored; rename them back by hand:",
             *(
-                indent(f"{format_path(left, cwd)} → {format_path(home, cwd)}")
+                indent(f"{relative_path(left, cwd)} → {relative_path(home, cwd)}")
                 for left, home in failure.stranded
             ),
         ]
@@ -106,7 +106,7 @@ def format_rename_csv_columns_error(
     missing = ", ".join(error.missing)
     return "\n".join(
         [
-            f"{format_path(csv_file, cwd)} has no {missing} column(s).",
+            f"{relative_path(csv_file, cwd)} has no {missing} column(s).",
             f"Add them (the CSV needs {', '.join(RENAME_CSV_COLUMNS)}) and re-run.",
         ],
     )
@@ -118,7 +118,7 @@ def format_rename_csv_format_error(
     cwd: Path,
 ) -> str:
     """Describe a rename CSV that cannot be read as CSV, and the fix."""
-    shown = format_path(csv_file, cwd)
+    shown = relative_path(csv_file, cwd)
     match error.kind:
         case RenameCsvFormatErrorKind.NOT_UTF8:
             return f"{shown} is not UTF-8 text. Save it as CSV UTF-8 and re-run."
@@ -164,7 +164,7 @@ def _print_plan(result: BatchRenameResult, cwd: Path) -> None:
     typer.echo(f"{result.row_count} row(s) in CSV, {len(result.actions)} change(s).\n")
     for action in result.actions:
         typer.echo(
-            indent(f"{format_path(action.album_path, cwd)}\n→ {action.new_name}"),
+            indent(f"{relative_path(action.album_path, cwd)}\n→ {action.new_name}"),
         )
         typer.echo()
 
@@ -212,7 +212,7 @@ def run_batch_rename_from_csv(
             markup=False,
         )
         err_console.print(
-            f"Fix the rows in {format_path(csv_file, cwd)} and re-run.",
+            f"Fix the rows in {relative_path(csv_file, cwd)} and re-run.",
             markup=False,
         )
         raise typer.Exit(code=1)

@@ -39,7 +39,7 @@ from photree.albums.output import importer as batch_import_output
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 
 app = typer.Typer(
     name="demo",
@@ -376,7 +376,7 @@ def seed_cmd(
     runtime = runtime_of(ctx)
     if base_dir is not None and _is_non_empty_dir(base_dir) and not force:
         err_console.print(
-            f"{format_path(base_dir, runtime.cwd())} is not empty: seeding "
+            f"{relative_path(base_dir, runtime.cwd())} is not empty: seeding "
             "would overwrite files with the demo's names.\n"
             "Re-run with --force to seed into it anyway, or pick a new directory.",
             markup=False,

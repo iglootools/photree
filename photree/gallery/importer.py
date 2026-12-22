@@ -56,7 +56,7 @@ class TargetExistsError(ValueError):
     """
     The gallery already has a directory at the import target.
 
-    Carries the path as data so the CLI can render it with ``format_path``.
+    Carries the path as data so the CLI can render it with ``relative_path``.
     """
 
     def __init__(self, target: Path) -> None:
