@@ -32,7 +32,7 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import invalid_fix_error
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, format_flags
 
 
@@ -161,7 +161,8 @@ def _run_archive_fixes(
             )
             err_console.print(
                 "If that deletion is intended, run 'photree album fix --rm-upstream "
-                f'--force{retry_flags} --album-dir "{format_path(album_dir, cwd)}"\'.',
+                f"--force{retry_flags} --album-dir "
+                f'"{relative_path(album_dir, cwd)}"\'.',
                 markup=False,
             )
             raise typer.Exit(code=1) from exc
@@ -171,7 +172,7 @@ def _run_archive_fixes(
         except MissingArchiveError as exc:
             err_console.print(
                 f"Archive directory {exc.archive_dir} does not exist in "
-                f"{format_path(exc.album_dir, cwd)}; archive-dependent fixes "
+                f"{relative_path(exc.album_dir, cwd)}; archive-dependent fixes "
                 "cannot run without it.",
                 markup=False,
             )
@@ -194,7 +195,7 @@ def _print_incomplete_signal(
         markup=False,
     )
     err_console.print(
-        f"Run 'photree album refresh --album-dir \"{format_path(album_dir, cwd)}\"' "
+        f"Run 'photree album refresh --album-dir \"{relative_path(album_dir, cwd)}\"' "
         "first, then delete again any file it restores that you meant to remove.",
         markup=False,
     )

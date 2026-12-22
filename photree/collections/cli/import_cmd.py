@@ -34,7 +34,7 @@ from photree.collections.cmd_handler.import_members import (
     batch_import,
 )
 from photree.common.exif import exiftool_session
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.common.sysdeps import WhichFn
 from photree.foundation.layout import COLLECTIONS_DIR
@@ -58,7 +58,7 @@ def _resolve_candidates(
 def _format_os_error(exc: OSError, cwd: Path) -> str:
     reason = exc.strerror or type(exc).__name__
     return (
-        f"{reason}: {format_path(Path(exc.filename), cwd)}"
+        f"{reason}: {relative_path(Path(exc.filename), cwd)}"
         if exc.filename is not None
         else reason
     )
@@ -109,7 +109,7 @@ def _print_warnings(outcomes: tuple[CollectionImportOutcome, ...], cwd: Path) ->
                     "\nWarnings:",
                     *(
                         indent(
-                            f"{format_path(collection_dir, cwd)}\n{indent(lines)}",
+                            f"{relative_path(collection_dir, cwd)}\n{indent(lines)}",
                         )
                         for collection_dir, warnings in warned
                         for lines in [
@@ -131,13 +131,13 @@ def _format_rerun(
 ) -> str:
     """Return the single-collection import that repeats this run's flags."""
     gallery = (
-        f' --gallery-dir "{format_path(gallery_dir, cwd)}"'
+        f' --gallery-dir "{relative_path(gallery_dir, cwd)}"'
         if gallery_dir is not None
         else ""
     )
     return (
         "photree collection import --collection-dir "
-        f'"{format_path(collection_dir, cwd)}"{gallery}'
+        f'"{relative_path(collection_dir, cwd)}"{gallery}'
         + (" --dry-run" if dry_run else "")
     )
 
@@ -169,7 +169,7 @@ def _print_summary(
         err_console.print("\nFailed collections:")
         err_console.print(
             "\n".join(
-                indent(f"{format_path(o.collection_dir, cwd)}\n{indent(reasons)}")
+                indent(f"{relative_path(o.collection_dir, cwd)}\n{indent(reasons)}")
                 for o in failures
                 for reasons in ["\n".join(_format_errors(o, cwd))]
             ),
@@ -273,7 +273,7 @@ def _import_all(
             gallery_dir,
             dry_run=dry_run,
             exiftool=exiftool,
-            display_fn=lambda p: format_path(p, cwd),
+            display_fn=lambda p: str(relative_path(p, cwd)),
             on_skipped=lambda name: progress.on_skipped(name, "no selection"),
             on_start=progress.on_start,
             on_end=lambda name, outcome: progress.on_end(

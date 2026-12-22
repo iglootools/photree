@@ -19,7 +19,7 @@ from photree.albums.cmd_handler import BatchFailure
 from photree.albums.output.step import format_step_error, format_step_error_labels
 from photree.clihelpers.console import err_console
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import indent, markup_escape
 
 
@@ -29,7 +29,7 @@ def batch_failures_report(failures: Iterable[BatchFailure], base: Path) -> str:
         [
             "\nFailed albums:",
             *(
-                indent(f"{markup_escape(format_path(f.album_dir, base))}\n")
+                indent(f"{markup_escape(relative_path(f.album_dir, base))}\n")
                 + indent(markup_escape(format_step_error(f.error)), 2)
                 for f in failures
             ),
@@ -74,7 +74,7 @@ def investigate_commands(
     (``check``, ``fix``, ``refresh``, …), with the same options in both.
     Paths are relative to *base* so the suggestion runs as printed.
     """
-    shown = [f'"{format_path(album_dir, base)}"' for album_dir in albums]
+    shown = [f'"{relative_path(album_dir, base)}"' for album_dir in albums]
     retry_all = (
         [
             "\nTo retry them all:",

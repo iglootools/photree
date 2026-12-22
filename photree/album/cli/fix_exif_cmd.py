@@ -23,7 +23,7 @@ from photree.clihelpers.usage import (
 )
 from photree.common import exif as common_exif
 from photree.common.exif import ExifDateChange
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import (
     CHECK,
     format_dry_run,
@@ -146,7 +146,7 @@ def _format_change(change: ExifDateChange, cwd: Path, *, dry_run: bool) -> str:
     """Return the Rich markup line reporting one file's date change."""
     original = change.original if change.original is not None else "(no date)"
     text = markup_escape(
-        f"fix-exif {format_path(change.path, cwd)}: {original} -> {change.new_value}",
+        f"fix-exif {relative_path(change.path, cwd)}: {original} -> {change.new_value}",
     )
     return (
         format_dry_run(f"Would {text}", dry_run=True, markup=True)
@@ -167,11 +167,13 @@ def _format_summary(count: int, *, dry_run: bool) -> str:
 def _report_exiftool_error(exc: common_exif.ExifToolError, cwd: Path) -> None:
     err_console.print(f"fix-exif failed: exiftool exited with status {exc.returncode}.")
     err_console.print(
-        "\n".join(indent(markup_escape(format_path(p, cwd))) for p in exc.paths),
+        "\n".join(indent(markup_escape(relative_path(p, cwd))) for p in exc.paths),
     )
     if exc.stderr:
         err_console.print(indent(markup_escape(exc.stderr)))
-    first = shlex.quote(format_path(exc.paths[0], cwd)) if exc.paths else "<file>"
+    first = (
+        shlex.quote(str(relative_path(exc.paths[0], cwd))) if exc.paths else "<file>"
+    )
     err_console.print(
         "Check that the files exist and are writable media files,"
         f" e.g. run 'exiftool {markup_escape(first)}'.",
@@ -212,7 +214,7 @@ def _format_retry(
             "album",
             "fix-exif",
             *_option_args(operation),
-            *(format_path(p, cwd) for p in failed),
+            *(str(relative_path(p, cwd)) for p in failed),
         ],
     )
     is_shift = isinstance(operation, _ShiftDate | _ShiftTime)

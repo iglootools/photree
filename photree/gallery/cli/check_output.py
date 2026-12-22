@@ -7,14 +7,14 @@ the caller prints them with markup on.
 
 from pathlib import Path
 
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.leftovers import GalleryLeftovers
 
 
 def _problem(icon: str, path: Path, cwd: Path, problem: str, fix: str) -> list[str]:
     """Return a ``<icon> <path>: <problem>`` line, then the fix indented below it."""
-    shown = markup_escape(format_path(path, cwd))
+    shown = markup_escape(relative_path(path, cwd))
     return [f"{icon} {shown}: {problem}", indent(markup_escape(fix), 2)]
 
 
@@ -44,7 +44,7 @@ def format_gallery_leftovers(
                     cwd,
                     "an interrupted 'gallery refresh' left this collection in "
                     "the staging area, hidden from the gallery",
-                    f"Rename it back to {format_path(stranded.target, cwd)}, "
+                    f"Rename it back to {relative_path(stranded.target, cwd)}, "
                     f"then run 'photree gallery refresh{gallery_flag}'.",
                 )
             ),

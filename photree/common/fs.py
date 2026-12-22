@@ -5,9 +5,9 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 
-def format_path(path: Path, cwd: Path) -> str:
-    """Return *path* relative to *cwd* when it is inside it, as given otherwise."""
-    return str(path.relative_to(cwd) if path.is_relative_to(cwd) else path)
+def relative_path(path: Path, cwd: Path) -> Path:
+    """Return *path* relative to *cwd* when possible, otherwise unchanged."""
+    return path.relative_to(cwd) if path.is_relative_to(cwd) else path
 
 
 _TEMP_SUFFIX = ".tmp"

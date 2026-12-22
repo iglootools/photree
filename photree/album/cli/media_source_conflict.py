@@ -13,12 +13,12 @@ import typer
 
 from photree.album.store.media_sources_discovery import MediaSourceConflictError
 from photree.clihelpers.console import err_console
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 
 
 def format_media_source_conflict(exc: MediaSourceConflictError, cwd: Path) -> str:
     """Describe an iOS/std media source name clash, with a fix suggestion."""
-    album = format_path(exc.album_dir, cwd)
+    album = relative_path(exc.album_dir, cwd)
     names = ", ".join(exc.names)
     return (
         f"{album} has both ios-<name>/ and std-<name>/ archives for: {names}.\n"

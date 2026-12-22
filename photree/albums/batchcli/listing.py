@@ -14,7 +14,7 @@ from photree.albums.output import format_missing_ids_report
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import OutputFormat
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 
 _CSV_HEADER = (
@@ -47,9 +47,9 @@ def _require_ids(
     missing = [album for album in albums if album not in found]
     if missing:
         target = (
-            f'--dir "{format_path(display_base, cwd)}"'
+            f'--dir "{relative_path(display_base, cwd)}"'
             if display_base is not None
-            else " ".join(f'--album-dir "{format_path(a, cwd)}"' for a in missing)
+            else " ".join(f'--album-dir "{relative_path(a, cwd)}"' for a in missing)
         )
         err_console.print(
             format_missing_ids_report(

@@ -23,7 +23,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
     MemberType,
 )
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.output import format_metadata_problem
 
@@ -42,7 +42,7 @@ def format_unreadable_album(album_dir: Path, cwd: Path) -> str:
 
     Two lines: the problem, and the command that shows why.
     """
-    path = format_path(album_dir, cwd)
+    path = relative_path(album_dir, cwd)
     return (
         f"warning: cannot read the metadata of album {path}; members it holds "
         "may be reported as not found.\n"
@@ -172,7 +172,7 @@ def format_issue_suggestions(
     Issue kinds no command fixes (a member missing from the gallery, a
     corrupt metadata file) suggest nothing.
     """
-    path = format_path(collection_dir, cwd)
+    path = relative_path(collection_dir, cwd)
     drop_media = (
         "Run 'photree gallery refresh' to drop the images and videos of "
         "smart collections."

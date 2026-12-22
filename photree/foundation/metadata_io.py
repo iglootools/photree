@@ -45,7 +45,7 @@ class InvalidMetadataError(ValueError):
     A metadata file exists but its content cannot be used.
 
     Carries the path and the *kind* of problem as structured data, so the CLI
-    words it and renders the path with ``format_path``, and tests assert on
+    words it and renders the path with ``relative_path``, and tests assert on
     fields, not prose. *detail* is the text of the library that refused the
     file (the YAML parser, pydantic, the OS), kept as it is for the edge to
     print; *found* is the YAML type a ``NOT_MAPPING`` file holds instead.

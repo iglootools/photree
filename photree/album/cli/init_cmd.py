@@ -18,7 +18,7 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 
 
@@ -53,17 +53,17 @@ def init_cmd(
             err_console.print(
                 f"Album already initialized: {format_album_external_id(existing_id)}",
             )
-            err_console.print(indent(format_path(album_yaml, cwd)), markup=False)
+            err_console.print(indent(str(relative_path(album_yaml, cwd))), markup=False)
             raise typer.Exit(code=1)
         case AlbumIdResult(album_id=str() as album_id):
             typer.echo(
-                f"Created {format_path(album_yaml, cwd)}\n"
+                f"Created {relative_path(album_yaml, cwd)}\n"
                 f"Album ID: {format_album_external_id(album_id)}",
             )
         case _:
             typer.echo(
                 format_dry_run(
-                    f"Would create {format_path(album_yaml, cwd)}",
+                    f"Would create {relative_path(album_yaml, cwd)}",
                     dry_run=dry_run,
                 ),
             )

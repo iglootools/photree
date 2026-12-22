@@ -15,7 +15,7 @@ from photree.album.store.album_discovery import (
 )
 from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.usage import mutually_exclusive_error
-from photree.common.fs import format_path
+from photree.common.fs import relative_path
 
 
 def format_album_name(album_dir: Path, base_dir: Path | None, cwd: Path) -> str:
@@ -23,7 +23,7 @@ def format_album_name(album_dir: Path, base_dir: Path | None, cwd: Path) -> str:
     if base_dir is not None:
         return str(album_dir.relative_to(base_dir))
 
-    return format_path(album_dir, cwd)
+    return str(relative_path(album_dir, cwd))
 
 
 def make_display_fn(display_base: Path | None, cwd: Path) -> Callable[[Path], str]:
