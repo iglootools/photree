@@ -13,7 +13,7 @@ from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 
 
@@ -37,7 +37,7 @@ def show_cmd(
     with exit_on_media_source_conflict(cwd):
         media_sources = discover_media_sources(album_dir)
 
-    typer.echo(f"Album: {display_path(album_dir, cwd)}")
+    typer.echo(f"Album: {format_path(album_dir, cwd)}")
     details = [
         f"directory: {album_dir.name}",
         f"id: {format_album_external_id(metadata.id)}"

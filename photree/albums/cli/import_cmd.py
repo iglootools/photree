@@ -21,7 +21,7 @@ from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import mutually_exclusive_error
 from photree.common.exif import exiftool_session
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -127,7 +127,7 @@ def retry_commands(failure: batch.AlbumFailure, cwd: Path) -> list[str]:
     A partial failure happens after the staging entries were consumed, so
     suggesting ``album import`` again would only report "nothing to import".
     """
-    quoted = f'"{display_path(failure.album_dir, cwd)}"'
+    quoted = f'"{format_path(failure.album_dir, cwd)}"'
     return [
         template.format(dir=quoted)
         for stage, template in _RETRY_COMMANDS

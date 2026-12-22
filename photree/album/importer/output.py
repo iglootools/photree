@@ -50,7 +50,7 @@ from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsv
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
 from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource, MediaSourceType
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.output.sysdeps import format_missing_troubleshoot, format_statuses
 
@@ -59,7 +59,7 @@ _MAX_SHOWN = 10
 
 def _shown(path: Path, cwd: Path) -> str:
     """*path* relative to *cwd*, escaped for Rich."""
-    return markup_escape(display_path(path, cwd))
+    return markup_escape(format_path(path, cwd))
 
 
 def _bullets(items: Sequence[str]) -> str:
@@ -82,7 +82,7 @@ def format_selection_csv_problem(problem: SelectionCsvProblem, cwd: Path) -> str
 
     The path is relative to *cwd*, so the user can open the file as shown.
     """
-    return _selection_csv_message(problem, str(display_path(problem.csv_path, cwd)))
+    return _selection_csv_message(problem, format_path(problem.csv_path, cwd))
 
 
 def import_tasks_check(
@@ -308,11 +308,11 @@ def import_refusal(
         case NoImportTasksError(album_dir=album_dir):
             return (
                 "No to-import-{ios,std}-<media-source> directories found in "
-                f"{display_path(album_dir, cwd)}"
+                f"{format_path(album_dir, cwd)}"
             )
         case EmptyImageCaptureDirError(image_capture_dir=ic_dir):
             return (
-                f"Could not find any image capture files in {display_path(ic_dir, cwd)}"
+                f"Could not find any image capture files in {format_path(ic_dir, cwd)}"
             )
 
 
@@ -493,7 +493,7 @@ def naming_check_errors(check: ImportNamingCheck, cwd: Path) -> str:
             for album, issues in check.naming_errors
             for line in (
                 (
-                    f"{CROSS} {markup_escape(display_path(album, cwd))} — naming: "
+                    f"{CROSS} {markup_escape(format_path(album, cwd))} — naming: "
                     f"{len(issues)} issue(s)"
                 ),
                 *(

@@ -708,7 +708,7 @@ def carry_out_browsable(plan: BrowsablePlan) -> BrowsableRefreshResult:
     A write that fails stops here, reported as a ``FILESYSTEM_ERROR`` with
     the links created so far.
     """
-    created, write_error = _render(plan.browsable_dir, plan.links)
+    created, write_error = _write_links(plan.browsable_dir, plan.links)
     return replace(
         plan.result(),
         symlinks_created=created,
@@ -732,7 +732,7 @@ def refresh_browsable(gallery_dir: Path) -> BrowsableRefreshResult:
             return refused
 
 
-def _render(
+def _write_links(
     browsable_dir: Path,
     links: tuple[_Link, ...],
 ) -> tuple[int, BrowsableRefreshError | None]:

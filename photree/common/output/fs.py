@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from photree.common.fs import FileDeletionError, display_path
+from photree.common.fs import FileDeletionError, format_path
 from photree.common.output.formatting import indent
 
 
@@ -13,7 +13,7 @@ def format_os_error(exc: OSError) -> str:
 
 def format_file_deletion_error(exc: FileDeletionError, cwd: Path) -> str:
     """Return the lines reporting a deletion that stopped partway, and its state."""
-    directory = display_path(exc.directory, cwd)
+    directory = format_path(exc.directory, cwd)
     reason = format_os_error(exc.cause)
     return "\n".join(
         [

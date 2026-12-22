@@ -10,7 +10,7 @@ from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.clihelpers.runtime import runtime_of
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.linking import LinkMode
 from photree.gallery.cli.app import app
@@ -56,7 +56,7 @@ def init_cmd(
         )
     except GalleryAlreadyInitializedError as exc:
         err_console.print(
-            f"Gallery already initialized: {display_path(exc.gallery_yaml, cwd)}\n"
+            f"Gallery already initialized: {format_path(exc.gallery_yaml, cwd)}\n"
             "Use 'photree gallery metadata set"
             f"{format_gallery_flag(gallery_dir, cwd)}' to change settings.",
             markup=False,
@@ -66,7 +66,7 @@ def init_cmd(
     if dry_run:
         typer.echo(
             format_dry_run(
-                f"Would create {display_path(gallery_yaml, cwd)} "
+                f"Would create {format_path(gallery_yaml, cwd)} "
                 f"(link-mode: {link_mode})",
                 dry_run=dry_run,
             ),
@@ -74,9 +74,7 @@ def init_cmd(
         raise typer.Exit(code=0)
 
     is_cwd = gallery_dir.resolve() == cwd.resolve()
-    gallery_flag = (
-        "" if is_cwd else f' --gallery-dir "{display_path(gallery_dir, cwd)}"'
-    )
+    gallery_flag = "" if is_cwd else f' --gallery-dir "{format_path(gallery_dir, cwd)}"'
     next_steps = [
         f"photree gallery import -a <album-dir>{gallery_flag}",
         f"photree gallery check{gallery_flag}",
@@ -86,7 +84,7 @@ def init_cmd(
     typer.echo(
         "\n".join(
             [
-                f"Created {display_path(gallery_yaml, cwd)} (link-mode: {link_mode})",
+                f"Created {format_path(gallery_yaml, cwd)} (link-mode: {link_mode})",
                 "",
                 "Next steps:",
                 *(indent(step) for step in next_steps),

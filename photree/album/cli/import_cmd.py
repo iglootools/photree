@@ -37,7 +37,7 @@ from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import StageProgressBar
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.fs import display_path, list_files
+from photree.common.fs import format_path, list_files
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -118,7 +118,7 @@ def import_cmd(
         skip_heic_to_jpeg=skip_heic_to_jpeg,
         runtime=runtime,
     )
-    album_display = display_path(album_dir, cwd)
+    album_display = format_path(album_dir, cwd)
 
     if not dry_run:
         clear_interrupted_import(album_dir)
@@ -147,7 +147,7 @@ def import_cmd(
             ),
         )
 
-    problems = importer_output.import_problems(result, str(album_display))
+    problems = importer_output.import_problems(result, album_display)
     if problems is not None:
         err_console.print(problems)
         raise typer.Exit(code=1)
@@ -159,7 +159,7 @@ def import_cmd(
 
 def _require_valid_name(
     album_dir: Path,
-    album_display: Path,
+    album_display: str,
     *,
     cwd: Path,
 ) -> None:
@@ -187,7 +187,7 @@ def _require_valid_name(
 def _require_valid_tasks(
     album_dir: Path,
     image_capture_dir: Path,
-    album_display: Path,
+    album_display: str,
 ) -> None:
     """Pre-validate every staging entry before importing any of them."""
     if not discover_import_tasks(album_dir):

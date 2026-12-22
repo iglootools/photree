@@ -27,7 +27,7 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import invalid_fix_error
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 
 
 @app.command("fix-ios")
@@ -92,7 +92,7 @@ def fix_ios_cmd(
             plan = plan_fix_ios(album_dir, **flags)
             result = plan.result() if dry_run else carry_out_fix_ios(album_dir, plan)
         except MiscategorizedMoveConflictError as exc:
-            _report_move_conflict(exc, display_path(album_dir, cwd))
+            _report_move_conflict(exc, format_path(album_dir, cwd))
             raise typer.Exit(code=1) from exc
 
     if result.no_ios_media_sources:
@@ -106,7 +106,7 @@ def fix_ios_cmd(
         typer.echo(line)
 
 
-def _report_move_conflict(exc: MiscategorizedMoveConflictError, album: Path) -> None:
+def _report_move_conflict(exc: MiscategorizedMoveConflictError, album: str) -> None:
     err_console.print(
         f"--mv-miscategorized would overwrite {len(exc.conflicts)} file(s) "
         f"already in {exc.target_dir}: {', '.join(exc.conflicts)}",

@@ -25,7 +25,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -43,14 +43,14 @@ def _exit_on_settings_error(
     collection_dir = exc.collection_dir
     match exc.kind:
         case CollectionSettingsErrorKind.NO_METADATA:
-            yaml_path = display_path(
+            yaml_path = format_path(
                 collection_dir / PHOTREE_DIR / COLLECTION_YAML,
                 cwd,
             )
             err_console.print(
                 f"No collection metadata found: {yaml_path}\n"
                 "Run 'photree collection init --collection-dir "
-                f'"{display_path(collection_dir, cwd)}"\' to initialize.',
+                f'"{format_path(collection_dir, cwd)}"\' to initialize.',
                 markup=False,
             )
             return typer.Exit(code=1)
@@ -82,7 +82,7 @@ def _exit_on_settings_error(
 
 def _drop_problem(collection_dir: Path, images: int, videos: int, cwd: Path) -> str:
     return (
-        f"{display_path(collection_dir, cwd)} has {images} image(s) and "
+        f"{format_path(collection_dir, cwd)} has {images} image(s) and "
         f"{videos} video(s): a smart collection holds only albums and "
         "collections, so the next 'photree gallery refresh' drops them."
     )
@@ -186,7 +186,7 @@ def set_cmd(
         )
         err_console.print(f"warning: {problem}", markup=False)
 
-    yaml_path = display_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
+    yaml_path = format_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
     verb = "Would update" if dry_run else "Updated"
     typer.echo(format_dry_run(f"{verb} {yaml_path}", dry_run=dry_run))
     typer.echo(

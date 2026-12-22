@@ -9,12 +9,12 @@ from photree.album.naming import ParsedAlbumName, parse_album_name
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.albums.batchcli.resolution import display_name
+from photree.albums.batchcli.resolution import format_album_name
 from photree.albums.output import format_missing_ids_report
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import OutputFormat
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 
 _CSV_HEADER = (
@@ -47,9 +47,9 @@ def _require_ids(
     missing = [album for album in albums if album not in found]
     if missing:
         target = (
-            f'--dir "{display_path(display_base, cwd)}"'
+            f'--dir "{format_path(display_base, cwd)}"'
             if display_base is not None
-            else " ".join(f'--album-dir "{display_path(a, cwd)}"' for a in missing)
+            else " ".join(f'--album-dir "{format_path(a, cwd)}"' for a in missing)
         )
         err_console.print(
             format_missing_ids_report(
@@ -147,7 +147,7 @@ def run_batch_list_albums(
     even with no album, so a script reading it sees the columns.
     """
     metas = _require_ids(albums, display_base, cwd)
-    names = {album: display_name(album, display_base, cwd) for album in albums}
+    names = {album: format_album_name(album, display_base, cwd) for album in albums}
     match output_format, albums:
         case OutputFormat.HUMAN, []:
             typer.echo("No albums found.")

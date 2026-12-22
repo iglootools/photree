@@ -15,20 +15,20 @@ from photree.album.store.album_discovery import (
 )
 from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.usage import mutually_exclusive_error
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 
 
-def display_name(album_dir: Path, base_dir: Path | None, cwd: Path) -> str:
+def format_album_name(album_dir: Path, base_dir: Path | None, cwd: Path) -> str:
     """Human-readable album name relative to *base_dir* or *cwd*."""
     if base_dir is not None:
         return str(album_dir.relative_to(base_dir))
 
-    return str(display_path(album_dir, cwd))
+    return format_path(album_dir, cwd)
 
 
 def make_display_fn(display_base: Path | None, cwd: Path) -> Callable[[Path], str]:
-    """Return a function giving an album's display name, as :func:`display_name`."""
-    return lambda album_dir: display_name(album_dir, display_base, cwd)
+    """Return :func:`format_album_name` bound to *display_base* and *cwd*."""
+    return lambda album_dir: format_album_name(album_dir, display_base, cwd)
 
 
 def resolve_check_batch_albums(

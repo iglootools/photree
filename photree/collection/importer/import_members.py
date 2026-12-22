@@ -49,7 +49,7 @@ class CollectionImportError(Exception):
     The collection cannot be imported into.
 
     Structured (kind + path) so the CLI renders the message with
-    ``display_path`` and a suggestion; see
+    ``format_path`` and a suggestion; see
     :func:`photree.collection.importer.output.format_import_error`.
     """
 

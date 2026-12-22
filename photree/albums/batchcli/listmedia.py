@@ -16,7 +16,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
 )
 from photree.album.store.metadata import load_album_metadata
-from photree.albums.batchcli.resolution import display_name
+from photree.albums.batchcli.resolution import format_album_name
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import OutputFormat
 from photree.clihelpers.sink import write_csv, write_text
@@ -41,7 +41,7 @@ def _load(
     """Albums that have media IDs, in order."""
     return [
         _AlbumMedia(
-            display_name(album_dir, display_base, cwd),
+            format_album_name(album_dir, display_base, cwd),
             format_album_external_id(meta.id) if meta is not None else "",
             media,
         )

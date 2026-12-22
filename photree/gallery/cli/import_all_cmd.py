@@ -17,7 +17,7 @@ from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.sysdeps import import_deps, require_system_deps
 from photree.clihelpers.usage import mutually_exclusive_error
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import format_dry_run, indent, markup_escape
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -29,7 +29,7 @@ from photree.gallery.cli.app import app
 from photree.gallery.cli.face_ops import cluster_faces_if_enabled
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
-    render_skipped,
+    print_skipped,
     resolve_import_all_albums,
     run_batch_import,
     run_batch_post_import_check,
@@ -102,7 +102,7 @@ def import_all_cmd(
         cwd,
         reimport=reimport,
     )
-    render_skipped(import_plan.skipped, cwd)
+    print_skipped(import_plan.skipped, cwd)
 
     to_import = import_plan.to_import
     if not to_import:
@@ -168,7 +168,7 @@ def _resolve_albums_or_exit(
             "\n".join(
                 [
                     f"Skipped {len(non_albums)} non-album director(ies):",
-                    *(indent(str(display_path(s, cwd))) for s in non_albums),
+                    *(indent(format_path(s, cwd)) for s in non_albums),
                     "",
                 ],
             ),
@@ -205,7 +205,7 @@ def _post_import_check(
                         indent(
                             markup_escape(
                                 "'photree album check --album-dir "
-                                f'"{display_path(target_dir, cwd)}"\'',
+                                f'"{format_path(target_dir, cwd)}"\'',
                             ),
                         )
                         for target_dir in check_failed

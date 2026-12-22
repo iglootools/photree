@@ -32,7 +32,7 @@ from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import resolve_link_mode
 
 
-def show_check_end(progress: BatchProgressBar) -> Callable[[str, AlbumCheckEnd], None]:
+def on_check_end(progress: BatchProgressBar) -> Callable[[str, AlbumCheckEnd], None]:
     """
     Return the ``on_end`` callback that draws an album check's end on *progress*.
 
@@ -278,7 +278,7 @@ def _check_albums(
             check_naming=flags.check_naming,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=show_check_end(progress),
+            on_end=on_check_end(progress),
         )
 
 

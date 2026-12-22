@@ -9,7 +9,7 @@ from photree.album.exporter.settings import (
     ResolvedExportSettings,
 )
 from photree.album.output import format_album_error
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import SHARE_SENTINEL
 from photree.foundation.linking import LinkMode
@@ -47,8 +47,9 @@ def format_export_settings_error(
                 f"Run 'photree {command} --help' for the export options."
             )
         case ExportSettingsErrorKind.MISSING_SENTINEL:
-            share_dir = display_path(exc.share_dir or Path(), cwd)
-            sentinel = shlex.quote(str(share_dir / SHARE_SENTINEL))
+            given = exc.share_dir or Path()
+            share_dir = format_path(given, cwd)
+            sentinel = shlex.quote(format_path(given / SHARE_SENTINEL, cwd))
             return "\n".join(
                 [
                     (
@@ -71,7 +72,7 @@ def export_summary(
     *,
     files_copied: int,
     files_removed: int,
-    target: Path,
+    target: str,
     dry_run: bool = False,
 ) -> str:
     """
@@ -100,7 +101,7 @@ def _os_error_reason(exc: OSError, cwd: Path) -> str:
     """Return *exc*'s reason, naming the file it concerns relative to *cwd*."""
     match exc.strerror, exc.filename:
         case str() as reason, str() | Path() as filename:
-            return f"{reason}: {display_path(Path(filename), cwd)}"
+            return f"{reason}: {format_path(Path(filename), cwd)}"
         case str() as reason, _:
             return reason
         case _:
@@ -120,7 +121,7 @@ def format_export_failure(
     the same export with copies, since a share on exFAT, SMB or a cloud
     folder may refuse links; otherwise it is to check the share itself.
     """
-    album = display_path(album_dir, cwd)
+    album = format_path(album_dir, cwd)
     problem = f'Could not export "{album}": {_os_error_reason(exc, cwd)}.'
     links = {LinkMode.HARDLINK: "hard links", LinkMode.SYMLINK: "symbolic links"}
     match settings.album_layout, links.get(settings.link_mode):
@@ -133,7 +134,7 @@ def format_export_failure(
                     "--album-dir",
                     str(album),
                     "--share-dir",
-                    str(display_path(settings.share_dir, cwd)),
+                    format_path(settings.share_dir, cwd),
                     "--share-layout",
                     settings.share_layout.value,
                     "--album-layout",

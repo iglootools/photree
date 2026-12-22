@@ -8,7 +8,7 @@ from photree.album.faces.detect import FaceAnalyzerFactory, MakeThumbnailFn
 from photree.albums.batchcli.failures import (
     exit_if_no_albums,
     exit_with_failures,
-    show_step_end,
+    on_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.detect_faces import batch_detect_faces
@@ -60,7 +60,7 @@ def run_batch_detect_faces(
             analyzer_factory=analyzer_factory,
             make_thumbnail=make_thumbnail,
             on_start=progress.on_start,
-            on_end=show_step_end(progress),
+            on_end=on_step_end(progress),
         )
 
     tally = (

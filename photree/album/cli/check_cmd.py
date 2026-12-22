@@ -38,7 +38,7 @@ from photree.clihelpers.progress import SilentProgressBar
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_deps
 from photree.common.exif import exiftool_session
-from photree.common.fs import count_unique_media_numbers, display_path
+from photree.common.fs import count_unique_media_numbers, format_path
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import resolve_link_mode
 
@@ -100,7 +100,7 @@ def check_cmd(
     fatal_sidecar = fatal_warnings or fatal_sidecar_arg
     fatal_exif = fatal_warnings or fatal_exif_date_match
     fatal_leftovers = fatal_warnings
-    album_dir_display = str(display_path(album_dir, cwd))
+    album_dir_display = format_path(album_dir, cwd)
 
     console.print(
         album_output.format_album_preflight_checks(

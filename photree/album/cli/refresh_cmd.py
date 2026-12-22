@@ -23,7 +23,7 @@ from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 from photree.common.exif import exiftool_session
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import CHECK, format_dry_run
 from photree.foundation.gallery_metadata import (
     resolve_faces_enabled,
@@ -139,7 +139,7 @@ def refresh_cmd(
         )
 
     if not result.success:
-        _report_failures(result, album_dir=display_path(album_dir, cwd))
+        _report_failures(result, album=format_path(album_dir, cwd))
         raise typer.Exit(code=1)
 
     console.print(f"{CHECK} album refresh complete")
@@ -155,9 +155,9 @@ def _require_album(album_dir: Path, cwd: Path) -> None:
     """
     album_yaml = album_metadata_path(album_dir)
     if not (album_yaml.is_file() or has_media_sources(album_dir)):
-        shown = display_path(album_dir, cwd)
+        shown = format_path(album_dir, cwd)
         err_console.print(
-            f"Not an album: {shown} has no {display_path(album_yaml, cwd)}"
+            f"Not an album: {shown} has no {format_path(album_yaml, cwd)}"
             " and no media source (ios-<name>/ or std-<name>/).\n"
             f"Run 'photree album init --album-dir \"{shown}\"' to make it one,"
             " or pass an album with --album-dir.",
@@ -166,12 +166,12 @@ def _require_album(album_dir: Path, cwd: Path) -> None:
         raise typer.Exit(code=1)
 
 
-def _report_failures(result: AlbumRefreshResult, *, album_dir: Path) -> None:
+def _report_failures(result: AlbumRefreshResult, *, album: str) -> None:
     """Print every JPEG and face-detection failure, each with its retry command."""
     err_console.print(
         derived_failures_report(
             result.jpeg_failures,
             result.face_failures,
-            str(album_dir),
+            album,
         ),
     )

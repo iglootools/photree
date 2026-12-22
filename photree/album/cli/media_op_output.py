@@ -9,7 +9,7 @@ print, with paths relative to the working directory.
 from pathlib import Path
 
 from photree.album.media import MediaOpError, MediaOpErrorKind
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 
 _MAX_LISTED_CONFLICTS = 10
@@ -17,7 +17,7 @@ _MAX_LISTED_CONFLICTS = 10
 
 def format_media_op_error(exc: MediaOpError, cwd: Path) -> str:
     """Render a :class:`MediaOpError` for the CLI, with display paths."""
-    album = display_path(exc.album_dir, cwd)
+    album = format_path(exc.album_dir, cwd)
     match exc.kind:
         case MediaOpErrorKind.NO_MEDIA_SOURCES:
             return f"No media sources found in {album}."
@@ -50,7 +50,7 @@ def format_media_op_error(exc: MediaOpError, cwd: Path) -> str:
             )
 
 
-def _format_move_conflicts(conflicts: tuple[str, ...], album: Path) -> str:
+def _format_move_conflicts(conflicts: tuple[str, ...], album: str) -> str:
     shown = conflicts[:_MAX_LISTED_CONFLICTS]
     hidden = len(conflicts) - len(shown)
     return "\n".join(

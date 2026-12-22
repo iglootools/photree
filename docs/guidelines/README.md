@@ -117,7 +117,7 @@ photree's helpers for them:
 
 - **Rendering errors**: formatters in each package's `output.py` (or the CLI
   command) turn kinds and fields into messages, with paths through
-  `common.fs.display_path`.
+  `common.fs.format_path`.
 - **Indentation**: `common.output.formatting.indent` (`INDENT` is the unit).
 - **Escaping user text in Rich markup**:
   `common.output.formatting.markup_escape`. Formatters that embed user text

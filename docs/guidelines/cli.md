@@ -14,7 +14,7 @@ anywhere.
 - [Commands](#commands)
   - [Scope each command by its group: album, albums or gallery](#scope-each-command-by-its-group-album-albums-or-gallery)
   - [Offer the standard operations under the same names at every scope](#offer-the-standard-operations-under-the-same-names-at-every-scope)
-  - [Suggest the next command with `display_path` paths](#suggest-the-next-command-with-display_path-paths)
+  - [Suggest the next command with `format_path` paths](#suggest-the-next-command-with-format_path-paths)
 - [Options](#options)
   - [Declare options through `clihelpers`](#declare-options-through-clihelpers)
   - [Write listings through `clihelpers/sink.py`](#write-listings-through-clihelperssinkpy)
@@ -71,11 +71,11 @@ asks:
 **Why:** the reason is the shared rule's; this table is the vocabulary a new
 entity type reuses.
 
-### Suggest the next command with `display_path` paths
+### Suggest the next command with `format_path` paths
 
 A suggested command follows
 [cli.md › Make the CLI navigable from its own output](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#make-the-cli-navigable-from-its-own-output),
-with its paths printed through `display_path`:
+with its paths printed through `format_path`:
 
 ```text
 Albums with missing IDs found:
@@ -83,7 +83,7 @@ Albums with missing IDs found:
 Run 'photree gallery fix --id' to generate missing album IDs.
 ```
 
-**Why:** `display_path` shows a path relative to where the user stands, which
+**Why:** `format_path` shows a path relative to where the user stands, which
 is what a copied command needs.
 
 ## Options
@@ -261,7 +261,7 @@ in three layers:
    callbacks, no `typer`/`rich`/`clihelpers`. A callback receives a record,
    never a label: `on_end(name, error)` gets the exception an album's step
    raised (or `None`), a check's `on_end` an `AlbumCheckEnd` with its problem
-   kinds, and the wrapper words them (`show_step_end`, `show_check_end`). It
+   kinds, and the wrapper words them (`on_step_end`, `on_check_end`). It
    stays in `albums/` because it is the domain of "a set of albums" (alongside
    `albums/index.py` and `albums/renamer.py`); the batch wrappers and `gallery`
    depend on it, not the other way round
