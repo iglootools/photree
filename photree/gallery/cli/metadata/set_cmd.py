@@ -13,7 +13,7 @@ from photree.clihelpers.options import (
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import no_fields_error
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.gallery_metadata import GalleryMetadata
 from photree.gallery.cli.face_ops import require_valid_threshold
@@ -76,7 +76,7 @@ def set_cmd(
         "\n".join(
             [
                 format_dry_run(
-                    f"{verb} {display_path(gallery_metadata_path(resolved), cwd)}",
+                    f"{verb} {format_path(gallery_metadata_path(resolved), cwd)}",
                     dry_run=dry_run,
                 ),
                 *(

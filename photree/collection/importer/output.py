@@ -29,12 +29,12 @@ from photree.collection.importer.selection import (
     SelectionError,
     SelectionErrorKind,
 )
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 
 
 def format_import_error(exc: CollectionImportError, cwd: Path) -> str:
     """Problem description plus a copy-pasteable suggestion."""
-    path = display_path(exc.collection_dir, cwd)
+    path = format_path(exc.collection_dir, cwd)
     to_manual = (
         f'Run \'photree collection metadata set --collection-dir "{path}" '
         "--members manual --lifecycle explicit --strategy import' to convert it first."
@@ -104,7 +104,7 @@ def format_selection_error(error: SelectionError, cwd: Path) -> str:
     Located as ``csv_path:line``, or ``csv_path`` alone when the problem
     concerns the whole file.
     """
-    path = display_path(error.csv_path, cwd)
+    path = format_path(error.csv_path, cwd)
     location = f"{path}:{error.line}" if error.line is not None else str(path)
     match error.kind:
         case SelectionErrorKind.INVALID_DATE:
@@ -178,12 +178,12 @@ def format_unreadable_warnings(
             f"warning: cannot read the metadata of album {path}; entries it "
             "holds may be reported as not found.\n"
             f"Run 'photree album check --album-dir \"{path}\"' to see why."
-            for path in (display_path(d, cwd) for d in unreadable_albums)
+            for path in (format_path(d, cwd) for d in unreadable_albums)
         ),
         *(
             f"warning: cannot read the metadata of collection {path}; an entry "
             "naming it may be reported as not found.\n"
             f"Run 'photree collection check --collection-dir \"{path}\"' to see why."
-            for path in (display_path(d, cwd) for d in unreadable_collections)
+            for path in (format_path(d, cwd) for d in unreadable_collections)
         ),
     ]

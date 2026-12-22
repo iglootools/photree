@@ -12,7 +12,7 @@ from pathlib import Path
 
 from photree.album.id import format_album_external_id
 from photree.album.store.hidden_names import StrandedAlbum, StrandedAlbumKind
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 
 
@@ -30,7 +30,7 @@ def format_missing_ids_report(
     return "\n".join(
         [
             "Albums with missing IDs found:",
-            *(indent(display_path(p, cwd)) for p in albums),
+            *(indent(format_path(p, cwd)) for p in albums),
             f"\nRun '{fix_command}' to generate missing album IDs.",
         ],
     )
@@ -50,7 +50,7 @@ def format_duplicate_ids_report(
     markup off.
     """
     copies = [p for paths in duplicates.values() for p in paths[1:]]
-    album_dirs = " ".join(f'--album-dir "{display_path(p, cwd)}"' for p in copies)
+    album_dirs = " ".join(f'--album-dir "{format_path(p, cwd)}"' for p in copies)
     fix = (
         f"\nRun 'photree albums fix --new-id {album_dirs}' to give new IDs to "
         "all but the first album of each ID."
@@ -66,7 +66,7 @@ def format_duplicate_ids_report(
                 for album_id, paths in duplicates.items()
                 for line in [
                     indent(f"{format_album_external_id(album_id)}:"),
-                    *(indent(display_path(p, cwd), 2) for p in paths),
+                    *(indent(format_path(p, cwd), 2) for p in paths),
                 ]
             ),
             fix,
@@ -82,8 +82,8 @@ def format_stranded_album(stranded: StrandedAlbum, cwd: Path) -> str:
     Two unindented lines, the problem then the fix; the caller adds the
     command to run once it is done. Plain text: print it with markup off.
     """
-    path = display_path(stranded.path, cwd)
-    target = display_path(stranded.target, cwd) if stranded.target else "?"
+    path = format_path(stranded.path, cwd)
+    target = format_path(stranded.target, cwd) if stranded.target else "?"
     match stranded.kind:
         case StrandedAlbumKind.INTERRUPTED_REIMPORT:
             return (

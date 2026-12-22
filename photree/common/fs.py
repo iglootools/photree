@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
 
-def display_path(path: Path, cwd: Path) -> str:
+def format_path(path: Path, cwd: Path) -> str:
     """Return *path* relative to *cwd* when it is inside it, as given otherwise."""
     return str(path.relative_to(cwd) if path.is_relative_to(cwd) else path)
 

@@ -25,7 +25,7 @@ from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     post_import_check,
     print_single_import_result,
-    render_skipped,
+    print_skipped,
     run_single_import,
 )
 from photree.gallery.cli.index_ops import build_index_or_exit
@@ -70,7 +70,7 @@ def import_cmd(
     plan = import_plan.plans[0]
 
     if plan.action is ImportAction.SKIP:
-        render_skipped([plan], cwd)
+        print_skipped([plan], cwd)
         raise typer.Exit(code=0)
 
     result = run_single_import(

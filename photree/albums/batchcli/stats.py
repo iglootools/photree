@@ -9,12 +9,12 @@ from rich.console import RenderableType
 from photree.album.cli import stats_output
 from photree.album.naming import parse_album_name
 from photree.album.stats import models as stats_models
-from photree.albums.batchcli.failures import exit_with_failures, show_step_end
+from photree.albums.batchcli.failures import exit_with_failures, on_step_end
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.stats import batch_stats
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 
 
@@ -26,7 +26,7 @@ def _exit_if_unparseable(
     unparseable = [a for a in albums if parse_album_name(a.name) is None]
     if unparseable:
         target = (
-            f' --dir "{display_path(display_base, cwd)}"'
+            f' --dir "{format_path(display_base, cwd)}"'
             if display_base is not None
             else ""
         )
@@ -34,7 +34,7 @@ def _exit_if_unparseable(
             "\n".join(
                 [
                     f"{len(unparseable)} album(s) have unparseable names:",
-                    *(indent(display_path(a, cwd)) for a in unparseable),
+                    *(indent(format_path(a, cwd)) for a in unparseable),
                     (
                         f"Run 'photree albums check{target}' to identify and fix "
                         "naming issues."
@@ -77,7 +77,7 @@ def run_batch_stats(
             albums,
             display_fn=make_display_fn(display_base, cwd),
             on_start=progress.on_start,
-            on_end=show_step_end(progress),
+            on_end=on_step_end(progress),
         )
 
     typer.echo("")

@@ -24,7 +24,7 @@ from photree.album.output import format_album_error
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.albums.cmd_handler.importer import AlbumFailure, ImportSkip, ImportSkipKind
 from photree.albums.output.refresh import format_derived_failures
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent, markup_escape
 
 
@@ -69,7 +69,7 @@ def failure_reason(failure: AlbumFailure, cwd: Path) -> str:
         case OSError(filename=str() | Path() as filename) as error:
             return (
                 f"{error.strerror or type(error).__name__}: "
-                f"{display_path(Path(filename), cwd)}"
+                f"{format_path(Path(filename), cwd)}"
             )
         case error:
             return format_album_error(error)
@@ -118,7 +118,7 @@ def batch_failures(failures: Sequence[AlbumFailure], base: Path) -> str:
             "\nFailed albums:",
             *(
                 indent(
-                    f"{markup_escape(display_path(failure.album_dir, base))}\n"
+                    f"{markup_escape(format_path(failure.album_dir, base))}\n"
                     f"{indent(markup_escape(failure_reason(failure, base)))}",
                 )
                 for failure in failures

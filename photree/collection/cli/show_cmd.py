@@ -12,7 +12,7 @@ from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import COLLECTION_YAML, CollectionMetadata
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -49,11 +49,11 @@ def show_cmd(
     cwd = runtime_of(ctx).cwd()
     metadata = load_collection_metadata(collection_dir)
     if metadata is None:
-        yaml_path = display_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
+        yaml_path = format_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
         err_console.print(
             f"No collection metadata found: {yaml_path}\n"
             "Run 'photree collection init --collection-dir "
-            f'"{display_path(collection_dir, cwd)}"\' to initialize.',
+            f'"{format_path(collection_dir, cwd)}"\' to initialize.',
             markup=False,
         )
         raise typer.Exit(code=1)
@@ -63,5 +63,5 @@ def show_cmd(
         metadata,
         parse_collection_name(collection_dir.name),
     )
-    typer.echo(f"Collection: {display_path(collection_dir, cwd)}")
+    typer.echo(f"Collection: {format_path(collection_dir, cwd)}")
     typer.echo(indent("\n".join(details)))

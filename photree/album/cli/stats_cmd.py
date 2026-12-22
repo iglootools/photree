@@ -12,7 +12,7 @@ from photree.album.cli.media_source_conflict import exit_on_media_source_conflic
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 
 
 @app.command("stats")
@@ -41,7 +41,7 @@ def stats_cmd(
             )
             err_console.print(
                 "Run 'photree album check --album-dir "
-                f'"{display_path(exc.album_dir, cwd)}"\' to identify naming issues.',
+                f'"{format_path(exc.album_dir, cwd)}"\' to identify naming issues.',
                 markup=False,
             )
             raise typer.Exit(code=1) from None

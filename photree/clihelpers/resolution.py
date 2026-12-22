@@ -13,7 +13,7 @@ from pathlib import Path
 import typer
 
 from photree.clihelpers.console import err_console
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.foundation.gallery_metadata import (
     GALLERY_YAML,
     GalleryNotFoundError,
@@ -30,15 +30,15 @@ def format_gallery_not_found(exc: GalleryNotFoundError, cwd: Path) -> str:
         case None:
             return (
                 f"No gallery metadata ({PHOTREE_DIR}/{GALLERY_YAML}) found in "
-                f"{display_path(exc.searched_from, cwd)} or its parent directories.\n"
+                f"{format_path(exc.searched_from, cwd)} or its parent directories.\n"
                 "Run 'photree gallery init' in the gallery root, or use --gallery-dir."
             )
         case explicit:
-            yaml_path = display_path(explicit / PHOTREE_DIR / GALLERY_YAML, cwd)
+            yaml_path = format_path(explicit / PHOTREE_DIR / GALLERY_YAML, cwd)
             return (
                 f"No gallery metadata found at {yaml_path}.\n"
                 "Run 'photree gallery init --gallery-dir "
-                f'"{display_path(explicit, cwd)}"\' to initialize the gallery.'
+                f'"{format_path(explicit, cwd)}"\' to initialize the gallery.'
             )
 
 
@@ -53,7 +53,7 @@ def format_gallery_flag(gallery_dir: Path, cwd: Path) -> str:
     return (
         ""
         if cwd.is_relative_to(gallery_dir)
-        else f' --gallery-dir "{display_path(gallery_dir, cwd)}"'
+        else f' --gallery-dir "{format_path(gallery_dir, cwd)}"'
     )
 
 
@@ -66,7 +66,7 @@ def format_invalid_metadata(exc: InvalidMetadataError, cwd: Path) -> str:
         "regenerate it, because a fresh file would carry fresh IDs."
     )
     problem = format_metadata_problem(exc)
-    return f"Invalid metadata in {display_path(exc.path, cwd)}: {problem}\n{fix}"
+    return f"Invalid metadata in {format_path(exc.path, cwd)}: {problem}\n{fix}"
 
 
 def _derived_cache_fix(path: Path, cwd: Path) -> str:
@@ -81,7 +81,7 @@ def _derived_cache_fix(path: Path, cwd: Path) -> str:
     refresh = (
         "photree album refresh"
         if album_dir is None
-        else f'photree album refresh --album-dir "{display_path(album_dir, cwd)}"'
+        else f'photree album refresh --album-dir "{format_path(album_dir, cwd)}"'
     )
     return (
         "This cache is derived from the album's files: delete it, or force its "

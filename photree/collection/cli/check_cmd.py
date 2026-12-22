@@ -16,7 +16,7 @@ from photree.collection.output import (
     format_issue_suggestions,
     format_unreadable_album,
 )
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 
 
@@ -40,14 +40,14 @@ def check_cmd(
         )
 
     if result.success:
-        console.print(f"{CHECK} {markup_escape(display_path(collection_dir, cwd))}")
+        console.print(f"{CHECK} {markup_escape(format_path(collection_dir, cwd))}")
     else:
         err_console.print(
             "\n".join(
                 [
                     (
                         f"\n{len(result.issues)} issue(s) found in "
-                        f"{display_path(collection_dir, cwd)}"
+                        f"{format_path(collection_dir, cwd)}"
                     ),
                     *format_issue_suggestions(result.issues, collection_dir, cwd),
                 ],

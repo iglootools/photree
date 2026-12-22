@@ -16,7 +16,7 @@ result with markup enabled and must not escape it again.
 from collections.abc import Callable
 from pathlib import Path
 
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import (
     CHECK,
     CROSS,
@@ -46,7 +46,7 @@ def duplicate_ids_report(
         "\n".join(
             [
                 f"{CROSS} duplicate {kind} id: {format_id(dup_id)}",
-                *(indent(markup_escape(display_path(p, base)), 2) for p in paths),
+                *(indent(markup_escape(format_path(p, base)), 2) for p in paths),
             ],
         )
         for dup_id, paths in duplicates.items()

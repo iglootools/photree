@@ -8,7 +8,7 @@ import typer
 from photree.albums.batchcli.failures import (
     announce_albums,
     exit_with_failures,
-    show_step_end,
+    on_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.refresh import batch_refresh
@@ -88,7 +88,7 @@ def run_batch_refresh(
             which=runtime.which,
             max_workers=runtime.cpu_count(),
             on_start=progress.on_start,
-            on_end=show_step_end(progress),
+            on_end=on_step_end(progress),
         )
 
     typer.echo(

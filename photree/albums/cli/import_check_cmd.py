@@ -19,7 +19,7 @@ from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import mutually_exclusive_error
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import indent
 
 
@@ -88,7 +88,7 @@ def _report_not_ready(not_ready: list[tuple[Path, NotReady]], cwd: Path) -> None
                 "\nNot ready:",
                 *(
                     indent(
-                        f"{display_path(album, cwd)}\n"
+                        f"{format_path(album, cwd)}\n"
                         f"{indent(_format_not_ready_reason(reason, cwd))}",
                     )
                     for album, reason in not_ready
@@ -97,7 +97,7 @@ def _report_not_ready(not_ready: list[tuple[Path, NotReady]], cwd: Path) -> None
                 *(
                     indent(
                         f"photree album import-check --album-dir "
-                        f'"{display_path(album, cwd)}"',
+                        f'"{format_path(album, cwd)}"',
                     )
                     for album, _ in not_ready
                 ),

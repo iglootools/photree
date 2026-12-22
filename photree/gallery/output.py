@@ -18,7 +18,7 @@ from photree.album.output import (
     format_jpeg_failure,
     format_naming_issue,
 )
-from photree.common.fs import display_path
+from photree.common.fs import format_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
 from photree.gallery.import_plan import (
@@ -34,7 +34,7 @@ from photree.gallery.importer import LeftoverBackup, TargetExistsError
 
 def _shown(path: Path, cwd: Path) -> str:
     """*path* relative to *cwd*, escaped for Rich markup."""
-    return markup_escape(display_path(path, cwd))
+    return markup_escape(format_path(path, cwd))
 
 
 def _naming_block(album: Path, issues: tuple[NamingIssue, ...], cwd: Path) -> list[str]:
@@ -167,7 +167,7 @@ def format_leftover_backups(leftovers: Sequence[LeftoverBackup], cwd: Path) -> s
 
 def format_leftover_backup_label(leftover: LeftoverBackup, cwd: Path) -> str:
     """Return the progress-bar warning for a reimport's leftover copy (plain text)."""
-    return f"stale copy left at {display_path(leftover.path, cwd)}: delete it"
+    return f"stale copy left at {format_path(leftover.path, cwd)}: delete it"
 
 
 def _os_error_reason(error: OSError) -> str:
@@ -214,7 +214,7 @@ def format_import_error(exc: ValueError | OSError, cwd: Path) -> str:
     match exc:
         case TargetExistsError():
             return (
-                f"Target already exists: {display_path(exc.target, cwd)} — an "
+                f"Target already exists: {format_path(exc.target, cwd)} — an "
                 "album with the same name is already in the gallery."
             )
         case OSError(filename=str() | Path() as filename):
@@ -222,7 +222,7 @@ def format_import_error(exc: ValueError | OSError, cwd: Path) -> str:
             # its own, the move out of the staging area fails with EXDEV, and
             # the two paths say which filesystems differ.
             paths = " -> ".join(
-                display_path(Path(path), cwd)
+                format_path(Path(path), cwd)
                 for path in (filename, exc.filename2)
                 if path is not None
             )
