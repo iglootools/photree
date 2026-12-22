@@ -34,7 +34,7 @@ def _exit_if_unparseable(
             "\n".join(
                 [
                     f"{len(unparseable)} album(s) have unparseable names:",
-                    *(indent(str(display_path(a, cwd))) for a in unparseable),
+                    *(indent(display_path(a, cwd)) for a in unparseable),
                     (
                         f"Run 'photree albums check{target}' to identify and fix "
                         "naming issues."

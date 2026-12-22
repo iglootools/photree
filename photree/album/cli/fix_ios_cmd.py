@@ -106,7 +106,7 @@ def fix_ios_cmd(
         typer.echo(line)
 
 
-def _report_move_conflict(exc: MiscategorizedMoveConflictError, album: Path) -> None:
+def _report_move_conflict(exc: MiscategorizedMoveConflictError, album: str) -> None:
     err_console.print(
         f"--mv-miscategorized would overwrite {len(exc.conflicts)} file(s) "
         f"already in {exc.target_dir}: {', '.join(exc.conflicts)}",

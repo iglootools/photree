@@ -23,7 +23,7 @@ def display_name(album_dir: Path, base_dir: Path | None, cwd: Path) -> str:
     if base_dir is not None:
         return str(album_dir.relative_to(base_dir))
 
-    return str(display_path(album_dir, cwd))
+    return display_path(album_dir, cwd)
 
 
 def make_display_fn(display_base: Path | None, cwd: Path) -> Callable[[Path], str]:

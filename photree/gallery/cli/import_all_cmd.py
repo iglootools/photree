@@ -168,7 +168,7 @@ def _resolve_albums_or_exit(
             "\n".join(
                 [
                     f"Skipped {len(non_albums)} non-album director(ies):",
-                    *(indent(str(display_path(s, cwd))) for s in non_albums),
+                    *(indent(display_path(s, cwd)) for s in non_albums),
                     "",
                 ],
             ),

@@ -53,7 +53,7 @@ def init_cmd(
             err_console.print(
                 f"Album already initialized: {format_album_external_id(existing_id)}",
             )
-            err_console.print(indent(str(display_path(album_yaml, cwd))), markup=False)
+            err_console.print(indent(display_path(album_yaml, cwd)), markup=False)
             raise typer.Exit(code=1)
         case AlbumIdResult(album_id=str() as album_id):
             typer.echo(

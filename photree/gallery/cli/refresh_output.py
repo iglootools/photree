@@ -39,7 +39,7 @@ def _cause(cause: OSError | None) -> str:
 
 
 def _path(path: Path | None, cwd: Path) -> str:
-    return str(display_path(path, cwd)) if path is not None else "?"
+    return display_path(path, cwd) if path is not None else "?"
 
 
 def _album_check(path: Path | None, cwd: Path) -> str:

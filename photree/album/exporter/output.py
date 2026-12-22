@@ -47,8 +47,9 @@ def format_export_settings_error(
                 f"Run 'photree {command} --help' for the export options."
             )
         case ExportSettingsErrorKind.MISSING_SENTINEL:
-            share_dir = display_path(exc.share_dir or Path(), cwd)
-            sentinel = shlex.quote(str(share_dir / SHARE_SENTINEL))
+            given = exc.share_dir or Path()
+            share_dir = display_path(given, cwd)
+            sentinel = shlex.quote(display_path(given / SHARE_SENTINEL, cwd))
             return "\n".join(
                 [
                     (
@@ -71,7 +72,7 @@ def export_summary(
     *,
     files_copied: int,
     files_removed: int,
-    target: Path,
+    target: str,
     dry_run: bool = False,
 ) -> str:
     """
@@ -133,7 +134,7 @@ def format_export_failure(
                     "--album-dir",
                     str(album),
                     "--share-dir",
-                    str(display_path(settings.share_dir, cwd)),
+                    display_path(settings.share_dir, cwd),
                     "--share-layout",
                     settings.share_layout.value,
                     "--album-layout",

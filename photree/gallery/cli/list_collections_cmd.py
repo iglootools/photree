@@ -100,7 +100,7 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
     parsed = parse_collection_name(col_dir.name)
     return [
         format_collection_external_id(meta.id) if meta is not None else "",
-        str(display_path(col_dir, cwd)),
+        display_path(col_dir, cwd),
         parsed.date or "",
         parsed.title,
         parsed.location or "",
@@ -158,7 +158,7 @@ def _member_count_parts(meta: CollectionMetadata | None) -> list[str]:
 def _text_block(col_dir: Path, cwd: Path, *, show_metadata: bool) -> str:
     """Format the collection's path, then (optionally) its indented metadata."""
     if not show_metadata:
-        return str(display_path(col_dir, cwd))
+        return display_path(col_dir, cwd)
     meta = load_collection_metadata(col_dir)
     member_counts = _member_count_parts(meta)
     details = [
@@ -166,7 +166,7 @@ def _text_block(col_dir: Path, cwd: Path, *, show_metadata: bool) -> str:
         _name_line(parse_collection_name(col_dir.name)),
         *([f"members: {', '.join(member_counts)}"] if member_counts else []),
     ]
-    return "\n".join([str(display_path(col_dir, cwd)), *(indent(d) for d in details)])
+    return "\n".join([display_path(col_dir, cwd), *(indent(d) for d in details)])
 
 
 def _text_lines(

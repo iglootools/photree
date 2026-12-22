@@ -139,7 +139,7 @@ def refresh_cmd(
         )
 
     if not result.success:
-        _report_failures(result, album_dir=display_path(album_dir, cwd))
+        _report_failures(result, album=display_path(album_dir, cwd))
         raise typer.Exit(code=1)
 
     console.print(f"{CHECK} album refresh complete")
@@ -166,12 +166,12 @@ def _require_album(album_dir: Path, cwd: Path) -> None:
         raise typer.Exit(code=1)
 
 
-def _report_failures(result: AlbumRefreshResult, *, album_dir: Path) -> None:
+def _report_failures(result: AlbumRefreshResult, *, album: str) -> None:
     """Print every JPEG and face-detection failure, each with its retry command."""
     err_console.print(
         derived_failures_report(
             result.jpeg_failures,
             result.face_failures,
-            str(album_dir),
+            album,
         ),
     )

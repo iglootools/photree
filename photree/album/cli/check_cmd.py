@@ -100,7 +100,7 @@ def check_cmd(
     fatal_sidecar = fatal_warnings or fatal_sidecar_arg
     fatal_exif = fatal_warnings or fatal_exif_date_match
     fatal_leftovers = fatal_warnings
-    album_dir_display = str(display_path(album_dir, cwd))
+    album_dir_display = display_path(album_dir, cwd)
 
     console.print(
         album_output.format_album_preflight_checks(

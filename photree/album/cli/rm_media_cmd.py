@@ -72,4 +72,4 @@ def rm_media_cmd(
             dry_run=dry_run,
         ),
     )
-    typer.echo(format_media_op_check_suggestions([str(display_path(album_dir, cwd))]))
+    typer.echo(format_media_op_check_suggestions([display_path(album_dir, cwd)]))

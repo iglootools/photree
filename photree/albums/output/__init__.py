@@ -30,7 +30,7 @@ def format_missing_ids_report(
     return "\n".join(
         [
             "Albums with missing IDs found:",
-            *(indent(str(display_path(p, cwd))) for p in albums),
+            *(indent(display_path(p, cwd)) for p in albums),
             f"\nRun '{fix_command}' to generate missing album IDs.",
         ],
     )
@@ -66,7 +66,7 @@ def format_duplicate_ids_report(
                 for album_id, paths in duplicates.items()
                 for line in [
                     indent(f"{format_album_external_id(album_id)}:"),
-                    *(indent(str(display_path(p, cwd)), 2) for p in paths),
+                    *(indent(display_path(p, cwd), 2) for p in paths),
                 ]
             ),
             fix,
