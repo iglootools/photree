@@ -106,7 +106,7 @@ Read metadata through `foundation.metadata_io.load_yaml_mapping` /
 present but unusable raises `InvalidMetadataError`.
 
 **Why:** it is photree's form of
-[general.md › Treat a file that exists but cannot be read as an error, never as absent](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#treat-a-file-that-exists-but-cannot-be-read-as-an-error-never-as-absent):
+[error-handling.md › Treat a file that exists but cannot be read as an error, never as absent](https://github.com/iglootools/common/blob/main/guidelines/cross-cutting-concerns/error-handling.md#treat-a-file-that-exists-but-cannot-be-read-as-an-error-never-as-absent):
 a truncated `album.yaml` read as absent gets a fresh ID, orphaning every
 reference to the old one.
 
