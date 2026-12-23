@@ -110,6 +110,8 @@ present but unusable raises `InvalidMetadataError`.
 a truncated `album.yaml` read as absent gets a fresh ID, orphaning every
 reference to the old one.
 
+**Not checked:** not written yet.
+
 ### Render errors and output with photree's helpers
 
 The shared rules on presentation, errors and console output apply as written.
@@ -128,6 +130,8 @@ photree's helpers for them:
 **Why:** one helper per concern makes every command escape, indent and print
 paths the same way; a format written by hand drifts from the others, and is
 where unescaped user text slips into Rich markup.
+
+**Not checked:** judgement.
 
 ## Documentation
 

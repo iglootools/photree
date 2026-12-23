@@ -45,6 +45,8 @@ Commands act at one of three scopes (see `docs/usage.md`):
 album to a batch to the whole gallery by changing the group, not by learning new
 commands.
 
+**Not checked:** judgement.
+
 - Gallery commands are the recommended entry point. Batch commands don't
   require a gallery. Single-item commands operate on one directory.
 - Nested sub-commands are `typer.Typer` sub-apps (`gallery metadata set`,
@@ -71,6 +73,8 @@ asks:
 **Why:** the reason is the shared rule's; this table is the vocabulary a new
 entity type reuses.
 
+**Not checked:** judgement.
+
 ### Suggest the next command with `relative_path` paths
 
 A suggested command follows
@@ -85,6 +89,8 @@ Run 'photree gallery fix --id' to generate missing album IDs.
 
 **Why:** `relative_path` shows a path relative to where the user stands, which
 is what a copied command needs.
+
+**Not checked:** judgement.
 
 ## Options
 
@@ -115,6 +121,8 @@ The shared option rules, as photree implements them:
 **Why:** one helper per option keeps its flag, check and help the same in every
 command that takes it.
 
+**Not checked:** judgement.
+
 ### Write listings through `clihelpers/sink.py`
 
 The listing commands select `human` (the default) or `csv` with `-o/--output`,
@@ -130,6 +138,8 @@ asks, without its `json` format, a
 
 **Why:** the sink is where a listing meets its file or standard output, so the
 rules on what a machine format may print are kept in one place.
+
+**Not checked:** judgement.
 
 ## Output
 
@@ -173,6 +183,8 @@ photree's form of
 **Why:** a bar or symbol drawn by hand looks different from the others, and
 escapes its labels differently.
 
+**Checked by:** `lint-ruff`. **Not checked:** judgement.
+
 ## Errors and Exit Codes
 
 ### Map each failure to the shared exit codes, and print its fix
@@ -194,6 +206,8 @@ which exits 2.
 **Why:** these are the cases a new command most often has to place; the reason
 for the codes is the shared rule's.
 
+**Not checked:** judgement.
+
 ### Declare system dependencies in `sysdeps`, and check them before any change
 
 photree's form of
@@ -205,6 +219,8 @@ mutation.
 
 **Why:** with every requirement declared in that one module, never inline at
 the call site, adding a binary cannot leave a caller behind.
+
+**Checked by:** `lint-boundaries`. **Not checked:** judgement.
 
 - Add the binary itself to `common/sysdeps.py`, with its purpose and install
   hint, never as a bare `shutil.which`.
@@ -245,6 +261,8 @@ import), still supplied by the CLI.
 no gallery on disk, and runs unchanged when its albums come from several
 galleries.
 
+**Not checked:** judgement.
+
 ### Split a batch operation into command, wrapper and handler
 
 photree's form of
@@ -269,6 +287,8 @@ in three layers:
 **Why:** the wrapper is shared by `albums` and `gallery`, so neither command
 group imports the other.
 
+**Checked by:** `lint-boundaries`. **Not checked:** judgement.
+
 Album resolution helpers live in `albums/batchcli/resolution.py`:
 
 - `resolve_check_batch_albums` — for check/list/refresh commands
@@ -291,5 +311,7 @@ Two levels of album validation, used in different contexts:
 **Why:** the light check is cheap enough to gate every gallery-wide change,
 catching a collision before it is written; the full check reads every file, so
 it runs when asked.
+
+**Not checked:** judgement.
 
 See [internals.md — Checks](../internals.md#checks).

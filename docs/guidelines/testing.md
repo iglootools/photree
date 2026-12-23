@@ -64,6 +64,8 @@ shares.
 changes, and the tests built on the copy keep checking a layout photree no
 longer writes.
 
+**Not checked:** judgement.
+
 ## Patches
 
 Tests patch only in the cases
