@@ -7,7 +7,7 @@ the command runs; this covers the ones only the command body can detect.
 
 They exit 2, as Click and Typer do, so a script tells "fix the invocation"
 from "the operation failed" (1): the shared rule in
-https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#exit-with-0-1-or-2.
+https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#exit-with-0-1-or-2.
 """
 
 from collections.abc import Sequence
