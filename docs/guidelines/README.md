@@ -15,6 +15,6 @@ and `documentation.md`.
 |-------|-------------|
 | Any Python file, in `photree/`, `tests/` or a script | [python.md](python.md) — deferred imports |
 | `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/`, any `output.py` or `output/` — and adding a command, or rendering output or an error, anywhere | [cli.md](cli.md) — command hierarchy, options, output formats, rendering, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
-| `tests/` — and adding a parameter a test needs to control | [testing.md](testing.md) — suites, deciders, the CLI runtime, fakes, factories, patches |
+| `tests/` — and adding a parameter a test needs to control | [testing.md](testing.md) — suites, fakes, factories, patches |
 | Introducing a new concept photree manages, such as collections or a future entity type | [adding-a-concept.md](adding-a-concept.md) — the checklist to run first |
 | Every change, before calling it done | [documentation.md](documentation.md) — which documents each kind of change updates |
