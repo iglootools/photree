@@ -8,7 +8,12 @@ import typer
 from photree.albums.batchcli.rename import run_batch_rename_from_csv
 from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import (
+    DRY_RUN_OPTION,
+    GALLERY_DIR_OPTION,
+    GALLERY_REFRESH_OPTION,
+)
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
@@ -32,6 +37,7 @@ def rename_from_csv_cmd(
     gallery_dir: GALLERY_DIR_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Rename albums from a CSV file (from list-albums --output csv, edited).
@@ -45,7 +51,8 @@ def rename_from_csv_cmd(
     are ignored. A missing column, an album ID on more than one row, or a
     field that would not read back from the new name (one holding '/', ' - ',
     ' @ ' or a '[tag]') stops the run before anything is renamed, as does an
-    album an interrupted run left in its staging area.
+    album an interrupted run left in its staging area. The gallery is then
+    refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -67,4 +74,9 @@ def rename_from_csv_cmd(
         staging_roots=(resolved,),
         dry_run=dry_run,
         cwd=cwd,
+        gallery_refresh=GalleryRefresh(
+            runtime,
+            enabled=gallery_refresh,
+            dry_run=dry_run,
+        ),
     )

@@ -75,10 +75,10 @@ Most operations (check, fix, stats, export) are available in three flavours:
   accepts explicit album directories (`--album-dir`, repeatable). Does not
   require a gallery.
 
-**The gallery follows its albums.** An `album` or `albums` command that changes
-albums filed in a gallery (an import, a fix, a move, a rename) ends by
-refreshing that gallery: face clusters, collections and `browsable/`. So photos
-can be imported straight into an album of the gallery, in as many runs as
+**The gallery follows its albums.** An `album`, `albums` or `gallery` command
+that changes albums filed in a gallery (an import, a fix, a move, a rename) ends
+by refreshing that gallery: face clusters, collections and `browsable/`. So
+photos can be imported straight into an album of the gallery, in as many runs as
 needed. For a series of small edits, skip the refresh and run it once at the
 end:
 

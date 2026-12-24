@@ -113,7 +113,15 @@ class TestFixIosCommands:
         fixable = _fixable_album(gallery / "albums" / "2024")
 
         result = invoke_cli(
-            ["gallery", "fix-ios", "-g", str(gallery), "--rm-orphan-sidecar"],
+            [
+                "gallery",
+                "fix-ios",
+                "-g",
+                str(gallery),
+                "--rm-orphan-sidecar",
+                # Its HEIC is not a real one: the refresh could not convert it.
+                "--no-gallery-refresh",
+            ],
         )
 
         assert result.exit_code == 0, result.output

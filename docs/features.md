@@ -39,9 +39,9 @@ organized album directory.
 - Batch import across multiple albums (`albums import`)
 - Import new edits over photos already imported, keeping their media IDs
   (`album import --replace`)
-- Import straight into an album of a gallery, in several runs: every `album` and
-  `albums` command that changes an album refreshes the gallery holding it
-  (`--no-gallery-refresh` to skip it)
+- Import straight into an album of a gallery, in several runs: every `album`,
+  `albums` and `gallery` command that changes an album refreshes the gallery
+  holding it (`--no-gallery-refresh` to skip it)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
 - System dependencies (`sips`, `exiftool`) are probed before a batch starts, so
   a missing binary aborts the whole run up front rather than failing album by

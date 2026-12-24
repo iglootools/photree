@@ -42,7 +42,7 @@ def run_batch_detect_faces(
     max_workers: int | None,
     analyzer_factory: FaceAnalyzerFactory,
     make_thumbnail: MakeThumbnailFn,
-    gallery_refresh: GalleryRefresh | None = None,
+    gallery_refresh: GalleryRefresh,
 ) -> None:
     """Run face detection on *albums*, print a summary, exit 1 on any failure."""
     exit_if_no_albums(albums, display_base)

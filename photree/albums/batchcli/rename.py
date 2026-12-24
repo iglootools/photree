@@ -178,7 +178,7 @@ def run_batch_rename_from_csv(
     staging_roots: Iterable[Path] = (),
     dry_run: bool = False,
     cwd: Path,
-    gallery_refresh: GalleryRefresh | None = None,
+    gallery_refresh: GalleryRefresh,
 ) -> None:
     """
     Shared implementation for gallery rename-from-csv / albums rename-from-csv.
@@ -242,8 +242,7 @@ def run_batch_rename_from_csv(
     else:
         typer.echo(f"Renamed {result.renamed} album(s).")
 
-    if gallery_refresh is not None:
-        # Each album kept its parent directory, hence its gallery.
-        gallery_refresh.run_or_exit(
-            [a.album_path.with_name(a.new_name) for a in result.actions],
-        )
+    # Each album kept its parent directory, hence its gallery.
+    gallery_refresh.run_or_exit(
+        [a.album_path.with_name(a.new_name) for a in result.actions],
+    )

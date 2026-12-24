@@ -818,7 +818,7 @@ Before step 1, the markers of directories no media source owns are dropped.
 
 ### Refreshing the gallery after an album command
 
-The `album`, `albums` and `gallery import` commands that change albums end by
+The `album`, `albums` and `gallery` commands that change albums end by
 refreshing the gallery holding them (`photree/clihelpers/gallery_refresh.py`),
 with the last three steps of `gallery refresh`: face clustering, when the
 gallery has `faces-enabled`, collections, and `browsable/`.
@@ -837,6 +837,9 @@ gallery has `faces-enabled`, collections, and `browsable/`.
   rewrites the originals in place, and the JPEG check compares names only.
 - **Nothing changed, nothing refreshed**: a fix that finds nothing to fix, and a
   dry run, which says what it would refresh.
+- **Not after `gallery cluster-faces`**, which changes no album: the refresh
+  would cluster again at the threshold of `gallery.yaml`, undoing `--threshold`.
+  Nor after `gallery metadata set`: its settings apply at the next refresh.
 - **A failed refresh** exits 1 and says that the album changes were made. The
   gallery's checks (date collisions, leftovers, duplicate IDs) can stop it for
   a reason unrelated to the command.
@@ -1426,7 +1429,7 @@ agree on what is installed.
 | `album check`, `albums check`, `gallery check` | `sips`; `exiftool` too with `--refresh-exif-cache` |
 | `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
 | `album fix-exif` | `exiftool`; `sips` too for an album in a gallery |
-| `album mv-media`, `album rm-media`, `album` and `albums` `fix --rm-*` and `fix-ios` | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
+| `album mv-media`, `album rm-media`; `fix --rm-*` and `fix-ios` at every scope | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
 | `check system` | reports both, exits 1 if either is missing |
 
 The check commands need `exiftool` only to refresh the cache: EXIF date matching

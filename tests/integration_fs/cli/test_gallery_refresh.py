@@ -1,5 +1,5 @@
 """
-The gallery refresh each ``album`` and ``albums`` command ends with, end to end.
+The gallery refresh each command that changes albums ends with, end to end.
 
 The refresh is the real one. JPEG files need no ``sips``, so the albums hold
 JPEGs only, and their galleries have faces off.
@@ -23,11 +23,20 @@ from photree.cli.gallery_refresh import refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
+from photree.gallery import cli as gallery_cli
 from tests.fakes import fake_runtime, invoke_cli
 from tests.testkit import make_gallery, mark_album, write_file
 
 _CHANGES_NO_ALBUM = {"export", "import-check"}
 """Commands with a ``--dry-run`` that write outside the albums, if at all."""
+
+_GALLERY_OWN = {"init", "refresh", "cluster-faces"}
+"""
+``gallery`` commands that change no album's content.
+
+A refresh after ``cluster-faces --threshold`` would cluster again at the
+threshold of ``gallery.yaml``.
+"""
 
 
 @pytest.fixture
@@ -56,7 +65,7 @@ def _run(*args: str | Path) -> str:
 
 
 class TestEveryCommandHasTheOption:
-    @pytest.mark.parametrize("app", [album_cli.app, albums_cli.app])
+    @pytest.mark.parametrize("app", [album_cli.app, albums_cli.app, gallery_cli.app])
     def test_each_command_that_changes_albums(self, app: typer.Typer) -> None:
         group = typer.main.get_command(app)
         assert isinstance(group, TyperGroup)
@@ -71,7 +80,8 @@ class TestEveryCommandHasTheOption:
             for name, opts in options.items()
             if "--dry-run" in opts and "--no-gallery-refresh" not in opts
         }
-        assert missing <= _CHANGES_NO_ALBUM
+        own = _GALLERY_OWN if app is gallery_cli.app else set()
+        assert missing <= _CHANGES_NO_ALBUM | own
 
 
 class TestMain:
@@ -139,7 +149,8 @@ class TestCommands:
             assert "Refreshing the gallery" not in output
         assert not (gallery / "browsable").exists()
 
-    def test_rename_from_csv(self, gallery: Path, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("group", ["albums", "gallery"])
+    def test_rename_from_csv(self, gallery: Path, tmp_path: Path, group: str) -> None:
         album = _album(gallery, "2024-07-14 - Lake", "a")
         _run("album", "refresh", "-a", album)
         listing = tmp_path / "albums.csv"
@@ -151,10 +162,37 @@ class TestCommands:
             writer.writeheader()
             writer.writerows(rows)
 
-        _run("albums", "rename-from-csv", listing, "-d", gallery / "albums")
+        scope = ("-g", gallery) if group == "gallery" else ("-d", gallery / "albums")
+        _run(group, "rename-from-csv", listing, *scope)
 
         assert not album.exists()
         assert _shown(gallery) == {"2024-07-14 - Peak"}
+
+    def test_gallery_fix_refreshes_only_the_albums_that_changed(
+        self,
+        gallery: Path,
+    ) -> None:
+        lake = _album(gallery, "2024-07-14 - Lake", "a", "b")
+        peak = _album(gallery, "2024-07-15 - Peak", "z")
+        _run("albums", "refresh", "-d", gallery / "albums", "--no-gallery-refresh")
+        (lake / "cam-jpg/a.jpg").unlink()
+
+        output = _run("gallery", "fix", "-g", gallery, "--rm-upstream")
+
+        assert not (lake / "std-cam/orig-img/a.jpg").exists()
+        assert "1 album(s) refreshed" in output
+        assert _shown(gallery) == {lake.name, peak.name}
+
+    def test_gallery_fix_ios(self, gallery: Path) -> None:
+        album = gallery / "albums/2024/2024-07-14 - Lake"
+        write_file(album / "ios-main/orig-img/IMG_0001.JPG")
+        write_file(album / "ios-main/orig-img/IMG_0002.AAE")
+        mark_album(album)
+
+        _run("gallery", "fix-ios", "-g", gallery, "--rm-orphan-sidecar")
+
+        assert (album / "main-jpg").is_dir()
+        assert _shown(gallery) == {album.name}
 
     def test_gallery_import_builds_collections_and_browsable(
         self,
