@@ -43,7 +43,7 @@ dev = [
   "deadcode>=2.7.0,<3.0",
   # The shared build, docs and check commands (guidelines/project-setup/iglootools-cli.md in
   # iglootools/common). Pinned to the release tag; uv.lock records the commit it resolved to.
-  "iglootools @ git+https://github.com/iglootools/common@v6.7.0",
+  "iglootools @ git+https://github.com/iglootools/common@v6.8.0",
 ]
 
 [build-system]
@@ -184,6 +184,8 @@ combine-as-imports = true
 [tool.pytest.ini_options]
 filterwarnings = [
   "ignore::DeprecationWarning:importlib._bootstrap", # FAISS SWIG bindings
+  "error::ResourceWarning",
+  "error::pytest.PytestUnraisableExceptionWarning",
 ]
 
 # Type-checked with ty, every rule an error (iglootools/common's
