@@ -215,6 +215,26 @@ class TestFilesystemError:
         assert "'photree album refresh --album-dir" in " ".join(invoked.output.split())
 
 
+class TestReplace:
+    def test_lists_what_it_replaces_first(self, tmp_path: Path) -> None:
+        album = _std_staged_album(tmp_path, "DSC_0001.JPG")
+        write_file(album / "to-import-std-nelu/edit/DSC_0001.JPG", "second edit")
+        write_file(album / "std-nelu/orig-img/DSC_0001.JPG")
+        write_file(album / "std-nelu/edit-img/DSC_0001.JPG", "first edit")
+        (tmp_path / "ic").mkdir()
+        args = ["album", "import", "-a", str(album), "-s", str(tmp_path / "ic")]
+        runtime = fake_album_runtime(*SystemDependency, run_import=_unreachable)
+
+        refused = invoke_cli([*args, "-n"], runtime=runtime)
+        accepted = invoke_cli([*args, "-n", "--replace"], runtime=runtime)
+
+        assert refused.exit_code == 1
+        assert "album import --replace" in " ".join(refused.output.split())
+        assert accepted.exit_code == 0, accepted.output
+        assert "Would replace 1 file(s) of the archive:" in accepted.output
+        assert "std-nelu/edit-img/DSC_0001.JPG" in accepted.output
+
+
 class TestInterruptedImport:
     def _interrupted(self, tmp_path: Path) -> Path:
         """Build an album whose import copied DSC_0001.JPG, then was killed."""

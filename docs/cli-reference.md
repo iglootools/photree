@@ -290,6 +290,11 @@ and imports each into its target media source:
 - ``to-import-std-&lt;name&gt;/`` holds ``orig/`` and ``edit/`` files that are
   imported directly (no Image Capture source needed).
 
+A photo the archive already holds is refused, unless --replace is given: its
+edits are then replaced by the new ones, listed first, and its media ID
+kept. A photo whose original differs is refused even so, since it may be
+another photo with the same number.
+
 The Image Capture source directory is resolved in this order:
 1. --source flag (explicit)
 2. image-capture-dir from config file
@@ -309,6 +314,7 @@ $ photree album import [OPTIONS]
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `-f, --force`: Skip preflight checks on the source directory.
+* `--replace`: Replace the edits of photos already imported, keeping their IDs.
 * `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the sips availability check).
 * `--help`: Show this message and exit.
 

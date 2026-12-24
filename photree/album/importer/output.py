@@ -417,20 +417,43 @@ def format_archive_collision(collision: ArchiveCollision) -> str:
         case ArchiveCollisionErrorKind.CONFLICTING:
             return (
                 f"import would conflict with {len(keys)} existing key(s) in media "
-                f"source '{ms.name}': {_first_shown(keys)}. Rename {staging} to "
-                "import into a different media source."
+                f"source '{ms.name}': {_first_shown(keys)}. If they are new edits "
+                "of the same photos, run 'photree album import --replace'; "
+                f"otherwise rename {staging} to import into a different media "
+                "source."
             )
         case ArchiveCollisionErrorKind.ALREADY_IMPORTED:
             return (
                 f"{len(keys)} staged key(s) are already in media source "
-                f"'{ms.name}', byte for byte: {_first_shown(keys)}. An earlier "
-                "import was interrupted before it removed them from staging: "
-                f"{_already_imported_way_out(ms, staging)}, then import again."
+                f"'{ms.name}', byte for byte: {_first_shown(keys)}. They have "
+                f"nothing new to import: {_already_imported_way_out(ms, staging)}, "
+                "then import again."
+            )
+        case ArchiveCollisionErrorKind.OTHER_ORIGINAL:
+            return (
+                f"{len(keys)} staged key(s) have another original in media source "
+                f"'{ms.name}': {_first_shown(keys)}. --replace only brings in new "
+                "edits of a photo whose original is unchanged, since another photo "
+                f"can have the same number or name. Rename {staging} to import "
+                "into a different media source, or remove the archived photos with "
+                "'photree album rm-media' first."
             )
 
 
+def format_replaced_files(
+    replaced: Sequence[Path],
+    album_dir: Path,
+    *,
+    dry_run: bool,
+) -> str:
+    """List the archived files a replacing import removes, relative to the album."""
+    files = [markup_escape(f.relative_to(album_dir)) for f in replaced]
+    verb = "Would replace" if dry_run else "Replacing"
+    return f"\n{verb} {len(files)} file(s) of the archive:\n{_bullets(files)}"
+
+
 def _already_imported_way_out(ms: MediaSource, staging: str) -> str:
-    """Return what to remove once an interrupted import already copied the keys."""
+    """Return which staging entries to remove for keys the archive already holds."""
     match ms.media_source_type:
         case MediaSourceType.IOS:
             return (

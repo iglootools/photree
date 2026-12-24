@@ -37,6 +37,8 @@ organized album directory.
   then HEIC, and refuses any other image number holding several originals or
   edits as a collision
 - Batch import across multiple albums (`albums import`)
+- Import new edits over photos already imported, keeping their media IDs
+  (`album import --replace`)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
 - System dependencies (`sips`, `exiftool`) are probed before a batch starts, so
   a missing binary aborts the whole run up front rather than failing album by

@@ -177,8 +177,9 @@ class TestFormatTaskIssue:
         )
         assert _render(format_task_issue(TaskIssue(ms, collision))) == (
             "[std:nelu] import would conflict with 1 existing key(s) in media "
-            "source 'nelu': a. Rename to-import-std-nelu to import into a "
-            "different media source.\n"
+            "source 'nelu': a. If they are new edits of the same photos, run "
+            "'photree album import --replace'; otherwise rename "
+            "to-import-std-nelu to import into a different media source.\n"
         )
 
     def test_already_imported_std_files_are_to_be_removed_from_staging(
@@ -192,9 +193,9 @@ class TestFormatTaskIssue:
         )
         assert _render(format_task_issue(TaskIssue(ms, collision))) == (
             "[std:nelu] 2 staged key(s) are already in media source 'nelu', "
-            "byte for byte: a, b. An earlier import was interrupted before it "
-            "removed them from staging: remove the files with those stems from "
-            "to-import-std-nelu/, then import again.\n"
+            "byte for byte: a, b. They have nothing new to import: remove "
+            "the files with those stems from to-import-std-nelu/, then import "
+            "again.\n"
         )
 
     def test_already_imported_ios_numbers_are_to_be_removed_from_the_selection(
@@ -210,6 +211,18 @@ class TestFormatTaskIssue:
         assert "remove the selection entries of those image numbers from " in (rendered)
         assert "to-import-ios-main/ or to-import-ios-main.csv" in rendered
         assert "Rename" not in rendered
+
+    def test_another_original_is_not_replaced(self) -> None:
+        ms = ios_media_source("main")
+        collision = ArchiveCollision(
+            ms,
+            ("0001",),
+            ArchiveCollisionErrorKind.OTHER_ORIGINAL,
+        )
+        rendered = _render(format_task_issue(TaskIssue(ms, collision)))
+        assert "have another original in media source 'main': 0001" in rendered
+        assert "Rename to-import-ios-main" in rendered
+        assert "'photree album rm-media'" in rendered
 
     def test_media_source_clash_with_staged_task(self) -> None:
         ms = ios_media_source("main")

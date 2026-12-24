@@ -19,7 +19,16 @@ from photree.album.formats import (
     IOS_VID_EXTENSIONS,
 )
 from photree.album.importer.archive_copy import copy_into_archive
-from photree.album.importer.collision import ArchiveCollision, build_archive_collision
+from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
+    build_archive_collision,
+)
+from photree.album.importer.replacement import (
+    ArchivedFiles,
+    other_originals,
+    plan_replacement,
+)
 from photree.album.importer.selection import (
     SelectionSources,
     read_selection,
@@ -508,9 +517,13 @@ def find_ios_collision(
     ms: MediaSource,
     plan: ImportPlan,
     image_capture_dir: Path,
+    *,
+    replace: bool = False,
 ) -> ArchiveCollision | None:
     """
     Find a selected image number the archive already holds.
+
+    With *replace*, only one whose original differs is a collision.
 
     Matched by image number regardless of extension, in the original and the
     edit dirs alike: an edit left without its original would otherwise be
@@ -520,6 +533,8 @@ def find_ios_collision(
     interrupted import already copied
     (:func:`~photree.album.importer.collision.build_archive_collision`).
     """
+    if replace:
+        return _other_original_collision(album_dir, ms, plan, image_capture_dir)
     incoming_img = {m.img_number for m in plan.matches if m.routes_to_images}
     incoming_vid = {m.img_number for m in plan.matches if not m.routes_to_images}
     archive_img = _archive_numbers(album_dir / ms.orig_img_dir) | _archive_numbers(
@@ -541,6 +556,67 @@ def find_ios_collision(
     )
 
 
+def _archive_dirs(ms: MediaSource, *, images: bool) -> tuple[str, str]:
+    """Return the original and edit dirs of the archive's *images*, or its videos."""
+    return (
+        (ms.orig_img_dir, ms.edit_img_dir)
+        if images
+        else (ms.orig_vid_dir, ms.edit_vid_dir)
+    )
+
+
+def _archived_files(
+    album_dir: Path,
+    ms: MediaSource,
+    plan: ImportPlan,
+) -> ArchivedFiles:
+    """Return what the archive holds under the image numbers *plan* matched."""
+    originals, edits = (
+        tuple(
+            album_dir / subdir / f
+            for images in (True, False)
+            for numbers in [
+                {m.img_number for m in plan.matches if m.routes_to_images is images},
+            ]
+            for subdir in [_archive_dirs(ms, images=images)[position]]
+            for f in list_files(album_dir / subdir)
+            if ios_img_number(f) in numbers and (_is_media(f) or _is_sidecar(f))
+        )
+        for position in (0, 1)
+    )
+    return ArchivedFiles(
+        originals=tuple(f for f in originals if _is_media(f.name)),
+        original_sidecars=tuple(f for f in originals if _is_sidecar(f.name)),
+        edits=edits,
+    )
+
+
+def _other_original_collision(
+    album_dir: Path,
+    ms: MediaSource,
+    plan: ImportPlan,
+    image_capture_dir: Path,
+) -> ArchiveCollision | None:
+    """Find the selected numbers under which the archive holds another original."""
+    others = other_originals(
+        [
+            c
+            for match in plan.matches
+            for c in _match_copies(album_dir, ms, image_capture_dir, match)
+        ],
+        _archived_files(album_dir, ms, plan),
+    )
+    return (
+        ArchiveCollision(
+            ms,
+            tuple(sorted({ios_img_number(f.name) for f in others})),
+            ArchiveCollisionErrorKind.OTHER_ORIGINAL,
+        )
+        if others
+        else None
+    )
+
+
 def plan_ios_task(task: ImportTask, image_capture_files: list[str]) -> ImportPlan:
     """Plan an iOS task from its merged selection; see :func:`plan_import`."""
     sources = read_selection(task.selection_dir, task.selection_csv)
@@ -554,11 +630,7 @@ def _match_copies(
     match: SelectionMatch,
 ) -> list[tuple[Path, Path]]:
     """``(Image Capture file, archive dir)`` for every file of *match*."""
-    orig_dir, rendered_dir = (
-        (ms.orig_img_dir, ms.edit_img_dir)
-        if match.routes_to_images
-        else (ms.orig_vid_dir, ms.edit_vid_dir)
-    )
+    orig_dir, rendered_dir = _archive_dirs(ms, images=match.routes_to_images)
     return [
         *(
             (image_capture_dir / f, album_dir / orig_dir)
@@ -625,7 +697,9 @@ class IosSourceImportPlan:
     What importing one iOS media source does, decided before anything is copied.
 
     *matches* pairs each selection entry with its Image Capture files;
-    *copies* lists each file copied, with the archive directory it goes to.
+    *copies* lists each file copied, with the archive directory it goes to, and
+    *replaced* the archived files they take the place of. *replaces* says that
+    the copies may join photos the archive already holds.
     *selection* is the selection read, whose imported entries are removed.
     """
 
@@ -633,6 +707,8 @@ class IosSourceImportPlan:
     selection: SelectionSources
     matches: ImportPlan
     copies: tuple[tuple[Path, Path], ...]
+    replaced: tuple[Path, ...] = ()
+    replaces: bool = False
 
     @property
     def processed_numbers(self) -> frozenset[str]:
@@ -654,9 +730,14 @@ def plan_ios_source_import(
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace: bool = False,
 ) -> IosSourceImportPlan:
     """
     Match one iOS media source's selection with Image Capture, copying nothing.
+
+    With *replace*, the numbers the archive already holds are replaced
+    (:func:`~photree.album.importer.replacement.plan_replacement`).
 
     Raises :class:`~photree.album.importer.selection.SelectionCsvError` when
     the selection CSV cannot be read.
@@ -664,15 +745,21 @@ def plan_ios_source_import(
     ms = task.media_source
     sources = read_selection(task.selection_dir, task.selection_csv)
     matches = plan_import(list(sources.merged), image_capture_files)
+    replacement = plan_replacement(
+        [
+            c
+            for match in matches.matches
+            for c in _match_copies(album_dir, ms, image_capture_dir, match)
+        ],
+        _archived_files(album_dir, ms, matches) if replace else ArchivedFiles(),
+    )
     return IosSourceImportPlan(
         task=task,
         selection=sources,
         matches=matches,
-        copies=tuple(
-            c
-            for match in matches.matches
-            for c in _match_copies(album_dir, ms, image_capture_dir, match)
-        ),
+        copies=replacement.copies,
+        replaced=replacement.removed,
+        replaces=replace,
     )
 
 
@@ -692,6 +779,6 @@ def carry_out_ios_source_import(
     runs it for every task up front. Browsable, JPEG, and other derived data
     are refreshed once by that orchestrator after all sources are imported.
     """
-    copy_into_archive(album_dir, list(plan.copies))
+    copy_into_archive(album_dir, plan.copies, replacing=plan.replaced)
     _consume_selection(plan.task, plan.selection, plan.processed_numbers)
     return plan.result(_leftover_entries(plan.task, plan.processed_numbers))

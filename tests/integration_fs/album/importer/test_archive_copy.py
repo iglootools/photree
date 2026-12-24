@@ -80,6 +80,27 @@ class TestCopyIntoArchive:
         assert not (album / "std-x/orig-img/old.jpg").exists()
         assert not _in_progress(album).exists()
 
+    def test_replaced_files_are_restored_when_a_copy_cannot_move_in(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = tmp_path / "album"
+        old = album / "std-x/edit-img/a.jpg"
+        old.parent.mkdir(parents=True)
+        old.write_text("old edit")
+        (album / "std-x/orig-vid").write_text("not a dir")
+        a, b = _source(tmp_path, "a.jpg"), _source(tmp_path, "b.mov")
+
+        with pytest.raises(FileExistsError):
+            copy_into_archive(
+                album,
+                [(a, album / "std-x/edit-img"), (b, album / "std-x/orig-vid")],
+                replacing=[old],
+            )
+
+        assert old.read_text() == "old edit"
+        assert not _in_progress(album).exists()
+
     def test_pair_listed_twice_is_copied_once(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
         a = _source(tmp_path, "a.jpg")

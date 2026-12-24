@@ -85,6 +85,13 @@ def import_cmd(
             help="Skip preflight checks on the source directory.",
         ),
     ] = False,
+    replace: Annotated[
+        bool,
+        typer.Option(
+            "--replace",
+            help="Replace the edits of photos already imported, keeping their IDs.",
+        ),
+    ] = False,
     skip_heic_to_jpeg: Annotated[
         bool,
         typer.Option(
@@ -103,6 +110,11 @@ def import_cmd(
       selection list matched by image number against the Image Capture source.
     - ``to-import-std-<name>/`` holds ``orig/`` and ``edit/`` files that are
       imported directly (no Image Capture source needed).
+
+    A photo the archive already holds is refused, unless --replace is given: its
+    edits are then replaced by the new ones, listed first, and its media ID
+    kept. A photo whose original differs is refused even so, since it may be
+    another photo with the same number.
 
     The Image Capture source directory is resolved in this order:
     1. --source flag (explicit)
@@ -125,7 +137,9 @@ def import_cmd(
     if not dry_run:
         clear_interrupted_import(album_dir)
     _require_valid_name(album_dir, album_display, cwd=cwd)
-    _require_valid_tasks(album_dir, image_capture_dir, album_display)
+    _require_valid_tasks(album_dir, image_capture_dir, album_display, replace=replace)
+    if replace:
+        _print_replaced_files(album_dir, image_capture_dir, dry_run=dry_run)
 
     typer.echo(format_dry_run("\nImport:", dry_run=dry_run))
     with (
@@ -137,6 +151,7 @@ def import_cmd(
             image_capture_dir,
             link_mode=resolve_link_mode(link_mode, album_dir),
             dry_run=dry_run,
+            replace=replace,
             skip_heic_to_jpeg=skip_heic_to_jpeg,
             exiftool=exiftool,
             max_workers=runtime.cpu_count(),
@@ -190,6 +205,8 @@ def _require_valid_tasks(
     album_dir: Path,
     image_capture_dir: Path,
     album_display: Path,
+    *,
+    replace: bool,
 ) -> None:
     """Pre-validate every staging entry before importing any of them."""
     if not discover_import_tasks(album_dir):
@@ -209,6 +226,7 @@ def _require_valid_tasks(
         album_dir,
         list_files(image_capture_dir),
         image_capture_dir=image_capture_dir,
+        replace_archived=replace,
     )
     # Dedup warnings and warnings are informational and do not block import.
     warnings = importer_output.validation_warnings(validation)
@@ -221,12 +239,39 @@ def _require_valid_tasks(
         raise typer.Exit(code=1)
 
 
+def _print_replaced_files(
+    album_dir: Path,
+    image_capture_dir: Path,
+    *,
+    dry_run: bool,
+) -> None:
+    """List the archived files the import is about to replace, if any."""
+    try:
+        plan = plan_album_import(
+            album_dir=album_dir,
+            image_capture_dir=image_capture_dir,
+            replace_archived=True,
+        )
+    except EmptyImageCaptureDirError, ImportCollisionError, SelectionCsvError:
+        # The import plans again, and reports it.
+        return
+    if plan.replaced:
+        console.print(
+            importer_output.format_replaced_files(
+                plan.replaced,
+                album_dir,
+                dry_run=dry_run,
+            ),
+        )
+
+
 def _run_import(
     album_dir: Path,
     image_capture_dir: Path,
     *,
     link_mode: LinkMode,
     dry_run: bool,
+    replace: bool,
     skip_heic_to_jpeg: bool,
     exiftool: ExifTagReader | None,
     max_workers: int | None,
@@ -242,6 +287,7 @@ def _run_import(
                     plan_album_import(
                         album_dir=album_dir,
                         image_capture_dir=image_capture_dir,
+                        replace_archived=replace,
                     ),
                     on_stage_start=progress.on_start,
                     on_stage_end=progress.on_end,
@@ -250,6 +296,7 @@ def _run_import(
                 return run_import(
                     album_dir=album_dir,
                     image_capture_dir=image_capture_dir,
+                    replace_archived=replace,
                     link_mode=link_mode,
                     on_stage_start=progress.on_start,
                     on_stage_end=progress.on_end,

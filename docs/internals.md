@@ -587,14 +587,37 @@ browsable directories inside the share: see [Export](#export).
 3. **Consume the staging entry**: remove what was imported from it.
 4. **Refresh derived data** once, for the whole album.
 
-A run killed between steps 2 and 3 leaves the files in the archive and still
-staged. The retry finds them as archive collisions, and tells the two cases
-apart: when every file the import would copy for the colliding keys is already
-in the archive under its name, byte for byte, it says an earlier import was
-interrupted and names the staged entries to remove. Any other collision is a
-real one, and the advice is to import into another media source. photree
-deletes no staged file itself. A non-dry run first deletes the
-`import-in-progress/` copies a killed run left.
+A photo the archive already holds is an archive collision. When every file the
+import would copy for the colliding keys is already in the archive under its
+name, byte for byte, there is nothing new to import: the photos were staged
+again, or a run was killed between steps 2 and 3. The refusal then names the
+staged entries to remove. Any other collision is either a new edit, which
+[`--replace`](#replacing-edits) brings in, or another photo, to import into
+another media source. photree deletes no staged file itself. A non-dry run first
+deletes the `import-in-progress/` copies a killed run left.
+
+#### Replacing edits
+
+`album import --replace` imports over photos the archive already holds
+(`album/importer/replacement.py`), for one edited again after its import. For
+each of them:
+
+- **Every original the archive holds has to come back byte for byte**, or the
+  whole import is refused: a camera reuses its file numbers, so another original
+  means that it may be another photo. That also refuses a photo whose original
+  `album fix-exif` changed since. Originals never leave the archive.
+- **The edits become the incoming ones.** An edit with no new version (the photo
+  was reverted) is removed. An original's sidecar is only replaced by a new
+  version of itself.
+- **Files that did not change stay where they are**, so a photo staged again
+  unchanged is only removed from staging.
+
+The files about to be replaced are listed first, and are all a `--dry-run`
+shows. They move aside into `import-in-progress/replaced/` while the new ones
+move in, and back if that fails. The key does not change, so the refresh keeps
+the photo's media ID. The import marks the browsable directories it affects as
+incomplete, since the refresh only looks for missing files and would not see a
+new edit under the old name.
 
 #### iOS selection
 
