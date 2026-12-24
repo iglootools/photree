@@ -269,7 +269,7 @@ class TestResume:
 
 
 class TestRegroupedAlbums:
-    """A split or merge renames, makes and deletes the albums it is given."""
+    """A split, merge or rename moves or deletes the albums it is given."""
 
     @pytest.fixture(params=[False, True], ids=["outside-gallery", "in-gallery"])
     def parent(self, request: pytest.FixtureRequest, tmp_path: Path) -> Path:
@@ -351,6 +351,50 @@ class TestRegroupedAlbums:
         assert merged.name == "2024-07-14--2024-07-15 - A"
         photos = {p.name for p in (merged / "std-main/orig-img").iterdir()}
         assert photos == {"a.jpg", "b.jpg"}
+
+    def _rename_args(self, parent: Path) -> list[str]:
+        """Return a rename of two new albums of *parent*, listed one by one."""
+        albums = [
+            make_album(parent, name) for name in ("2024-07-14 - A", "2024-07-15 - B")
+        ]
+        csv_file = parent.parent / "rename.csv"
+        write_file(
+            csv_file,
+            "id,series,title,location\n"
+            + "".join(
+                f"{format_album_external_id(album_id)},,New {album.name[-1]},\n"
+                for album, album_id in albums
+            ),
+        )
+        dirs = [arg for album, _ in albums for arg in ("-a", str(album))]
+        # Its refresh would convert the photos, which are not real ones.
+        flags = ["--no-gallery-refresh"]
+        return ["albums", "rename-from-csv", str(csv_file), *dirs, *flags]
+
+    def test_renamed_albums_are_free_for_the_next_command(self, parent: Path) -> None:
+        renamed = invoke_cli(self._rename_args(parent))
+
+        assert renamed.exit_code == 0, renamed.output
+        albums = [parent / "2024-07-14 - New A", parent / "2024-07-15 - New B"]
+        assert sorted(parent.iterdir()) == albums
+        for album in albums:
+            assert find_command(album) is None
+            assert [p.name for p in (album / ".photree").iterdir()] == ["album.yaml"]
+
+    # Each album moves to the staging area, then each to its new name.
+    @pytest.mark.parametrize("count", [1, 2, 3, 4])
+    def test_rename_is_undone_or_resumed(self, parent: Path, count: int) -> None:
+        args = self._rename_args(parent)
+        before = tree_snapshot(parent)
+        _kill(args, step="Moved", count=count)
+
+        self._command_log("rollback", parent)
+        assert tree_snapshot(parent) == before
+
+        _kill(args, step="Moved", count=count)
+        self._command_log("resume", parent)
+        names = {p.name for p in parent.iterdir()}
+        assert names == {"2024-07-14 - New A", "2024-07-15 - New B"}
 
     def test_undo_restores_the_collections(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)

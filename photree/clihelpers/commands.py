@@ -321,16 +321,20 @@ def changes_batch(
     *,
     items: str = "album_dirs",
     base: str = "base_dir",
+    renames: bool = False,
 ) -> ChangesFn:
     """
     Return the changes of a batch on ``--dir``, or on the directories listed.
 
     *discover* finds the items of a base directory, which matters only outside a
-    gallery: in one, the gallery stands for them all.
+    gallery: in one, the gallery stands for them all. *renames* is for a batch
+    that renames its items: see :func:`changes_regrouped`.
     """
 
     def changes(params: Params, cwd: Path) -> Changes:
         listed, base_dir = params[items], params[base]
+        if listed is not None and renames:
+            return changes_regrouped(items)(params, cwd)
         if listed is not None:
             return Changes(tuple(cwd / item for item in listed))
         scanned = cwd / base_dir if base_dir is not None else cwd
