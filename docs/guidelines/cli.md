@@ -14,15 +14,16 @@ anywhere.
 - [Commands](#commands)
   - [Scope each command by its group: album, albums or gallery](#scope-each-command-by-its-group-album-albums-or-gallery)
   - [Offer the standard operations under the same names at every scope](#offer-the-standard-operations-under-the-same-names-at-every-scope)
-  - [Suggest the next command with `relative_path` paths](#suggest-the-next-command-with-relative_path-paths)
 - [Options](#options)
   - [Declare options through `clihelpers`](#declare-options-through-clihelpers)
   - [Write listings through `clihelpers/sink.py`](#write-listings-through-clihelperssinkpy)
+  - [Offer no JSON output yet](#offer-no-json-output-yet)
 - [Output](#output)
   - [Print through photree's consoles and progress bars](#print-through-photrees-consoles-and-progress-bars)
+  - [Render errors and output with photree's helpers](#render-errors-and-output-with-photrees-helpers)
 - [Errors and Exit Codes](#errors-and-exit-codes)
   - [Map each failure to the shared exit codes, and print its fix](#map-each-failure-to-the-shared-exit-codes-and-print-its-fix)
-  - [Declare system dependencies in `sysdeps`, and check them before any change](#declare-system-dependencies-in-sysdeps-and-check-them-before-any-change)
+  - [Declare and check system dependencies through `sysdeps`](#declare-and-check-system-dependencies-through-sysdeps)
 - [The CLI and the Domain](#the-cli-and-the-domain)
   - [Resolve the gallery in the CLI layer, and pass the value in](#resolve-the-gallery-in-the-cli-layer-and-pass-the-value-in)
   - [Split a batch operation into command, wrapper and handler](#split-a-batch-operation-into-command-wrapper-and-handler)
@@ -75,23 +76,6 @@ entity type reuses.
 
 **Not checked:** judgement.
 
-### Suggest the next command with `relative_path` paths
-
-A suggested command follows
-[cli.md › Make the CLI navigable from its own output](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#make-the-cli-navigable-from-its-own-output),
-with its paths printed through `relative_path`:
-
-```text
-Albums with missing IDs found:
-  2024-07-14 - Trip
-Run 'photree gallery fix --id' to generate missing album IDs.
-```
-
-**Why:** `relative_path` shows a path relative to where the user stands, which
-is what a copied command needs.
-
-**Not checked:** judgement.
-
 ## Options
 
 ### Declare options through `clihelpers`
@@ -112,11 +96,10 @@ The shared option rules, as photree implements them:
 - **Options that exclude each other** are checked in the command body, which
   raises `usage_error(...)` from `clihelpers/usage.py`: it prints to stderr and
   exits 2.
-- **Dry run** is `DRY_RUN_OPTION`; a dry run skips every filesystem mutation.
-  Its label comes from `common.output.formatting.format_dry_run`, which takes
-  `dry_run` so a formatter words its line as hypothetical. The label is a Rich
-  tag: print the line with `markup=True` through `console.print`, or Rich drops
-  it.
+- **Dry run** is `DRY_RUN_OPTION`. Its label comes from
+  `common.output.formatting.format_dry_run`, which takes `dry_run` so a
+  formatter words its line as hypothetical. The label is a Rich tag: print the
+  line with `markup=True` through `console.print`, or Rich drops it.
 
 **Why:** one helper per option keeps its flag, check and help the same in every
 command that takes it.
@@ -129,7 +112,7 @@ The listing commands select `human` (the default) or `csv` with `-o/--output`,
 and write to a file with `-f/--file FILE`, as
 [cli.md › Select the output format](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file)
 asks, without its `json` format, a
-[documented exception](README.md#offer-no-json-output-yet):
+[documented exception](#offer-no-json-output-yet):
 
 - `-o/--output` is the shared `OUTPUT_FORMAT_OPTION`, an `OutputFormat` enum.
 - `-f/--file` is `OUTPUT_FILE_OPTION`, for every format: write the output with
@@ -140,6 +123,27 @@ asks, without its `json` format, a
 rules on what a machine format may print are kept in one place.
 
 **Not checked:** judgement.
+
+### Offer no JSON output yet
+
+Overrides
+[cli.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
+which asks every command that prints a result for `-o/--output json`: no
+photree command offers JSON. The listing commands (`albums list` and
+`list-media`, `album list-media`, `gallery list-albums`, `list-media` and
+`list-collections`) take `-o/--output` with `human` and `csv` only. `album`,
+`albums` and `gallery stats`, `album`, `collection` and `gallery show`, the
+`check` commands, `check system` and `import-check` have no format selection
+and print for a human only.
+
+**Why:** photree's results are albums and media on disk, which a script reads
+directly, and a listing it needs to process comes as CSV. A JSON format is a
+schema scripts come to depend on, and photree's result models still change
+from release to release.
+
+**Retires when:** photree's 1.0 release, which freezes the CLI: before it,
+`json` joins `OutputFormat`, every command named above takes
+`-o/--output human|json`, and the listing commands keep `csv`.
 
 ## Output
 
@@ -185,18 +189,35 @@ escapes its labels differently.
 
 **Checked by:** `lint-ruff`. **Not checked:** judgement.
 
+### Render errors and output with photree's helpers
+
+photree's helpers for
+[general.md › Return data from the core, and render it at the edge](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#return-data-from-the-core-and-render-it-at-the-edge)
+and
+[python.md › Print through Rich, escaping interpolated text exactly once](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#print-through-rich-escaping-interpolated-text-exactly-once):
+
+- **Wording errors**: formatters in each package's `output.py`, or the CLI
+  command.
+- **Paths**, in a message or a suggested command: `common.fs.relative_path`.
+- **Indentation**: `common.output.formatting.indent` (`INDENT` is the unit).
+- **Escaping**: `common.output.formatting.markup_escape`. The progress bars
+  (`clihelpers/progress.py`) escape the labels they are given, so callers pass
+  plain text.
+
+**Why:** one helper per concern makes every command escape, indent and print
+paths the same way; a format written by hand drifts from the others, and is
+where unescaped user text slips into Rich markup.
+
+**Not checked:** judgement.
+
 ## Errors and Exit Codes
 
 ### Map each failure to the shared exit codes, and print its fix
 
-photree's cases of
-[cli.md › Exit with 0, 1 or 2](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#exit-with-0-1-or-2):
-
-| Exit code | When |
-|-----------|------|
-| 0 | Normal completion, or "nothing to do" (no albums found) |
-| 1 | Validation failures, check failures, missing metadata, resolution errors, missing system tools |
-| 2 | Invalid config file; options that exclude each other, a command given nothing to do (no fields, no files, no fix selected), an option value photree validates itself |
+Exit codes follow
+[cli.md › Exit with 0, 1 or 2](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#exit-with-0-1-or-2).
+In photree, 1 covers validation and check failures, missing metadata,
+resolution errors and missing system tools; 2 covers an invalid config file.
 
 An error prints the problem with `err_console.print()`, then the fix
 (`"Run 'photree <command>' to <fix>."`), then raises `typer.Exit(code=1)`. A
@@ -208,22 +229,20 @@ for the codes is the shared rule's.
 
 **Not checked:** judgement.
 
-### Declare system dependencies in `sysdeps`, and check them before any change
+### Declare and check system dependencies through `sysdeps`
 
 photree's form of
 [cli.md › Provide preflight checks and troubleshooting commands](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#provide-preflight-checks-and-troubleshooting-commands):
 anything that shells out to `sips` or `exiftool` resolves its requirement
 through `clihelpers/sysdeps.py` (`import_deps()`, `refresh_deps()`,
-`EXIF_DEPS`, `FACE_DETECTION_DEPS`) and checks it **before** any filesystem
-mutation.
+`EXIF_DEPS`, `FACE_DETECTION_DEPS`).
 
-**Why:** with every requirement declared in that one module, never inline at
-the call site, adding a binary cannot leave a caller behind.
+**Why:** a requirement written inline at the call site is one a new binary
+leaves behind.
 
 **Checked by:** `lint-boundaries`. **Not checked:** judgement.
 
-- Add the binary itself to `common/sysdeps.py`, with its purpose and install
-  hint, never as a bare `shutil.which`.
+- Add the binary itself to `common/sysdeps.py`, never as a bare `shutil.which`.
 - Keep the command/requirement table in
   [internals.md](../internals.md#system-dependencies) in sync.
 
@@ -239,10 +258,9 @@ Two call styles, matching what the command does:
 
 Probing PATH is the CLI layer's job, as reading ambient state is under
 [general.md › Pass the clock, the environment and configuration in](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#pass-the-clock-the-environment-and-configuration-in).
-Library functions take the resolved statuses as a parameter; output layers
-render them with `common/output/sysdeps.py`, never by importing `clihelpers`
-(only CLI modules — `*/cli/`, `albums/batchcli/`, `clihelpers/` — may import
-`clihelpers`; an import-linter contract enforces this).
+Library functions take the resolved statuses as a parameter. Which modules may
+import `clihelpers`, and what renders the statuses instead, is in
+[architecture.md › Layering](../architecture.md#layering).
 
 ## The CLI and the Domain
 
@@ -273,16 +291,17 @@ in three layers:
    parsing, delegates to the shared wrapper
 2. **Batch wrapper** (`albums/batchcli/<operation>.py`) — progress bars,
    output formatting, `typer.Exit`. Shared between `albums` and `gallery`
-   commands, so it is a sibling of `albums/cli/` rather than part of it: the
-   `gallery` CLI never imports the `albums` command group
+   commands
 3. **Command handler** (`albums/cmd_handler/*.py`) — pure business logic with
-   callbacks, no `typer`/`rich`/`clihelpers`. A callback receives a record,
+   callbacks. A callback receives a record,
    never a label: `on_end(name, error)` gets the exception an album's step
    raised (or `None`), a check's `on_end` an `AlbumCheckEnd` with its problem
    kinds, and the wrapper words them (`on_step_end`, `on_check_end`). It
    stays in `albums/` because it is the domain of "a set of albums" (alongside
-   `albums/index.py` and `albums/renamer.py`); the batch wrappers and `gallery`
-   depend on it, not the other way round
+   `albums/index.py` and `albums/renamer.py`)
+
+Which layer may import which is in
+[architecture.md › Layering](../architecture.md#layering).
 
 **Why:** the wrapper is shared by `albums` and `gallery`, so neither command
 group imports the other.
