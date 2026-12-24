@@ -1,116 +1,20 @@
 # Project-Specific Guidelines
 
-Where photree departs from the shared
+The index of photree's own guidelines: where it departs from the shared
 [iglootools guidelines](https://github.com/iglootools/common/blob/main/guidelines/README.md),
-and the rules it adds. Read it before any change; the
-[area conventions](#area-conventions) it links are read when a change reaches
-them.
-
-<!-- toc -->
-**On this page**
-
-- [Area conventions](#area-conventions)
-- [Exceptions](#exceptions)
-  - [Defer an import inside the function that needs it, not with `lazy import`](#defer-an-import-inside-the-function-that-needs-it-not-with-lazy-import)
-  - [Offer no JSON output yet](#offer-no-json-output-yet)
-- [Rules](#rules)
-  - [Render errors and output with photree's helpers](#render-errors-and-output-with-photrees-helpers)
-- [Documentation](#documentation)
-<!-- tocstop -->
+and the rules it adds. Read it before any change, to find which files govern
+that change.
 
 ## Area conventions
 
-Read the linked document in full before changing files under these paths.
+Read in full every document whose row matches the change, before making it. A
+change often matches several rows: a new command reaches `python.md`, `cli.md`
+and `documentation.md`.
 
-| Paths | Conventions |
+| Change | Conventions |
 |-------|-------------|
-| `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/` — and adding a command anywhere | [cli.md](cli.md) — command hierarchy, options, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
+| Any Python file, in `photree/`, `tests/` or a script | [python.md](python.md) — deferred imports |
+| `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/`, any `output.py` or `output/` — and adding a command, or rendering output or an error, anywhere | [cli.md](cli.md) — command hierarchy, options, output formats, rendering, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
 | `tests/` — and adding a parameter a test needs to control | [testing.md](testing.md) — suites, deciders, the CLI runtime, fakes, factories, patches |
 | Introducing a new concept photree manages, such as collections or a future entity type | [adding-a-concept.md](adding-a-concept.md) — the checklist to run first |
-
-## Exceptions
-
-### Defer an import inside the function that needs it, not with `lazy import`
-
-Overrides
-[python.md › Import at module level, and defer with `lazy import`](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#import-at-module-level-and-defer-with-lazy-import):
-photree defers an import only to break an import cycle or to keep the face ML
-stack (`insightface`, `onnxruntime`, `cv2`, `faiss`, `sklearn`, `scipy`, and
-the `numpy` beneath them) out of CLI startup, by importing it inside the
-function that uses it, or under `TYPE_CHECKING` for an annotation, with a
-comment saying which case it is. An in-function import carries
-`# noqa: PLC0415` with that reason on its line, and
-`tests/unit/test_cli_startup_imports.py` fails if `import photree.cli` loads
-any of the ML stack.
-
-**Why:** `lazy import` needs Python 3.15, and photree is held on 3.14 because
-onnxruntime publishes no cp315 wheels (the comment at `requires-python` in
-`pyproject.toml`). Loading the ML stack at module level adds most of a second
-to every CLI invocation.
-
-**Retires when:** photree moves to Python 3.15, once onnxruntime publishes
-cp315 wheels: these imports then become `lazy import`s.
-
-### Offer no JSON output yet
-
-Overrides
-[cli.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
-which asks every command that prints a result for `-o/--output json`: no
-photree command offers JSON. The listing commands (`albums list` and
-`list-media`, `album list-media`, `gallery list-albums`, `list-media` and
-`list-collections`) take `-o/--output` with `human` and `csv` only. `album`,
-`albums` and `gallery stats`, `album`, `collection` and `gallery show`, the
-`check` commands, `check system` and `import-check` have no format selection
-and print for a human only.
-
-**Why:** photree's results are albums and media on disk, which a script reads
-directly, and a listing it needs to process comes as CSV. A JSON format is a
-schema scripts come to depend on, and photree's result models still change
-from release to release.
-
-**Retires when:** photree's 1.0 release, which freezes the CLI: before it,
-`json` joins `OutputFormat`, every command named above takes
-`-o/--output human|json`, and the listing commands keep `csv`.
-
-## Rules
-
-### Render errors and output with photree's helpers
-
-The shared rules on presentation, errors and console output apply as written.
-photree's helpers for them:
-
-- **Rendering errors**: formatters in each package's `output.py` (or the CLI
-  command) turn kinds and fields into messages, with paths through
-  `common.fs.relative_path`.
-- **Indentation**: `common.output.formatting.indent` (`INDENT` is the unit).
-- **Escaping user text in Rich markup**:
-  `common.output.formatting.markup_escape`. Formatters that embed user text
-  escape it themselves and are printed with markup on; progress bars
-  (`clihelpers/progress.py`) escape the labels they are given, so callers pass
-  plain text.
-
-**Why:** one helper per concern makes every command escape, indent and print
-paths the same way; a format written by hand drifts from the others, and is
-where unescaped user text slips into Rich markup.
-
-**Not checked:** judgement.
-
-## Documentation
-
-Before calling a change done, update the documents its kind of change reaches:
-
-| Change | Update |
-|---|---|
-| CLI command, option or help text | `mise run clidocs` (cli-reference.md); usage.md for the workflow; features.md and the README summary for a new capability |
-| Config field, default or validation rule | the field's `metadata` in config/protocol.py, then `mise run configdocs` (config-reference.md's field tables; the prose around them, such as the Errors table, by hand), config-examples/config.toml, usage.md "Configuration" |
-| Concept, entity, invariant, naming convention or ID format | domain.md |
-| On-disk layout, `.photree/*.yaml` format, refresh/import/export algorithm, external command invoked | internals.md |
-| New package or import edge | the contracts and architecture.md "Layering"; `mise run depgraph` |
-| System requirement (exiftool, sips, …) | installation.md (the probe itself goes in `photree check system`) |
-| mise task | building-and-testing.md |
-| CI workflow | continuous-integration.md "Workflows" |
-| Toolchain, editor or Claude Code setup | setup-development-environment.md |
-| Release or publish pipeline, trusted publisher | releasing-and-publishing.md |
-| GitHub repository setting | continuous-integration.md "GitHub Config" |
-| Major release | new scenarios in demo/demo.sh (see [releasing-and-publishing.md › Release a Version](../releasing-and-publishing.md#release-a-version)) |
-| Renaming or moving a document | every file that points at it, as [layout.md › Write the documents the project's shape calls for, one name per role](https://github.com/iglootools/common/blob/main/guidelines/documentation/layout.md#write-the-documents-the-projects-shape-calls-for-one-name-per-role) lists |
+| Every change, before calling it done | [documentation.md](documentation.md) — which documents each kind of change updates |

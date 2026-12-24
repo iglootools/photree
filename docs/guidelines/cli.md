@@ -18,8 +18,10 @@ anywhere.
 - [Options](#options)
   - [Declare options through `clihelpers`](#declare-options-through-clihelpers)
   - [Write listings through `clihelpers/sink.py`](#write-listings-through-clihelperssinkpy)
+  - [Offer no JSON output yet](#offer-no-json-output-yet)
 - [Output](#output)
   - [Print through photree's consoles and progress bars](#print-through-photrees-consoles-and-progress-bars)
+  - [Render errors and output with photree's helpers](#render-errors-and-output-with-photrees-helpers)
 - [Errors and Exit Codes](#errors-and-exit-codes)
   - [Map each failure to the shared exit codes, and print its fix](#map-each-failure-to-the-shared-exit-codes-and-print-its-fix)
   - [Declare system dependencies in `sysdeps`, and check them before any change](#declare-system-dependencies-in-sysdeps-and-check-them-before-any-change)
@@ -129,7 +131,7 @@ The listing commands select `human` (the default) or `csv` with `-o/--output`,
 and write to a file with `-f/--file FILE`, as
 [cli.md › Select the output format](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file)
 asks, without its `json` format, a
-[documented exception](README.md#offer-no-json-output-yet):
+[documented exception](#offer-no-json-output-yet):
 
 - `-o/--output` is the shared `OUTPUT_FORMAT_OPTION`, an `OutputFormat` enum.
 - `-f/--file` is `OUTPUT_FILE_OPTION`, for every format: write the output with
@@ -140,6 +142,27 @@ asks, without its `json` format, a
 rules on what a machine format may print are kept in one place.
 
 **Not checked:** judgement.
+
+### Offer no JSON output yet
+
+Overrides
+[cli.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
+which asks every command that prints a result for `-o/--output json`: no
+photree command offers JSON. The listing commands (`albums list` and
+`list-media`, `album list-media`, `gallery list-albums`, `list-media` and
+`list-collections`) take `-o/--output` with `human` and `csv` only. `album`,
+`albums` and `gallery stats`, `album`, `collection` and `gallery show`, the
+`check` commands, `check system` and `import-check` have no format selection
+and print for a human only.
+
+**Why:** photree's results are albums and media on disk, which a script reads
+directly, and a listing it needs to process comes as CSV. A JSON format is a
+schema scripts come to depend on, and photree's result models still change
+from release to release.
+
+**Retires when:** photree's 1.0 release, which freezes the CLI: before it,
+`json` joins `OutputFormat`, every command named above takes
+`-o/--output human|json`, and the listing commands keep `csv`.
 
 ## Output
 
@@ -184,6 +207,27 @@ photree's form of
 escapes its labels differently.
 
 **Checked by:** `lint-ruff`. **Not checked:** judgement.
+
+### Render errors and output with photree's helpers
+
+The shared rules on presentation, errors and console output apply as written.
+photree's helpers for them:
+
+- **Rendering errors**: formatters in each package's `output.py` (or the CLI
+  command) turn kinds and fields into messages, with paths through
+  `common.fs.relative_path`.
+- **Indentation**: `common.output.formatting.indent` (`INDENT` is the unit).
+- **Escaping user text in Rich markup**:
+  `common.output.formatting.markup_escape`. Formatters that embed user text
+  escape it themselves and are printed with markup on; progress bars
+  (`clihelpers/progress.py`) escape the labels they are given, so callers pass
+  plain text.
+
+**Why:** one helper per concern makes every command escape, indent and print
+paths the same way; a format written by hand drifts from the others, and is
+where unescaped user text slips into Rich markup.
+
+**Not checked:** judgement.
 
 ## Errors and Exit Codes
 
