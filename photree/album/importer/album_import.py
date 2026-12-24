@@ -46,10 +46,11 @@ from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
 from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.album.store.metadata import save_album_metadata
-from photree.album.store.partial_import import mark_partial_import
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
 from photree.common.exif import ExifTagReader
+from photree.common.filechanges import make_dirs
 from photree.common.fs import list_files
+from photree.common.journal import undone_on_failure
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 
@@ -434,7 +435,7 @@ def _raise_on_collision(
 
 def _ensure_album_metadata(album_dir: Path, new_id: Callable[[], str]) -> None:
     """Create the album marker and metadata so gallery commands discover it."""
-    (album_dir / PHOTREE_DIR).mkdir(exist_ok=True)
+    make_dirs(album_dir / PHOTREE_DIR)
     if not (album_dir / PHOTREE_DIR / ALBUM_YAML).is_file():
         save_album_metadata(album_dir, AlbumMetadata(id=new_id()))
 
@@ -601,6 +602,7 @@ def _run_source_stage(
     return result
 
 
+@undone_on_failure()
 def carry_out_album_import(
     album_dir: Path,
     plan: AlbumImportPlan,
@@ -618,19 +620,14 @@ def carry_out_album_import(
     Import every task of an album as *plan* says, then refresh its derived data.
 
     Stages: one ``import-ios-<name>`` / ``import-std-<name>`` stage per task,
-    then a final ``refresh-derived`` stage. The album is marked as partly
-    imported (:mod:`photree.album.store.partial_import`) from before the first
-    copy until the refresh.
+    then a final ``refresh-derived`` stage. In a command, a failure in any of
+    them undoes the import (:mod:`photree.common.journal`).
 
     Callbacks:
 
     - ``on_stage_start(stage)`` / ``on_stage_end(stage)`` — per-stage hooks.
     """
     _ensure_album_metadata(album_dir, new_id)
-    mark_partial_import(
-        album_dir,
-        tuple(source.task.media_source.archive_dir for source in plan.sources),
-    )
     results = [
         _run_source_stage(
             album_dir,

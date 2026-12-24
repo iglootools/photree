@@ -13,6 +13,7 @@ from photree.album.faces.protocol import (
     THUMBS_DIR_SUFFIX,
     FaceProcessingState,
 )
+from photree.common.filechanges import derived_change
 from photree.common.replacement import replaced_file
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
@@ -195,6 +196,7 @@ def save_face_data(album_dir: Path, media_source_name: str, data: FaceData) -> N
 
     path = data_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
+    derived_change(path)
     with replaced_file(path) as f:
         np.savez_compressed(
             f,
@@ -242,7 +244,7 @@ def save_face_state(
     """
     path = state_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_yaml(path, state.model_dump(by_alias=True, mode="json"))
+    write_yaml(path, state.model_dump(by_alias=True, mode="json"), derived=True)
 
 
 def filter_face_data(data: FaceData, *, keep_keys: set[str]) -> FaceData:

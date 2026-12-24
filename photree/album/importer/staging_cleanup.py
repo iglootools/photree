@@ -2,6 +2,8 @@
 
 from pathlib import Path
 
+from photree.common.filechanges import delete_path, remove_empty_dir
+
 
 def remove_dir_if_only_hidden_files(directory: Path) -> None:
     """
@@ -16,5 +18,5 @@ def remove_dir_if_only_hidden_files(directory: Path) -> None:
         p.name.startswith(".") and p.is_file() for p in entries
     ):
         for p in entries:
-            p.unlink()
-        directory.rmdir()
+            delete_path(p)
+        remove_empty_dir(directory)

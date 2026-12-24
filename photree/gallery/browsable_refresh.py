@@ -30,6 +30,7 @@ from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
 from photree.common.batch import run_until_failure
+from photree.common.filechanges import derived_change
 from photree.common.replacement import replace_dir
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
@@ -776,6 +777,7 @@ def _put_in_place(tree: Path, browsable_dir: Path) -> None:
             os.strerror(errno.ENOTDIR),
             str(browsable_dir),
         )
+    derived_change(browsable_dir)
     if tree.is_dir():
         replace_dir(tree, browsable_dir)
     elif browsable_dir.is_dir():

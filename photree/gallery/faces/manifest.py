@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
+from photree.common.filechanges import rename_path, replacing
 from photree.common.replacement import ExchangeFn, exchange_paths
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
@@ -161,10 +162,12 @@ def save_face_state(
         _save_yaml(staging / FACE_CLUSTERS_FILE, state.clusters)
         _save_yaml(staging / FACE_CHECKSUMS_FILE, state.checksums)
         if not live.exists():
-            staging.rename(live)
-        elif not exchange(staging, live):
-            for name in _RENAME_ORDER:
-                (staging / name).replace(live / name)
+            rename_path(staging, live)
+        else:
+            with replacing(live):
+                if not exchange(staging, live):
+                    for name in _RENAME_ORDER:
+                        (staging / name).replace(live / name)
     finally:
         # The previous state, or what a failed save wrote.
         shutil.rmtree(staging, ignore_errors=True)

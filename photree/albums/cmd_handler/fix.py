@@ -20,6 +20,7 @@ from photree.albums.cmd_handler import (
     failures_of,
     run_album_step,
 )
+from photree.common.journal import is_item_done
 
 
 @dataclass(frozen=True)
@@ -118,6 +119,8 @@ def batch_fix(
         force,
         generate_id,
     )
+    # A second new ID would orphan what the interrupted run's refers to.
+    pending = [a for a in albums if not is_item_done(str(a))]
     outcomes = [
         run_album_step(
             album_dir,
@@ -126,11 +129,11 @@ def batch_fix(
             on_start=on_start,
             on_end=on_end,
         )
-        for album_dir in albums
+        for album_dir in pending
     ]
     failures = failures_of(outcomes)
     return BatchFixResult(
-        fixed=len(albums) - len(failures),
+        fixed=len(pending) - len(failures),
         failures=failures,
         album_results=tuple(
             (o.name, o.value.files)

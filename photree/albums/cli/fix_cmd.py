@@ -5,10 +5,12 @@ from typing import Annotated
 import typer
 
 from photree.album.fix import FixValidationError, validate_fix_flags
+from photree.album.store.album_discovery import discover_albums
 from photree.albums.batchcli.fix import run_batch_fix
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     FORCE_OPTION,
@@ -28,6 +30,7 @@ _NEW_ID_NEEDS_ALBUM_DIRS = (
 
 
 @app.command("fix")
+@logged("albums fix", changes_batch(discover_albums))
 def fix_cmd(
     ctx: typer.Context,
     base_dir: DIR_OPTION = None,

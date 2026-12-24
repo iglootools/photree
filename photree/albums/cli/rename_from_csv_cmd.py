@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.album.store.album_discovery import discover_albums
 from photree.albums.batchcli.rename import run_batch_rename_from_csv
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
@@ -14,6 +15,7 @@ from photree.albums.output import (
     format_duplicate_ids_report,
     format_missing_ids_report,
 )
+from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
@@ -25,6 +27,7 @@ from photree.foundation.gallery_metadata import (
 
 
 @app.command("rename-from-csv")
+@logged("albums rename-from-csv", changes_batch(discover_albums))
 def rename_from_csv_cmd(
     ctx: typer.Context,
     csv_file: Annotated[

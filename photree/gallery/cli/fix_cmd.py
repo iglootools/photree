@@ -7,6 +7,7 @@ import typer
 from photree.album.fix import FixValidationError, validate_fix_flags
 from photree.albums.batchcli.fix import run_batch_fix
 from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     FORCE_OPTION,
@@ -22,6 +23,7 @@ from photree.gallery.cli.app import app
 
 
 @app.command("fix")
+@logged("gallery fix", changes_gallery)
 def fix_cmd(
     ctx: typer.Context,
     gallery_dir: GALLERY_DIR_OPTION = None,

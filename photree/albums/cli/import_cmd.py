@@ -14,6 +14,7 @@ from photree.albums.cli.app import app
 from photree.albums.cmd_handler import importer as batch
 from photree.albums.cmd_handler.importer import ImportFailureStage
 from photree.albums.output import importer as batch_import_output
+from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
@@ -160,6 +161,10 @@ def _report_failures(result: batch.BatchResult, base: Path, cwd: Path) -> None:
 
 
 @app.command("import")
+@logged(
+    "albums import",
+    changes_batch(lambda d: batch.scan_albums(d).to_import, base="albums_dir"),
+)
 def import_cmd(
     ctx: typer.Context,
     *,

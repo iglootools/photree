@@ -21,6 +21,7 @@ $ photree [OPTIONS] COMMAND [ARGS]...
 * `albums`: Batch operations on multiple albums.
 * `check`: System prerequisite checks.
 * `collection`: Collection management commands.
+* `command`: Finish or undo a command that was...
 * `collections`: Batch operations on multiple collections.
 * `demo`: Demo commands for development.
 * `gallery`: Operations on a gallery: import, refresh,...
@@ -977,6 +978,97 @@ $ photree collection metadata set [OPTIONS]
 * `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.
 * `--force`: Switch a collection holding images or videos to smart members, which the next &#x27;gallery refresh&#x27; drops.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+## `photree command`
+
+Finish or undo a command that was interrupted.
+
+**Usage**:
+
+```console
+$ photree command [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `show`: Show the command that is running, or did...
+* `resume`: Run the interrupted command again, from...
+* `rollback`: Undo everything the interrupted command...
+* `discard`: Forget the interrupted command, leaving...
+
+### `photree command show`
+
+Show the command that is running, or did not finish.
+
+**Usage**:
+
+```console
+$ photree command show [OPTIONS]
+```
+
+**Options**:
+
+* `-d, --dir <dir>`: Gallery, album or directory the command was changing (default: the current directory, or the nearest one above it).
+* `--help`: Show this message and exit.
+
+### `photree command resume`
+
+Run the interrupted command again, from where it stopped.
+
+What it was changing is put back first. The items of a batch that were
+complete are kept, and not done again.
+
+**Usage**:
+
+```console
+$ photree command resume [OPTIONS]
+```
+
+**Options**:
+
+* `-d, --dir <dir>`: Gallery, album or directory the command was changing (default: the current directory, or the nearest one above it).
+* `--help`: Show this message and exit.
+
+### `photree command rollback`
+
+Undo everything the interrupted command changed.
+
+That includes the items of a batch that were complete.
+
+**Usage**:
+
+```console
+$ photree command rollback [OPTIONS]
+```
+
+**Options**:
+
+* `-d, --dir <dir>`: Gallery, album or directory the command was changing (default: the current directory, or the nearest one above it).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree command discard`
+
+Forget the interrupted command, leaving what it changed as it is.
+
+For when it can be neither resumed nor rolled back. The log, and the files
+the command deleted or replaced, are kept under .photree/.
+
+**Usage**:
+
+```console
+$ photree command discard [OPTIONS]
+```
+
+**Options**:
+
+* `-d, --dir <dir>`: Gallery, album or directory the command was changing (default: the current directory, or the nearest one above it).
+* `--unsafe`: Required: accept that the change is left half done.
 * `--help`: Show this message and exit.
 
 ## `photree collections`

@@ -111,11 +111,6 @@ _ROOT_DELETES_ANYWHERE = pytest.mark.skipif(
 )
 
 
-def _replaced(gallery: Path, album: Path) -> Path:
-    """Return where a reimport moves *album* aside during its swap."""
-    return gallery / ".photree" / "staging" / "replaced" / album.name
-
-
 def _reimport_leaving_old_copy(tmp_path: Path, *args: str) -> tuple[Path, Result]:
     """
     Reimport an album whose old gallery copy cannot be deleted.
@@ -137,73 +132,34 @@ def _reimport_leaving_old_copy(tmp_path: Path, *args: str) -> tuple[Path, Result
             runtime=_runtime_refreshing_with(_copy_refresh),
         )
     finally:
-        (_replaced(gallery, album) / "locked").chmod(0o700)
+        for locked in gallery.rglob("locked"):
+            locked.chmod(0o700)
     return album, result
 
 
 class TestUndeletableOldCopy:
     @_ROOT_DELETES_ANYWHERE
-    def test_single_import_places_the_album_and_names_the_copy(
+    @pytest.mark.parametrize(
+        "command",
+        [("import", "-a", "2024-07-14 - Hiking"), ("import-all", "-d", "")],
+        ids=lambda command: command[0],
+    )
+    def test_reimport_succeeds_and_keeps_it_out_of_sight(
         self,
         tmp_path: Path,
+        command: tuple[str, str, str],
     ) -> None:
-        """
-        Regression: the album was reported as not placed, its faces unclustered.
-
-        The run still exits 1: the gallery refresh refuses beside a stale copy.
-        """
-        source = tmp_path / "incoming" / "2024-07-14 - Hiking"
+        name, option, source = command
         album, result = _reimport_leaving_old_copy(
             tmp_path,
-            "import",
-            "-a",
-            str(source),
+            name,
+            option,
+            str(tmp_path / "incoming" / source),
         )
 
-        assert result.exit_code == 1, result.output
-        backup = _replaced(tmp_path / "gallery", album)
-        assert f"{backup} — a stale copy of {album} that the reimport" in result.output
-        assert "Delete it before importing again." in result.output
-        assert "only the gallery refresh failed" in result.output
+        assert result.exit_code == 0, result.output
         assert (album / "main-img" / "IMG_0001.HEIC").is_file()
-        assert "face clustering" in result.output
-
-    @_ROOT_DELETES_ANYWHERE
-    def test_batch_counts_the_album_as_imported_and_names_the_copy(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        album, result = _reimport_leaving_old_copy(
-            tmp_path,
-            "import-all",
-            "-d",
-            str(tmp_path / "incoming"),
-        )
-
-        assert result.exit_code == 1, result.output
-        assert "Done. 1 album(s) imported, 0 failed." in result.output
-        assert "only the gallery refresh failed" in result.output
-        backup = _replaced(tmp_path / "gallery", album)
-        assert f"{backup} — a stale copy of {album} that the reimport" in result.output
-        assert "face clustering" in result.output
-
-    @_ROOT_DELETES_ANYWHERE
-    def test_next_import_refuses_until_the_copy_is_deleted(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        source = tmp_path / "incoming" / "2024-07-14 - Hiking"
-        album, _ = _reimport_leaving_old_copy(tmp_path, "import", "-a", str(source))
-
-        result = invoke_cli(
-            ["gallery", "import", "-a", str(source), "-g", str(tmp_path / "gallery")],
-        )
-
-        assert result.exit_code == 1
-        backup = _replaced(tmp_path / "gallery", album)
-        assert f"{backup} — a stale copy an interrupted reimport left of {album}" in (
-            result.output
-        )
+        assert not (album / "locked").exists()
 
 
 class TestValidationGate:

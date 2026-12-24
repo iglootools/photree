@@ -12,9 +12,10 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
+from photree.common.filechanges import creating, delete_path, make_dirs, rename_path
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.staging import IMPORT_IN_PROGRESS_DIR
 
-IMPORT_IN_PROGRESS_DIR = "import-in-progress"
 # Beside the copies, which are under the archive dirs' own names (ios-*, std-*).
 _REPLACED_DIR = "replaced"
 
@@ -54,8 +55,9 @@ def _move_into_place(staged: Sequence[tuple[Path, Path]]) -> None:
     """
     try:
         for tmp, final in staged:
-            final.parent.mkdir(parents=True, exist_ok=True)
-            tmp.rename(final)
+            make_dirs(final.parent)
+            with creating(final):
+                tmp.rename(final)
     except BaseException:
         for tmp, final in staged:
             if not tmp.exists():
@@ -65,7 +67,7 @@ def _move_into_place(staged: Sequence[tuple[Path, Path]]) -> None:
 
 def _move(path: Path, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    path.rename(target)
+    rename_path(path, target)
 
 
 def _swap_into_place(
@@ -83,8 +85,10 @@ def _swap_into_place(
     except BaseException:
         for path, backup in moves:
             if backup.exists():
-                backup.rename(path)
+                rename_path(backup, path)
         raise
+    for _, backup in moves:
+        delete_path(backup)
 
 
 def clear_interrupted_import(album_dir: Path) -> None:

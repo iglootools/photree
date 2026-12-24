@@ -37,6 +37,7 @@ from photree.album.store.media_metadata import load_media_metadata, save_media_m
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.exif import ExifTagReader
+from photree.common.filechanges import delete_path, make_dirs, rename_path
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import (
@@ -66,36 +67,14 @@ class TargetExistsError(ValueError):
 
 
 @dataclass(frozen=True)
-class LeftoverBackup:
-    """
-    The old copy a reimport moved aside, then could not delete.
-
-    The new copy is in place at *target_dir*; *path* is a stale duplicate of
-    it, which the next import refuses to run past (see
-    :func:`~photree.album.store.hidden_names.find_reimport_backups`) until it is
-    deleted. *error* is why the deletion failed.
-    """
-
-    path: Path
-    target_dir: Path
-    error: OSError
-
-
-@dataclass(frozen=True)
 class AlbumImportResult:
-    """
-    The outcome of one album's import: where it went and what derived data failed.
-
-    *leftover_backup* is set when a reimport placed the new copy but could not
-    delete the old one.
-    """
+    """The outcome of an album's import: where it went, what derived data failed."""
 
     album_name: str
     target_dir: Path
     id_generated: bool
     jpeg_failures: JpegFailures = ()
     face_failures: FaceFailures = ()
-    leftover_backup: LeftoverBackup | None = None
 
     @property
     def complete(self) -> bool:
@@ -270,7 +249,7 @@ def swap_into_place(
     existing_dir: Path,
     staging: Path,
     target_dir: Path,
-) -> LeftoverBackup | None:
+) -> None:
     """
     Replace the gallery album with the staged rebuild.
 
@@ -285,47 +264,20 @@ def swap_into_place(
     copy whose name says where it belongs (see
     :func:`~photree.album.store.hidden_names.find_reimport_backups`).
     With ``albums/`` on another filesystem, that first rename fails, and
-    nothing has moved.
-
-    Returns the old copy when deleting it fails, ``None`` otherwise: the swap
-    has succeeded by then, so raising would report the new copy as not placed.
+    nothing has moved. A command keeps the old copy until it completes.
     """
     backup = reimport_backup_dir(gallery_dir, existing_dir)
     if backup.exists():
         shutil.rmtree(backup)
     backup.parent.mkdir(parents=True, exist_ok=True)
-    existing_dir.rename(backup)
+    rename_path(existing_dir, backup)
     try:
-        target_dir.parent.mkdir(parents=True, exist_ok=True)
-        staging.rename(target_dir)
+        make_dirs(target_dir.parent)
+        rename_path(staging, target_dir)
     except BaseException:
-        backup.rename(existing_dir)
+        rename_path(backup, existing_dir)
         raise
-    try:
-        _remove_aside_copy(backup)
-    except OSError as exc:
-        return LeftoverBackup(path=backup, target_dir=target_dir, error=exc)
-    return None
-
-
-def _remove_aside_copy(backup: Path) -> None:
-    """
-    Delete the copy a reimport moved aside, its ``.photree/`` last.
-
-    A deletion that fails partway then leaves a copy that still has its album
-    ID, by which the next import tells it for a stale duplicate of the live
-    album (see
-    :func:`~photree.album.store.hidden_names.find_reimport_backups`). With the
-    ID deleted first, it would read as an album the swap left hidden, to be
-    renamed back.
-    """
-    photree_dir = backup / PHOTREE_DIR
-    for entry in [e for e in backup.iterdir() if e != photree_dir]:
-        if entry.is_dir() and not entry.is_symlink():
-            shutil.rmtree(entry)
-        else:
-            entry.unlink()
-    shutil.rmtree(backup)
+    delete_path(backup)
 
 
 _DEFAULT_PIPELINE = ImportPipeline()
@@ -406,8 +358,8 @@ def _import_new(
     staging = import_staging_dir(gallery_dir, steps.target_dir)
     with _removed_on_failure(gallery_dir, StagingKind.IMPORT, staging):
         refreshed = pipeline.build(steps, staging)
-        steps.target_dir.parent.mkdir(parents=True, exist_ok=True)
-        staging.rename(steps.target_dir)
+        make_dirs(steps.target_dir.parent)
+        rename_path(staging, steps.target_dir)
     return _import_result(steps, refreshed)
 
 
@@ -420,13 +372,13 @@ def _reimport(
     staging = reimport_staging_dir(gallery_dir, steps.target_dir)
     with _removed_on_failure(gallery_dir, StagingKind.REIMPORT, staging):
         refreshed = pipeline.build(steps, staging)
-        leftover = swap_into_place(
+        swap_into_place(
             gallery_dir,
             existing_dir,
             staging,
             steps.target_dir,
         )
-    return replace(_import_result(steps, refreshed), leftover_backup=leftover)
+    return _import_result(steps, refreshed)
 
 
 def import_album(
@@ -468,9 +420,7 @@ def reimport_album(
     media-id UUIDs), rebuilds derived data from the new media, and swaps the
     result into place. *existing_dir* is the album's current gallery location,
     which may differ from the recomputed target on a rename. The original copy
-    is left untouched if any step fails. Once the new copy is in place, failing
-    to delete the old one is not a failure: the result's
-    :attr:`~AlbumImportResult.leftover_backup` names it.
+    is left untouched if any step fails.
 
     Raises :class:`TargetExistsError` when a rename would land on a directory
     that is already taken, or :class:`~photree.dates.DatePrefixError`

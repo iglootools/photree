@@ -6,6 +6,7 @@ from typing import Annotated
 import typer
 
 from photree.album.output import format_naming_issue
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
@@ -35,6 +36,7 @@ from photree.foundation.layout import PHOTREE_DIR
 
 
 @app.command("init")
+@logged("collection init", changes_param("collection_dir"))
 def init_cmd(
     ctx: typer.Context,
     collection_dir: COLLECTION_DIR_OPTION = Path(),

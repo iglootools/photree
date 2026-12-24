@@ -18,6 +18,7 @@ from photree.album.exporter.settings import (
 from photree.album.exporter.single import (
     compute_target_dir as export_compute_target_dir,
 )
+from photree.clihelpers.commands import logged, reads_param
 from photree.clihelpers.config_errors import format_config_error
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
@@ -39,6 +40,7 @@ from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayo
 
 
 @app.command("export")
+@logged("album export", reads_param("album_dir"))
 def export_cmd(
     ctx: typer.Context,
     *,

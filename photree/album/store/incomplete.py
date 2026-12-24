@@ -16,6 +16,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.store.protocol import INCOMPLETE_DIR
+from photree.common.filechanges import derived_change
 from photree.foundation.layout import PHOTREE_DIR
 
 
@@ -26,6 +27,7 @@ def _marks_dir(album_dir: Path) -> Path:
 def mark_incomplete(album_dir: Path, subdir: str) -> None:
     """Mark the album's *subdir* (such as ``main-jpg``) as being rebuilt."""
     marks = _marks_dir(album_dir)
+    derived_change(marks)
     marks.mkdir(parents=True, exist_ok=True)
     (marks / subdir).touch()
 

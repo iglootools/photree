@@ -11,6 +11,7 @@ from photree.albums.batchcli.export import (
     run_batch_export,
 )
 from photree.albums.cmd_handler.exporter import find_export_dirs
+from photree.clihelpers.commands import logged, reads_batch
 from photree.clihelpers.options import (
     ALBUM_LAYOUT_OPTION,
     CONFIG_OPTION,
@@ -28,6 +29,7 @@ from photree.gallery.cli.app import app
 
 
 @app.command("export")
+@logged("gallery export", reads_batch)
 def export_cmd(
     ctx: typer.Context,
     *,

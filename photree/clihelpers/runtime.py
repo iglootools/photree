@@ -12,6 +12,7 @@ import os
 import shutil
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from pathlib import Path
 
 import typer
@@ -59,6 +60,8 @@ class Runtime:
     """The platform user config directory of an app."""
     site_config_dir: ConfigDirFn = site_config_dir
     """The platform site config directory of an app."""
+    now: Callable[[], datetime] = lambda: datetime.now(tz=UTC)
+    """The current time, which the command log records."""
     cpu_count: Callable[[], int | None] = os.cpu_count
     """How many workers a parallel step may start."""
     refresh_gallery: RefreshGalleryFn | None = None

@@ -16,11 +16,15 @@ own, the operation's first rename fails (``EXDEV``) before anything has moved.
 """
 
 from enum import StrEnum
+from itertools import pairwise
 from pathlib import Path
 
 from photree.foundation.layout import PHOTREE_DIR
 
 STAGING_DIR = "staging"
+
+IMPORT_IN_PROGRESS_DIR = "import-in-progress"
+"""Where ``album import`` copies the files it is about to put in the archive."""
 
 
 class StagingKind(StrEnum):
@@ -47,8 +51,30 @@ class StagingKind(StrEnum):
     FACES = "faces"
     """The gallery's face index, while a refresh saves it."""
 
+    UNDO = "undo"
+    """What the command in progress deleted or replaced, kept until it completes."""
+
     RENAMING = "renaming"
     """An album ``rename-from-csv`` renames, under ``<index>/<its name>``."""
+
+
+REBUILDABLE = (
+    StagingKind.IMPORT,
+    StagingKind.REIMPORT,
+    StagingKind.DERIVED,
+    StagingKind.BROWSABLE,
+    StagingKind.FACES,
+)
+"""The kinds that only ever hold a copy being built, never the only one."""
+
+
+def is_staged(path: Path) -> bool:
+    """Return whether *path* is in a staging area, where nothing is final."""
+    parents = path.parts[:-1]
+    return any(
+        parent == PHOTREE_DIR and child in {STAGING_DIR, IMPORT_IN_PROGRESS_DIR}
+        for parent, child in pairwise(parents)
+    )
 
 
 def staging_dir(root: Path, kind: StagingKind) -> Path:

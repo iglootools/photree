@@ -9,10 +9,61 @@ the mechanisms these rules rely on.
 **On this page**
 
 - [Rules](#rules)
+  - [Run every command that changes files through the command log](#run-every-command-that-changes-files-through-the-command-log)
+  - [Change files with `common/filechanges.py`](#change-files-with-commonfilechangespy)
   - [Keep reads working while a command writes](#keep-reads-working-while-a-command-writes)
 <!-- tocstop -->
 
 ## Rules
+
+### Run every command that changes files through the command log
+
+A command that changes a gallery, an album or a collection carries `@logged`
+(`photree/clihelpers/commands.py`), under `@app.command`:
+
+```python
+@app.command("fix")
+@logged("album fix", changes_param("album_dir"))
+def fix_cmd(ctx: typer.Context, album_dir: ..., *, dry_run: ...) -> None:
+```
+
+- **The name** is the command's own, as typed: resuming finds it by that name.
+- **The second argument** says what it changes. Use `changes_param`,
+  `changes_gallery` or `changes_batch`, and `reads_param` or `reads_batch` for a
+  command that copies what it reads.
+- **A check command** carries `@reports_command` as well.
+- **A batch** wraps each item in `undone_on_failure()` and ends it with
+  `item_done(...)` (`photree/common/journal.py`), as `run_album_step` does. When
+  doing an item twice would do harm, it skips those `is_item_done` returns.
+- **An error a handler catches** after it changed something is raised out of
+  `undone_on_failure()` first: a handler that exits on its own keeps what it
+  changed.
+
+Never add a marker file, a lock or a leftover detection for one operation.
+
+**Why:** each operation used to have its own marker, and its own rules for what
+refuses beside it. One log gives every command the same answer to "what if it
+stops halfway", described in
+[internals.md › The command log](../internals.md#the-command-log).
+
+**Checked by:** `test-integration-fs`, for commands with a `--dry-run`.
+**Not checked:** judgement.
+
+### Change files with `common/filechanges.py`
+
+In code a command runs, move, delete, create or replace a file of a gallery, an
+album or a collection with the functions of `photree/common/filechanges.py`, or
+with `write_yaml`, never with `Path.unlink`, `Path.rename` or `shutil`. Two
+kinds of file are left out:
+
+- **Derived files**, which a refresh rebuilds: call `derived_change` before the
+  first, or pass `derived=True` to `write_yaml`.
+- **What is built in a staging area**, until it is moved into place.
+
+**Why:** a change made directly is missing from the log, so undoing the command
+leaves it, and a deleted file is lost.
+
+**Not checked:** judgement.
 
 ### Keep reads working while a command writes
 

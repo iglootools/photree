@@ -18,6 +18,7 @@ from photree.collection.importer.resolve import (
 )
 from photree.collection.importer.selection import has_selection
 from photree.common.exif import ExifTagReader
+from photree.common.journal import item_done, undone_on_failure
 from photree.common.progress import ItemEnd
 from photree.foundation.metadata_io import InvalidMetadataError
 
@@ -83,7 +84,9 @@ def _import_one(
             gallery_index,
             exiftool=exiftool,
         )
-        result = plan.result if dry_run else carry_out_collection_import(plan)
+        with undone_on_failure():
+            result = plan.result if dry_run else carry_out_collection_import(plan)
+        item_done(str(collection_dir))
     except (CollectionImportError, InvalidMetadataError, OSError) as exc:
         return CollectionImportOutcome(collection_dir, None, exc)
     return CollectionImportOutcome(collection_dir, result)

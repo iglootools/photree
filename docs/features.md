@@ -10,6 +10,7 @@
 - [Linked Browsable Directories](#linked-browsable-directories)
 - [Album Fixes](#album-fixes)
 - [Gallery Commands](#gallery-commands)
+- [Interrupted Commands](#interrupted-commands)
 - [Collections](#collections)
 - [Face Detection and Clustering](#face-detection-and-clustering)
 - [Album and Gallery Statistics](#album-and-gallery-statistics)
@@ -152,6 +153,16 @@ Batch operations across multiple albums under a directory.
   current directory via `.photree/gallery.yaml`; `gallery import-all` and
   `gallery export` also take `--dir` (a directory to scan) or `--album-dir`
   (explicit list)
+
+## Interrupted Commands
+
+- One command changes a gallery or an album at a time: a second one is refused,
+  naming the first. Commands that only read are never refused, except those that
+  would copy a half-changed album.
+- A command that fails, or that you stop with Ctrl-C, puts back what it was
+  changing. In a batch, only the album that failed is put back.
+- A command that was killed (a crash, a power cut) can be finished with
+  `photree command resume` or undone with `photree command rollback`
 
 ## Collections
 

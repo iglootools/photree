@@ -160,6 +160,12 @@ for how to change them.
   `gallery/` sits above them: they call the `refresh_gallery` port of the
   command runtime (`clihelpers/runtime.py`), and `cli/` fills it with
   `cli/gallery_refresh.py`.
+- **Every command that changes files runs through the command log.** The
+  `logged` decorator (`clihelpers/commands.py`) makes the Typer command's
+  parameters the request and its body the handler. The core below it changes
+  files with `common/filechanges.py`, which finds the journal of the command in
+  progress by itself. See
+  [internals.md — The command log](./internals.md#the-command-log).
 
 ### Package Map
 
@@ -167,15 +173,15 @@ Where each concern lives, ordered by the layers above, from the base up:
 
 | Layer | Packages | Contents |
 |---|---|---|
-| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement; `common/output/`: the symbols, indentation and escaping every output module shares |
-| Foundation | `foundation/` | The types every other package builds on: `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution) |
+| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
+| Foundation | `foundation/` | The types every other package builds on: `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `commandlog` (the lock and the log of the one command changing files) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
-| CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), config error rendering |
+| CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |
 | Album | `album/` | Everything about a single album, described below |
 | Collection | `collection/` | Everything about a single collection, described below |
 | Batch | `albums/`, `collections/` | Operations over a set of albums or collections, no gallery needed |
 | Gallery & tools | `gallery/`, `demo/`, `check/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo`. `check/`: `photree check system` |
-| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`) |
+| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); `photree command`, which resumes or undoes an interrupted command of any group (`command.py`) |
 
 Each domain package keeps its core logic and its Typer commands (`cli/`) side by
 side; output modules live next to the logic they render (`output.py` or

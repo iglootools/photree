@@ -22,6 +22,7 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 from photree.common.fs import relative_path
+from photree.common.journal import resumed_items
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.gallery_metadata import find_gallery_dir
@@ -138,11 +139,16 @@ class GalleryRefresh:
 
         Returns whether every refresh succeeded. A failure is reported here,
         apart from the outcome of the command, whose changes are already made.
+        What an interrupted run had changed, when this one resumes it, was never
+        refreshed, so it is too.
         """
+        resumed = (Path(item) for item in sorted(resumed_items()))
         # Run them all before looking: a failed gallery must not stop the next.
         outcomes = [
             self._refresh(gallery_dir, albums)
-            for gallery_dir, albums in _by_gallery(changed).items()
+            for gallery_dir, albums in _by_gallery(
+                dict.fromkeys((*changed, *resumed)),
+            ).items()
         ]
         return all(outcomes)
 

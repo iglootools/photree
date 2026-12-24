@@ -22,6 +22,7 @@ from photree.album.store.album_id import (
     assign_album_id,
     plan_album_id_assignment,
 )
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import (
@@ -39,6 +40,7 @@ from photree.common.output.formatting import format_dry_run, format_flags
 
 
 @app.command("fix")
+@logged("album fix", changes_param("album_dir"))
 def fix_cmd(
     ctx: typer.Context,
     album_dir: Annotated[

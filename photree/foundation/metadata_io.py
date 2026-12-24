@@ -9,6 +9,7 @@ one.
 """
 
 from collections.abc import Callable
+from contextlib import nullcontext
 from enum import StrEnum
 from pathlib import Path
 from typing import cast
@@ -16,6 +17,7 @@ from typing import cast
 import yaml
 from pydantic import BaseModel, ValidationError
 
+from photree.common.filechanges import derived_change, replacing
 from photree.common.replacement import replaced_file
 
 # libyaml's safe loader and dumper when PyYAML was built with it (its
@@ -139,7 +141,7 @@ def validate_metadata[M: BaseModel](path: Path, model_cls: type[M], raw: object)
         ) from exc
 
 
-def write_yaml(path: Path, data: object) -> None:
+def write_yaml(path: Path, data: object, *, derived: bool = False) -> None:
     """
     Write *data* as block-style YAML in UTF-8, preserving key order.
 
@@ -149,6 +151,9 @@ def write_yaml(path: Path, data: object) -> None:
     mid-write left an empty or partial ``album.yaml``, and with it the album's
     only copy of its ID. A temporary file a crash leaves behind is overwritten
     by the next write.
+
+    The command in progress keeps the old file to undo the write, unless it is
+    *derived*, which a refresh rebuilds.
     """
     text = yaml.dump(
         data,
@@ -156,7 +161,9 @@ def write_yaml(path: Path, data: object) -> None:
         default_flow_style=False,
         sort_keys=False,
     )
-    with replaced_file(path) as f:
+    if derived:
+        derived_change(path)
+    with nullcontext() if derived else replacing(path), replaced_file(path) as f:
         f.write(text.encode())
 
 

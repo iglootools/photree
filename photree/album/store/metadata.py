@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
+from photree.common.filechanges import make_dirs
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     load_yaml_mapping,
@@ -36,5 +37,5 @@ def save_album_metadata(album_dir: Path, metadata: AlbumMetadata) -> None:
     Creates ``.photree/`` when missing; *album_dir* must exist.
     """
     path = album_metadata_path(album_dir)
-    path.parent.mkdir(exist_ok=True)
+    make_dirs(path.parent)
     write_yaml(path, metadata.model_dump(by_alias=True, mode="json"))

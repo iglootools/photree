@@ -1,7 +1,6 @@
 """CLI tests for ``photree album import``: what it prints, and its exit code."""
 
 import errno
-import shutil
 from pathlib import Path
 
 from photree.album.importer.album_import import AlbumImportResult
@@ -175,7 +174,7 @@ class TestAlbumImportFaces:
 
 
 class TestFilesystemError:
-    def test_names_the_file_and_the_command_that_finishes(self, tmp_path: Path) -> None:
+    def test_names_the_file_and_says_nothing_was_imported(self, tmp_path: Path) -> None:
         album = _std_staged_album(tmp_path, "DSC_0001.JPG")
         (tmp_path / "ic").mkdir()
 
@@ -190,29 +189,7 @@ class TestFilesystemError:
         assert invoked.exit_code == 1
         output = " ".join(invoked.output.split())
         assert f"stopped: Permission denied: {album / 'x'}" in output
-        assert "'photree album import --album-dir" in output
-
-    def test_with_nothing_left_to_import_points_to_the_refresh(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        album = _std_staged_album(tmp_path, "DSC_0001.JPG")
-        (tmp_path / "ic").mkdir()
-
-        def _fail_once_consumed(**_: object) -> AlbumImportResult:
-            shutil.rmtree(album / "to-import-std-nelu")
-            raise OSError(errno.ENOSPC, "No space left on device")
-
-        invoked = invoke_cli(
-            ["album", "import", "-a", str(album), "-s", str(tmp_path / "ic")],
-            runtime=fake_album_runtime(
-                *SystemDependency,
-                run_import=_fail_once_consumed,
-            ),
-        )
-
-        assert invoked.exit_code == 1
-        assert "'photree album refresh --album-dir" in " ".join(invoked.output.split())
+        assert "Nothing was imported" in output
 
 
 class TestReplace:

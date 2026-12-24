@@ -52,15 +52,6 @@ class TestFormatLeftoversCheck:
             ),
         ]
 
-    def test_unfinished_import_names_both_ways_out(self) -> None:
-        check = AlbumLeftoversCheck(partial_import=("ios-main", "std-nelu"))
-
-        text = format_leftovers_check(check, album_dir="2024/Trip")
-
-        assert text.startswith("[red]✗[/red] unfinished import: ios-main, std-nelu")
-        assert 'photree album import --album-dir "2024/Trip"' in text
-        assert 'photree album refresh --album-dir "2024/Trip"' in text
-
     @pytest.mark.parametrize(
         ("fatal_leftovers", "icon"),
         [(False, "[dark_orange]⚠[/dark_orange]"), (True, "[red]✗[/red]")],

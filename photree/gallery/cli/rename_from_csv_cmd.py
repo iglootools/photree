@@ -7,6 +7,7 @@ import typer
 
 from photree.albums.batchcli.rename import run_batch_rename_from_csv
 from photree.albums.output import format_duplicate_ids_report
+from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
@@ -21,6 +22,7 @@ from photree.gallery.cli.index_ops import build_index_or_exit
 
 
 @app.command("rename-from-csv")
+@logged("gallery rename-from-csv", changes_gallery)
 def rename_from_csv_cmd(
     ctx: typer.Context,
     csv_file: Annotated[

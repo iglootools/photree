@@ -1,11 +1,13 @@
 """The ``photree gallery import-all`` command."""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from photree.album.cli.runtime import album_runtime_of
+from photree.clihelpers.commands import Changes, Params, changes_gallery, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
@@ -21,6 +23,7 @@ from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.sysdeps import import_deps, require_system_deps
 from photree.clihelpers.usage import mutually_exclusive_error
 from photree.common.fs import relative_path
+from photree.common.journal import is_item_done, resumed_items
 from photree.common.output.formatting import format_dry_run, indent, markup_escape
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -41,12 +44,21 @@ from photree.gallery.cmd_handler.importer import BatchImportResult
 from photree.gallery.import_plan import AlbumPlan
 from photree.gallery.output import (
     format_import_all_summary,
-    format_leftover_backups,
     import_all_failed,
 )
 
 
+def _changes(params: Params, cwd: Path) -> Changes:
+    sources, _ = resolve_import_all_albums(
+        params["base_dir"],
+        params["album_dirs"],
+        cwd=cwd,
+    )
+    return replace(changes_gallery(params, cwd), reads=tuple(sources))
+
+
 @app.command("import-all")
+@logged("gallery import-all", _changes)
 def import_all_cmd(
     ctx: typer.Context,
     base_dir: Annotated[
@@ -110,8 +122,8 @@ def import_all_cmd(
     )
     print_skipped(import_plan.skipped, cwd)
 
-    to_import = import_plan.to_import
-    if not to_import:
+    to_import = [p for p in import_plan.to_import if not is_item_done(str(p.target))]
+    if not to_import and not resumed_items():
         typer.echo("Nothing to import.")
         raise typer.Exit(code=0)
 
@@ -132,10 +144,6 @@ def import_all_cmd(
         refresh=runtime.refresh,
         cwd=cwd,
     )
-    if result.leftover_backups:
-        err_console.print(
-            "\n" + format_leftover_backups(result.leftover_backups, cwd),
-        )
     # Albums whose derived data is incomplete failed, and are not checked
     # again, but they are in the gallery, which is refreshed with them.
     check_failed = (

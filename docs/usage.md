@@ -12,6 +12,7 @@
   - [Import Media into an Album](#import-media-into-an-album)
   - [Import Albums into Gallery](#import-albums-into-gallery)
   - [Check Albums](#check-albums)
+  - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
   - [Collections](#collections)
   - [Export Albums](#export-albums)
 <!-- tocstop -->
@@ -279,7 +280,7 @@ Validates all albums in the gallery. photree uses two validation levels:
   `gallery import`, `album import` and `albums import`.
 - **Full check** — includes structure, integrity, checksums, EXIF dates,
   cross-album collision detection, and what an interrupted run left behind: what
-  needs fixing (a directory a refresh left incomplete, an import that did not
+  needs fixing (a directory a refresh left incomplete, a command that did not
   finish, a collection left in the gallery's staging area, `.photree/staging/`)
   is an error, and a partial copy or a temporary file, safe to delete, is a
   warning. Used by the `check` commands below.
@@ -302,6 +303,31 @@ photree gallery check --no-checksum
 # Treat warnings as errors
 photree gallery check -W
 ```
+
+### Finish or Undo an Interrupted Command
+
+When a command was killed partway, every later command that changes the same
+gallery or album refuses, and names it. From the gallery or the album:
+
+```bash
+# See which command it was
+photree command show
+
+# Finish it: albums already done are not done again
+photree command resume
+
+# Or undo all of it (-n lists what would be undone)
+photree command rollback -n
+photree command rollback
+```
+
+After a rollback, run `photree gallery refresh` to bring the JPEGs and the other
+derived files up to date.
+
+If neither works, `photree command discard --unsafe` lets other commands run
+again and leaves the files half changed. What the command had deleted or
+replaced is kept under `.photree/discarded-commands/`. Run
+`photree gallery check` afterwards.
 
 ### Collections
 

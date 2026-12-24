@@ -33,6 +33,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
 )
 from photree.common.exif import ExifTagReader
+from photree.common.filechanges import delete_path, remove_empty_dir
 
 
 class CollectionImportErrorKind(StrEnum):
@@ -101,13 +102,13 @@ def _cleanup_selection(collection_dir: Path) -> None:
     if selection_dir.is_dir():
         for f in selection_dir.iterdir():
             if f.is_file():
-                f.unlink()
+                delete_path(f)
         if not any(selection_dir.iterdir()):
-            selection_dir.rmdir()
+            remove_empty_dir(selection_dir)
 
     csv_path = collection_dir / SELECTION_CSV
     if csv_path.is_file():
-        csv_path.unlink()
+        delete_path(csv_path)
 
 
 def _load_importable(collection_dir: Path) -> CollectionMetadata:

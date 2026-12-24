@@ -4,10 +4,12 @@ from typing import Annotated
 
 import typer
 
+from photree.album.store.album_discovery import discover_albums
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.commands import changes_batch, logged, reports_command
 from photree.clihelpers.options import (
     CHECK_DATE_PART_COLLISION_OPTION,
     CHECK_EXIF_DATE_MATCH_OPTION,
@@ -21,6 +23,12 @@ from photree.clihelpers.runtime import runtime_of
 
 
 @app.command("check")
+@logged(
+    "albums check",
+    changes_batch(discover_albums),
+    applies=lambda params: params["refresh_exif_cache"],
+)
+@reports_command(changes_batch(discover_albums))
 def check_cmd(
     ctx: typer.Context,
     base_dir: DIR_OPTION = None,

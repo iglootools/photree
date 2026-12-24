@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
@@ -122,6 +123,7 @@ def _print_result(result: CollectionImportResult, *, dry_run: bool, cwd: Path) -
 
 
 @app.command("import")
+@logged("collection import", changes_param("collection_dir"))
 def import_cmd(
     ctx: typer.Context,
     collection_dir: Annotated[

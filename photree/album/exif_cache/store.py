@@ -43,4 +43,4 @@ def save_exif_cache(album_dir: Path, media_source_name: str, cache: ExifCache) -
     """Write *cache* as one media source's cache file, creating its directory."""
     path = cache_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    write_yaml(path, cache.model_dump(by_alias=True, mode="json"))
+    write_yaml(path, cache.model_dump(by_alias=True, mode="json"), derived=True)
