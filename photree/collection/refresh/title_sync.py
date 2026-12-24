@@ -27,6 +27,7 @@ from photree.collection.refresh.result import (
 from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import CollectionLifecycle
+from photree.common.batch import run_until_failure
 
 
 @dataclass(frozen=True)
@@ -267,20 +268,17 @@ def _mark_restoring(collections: tuple[ExistingCollection, ...]) -> None:
 
 def _apply_renames(
     plan: Sequence[tuple[AlbumInfo, AlbumInfo]],
-) -> tuple[list[tuple[AlbumInfo, AlbumInfo]], CollectionRefreshError | None]:
+) -> tuple[Sequence[tuple[AlbumInfo, AlbumInfo]], CollectionRefreshError | None]:
     """
     Rename the albums of *plan* in order, stopping at the first that fails.
 
     Returns the renames done and the failure, so a refresh that stops part-way
     still reports the albums it already renamed.
     """
-    # Documented exception (docs/guidelines/README.md): per-item try/except, recording
-    # the renames done before a failure.
-    done: list[tuple[AlbumInfo, AlbumInfo]] = []
-    for old, new in plan:
-        try:
-            old.path.rename(new.path)
-        except OSError as exc:
-            return done, filesystem_error(exc)
-        done.append((old, new))
-    return done, None
+    done, exc = run_until_failure(_rename, plan)
+    return plan[:done], filesystem_error(exc) if exc is not None else None
+
+
+def _rename(rename: tuple[AlbumInfo, AlbumInfo]) -> None:
+    old, new = rename
+    old.path.rename(new.path)
