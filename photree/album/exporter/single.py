@@ -33,11 +33,7 @@ from photree.album.live_photo import (
 )
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
-from photree.album.store.protocol import (
-    CACHE_DIR,
-    NEEDS_REBUILD_DIR,
-    OLD_NEEDS_REBUILD_DIR,
-)
+from photree.album.store.protocol import CACHE_DIR, NEEDS_REBUILD_DIR
 from photree.dates import parse_month_prefix, parse_year_prefix
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
@@ -190,7 +186,6 @@ def _metadata_copies(album_dir: Path, target_dir: Path) -> list[_Copy]:
         ignore=lambda _directory, _contents: {
             CACHE_DIR,
             NEEDS_REBUILD_DIR,
-            OLD_NEEDS_REBUILD_DIR,
             STAGING_DIR,
         },
     )
