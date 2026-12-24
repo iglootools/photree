@@ -2,12 +2,13 @@
 Low-level directory scanning for stats computation.
 
 On-disk sizes are inode-deduplicated: a hardlinked file (browsable dirs are
-usually hardlinks into the archive) is counted once across a whole album.
-That needs state carried from one directory to the next — the set of inodes
-already seen — which every function here takes and returns explicitly rather
-than mutating a shared set.
+usually hardlinks into the archive) is counted once across a whole album. The
+caller lists the album's files first (:func:`list_file_infos`), finds which
+path each inode's storage counts for (:func:`storage_owners`), then sums each
+directory (:func:`categorize_size_stats`).
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -54,44 +55,51 @@ def scan_directory_size(directory: Path) -> SizeStats:
 
 
 @dataclass(frozen=True)
-class _FileInfo:
+class FileInfo:
+    """What the stats need of one file."""
+
+    path: Path
     ext: str
     size: int
-    is_new_inode: bool
+    inode: InodeKey
 
 
-def _stat_files(
-    directory: Path,
-    seen_inodes: frozenset[InodeKey],
-) -> tuple[tuple[_FileInfo, ...], frozenset[InodeKey]]:
-    """Return the infos and the updated set of seen inodes."""
-    # Documented exception (docs/guidelines/README.md): loop-carried state — whether
-    # an inode is new depends on the files stat'ed before it.
-    infos: list[_FileInfo] = []
-    seen = set(seen_inodes)
-    for filename in list_files(directory):
-        st = (directory / filename).stat()
-        inode = (st.st_dev, st.st_ino)
-        infos.append(
-            _FileInfo(
-                ext=file_ext(filename),
-                size=st.st_size,
-                is_new_inode=inode not in seen,
-            ),
-        )
-        seen.add(inode)
-    return tuple(infos), frozenset(seen)
+def list_file_infos(directory: Path) -> tuple[FileInfo, ...]:
+    """Return the infos of the files directly under *directory*."""
+    return tuple(_file_info(directory / filename) for filename in list_files(directory))
 
 
-def _size_stats(infos: tuple[_FileInfo, ...]) -> SizeStats:
-    return SizeStats(
-        file_count=len(infos),
-        apparent_bytes=sum(i.size for i in infos),
-        on_disk_bytes=sum(i.size for i in infos if i.is_new_inode),
+def _file_info(path: Path) -> FileInfo:
+    st = path.stat()
+    return FileInfo(
+        path=path,
+        ext=file_ext(path.name),
+        size=st.st_size,
+        inode=(st.st_dev, st.st_ino),
     )
 
 
-def _format_stats(infos: tuple[_FileInfo, ...]) -> tuple[FormatStats, ...]:
+def storage_owners(infos: Sequence[FileInfo]) -> frozenset[Path]:
+    """Return the path each inode's storage counts for: its first in *infos*."""
+    # Reversed, so that the first path of an inode is the one the dict keeps.
+    return frozenset({i.inode: i.path for i in reversed(infos)}.values())
+
+
+def _size_stats(
+    infos: Sequence[FileInfo],
+    owners: frozenset[Path],
+) -> SizeStats:
+    return SizeStats(
+        file_count=len(infos),
+        apparent_bytes=sum(i.size for i in infos),
+        on_disk_bytes=sum(i.size for i in infos if i.path in owners),
+    )
+
+
+def _format_stats(
+    infos: Sequence[FileInfo],
+    owners: frozenset[Path],
+) -> tuple[FormatStats, ...]:
     """Per-extension stats, sorted by apparent bytes descending."""
     by_ext = {
         ext: tuple(i for i in infos if i.ext == ext)
@@ -109,7 +117,7 @@ def _format_stats(infos: tuple[_FileInfo, ...]) -> tuple[FormatStats, ...]:
                     derived_bytes=0,
                 )
                 for ext, group in by_ext.items()
-                for stats in [_size_stats(group)]
+                for stats in [_size_stats(group, owners)]
             ),
             key=lambda fs: -fs.apparent_bytes,
         ),
@@ -156,27 +164,26 @@ class DirStats:
 
 
 def categorize_size_stats(
-    directory: Path,
-    seen_inodes: frozenset[InodeKey] = frozenset(),
-) -> tuple[DirStats, frozenset[InodeKey]]:
+    infos: Sequence[FileInfo],
+    owners: frozenset[Path],
+) -> DirStats:
     """
-    Categorize a directory's sizes, returning the updated set of seen inodes.
+    Sum the sizes of a directory's files by category.
 
-    Pass the set to the next directory of the same album.
+    Only the files in *owners* (see :func:`storage_owners`) count on disk.
     """
-    infos, seen = _stat_files(directory, seen_inodes)
 
     def of(category: _Category) -> SizeStats:
-        return _size_stats(tuple(i for i in infos if _classify_ext(i.ext) == category))
+        return _size_stats(
+            [i for i in infos if _classify_ext(i.ext) == category],
+            owners,
+        )
 
-    return (
-        DirStats(
-            images=of(_Category.IMAGE),
-            videos=of(_Category.VIDEO),
-            sidecars=of(_Category.SIDECAR),
-            by_format=_format_stats(infos),
-        ),
-        seen,
+    return DirStats(
+        images=of(_Category.IMAGE),
+        videos=of(_Category.VIDEO),
+        sidecars=of(_Category.SIDECAR),
+        by_format=_format_stats(infos, owners),
     )
 
 
