@@ -107,6 +107,18 @@ class FixRmUpstreamResult:
     mov_orig: int
     skipped: tuple[RmUpstreamSkip, ...] = ()
 
+    @property
+    def total(self) -> int:
+        """Return the number of files removed."""
+        return (
+            self.heic_jpeg
+            + self.heic_browsable
+            + self.heic_rendered
+            + self.heic_orig
+            + self.mov_rendered
+            + self.mov_orig
+        )
+
     @staticmethod
     def from_results(results: Sequence[RmUpstreamResult]) -> FixRmUpstreamResult:
         """Sum the per-media-source *results* and collect every skipped signal."""
@@ -133,6 +145,14 @@ class FixResult:
     rm_upstream_result: FixRmUpstreamResult | None = None
     rm_orphan_removed_by_dir: tuple[tuple[str, tuple[str, ...]], ...] | None = None
     no_media_sources: bool = False
+
+    @property
+    def changed(self) -> bool:
+        """Return whether any file was removed."""
+        upstream = self.rm_upstream_result
+        return (upstream is not None and upstream.total > 0) or any(
+            files for _, files in self.rm_orphan_removed_by_dir or ()
+        )
 
 
 @dataclass(frozen=True)

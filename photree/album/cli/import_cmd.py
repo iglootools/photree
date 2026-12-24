@@ -34,7 +34,13 @@ from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
 from photree.album.jpeg import convert_single_file, noop_convert_single
 from photree.album.naming import parse_album_name
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import (
+    CONFIG_OPTION,
+    DRY_RUN_OPTION,
+    GALLERY_REFRESH_OPTION,
+    LINK_MODE_OPTION,
+)
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import StageProgressBar
 from photree.common.exif import ExifTagReader, exiftool_session
@@ -44,7 +50,6 @@ from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
     find_gallery_dir,
     resolve_faces_enabled,
-    resolve_gallery_metadata,
     resolve_link_mode,
 )
 from photree.foundation.linking import LinkMode
@@ -77,6 +82,7 @@ def import_cmd(
     link_mode: LINK_MODE_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     force: Annotated[
         bool,
         typer.Option(
@@ -115,6 +121,8 @@ def import_cmd(
     edits are then replaced by the new ones, listed first, and its media ID
     kept. A photo whose original differs is refused even so, since it may be
     another photo with the same number.
+
+    The gallery holding the album, if any, is refreshed afterwards.
 
     The Image Capture source directory is resolved in this order:
     1. --source flag (explicit)
@@ -167,11 +175,14 @@ def import_cmd(
     problems = importer_output.import_problems(result, str(album_display))
     if problems is not None:
         err_console.print(problems)
-        raise typer.Exit(code=1)
-
-    if not dry_run:
+    elif not dry_run:
         _post_import_exif_check(album_dir, which=which)
-        _print_gallery_refresh_hint(album_dir)
+    # The media is in the album even when its derived data is incomplete.
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+        [album_dir],
+    )
+    if problems is not None:
+        raise typer.Exit(code=1)
 
 
 def _require_valid_name(
@@ -365,13 +376,4 @@ def _post_import_exif_check(album_dir: Path, *, which: WhichFn) -> None:
             format_naming_checks(
                 AlbumNamingResult(parsed=parsed, issues=(), exif_check=exif_check),
             ),
-        )
-
-
-def _print_gallery_refresh_hint(album_dir: Path) -> None:
-    """Point at the gallery-level state an album import does not update."""
-    if resolve_gallery_metadata(album_dir) is not None:
-        typer.echo(
-            "\nThis album is in a gallery: run 'photree gallery refresh' to update "
-            "face clusters and the browsable/ tree.",
         )

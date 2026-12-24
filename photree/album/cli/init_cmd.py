@@ -15,7 +15,8 @@ from photree.album.store.album_id import (
 )
 from photree.album.store.metadata import album_metadata_path
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import relative_path
@@ -37,9 +38,11 @@ def init_cmd(
     ] = Path(),
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """Initialize album metadata (.photree/album.yaml) with a new album ID."""
-    cwd = runtime_of(ctx).cwd()
+    runtime = runtime_of(ctx)
+    cwd = runtime.cwd()
     album_yaml = album_metadata_path(album_dir)
     # A corrupt album.yaml raises InvalidMetadataError (reported by the CLI
     # entry point) rather than reading as "not initialized".
@@ -67,3 +70,6 @@ def init_cmd(
                     dry_run=dry_run,
                 ),
             )
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+        [album_dir],
+    )

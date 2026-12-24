@@ -21,11 +21,14 @@ class BatchFixIosResult:
     Result of batch iOS fixing: how many albums were fixed, failures, results.
 
     *album_results* pairs each fixed album's display name with what its fix did.
+    *changed* holds the albums whose files were moved or removed (or would be,
+    in a dry run).
     """
 
     fixed: int
     failures: tuple[BatchFailure, ...] = ()
     album_results: tuple[tuple[str, FixIosResult], ...] = ()
+    changed: tuple[Path, ...] = ()
 
 
 def batch_fix_ios(
@@ -74,4 +77,7 @@ def batch_fix_ios(
         fixed=len(albums) - len(failures),
         failures=failures,
         album_results=tuple((o.name, o.value) for o in outcomes if o.value is not None),
+        changed=tuple(
+            o.album_dir for o in outcomes if o.value is not None and o.value.changed
+        ),
     )

@@ -9,9 +9,11 @@ from photree.albums.batchcli.fix import run_batch_fix
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     FORCE_OPTION,
+    GALLERY_REFRESH_OPTION,
     RM_ORPHAN_OPTION,
     RM_UPSTREAM_OPTION,
 )
@@ -50,6 +52,7 @@ def fix_cmd(
     rm_orphan: RM_ORPHAN_OPTION = False,
     force: FORCE_OPTION = False,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Fix all albums under a directory or from an explicit list.
@@ -74,6 +77,13 @@ def fix_cmd(
 
     albums, display_base = resolve_check_batch_albums(base_dir, album_dirs, cwd=cwd)
 
+    galleries = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+        refresh_albums=rm_upstream or rm_orphan,
+    )
+    galleries.require_deps(albums)
     run_batch_fix(
         albums,
         display_base,
@@ -84,4 +94,5 @@ def fix_cmd(
         dry_run=dry_run,
         force=force,
         cwd=cwd,
+        gallery_refresh=galleries,
     )

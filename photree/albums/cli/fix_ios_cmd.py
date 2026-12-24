@@ -7,8 +7,10 @@ from photree.albums.batchcli.fix import run_batch_fix_ios
 from photree.albums.batchcli.resolution import resolve_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
+    GALLERY_REFRESH_OPTION,
     MV_MISCATEGORIZED_OPTION,
     PREFER_HIGHER_QUALITY_OPTION,
     RM_MISCATEGORIZED_OPTION,
@@ -31,6 +33,7 @@ def fix_ios_cmd(
     rm_miscategorized_safe: RM_MISCATEGORIZED_SAFE_OPTION = False,
     mv_miscategorized: MV_MISCATEGORIZED_OPTION = False,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """Apply fix-ios to all iOS albums under a directory or from an explicit list."""
     runtime = runtime_of(ctx)
@@ -47,6 +50,13 @@ def fix_ios_cmd(
         raise invalid_fix_error(exc, command="albums fix-ios") from exc
 
     albums, display_base = resolve_batch_albums(base_dir, album_dirs, cwd=cwd)
+    galleries = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+        refresh_albums=True,
+    )
+    galleries.require_deps(albums)
     run_batch_fix_ios(
         albums,
         display_base,
@@ -57,4 +67,5 @@ def fix_ios_cmd(
         rm_miscategorized_safe=rm_miscategorized_safe,
         mv_miscategorized=mv_miscategorized,
         cwd=cwd,
+        gallery_refresh=galleries,
     )

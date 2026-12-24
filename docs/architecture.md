@@ -155,6 +155,11 @@ for how to change them.
   the functions that use it. import-linter still sees function-level imports,
   so this is not a contract: `tests/unit/test_cli_startup_imports.py` checks
   it at runtime.
+- **A lower layer reaches a higher one through the runtime.** The `album` and
+  `albums` commands refresh the gallery holding the albums they changed, but
+  `gallery/` sits above them: they call the `refresh_gallery` port of the
+  command runtime (`clihelpers/runtime.py`), and `cli/` fills it with
+  `cli/gallery_refresh.py`.
 
 ### Package Map
 
@@ -170,7 +175,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Collection | `collection/` | Everything about a single collection, described below |
 | Batch | `albums/`, `collections/` | Operations over a set of albums or collections, no gallery needed |
 | Gallery & tools | `gallery/`, `demo/`, `check/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo`. `check/`: `photree check system` |
-| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group |
+| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`) |
 
 Each domain package keeps its core logic and its Typer commands (`cli/`) side by
 side; output modules live next to the logic they render (`output.py` or

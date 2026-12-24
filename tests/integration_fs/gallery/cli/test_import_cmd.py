@@ -147,7 +147,11 @@ class TestUndeletableOldCopy:
         self,
         tmp_path: Path,
     ) -> None:
-        """Regression: the album was reported as not placed, its faces unclustered."""
+        """
+        Regression: the album was reported as not placed, its faces unclustered.
+
+        The run still exits 1: the gallery refresh refuses beside a stale copy.
+        """
         source = tmp_path / "incoming" / "2024-07-14 - Hiking"
         album, result = _reimport_leaving_old_copy(
             tmp_path,
@@ -156,10 +160,11 @@ class TestUndeletableOldCopy:
             str(source),
         )
 
-        assert result.exit_code == 0, result.output
+        assert result.exit_code == 1, result.output
         backup = _replaced(tmp_path / "gallery", album)
         assert f"{backup} — a stale copy of {album} that the reimport" in result.output
         assert "Delete it before importing again." in result.output
+        assert "only the gallery refresh failed" in result.output
         assert (album / "main-img" / "IMG_0001.HEIC").is_file()
         assert "face clustering" in result.output
 
@@ -175,8 +180,9 @@ class TestUndeletableOldCopy:
             str(tmp_path / "incoming"),
         )
 
-        assert result.exit_code == 0, result.output
+        assert result.exit_code == 1, result.output
         assert "Done. 1 album(s) imported, 0 failed." in result.output
+        assert "only the gallery refresh failed" in result.output
         backup = _replaced(tmp_path / "gallery", album)
         assert f"{backup} — a stale copy of {album} that the reimport" in result.output
         assert "face clustering" in result.output

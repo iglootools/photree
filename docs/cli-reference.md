@@ -97,6 +97,7 @@ $ photree album detect-faces [OPTIONS]
 
 * `-a, --album-dir <dir>`: Album directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
 * `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
@@ -165,6 +166,9 @@ is refused even with --force: run &#x27;photree album refresh&#x27; first.
 --rm-orphan: Deletes edited and main files whose key has no
 corresponding original file in orig-img/ or orig-vid/.
 
+An album in a gallery that lost files is then refreshed, and its gallery
+is refreshed after any fix.
+
 **Usage**:
 
 ```console
@@ -180,6 +184,7 @@ $ photree album fix [OPTIONS]
 * `--rm-orphan`: Delete edited and main files that have no corresponding orig file.
 * `--force`: With --rm-upstream: also trust an empty {name}-jpg/ as a deletion signal, and allow deleting every item of an archive.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album fix-exif`
@@ -199,7 +204,8 @@ timestamp, only replacing the date.
 --shift-time shifts all date tags by N hours.
 
 Each changed file is listed with its date before and after;
---dry-run lists them without writing.
+--dry-run lists them without writing. An album in a gallery is then
+refreshed, and its gallery with it.
 
 **Usage**:
 
@@ -218,6 +224,7 @@ $ photree album fix-exif [OPTIONS] [files]...
 * `--shift-date <int>`: Shift EXIF date by N days (e.g. -1, +2).
 * `--shift-time <int>`: Shift EXIF time by N hours (e.g. -6, +3).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album fix-ios`
@@ -244,6 +251,8 @@ Safe to run when you&#x27;re unsure whether the file was copied or moved.
 --mv-miscategorized: Moves files to the correct directory instead of
 deleting them (e.g. edited files from orig-img/ to edit-img/).
 
+An album in a gallery is refreshed after a fix, and its gallery with it.
+
 **Usage**:
 
 ```console
@@ -259,6 +268,7 @@ $ photree album fix-ios [OPTIONS]
 * `--rm-miscategorized-safe`: Delete miscategorized files only if they already exist in the correct directory.
 * `--mv-miscategorized`: Move files in the wrong directory to the correct one.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album import-check`
@@ -295,6 +305,8 @@ edits are then replaced by the new ones, listed first, and its media ID
 kept. A photo whose original differs is refused even so, since it may be
 another photo with the same number.
 
+The gallery holding the album, if any, is refreshed afterwards.
+
 The Image Capture source directory is resolved in this order:
 1. --source flag (explicit)
 2. image-capture-dir from config file
@@ -313,6 +325,7 @@ $ photree album import [OPTIONS]
 * `--config <path>`: Path to config file.
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `-f, --force`: Skip preflight checks on the source directory.
 * `--replace`: Replace the edits of photos already imported, keeping their IDs.
 * `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the sips availability check).
@@ -332,6 +345,7 @@ $ photree album init [OPTIONS]
 
 * `-a, --album-dir <dir>`: Album directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album list-media`
@@ -359,6 +373,8 @@ For each specified file, resolves all associated variants by image number
 (iOS) or filename stem (std) across the media source&#x27;s directory structure
 and moves them all. Any variant file can be used to identify the media.
 
+An album in a gallery is then refreshed, and its gallery with it.
+
 **Usage**:
 
 ```console
@@ -374,11 +390,14 @@ $ photree album mv-media [OPTIONS] {files}...
 * `-s, --source-album <dir>`: Source album directory.  [required]
 * `-d, --dest-album <dir>`: Destination album directory.  [required]
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album refresh`
 
 Refresh derived album data (browsable, JPEG, media IDs, EXIF cache, faces).
+
+The gallery holding the album is then refreshed too.
 
 **Usage**:
 
@@ -390,6 +409,7 @@ $ photree album refresh [OPTIONS]
 
 * `-a, --album-dir <dir>`: Album directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--refresh-browsable`: Force rebuild all browsable dirs and JPEGs (skip check gate).
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
@@ -405,6 +425,8 @@ For each specified file, resolves all associated variants by image number
 (iOS) or filename stem (std) across the media source&#x27;s directory structure
 and removes them all. Any variant file can be used to identify the media.
 
+An album in a gallery is then refreshed, and its gallery with it.
+
 **Usage**:
 
 ```console
@@ -419,6 +441,7 @@ $ photree album rm-media [OPTIONS] [files]...
 
 * `-a, --album-dir <dir>`: Album directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album show`
@@ -523,6 +546,7 @@ $ photree albums detect-faces [OPTIONS]
 * `-d, --dir <dir>`: Base directory to recursively scan for albums.
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
 * `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
 * `--help`: Show this message and exit.
@@ -577,6 +601,7 @@ $ photree albums fix [OPTIONS]
 * `--rm-orphan`: Delete edited and main files that have no corresponding orig file.
 * `--force`: With --rm-upstream: also trust an empty {name}-jpg/ as a deletion signal, and allow deleting every item of an archive.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree albums fix-ios`
@@ -599,6 +624,7 @@ $ photree albums fix-ios [OPTIONS]
 * `--rm-miscategorized-safe`: Delete miscategorized files only if they already exist in the correct directory.
 * `--mv-miscategorized`: Move files in the wrong directory to the correct one.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree albums import-check`
@@ -632,7 +658,8 @@ Either scan --dir, at any depth, for albums with a non-empty
 to-import-{ios,std}-&lt;name&gt; staging entry, or provide explicit album
 directories via --album-dir (repeatable). The two options are mutually
 exclusive. Albums without any staging entry (or with only empty ones)
-are skipped.
+are skipped. The galleries holding the albums are refreshed afterwards,
+once each.
 
 **Usage**:
 
@@ -648,6 +675,7 @@ $ photree albums import [OPTIONS]
 * `--config <path>`: Path to config file.
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `-f, --force`: Skip preflight checks on the source directory.
 * `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the sips availability check).
 * `--help`: Show this message and exit.
@@ -670,6 +698,7 @@ $ photree albums init [OPTIONS]
 * `-d, --dir <dir>`: Base directory to recursively scan for albums.
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree albums list`
@@ -713,6 +742,8 @@ $ photree albums list-media [OPTIONS]
 
 Refresh all derived album data for multiple albums.
 
+The galleries holding them are then refreshed too, once each.
+
 **Usage**:
 
 ```console
@@ -724,6 +755,7 @@ $ photree albums refresh [OPTIONS]
 * `-d, --dir <dir>`: Base directory to recursively scan for albums.
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--refresh-browsable`: Force rebuild all browsable dirs and JPEGs (skip check gate).
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
@@ -761,6 +793,7 @@ $ photree albums rename-from-csv [OPTIONS] {csv_file}
 * `-d, --dir <dir>`: Base directory to recursively scan for albums.
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree albums stats`
@@ -1205,7 +1238,8 @@ Either scan --dir for immediate subdirectories, or provide explicit
 album directories via --album-dir (repeatable). Copies each album to
 &lt;gallery&gt;/albums/YYYY/&lt;album-name&gt;/, generates missing IDs, refreshes
 JPEGs, and runs gallery-wide checks. Already-imported albums are skipped
-unless --reimport is given.
+unless --reimport is given. The gallery (face clusters, collections,
+browsable/) is refreshed once at the end.
 
 **Usage**:
 
@@ -1220,13 +1254,17 @@ $ photree gallery import-all [OPTIONS]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
 * `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
 * `--help`: Show this message and exit.
 
 ### `photree gallery import`
 
-Import an existing album directory into the gallery.
+Import an existing album directory into the gallery, then refresh the gallery.
+
+The refresh covers what the gallery derives from its albums: face
+clusters, collections and browsable/.
 
 **Usage**:
 
@@ -1240,6 +1278,7 @@ $ photree gallery import [OPTIONS]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
 * `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
 * `--help`: Show this message and exit.

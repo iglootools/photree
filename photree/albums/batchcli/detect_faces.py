@@ -7,11 +7,12 @@ import typer
 from photree.album.faces.detect import FaceAnalyzerFactory, MakeThumbnailFn
 from photree.albums.batchcli.failures import (
     exit_if_no_albums,
-    exit_with_failures,
+    finish_batch,
     on_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.detect_faces import batch_detect_faces
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.common.output.formatting import format_dry_run, format_flags
 
@@ -41,6 +42,7 @@ def run_batch_detect_faces(
     max_workers: int | None,
     analyzer_factory: FaceAnalyzerFactory,
     make_thumbnail: MakeThumbnailFn,
+    gallery_refresh: GalleryRefresh | None = None,
 ) -> None:
     """Run face detection on *albums*, print a summary, exit 1 on any failure."""
     exit_if_no_albums(albums, display_base)
@@ -71,7 +73,7 @@ def run_batch_detect_faces(
     typer.echo(
         format_dry_run(f"\n{tally}, {len(result.failures)} failed.", dry_run=dry_run),
     )
-    exit_with_failures(
+    finish_batch(
         result.failures,
         "detect-faces",
         cwd,
@@ -82,4 +84,6 @@ def run_batch_detect_faces(
                 dry_run=dry_run,
             ),
         ),
+        changed=albums,
+        gallery_refresh=gallery_refresh,
     )

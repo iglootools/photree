@@ -15,7 +15,13 @@ from photree.albums.cmd_handler import importer as batch
 from photree.albums.cmd_handler.importer import ImportFailureStage
 from photree.albums.output import importer as batch_import_output
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import (
+    CONFIG_OPTION,
+    DRY_RUN_OPTION,
+    GALLERY_REFRESH_OPTION,
+    LINK_MODE_OPTION,
+)
 from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import runtime_of
@@ -27,7 +33,6 @@ from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
     find_gallery_dir,
     resolve_faces_enabled,
-    resolve_gallery_metadata,
     resolve_link_mode,
 )
 from photree.foundation.linking import LinkMode
@@ -191,6 +196,7 @@ def import_cmd(
     config: CONFIG_OPTION = None,
     link_mode: LINK_MODE_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     force: Annotated[
         bool,
         typer.Option(
@@ -214,7 +220,8 @@ def import_cmd(
     to-import-{ios,std}-<name> staging entry, or provide explicit album
     directories via --album-dir (repeatable). The two options are mutually
     exclusive. Albums without any staging entry (or with only empty ones)
-    are skipped.
+    are skipped. The galleries holding the albums are refreshed afterwards,
+    once each.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -266,17 +273,12 @@ def import_cmd(
             dry_run=dry_run,
         ),
     )
-    if not dry_run:
-        _print_gallery_refresh_hint(result.scan.to_import)
+    refreshed = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+    ).run(result.scan.to_import)
     if result.failed:
         _report_failures(result, scan_dir if scan_dir is not None else cwd, cwd)
+    if result.failed or not refreshed:
         raise typer.Exit(code=1)
-
-
-def _print_gallery_refresh_hint(imported: tuple[Path, ...]) -> None:
-    """Point at the gallery-level state an album import does not update."""
-    if any(resolve_gallery_metadata(a) is not None for a in imported):
-        typer.echo(
-            "\nSome albums are in a gallery: run 'photree gallery refresh' to update "
-            "face clusters and the browsable/ tree.",
-        )

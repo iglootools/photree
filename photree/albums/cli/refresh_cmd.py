@@ -8,7 +8,8 @@ from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 
@@ -20,6 +21,7 @@ def refresh_cmd(
     album_dirs: ALBUM_DIR_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     refresh_browsable: Annotated[
         bool,
         typer.Option(
@@ -59,7 +61,11 @@ def refresh_cmd(
         ),
     ] = False,
 ) -> None:
-    """Refresh all derived album data for multiple albums."""
+    """
+    Refresh all derived album data for multiple albums.
+
+    The galleries holding them are then refreshed too, once each.
+    """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
@@ -76,4 +82,9 @@ def refresh_cmd(
         redetect_faces=redetect_faces,
         refresh_face_thumbs=refresh_face_thumbs,
         runtime=runtime,
+        gallery_refresh=GalleryRefresh(
+            runtime,
+            enabled=gallery_refresh,
+            dry_run=dry_run,
+        ),
     )

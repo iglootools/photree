@@ -18,7 +18,8 @@ from photree.album.refresh import (
 from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.metadata import album_metadata_path
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
@@ -46,6 +47,7 @@ def refresh_cmd(
     ] = Path(),
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     refresh_browsable: Annotated[
         bool,
         typer.Option(
@@ -85,13 +87,18 @@ def refresh_cmd(
         ),
     ] = False,
 ) -> None:
-    """Refresh derived album data (browsable, JPEG, media IDs, EXIF cache, faces)."""
+    """
+    Refresh derived album data (browsable, JPEG, media IDs, EXIF cache, faces).
+
+    The gallery holding the album is then refreshed too.
+    """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
     _require_album(album_dir, cwd)
     require_system_deps(refresh_deps(), which=which)
 
+    galleries = GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run)
     link_mode = resolve_link_mode(None, album_dir)
     faces_enabled = resolve_faces_enabled(album_dir)
     if dry_run:
@@ -117,6 +124,7 @@ def refresh_cmd(
         console.print(
             format_dry_run(f"{CHECK} album refresh planned", dry_run=True, markup=True),
         )
+        galleries.run([album_dir])
         return
 
     with exiftool_session(which=which) as exiftool, exit_on_media_source_conflict(cwd):
@@ -138,11 +146,13 @@ def refresh_cmd(
             ),
         )
 
-    if not result.success:
+    if result.success:
+        console.print(f"{CHECK} album refresh complete")
+    else:
         _report_failures(result, album_dir=relative_path(album_dir, cwd))
+    galleries.run_or_exit([album_dir])
+    if not result.success:
         raise typer.Exit(code=1)
-
-    console.print(f"{CHECK} album refresh complete")
 
 
 def _require_album(album_dir: Path, cwd: Path) -> None:

@@ -115,7 +115,8 @@ graph LR
    see it.
 5. **Keep the gallery consistent.** `gallery refresh` maintains the
    collections that album names imply, rebuilds the browsable tree, and
-   clusters faces.
+   clusters faces. A command that changes an album already in the gallery ends
+   with the same refresh, so photos can keep being added there.
 6. **Check it.** The check commands verify names, structure, the archive
    against its views, and capture dates. See [Checks](#checks).
 7. **Share or back it up.** Export mirrors albums into a share directory. See

@@ -10,13 +10,14 @@ from photree.album.fix.output import batch_fix_summary, format_fix_result
 from photree.albums.batchcli.failures import (
     album_reports_block,
     exit_if_no_albums,
-    exit_with_failures,
+    finish_batch,
     on_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.fix import batch_fix
 from photree.albums.cmd_handler.fix_ios import batch_fix_ios
 from photree.clihelpers.console import console
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.common.output.formatting import format_dry_run, format_flags
 
@@ -92,6 +93,7 @@ def run_batch_fix(
     dry_run: bool = False,
     force: bool = False,
     cwd: Path,
+    gallery_refresh: GalleryRefresh | None = None,
 ) -> None:
     """Shared implementation for gallery fix / albums fix."""
     exit_if_no_albums(albums, display_base)
@@ -135,7 +137,14 @@ def run_batch_fix(
             dry_run=dry_run,
         ),
     )
-    exit_with_failures(result.failures, "fix", cwd, extra_flags=retry_flags)
+    finish_batch(
+        result.failures,
+        "fix",
+        cwd,
+        extra_flags=retry_flags,
+        changed=result.changed,
+        gallery_refresh=gallery_refresh,
+    )
 
 
 def run_batch_fix_ios(
@@ -149,6 +158,7 @@ def run_batch_fix_ios(
     rm_miscategorized_safe: bool = False,
     mv_miscategorized: bool = False,
     cwd: Path,
+    gallery_refresh: GalleryRefresh | None = None,
 ) -> None:
     """Shared implementation for gallery fix-ios / albums fix-ios."""
     exit_if_no_albums(albums, display_base, noun="iOS album")
@@ -182,7 +192,7 @@ def run_batch_fix_ios(
             markup=True,
         ),
     )
-    exit_with_failures(
+    finish_batch(
         result.failures,
         "fix-ios",
         cwd,
@@ -196,4 +206,6 @@ def run_batch_fix_ios(
                 dry_run=dry_run,
             ),
         ),
+        changed=result.changed,
+        gallery_refresh=gallery_refresh,
     )

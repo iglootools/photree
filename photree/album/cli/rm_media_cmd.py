@@ -14,7 +14,8 @@ from photree.album.cli.media_op_output import (
 )
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import no_files_error
@@ -43,6 +44,7 @@ def rm_media_cmd(
     ] = [],  # noqa: B006
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Remove media files and all their variants from an album.
@@ -50,11 +52,21 @@ def rm_media_cmd(
     For each specified file, resolves all associated variants by image number
     (iOS) or filename stem (std) across the media source's directory structure
     and removes them all. Any variant file can be used to identify the media.
+
+    An album in a gallery is then refreshed, and its gallery with it.
     """
     if not files:
         raise no_files_error()
 
-    cwd = runtime_of(ctx).cwd()
+    runtime = runtime_of(ctx)
+    cwd = runtime.cwd()
+    galleries = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+        refresh_albums=True,
+    )
+    galleries.require_deps([album_dir])
     with exit_on_media_source_conflict(cwd):
         try:
             result = (
@@ -73,3 +85,4 @@ def rm_media_cmd(
         ),
     )
     typer.echo(format_media_op_check_suggestions([str(relative_path(album_dir, cwd))]))
+    galleries.run_or_exit([album_dir])

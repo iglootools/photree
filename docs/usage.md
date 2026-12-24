@@ -75,6 +75,28 @@ Most operations (check, fix, stats, export) are available in three flavours:
   accepts explicit album directories (`--album-dir`, repeatable). Does not
   require a gallery.
 
+**The gallery follows its albums.** An `album` or `albums` command that changes
+albums filed in a gallery (an import, a fix, a move, a rename) ends by
+refreshing that gallery: face clusters, collections and `browsable/`. So photos
+can be imported straight into an album of the gallery, in as many runs as
+needed. For a series of small edits, skip the refresh and run it once at the
+end:
+
+```bash
+photree album rm-media -a albums/2024/... main-jpg/IMG_0410.jpg --no-gallery-refresh
+photree album rm-media -a albums/2024/... main-jpg/IMG_0411.jpg --no-gallery-refresh
+photree gallery refresh
+```
+
+A command that changes an album's files refreshes the album first, which brings
+back a photo deleted from a browsable directory unless
+`album fix --rm-upstream` has carried the deletion to the archive. Run that
+first.
+
+When the gallery itself has a problem, such as two albums with the same date,
+the command says that its own changes were made and that only the gallery
+refresh failed, and exits 1. Fix the problem and run `photree gallery refresh`.
+
 This document covers the `gallery` commands and the Image Capture import
 workflow. See the [CLI Reference](./cli-reference.md) for the full `album` and
 `albums` variants.
