@@ -12,7 +12,6 @@ them.
 - [Area conventions](#area-conventions)
 - [Exceptions](#exceptions)
   - [Defer an import inside the function that needs it, not with `lazy import`](#defer-an-import-inside-the-function-that-needs-it-not-with-lazy-import)
-  - [Keep an accumulator for loop-carried state and per-item `try`/`except`](#keep-an-accumulator-for-loop-carried-state-and-per-item-tryexcept)
   - [Offer no JSON output yet](#offer-no-json-output-yet)
 - [Rules](#rules)
   - [Read `.photree/*.yaml` through `metadata_io`](#read-photreeyaml-through-metadata_io)
@@ -52,29 +51,6 @@ to every CLI invocation.
 
 **Retires when:** photree moves to Python 3.15, once onnxruntime publishes
 cp315 wheels: these imports then become `lazy import`s.
-
-### Keep an accumulator for loop-carried state and per-item `try`/`except`
-
-Overrides
-[python.md › Build a collection in one expression, not by appending](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#build-a-collection-in-one-expression-not-by-appending),
-and its filtering instead of `continue`: photree keeps an accumulator in two
-shapes only, each marked with a
-`# Documented exception (docs/guidelines/README.md)` comment:
-
-- **Loop-carried state.** Deduplicating files by inode while stat'ing them
-  (`album/stats/scan.py::_stat_files`) needs every inode seen before to decide
-  whether the current one is new.
-- **Per-item `try`/`except` in a batch.** A loop that records a failure and
-  carries on cannot be a comprehension, which has nowhere to put the `except`.
-
-Everywhere else the single-expression form applies.
-
-**Why:** in these shapes the comprehension is harder to read, not easier: the
-first has to thread the growing state through every element, and the second
-holds the loops that must not swallow errors, where clarity matters most.
-
-**Never retires:** a comprehension can neither carry state between elements
-nor catch an exception per item.
 
 ### Offer no JSON output yet
 

@@ -30,6 +30,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.common.batch import run_until_failure
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
@@ -239,21 +240,10 @@ def _target_errors(plan: ImplicitPlan) -> tuple[CollectionRefreshError, ...]:
 type _Move = tuple[Path, Path]  # source, then destination
 
 
-def _move_all(moves: list[_Move]) -> tuple[int, OSError | None]:
-    """
-    Perform the moves in order, stopping at the first failure.
-
-    Returns how many moves were done and the error that stopped the run.
-    """
-    # Documented exception (docs/guidelines/README.md): a per-item try/except that
-    # must stop the run cannot be a comprehension.
-    for done, (src, dst) in enumerate(moves):
-        try:
-            dst.parent.mkdir(parents=True, exist_ok=True)
-            src.rename(dst)
-        except OSError as exc:
-            return done, exc
-    return len(moves), None
+def _move(move: _Move) -> None:
+    src, dst = move
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    src.rename(dst)
 
 
 def _undo(moves: list[_Move]) -> tuple[_Move, ...]:
@@ -263,7 +253,9 @@ def _undo(moves: list[_Move]) -> tuple[_Move, ...]:
     Each is returned as where the directory is, then where it belongs.
     """
     return tuple(
-        (dst, src) for src, dst in moves if _move_all([(dst, src)])[1] is not None
+        (dst, src)
+        for src, dst in moves
+        if run_until_failure(_move, [(dst, src)])[1] is not None
     )
 
 
@@ -312,10 +304,10 @@ def _moved_or_rolled_back(
     to_temporary: list[_Move],
     to_final: list[_Move],
 ) -> CollectionRefreshError | None:
-    staged, exc = _move_all(to_temporary)
+    staged, exc = run_until_failure(_move, to_temporary)
     if exc is not None:
         return _move_failed(updates[staged], exc, _undo(to_temporary[:staged]))
-    done, exc = _move_all(to_final)
+    done, exc = run_until_failure(_move, to_final)
     if exc is None:
         return None
     unrestored = {final for final, _ in _undo(to_final[:done])}
@@ -367,21 +359,6 @@ class _Applied:
         )
 
 
-def _run_each[T](
-    action: Callable[[T], None],
-    items: tuple[T, ...],
-) -> tuple[int, OSError | None]:
-    """Run *action* on each item in order, stopping at the first failed write."""
-    # Documented exception (docs/guidelines/README.md): a per-item try/except that
-    # must stop the run and count the items done cannot be a comprehension.
-    for done, item in enumerate(items):
-        try:
-            action(item)
-        except OSError as exc:
-            return done, exc
-    return len(items), None
-
-
 def _remove_orphan_metadata(orphan: _Orphan) -> None:
     remove_collection_metadata(orphan.col.path)
 
@@ -411,9 +388,9 @@ def _apply(gallery_dir: Path, plan: ImplicitPlan) -> _Applied:
     error: a failed move is rolled back, any other write is left as it is.
     """
     orphans = len(plan.orphans)
-    removed, exc = _run_each(_remove_orphan_metadata, plan.orphans)
+    removed, exc = run_until_failure(_remove_orphan_metadata, plan.orphans)
     if exc is None:
-        _, exc = _run_each(
+        _, exc = run_until_failure(
             _remove_emptied_directory,
             tuple(o for o in plan.orphans if o.empties),
         )
@@ -431,7 +408,7 @@ def _apply(gallery_dir: Path, plan: ImplicitPlan) -> _Applied:
     )
     if move_error is not None:
         return _Applied(orphans, moved=False, saved=0, created=0, error=move_error)
-    saved, exc = _run_each(_save_update, plan.changed_updates)
+    saved, exc = run_until_failure(_save_update, plan.changed_updates)
     if exc is not None:
         return _Applied(
             orphans,
@@ -440,7 +417,7 @@ def _apply(gallery_dir: Path, plan: ImplicitPlan) -> _Applied:
             created=0,
             error=filesystem_error(exc),
         )
-    created, exc = _run_each(_create, plan.creates)
+    created, exc = run_until_failure(_create, plan.creates)
     return replace(
         _Applied.all_of(plan),
         created=created,

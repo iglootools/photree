@@ -7,6 +7,7 @@ date range changed), identical members (the series title changed).
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial, reduce
 
 from photree.collection.naming import parse_collection_name
 from photree.collection.refresh.scan import ExistingCollection
@@ -125,27 +126,27 @@ def match_groups(targets: list[SeriesTarget], index: ImplicitIndex) -> list[Grou
     """
     Match every target, each existing collection at most once.
 
-    Which IDs and names are already claimed depends on every earlier match,
-    so the loop threads them through. Without it, two same-date runs of one
-    series (A, B, A) build the same name and the second silently overwrites
-    the first's collection.
+    Which IDs and names are already claimed depends on every earlier match.
+    Without it, two same-date runs of one series (A, B, A) build the same
+    name and the second silently overwrites the first's collection.
     """
-    # Documented exception (docs/guidelines/README.md): loop-carried state — the IDs
-    # and names claimed by the earlier matches.
-    matches: list[GroupMatch] = []
-    claimed_ids: frozenset[str] = frozenset()
-    claimed_names: frozenset[str] = frozenset()
-    for target in targets:
-        group_match = (
-            GroupMatch(target, None, conflict=True)
-            if target.collection_name in claimed_names
-            else GroupMatch(target, _match_existing(target, index, claimed_ids))
-        )
-        claimed_names |= {target.collection_name}
-        if group_match.existing is not None:
-            # Declared: ty cannot infer the ID's type through a loop that feeds
-            # claimed_ids back into _match_existing.
-            claimed_id: str = group_match.existing.metadata.id
-            claimed_ids |= {claimed_id}
-        matches.append(group_match)
-    return matches
+    return list(reduce(partial(_with_next_match, index=index), targets, ()))
+
+
+def _with_next_match(
+    matches: tuple[GroupMatch, ...],
+    target: SeriesTarget,
+    *,
+    index: ImplicitIndex,
+) -> tuple[GroupMatch, ...]:
+    """Return *matches* with *target*'s added, claiming nothing they claimed."""
+    claimed_names = {m.target.collection_name for m in matches}
+    claimed_ids = frozenset(
+        m.existing.metadata.id for m in matches if m.existing is not None
+    )
+    return (
+        *matches,
+        GroupMatch(target, None, conflict=True)
+        if target.collection_name in claimed_names
+        else GroupMatch(target, _match_existing(target, index, claimed_ids)),
+    )

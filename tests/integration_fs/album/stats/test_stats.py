@@ -17,6 +17,8 @@ from photree.album.stats.scan import (
     categorize_size_stats,
     count_unique_pictures,
     count_unique_videos,
+    list_file_infos,
+    storage_owners,
 )
 from photree.album.store.media_source import (
     MAIN_MEDIA_SOURCE,
@@ -74,30 +76,30 @@ class TestCategorizeSizeStats:
         write_file(tmp_path / "a.heic", "x" * 50)
         write_file(tmp_path / "b.mov", "y" * 100)
         write_file(tmp_path / "c.aae", "z" * 10)
-        stats, seen = categorize_size_stats(tmp_path)
+        infos = list_file_infos(tmp_path)
+        stats = categorize_size_stats(infos, storage_owners(infos))
         assert stats.images.file_count == 1
         assert stats.images.apparent_bytes == 50
         assert stats.videos.file_count == 1
         assert stats.videos.apparent_bytes == 100
         assert stats.sidecars.file_count == 1
         assert stats.sidecars.apparent_bytes == 10
-        assert len(seen) == 3
 
-    def test_seen_inodes_are_explicit(self, tmp_path: Path) -> None:
-        """A hardlink seen in an earlier dir is not counted on disk again."""
+    def test_hardlink_counts_on_disk_for_its_first_directory(
+        self,
+        tmp_path: Path,
+    ) -> None:
         write_file(tmp_path / "a" / "x.heic", "x" * 50)
         (tmp_path / "b").mkdir()
         os.link(tmp_path / "a" / "x.heic", tmp_path / "b" / "x.heic")
 
-        first, seen = categorize_size_stats(tmp_path / "a")
-        second, _ = categorize_size_stats(tmp_path / "b", seen)
-        fresh, _ = categorize_size_stats(tmp_path / "b")
+        a = list_file_infos(tmp_path / "a")
+        b = list_file_infos(tmp_path / "b")
+        owners = storage_owners([*a, *b])
 
-        assert first.images.on_disk_bytes == 50
-        assert second.images.on_disk_bytes == 0
-        assert second.images.apparent_bytes == 50
-        # The caller's set is not mutated: scanning again from scratch counts it.
-        assert fresh.images.on_disk_bytes == 50
+        assert categorize_size_stats(a, owners).images.on_disk_bytes == 50
+        assert categorize_size_stats(b, owners).images.on_disk_bytes == 0
+        assert categorize_size_stats(b, owners).images.apparent_bytes == 50
 
 
 class TestUniqueMediaCounting:
@@ -203,7 +205,7 @@ class TestComputeMediaSourceStats:
         album = tmp_path / "2024-07-14 - Test"
         _setup_ios_album(album)
         ms = MAIN_MEDIA_SOURCE
-        result, _ = compute_media_source_stats(album, ms)
+        (result,) = compute_media_source_stats(album, [ms])
 
         assert result.name == "main"
         assert result.media_source_type == MediaSourceType.IOS
@@ -234,7 +236,7 @@ class TestComputeMediaSourceStats:
         write_file(album / ms.jpg_dir / "photo1.jpg", "w" * 60)
         write_file(album / ms.jpg_dir / "photo2.jpg", "y" * 80)
 
-        result, _ = compute_media_source_stats(album, ms)
+        (result,) = compute_media_source_stats(album, [ms])
 
         assert result.media_source_type == MediaSourceType.STD
         assert result.unique_pictures == 2
@@ -273,7 +275,7 @@ class TestComputeMediaSourceStats:
         write_file(album / ms.jpg_dir / "photo1.jpg", "d" * 60)
         write_file(album / ms.jpg_dir / "photo2.jpg", "e" * 50)
 
-        result, _ = compute_media_source_stats(album, ms)
+        (result,) = compute_media_source_stats(album, [ms])
 
         assert result.media_source_type == MediaSourceType.STD
         assert result.unique_pictures == 2  # from orig-img
@@ -294,9 +296,27 @@ class TestComputeMediaSourceStats:
         (album / ms.vid_dir).mkdir(parents=True, exist_ok=True)
         (album / ms.jpg_dir).mkdir(parents=True, exist_ok=True)
 
-        result, _ = compute_media_source_stats(album, ms)
+        (result,) = compute_media_source_stats(album, [ms])
         assert result.unique_pictures == 1
         assert result.archive.file_count == 1
+
+    def test_hardlink_between_sources_counts_for_the_first(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = tmp_path / "2024-07-14 - Test"
+        first, second = std_media_source("nelu"), std_media_source("sami")
+        write_file(album / first.img_dir / "photo.heic", "x" * 50)
+        (album / second.img_dir).mkdir(parents=True)
+        os.link(
+            album / first.img_dir / "photo.heic",
+            album / second.img_dir / "photo.heic",
+        )
+
+        stats = compute_media_source_stats(album, [first, second])
+
+        assert [s.total.on_disk_bytes for s in stats] == [50, 0]
+        assert [s.total.apparent_bytes for s in stats] == [50, 50]
 
 
 class TestComputeAlbumStats:

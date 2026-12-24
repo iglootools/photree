@@ -27,6 +27,7 @@ from photree.collection.naming import parse_collection_name, parse_collection_ye
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
+from photree.common.batch import run_until_failure
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 
@@ -742,19 +743,25 @@ def _write_links(
     Returns how many links were created and the failure, if any: the tree is
     then partial, and the next refresh rebuilds it whole.
     """
-    # Documented exception (docs/guidelines/README.md): per-item try/except, counting
-    # the links created before a failure.
-    created = 0
     try:
         if browsable_dir.exists():
             shutil.rmtree(browsable_dir)
-        for planned_link in links:
-            _make_relative_symlink(planned_link.target, planned_link.link)
-            created += 1
     except OSError as exc:
-        return created, BrowsableRefreshError(
-            BrowsableRefreshErrorKind.FILESYSTEM_ERROR,
-            Path(exc.filename) if exc.filename is not None else browsable_dir,
-            cause=exc,
-        )
-    return created, None
+        return 0, _write_failed(browsable_dir, exc)
+    created, failure = run_until_failure(_create_link, links)
+    return (
+        created,
+        _write_failed(browsable_dir, failure) if failure is not None else None,
+    )
+
+
+def _create_link(planned: _Link) -> None:
+    _make_relative_symlink(planned.target, planned.link)
+
+
+def _write_failed(browsable_dir: Path, exc: OSError) -> BrowsableRefreshError:
+    return BrowsableRefreshError(
+        BrowsableRefreshErrorKind.FILESYSTEM_ERROR,
+        Path(exc.filename) if exc.filename is not None else browsable_dir,
+        cause=exc,
+    )

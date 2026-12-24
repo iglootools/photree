@@ -1,6 +1,6 @@
 """Computation of storage and media statistics for albums and sets of them."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -26,12 +26,14 @@ from photree.album.stats.models import (
 )
 from photree.album.stats.scan import (
     DirStats,
-    InodeKey,
+    FileInfo,
     categorize_size_stats,
     count_live_photos,
     count_unique_pictures,
     count_unique_videos,
+    list_file_infos,
     scan_directory_size,
+    storage_owners,
     tag_format_role,
 )
 from photree.album.store.media_source import MediaSource
@@ -83,69 +85,94 @@ class _RoleStats:
         return tuple(tag_format_role(d.by_format, role=self.role) for d in self.dirs)
 
 
-def _scan_role_dirs(
-    album_dir: Path,
-    subdirs: list[str],
-    seen_inodes: frozenset[InodeKey],
-    role: StorageRole,
-) -> tuple[_RoleStats, frozenset[InodeKey]]:
-    """Scan the directories of one role, threading the seen-inode set through."""
-    # Documented exception (docs/guidelines/README.md): loop-carried state — inode
-    # dedup depends on every directory scanned before.
-    dirs: list[DirStats] = []
-    seen = seen_inodes
-    for subdir in subdirs:
-        dir_stats, seen = categorize_size_stats(album_dir / subdir, seen)
-        dirs.append(dir_stats)
-    return _RoleStats(role=role, dirs=tuple(dirs)), seen
+@dataclass(frozen=True)
+class _RoleFiles:
+    """The files of the directories of one storage role, one tuple per directory."""
+
+    role: StorageRole
+    dirs: tuple[tuple[FileInfo, ...], ...]
+
+    def stats(self, owners: frozenset[Path]) -> _RoleStats:
+        return _RoleStats(
+            role=self.role,
+            dirs=tuple(categorize_size_stats(infos, owners) for infos in self.dirs),
+        )
 
 
-def _scan_media_source_roles(
-    album_dir: Path,
-    ms: MediaSource,
-    seen_inodes: frozenset[InodeKey],
-) -> tuple[tuple[_RoleStats, _RoleStats, _RoleStats], frozenset[InodeKey]]:
-    """Scan archive, browsable and derived dirs in that order (dedup order)."""
+@dataclass(frozen=True)
+class _MediaSourceFiles:
+    """The files of one media source, by role."""
+
+    media_source: MediaSource
+    has_archive: bool
+    archive: _RoleFiles
+    browsable: _RoleFiles
+    derived: _RoleFiles
+
+    @property
+    def infos(self) -> tuple[FileInfo, ...]:
+        """
+        Return every file, the archive's first.
+
+        A file hardlinked between roles counts on disk for the first of them.
+        """
+        return tuple(
+            info
+            for role in (self.archive, self.browsable, self.derived)
+            for infos in role.dirs
+            for info in infos
+        )
+
+
+def _list_media_source_files(album_dir: Path, ms: MediaSource) -> _MediaSourceFiles:
+    def files(role: StorageRole, *subdirs: str) -> _RoleFiles:
+        return _RoleFiles(role, tuple(list_file_infos(album_dir / d) for d in subdirs))
+
+    has_archive = (album_dir / ms.archive_dir).is_dir()
     archive_dirs = (
-        [ms.orig_img_dir, ms.edit_img_dir, ms.orig_vid_dir, ms.edit_vid_dir]
-        if (album_dir / ms.archive_dir).is_dir()
-        else []
+        (ms.orig_img_dir, ms.edit_img_dir, ms.orig_vid_dir, ms.edit_vid_dir)
+        if has_archive
+        else ()
     )
-    archive, seen = _scan_role_dirs(
-        album_dir,
-        archive_dirs,
-        seen_inodes,
-        StorageRole.ARCHIVE,
+    return _MediaSourceFiles(
+        media_source=ms,
+        has_archive=has_archive,
+        archive=files(StorageRole.ARCHIVE, *archive_dirs),
+        browsable=files(StorageRole.BROWSABLE, ms.img_dir, ms.vid_dir),
+        derived=files(StorageRole.DERIVED, ms.jpg_dir),
     )
-    browsable, seen = _scan_role_dirs(
-        album_dir,
-        [ms.img_dir, ms.vid_dir],
-        seen,
-        StorageRole.BROWSABLE,
-    )
-    derived, seen = _scan_role_dirs(album_dir, [ms.jpg_dir], seen, StorageRole.DERIVED)
-    return (archive, browsable, derived), seen
 
 
 def compute_media_source_stats(
     album_dir: Path,
-    ms: MediaSource,
-    seen_inodes: frozenset[InodeKey] = frozenset(),
-) -> tuple[MediaSourceStats, frozenset[InodeKey]]:
+    media_sources: Sequence[MediaSource],
+) -> tuple[MediaSourceStats, ...]:
     """
-    Compute the stats of one media source.
+    Compute the stats of an album's media sources.
 
-    *seen_inodes* are inodes already counted by earlier media sources of the
-    same album; the updated set is returned for the next one.
+    A file hardlinked between several counts on disk for the first only.
     """
-    has_archive = (album_dir / ms.archive_dir).is_dir()
-    roles, seen = _scan_media_source_roles(album_dir, ms, seen_inodes)
-    archive, browsable, derived = roles
+    listed = [_list_media_source_files(album_dir, ms) for ms in media_sources]
+    owners = storage_owners([info for files in listed for info in files.infos])
+    return tuple(_media_source_stats(album_dir, files, owners) for files in listed)
+
+
+def _media_source_stats(
+    album_dir: Path,
+    files: _MediaSourceFiles,
+    owners: frozenset[Path],
+) -> MediaSourceStats:
+    ms = files.media_source
+    has_archive = files.has_archive
+    archive = files.archive.stats(owners)
+    browsable = files.browsable.stats(owners)
+    derived = files.derived.stats(owners)
+    roles = (archive, browsable, derived)
 
     def merged(category: Callable[[DirStats], SizeStats]) -> RoleBreakdown:
         return merge_role_breakdowns(r.breakdown(category) for r in roles)
 
-    stats = MediaSourceStats(
+    return MediaSourceStats(
         name=ms.name,
         media_source_type=ms.media_source_type,
         total=merge_size_stats(r.total for r in roles),
@@ -160,7 +187,6 @@ def compute_media_source_stats(
         sidecars=merged(lambda d: d.sidecars),
         by_format=merge_format_stats(fmt for r in roles for fmt in r.by_format),
     )
-    return stats, seen
 
 
 class UnparseableAlbumNameError(ValueError):
@@ -178,20 +204,6 @@ def extract_year(album_name: str) -> str | None:
     return parsed.date[:4] if parsed is not None else None
 
 
-def _compute_all_media_source_stats(
-    album_dir: Path,
-    media_sources: list[MediaSource],
-) -> tuple[MediaSourceStats, ...]:
-    # Documented exception (docs/guidelines/README.md): loop-carried state — the
-    # seen-inode set flows from one media source to the next.
-    stats: list[MediaSourceStats] = []
-    seen: frozenset[InodeKey] = frozenset()
-    for ms in media_sources:
-        ms_stats, seen = compute_media_source_stats(album_dir, ms, seen)
-        stats.append(ms_stats)
-    return tuple(stats)
-
-
 def compute_album_stats(album_dir: Path) -> AlbumStats:
     """
     Compute an album's stats.
@@ -203,7 +215,7 @@ def compute_album_stats(album_dir: Path) -> AlbumStats:
     if year is None:
         raise UnparseableAlbumNameError(album_dir)
 
-    ms_stats = _compute_all_media_source_stats(
+    ms_stats = compute_media_source_stats(
         album_dir,
         discover_media_sources(album_dir),
     )

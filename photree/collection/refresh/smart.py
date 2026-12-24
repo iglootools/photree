@@ -16,6 +16,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.common.batch import run_until_failure
 from photree.dates import DateRange, date_range, range_contains
 
 
@@ -235,13 +236,13 @@ def carry_out_smart_collections(plan: SmartPlan) -> SmartChanges:
     Returns the names of the updated collections; the collections saved
     before a failed save are still returned.
     """
-    # Documented exception (docs/guidelines/README.md): per-item try/except, recording
-    # the collections saved before a failure.
-    saved: list[str] = []
-    for col, new_meta in plan.changed:
-        try:
-            save_collection_metadata(col.path, new_meta)
-        except OSError as exc:
-            return SmartChanges(updated=tuple(saved), errors=(filesystem_error(exc),))
-        saved.append(col.name)
-    return SmartChanges(updated=tuple(saved))
+    done, exc = run_until_failure(_save, plan.changed)
+    return SmartChanges(
+        updated=tuple(col.name for col, _ in plan.changed[:done]),
+        errors=(filesystem_error(exc),) if exc is not None else (),
+    )
+
+
+def _save(change: tuple[ExistingCollection, CollectionMetadata]) -> None:
+    col, metadata = change
+    save_collection_metadata(col.path, metadata)

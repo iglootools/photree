@@ -202,23 +202,38 @@ def _run_sequential(
     on_end: FileEnd | None,
 ) -> list[ParallelResult[Path | None]]:
     """Run *tasks* one by one, with the same per-file contract as run_parallel."""
-    # Documented exception (docs/guidelines/README.md): a per-item try/except in a
-    # batch loop cannot be a comprehension.
-    results: list[ParallelResult[Path | None]] = []
-    for key, fn in tasks:
-        if on_start:
-            on_start(key)
-        result: ParallelResult[Path | None]
-        try:
-            # SipsError is an OSError, as are copy failures; anything else is a
-            # bug and propagates.
-            result = ParallelResult(key=key, success=True, value=fn())
-        except OSError as exc:
-            result = ParallelResult(key=key, success=False, exception=exc)
-        if on_end:
-            on_end(key, success=result.success)
-        results.append(result)
-    return results
+    return [_run_one(key, fn, on_start=on_start, on_end=on_end) for key, fn in tasks]
+
+
+def _run_one(
+    key: str,
+    fn: Callable[[], Path | None],
+    *,
+    on_start: Callable[[str], None] | None,
+    on_end: FileEnd | None,
+) -> ParallelResult[Path | None]:
+    if on_start:
+        on_start(key)
+    result = _attempt(key, fn)
+    if on_end:
+        on_end(key, success=result.success)
+    return result
+
+
+def _attempt(
+    key: str,
+    fn: Callable[[], Path | None],
+) -> ParallelResult[Path | None]:
+    """
+    Return *fn*'s value, or the failure of the file it converts.
+
+    SipsError is an OSError, as are copy failures; anything else is a bug and
+    propagates.
+    """
+    try:
+        return ParallelResult(key=key, success=True, value=fn())
+    except OSError as exc:
+        return ParallelResult(key=key, success=False, exception=exc)
 
 
 def _summarize(
