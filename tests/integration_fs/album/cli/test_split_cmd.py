@@ -227,6 +227,23 @@ class TestAlbumOfSeveralDays:
         assert {p.name for p in shown} == {"2024-12-31 - Eve", "2025-01-01 - Eve"}
 
 
+class TestRefreshSuggestion:
+    def test_outside_a_gallery_names_the_refresh_of_each_album(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = make_timed_album(tmp_path / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
+
+        assert "photree album refresh" not in _split(album, "--max-media", "2", "-n")
+        assert _split(album, "--max-media", "2").count("photree album refresh") == 2
+
+    def test_in_a_gallery_there_is_none(self, tmp_path: Path) -> None:
+        parent = make_gallery(tmp_path, faces_enabled=False) / "albums/2024"
+        album = make_timed_album(parent / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
+
+        assert "photree album refresh" not in _split(album, "--max-media", "2")
+
+
 class TestMediaSources:
     @pytest.fixture
     def album(self, tmp_path: Path) -> Path:

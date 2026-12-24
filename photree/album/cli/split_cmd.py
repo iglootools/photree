@@ -9,6 +9,7 @@ from photree.album.cli.app import app
 from photree.album.cli.runtime import album_runtime_of
 from photree.album.regroup.output import (
     format_nothing_to_split,
+    format_refresh_suggestions,
     format_regroup_error,
     format_split,
     format_split_warnings,
@@ -165,6 +166,8 @@ def split_cmd(
     )
     for warning in format_split_warnings(plan, max_media, cwd, extra_flags=flags):
         err_console.print(f"{WARNING} {markup_escape(warning)}")
+    if gallery_dir is None and not dry_run:
+        typer.echo(format_refresh_suggestions([p.album_dir for p in plan.parts], cwd))
     galleries.finish([album_dir] if dry_run else [p.album_dir for p in plan.parts])
 
 

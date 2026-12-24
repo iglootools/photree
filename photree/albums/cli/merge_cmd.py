@@ -8,6 +8,7 @@ import typer
 from photree.album.regroup.merge import carry_out_album_merge, plan_album_merge
 from photree.album.regroup.output import (
     format_merge,
+    format_refresh_suggestions,
     format_regroup_error,
     format_updated_collections,
 )
@@ -103,4 +104,6 @@ def merge_cmd(
                 dry_run=dry_run,
             ),
         )
+    if gallery_dir is None and not dry_run:
+        typer.echo(format_refresh_suggestions([plan.target], cwd))
     galleries.finish([plan.album_dir if dry_run else plan.target])
