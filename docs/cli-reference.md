@@ -776,8 +776,7 @@ tags) are preserved from the current on-disk album name.
 The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
-&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
-album an interrupted run left in its staging area.
+&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed.
 
 **Usage**:
 
@@ -1213,8 +1212,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 
 Check all albums and collections in the gallery.
 
-Every phase (albums, albums an interrupted reimport or rename left in the
-staging area, what other interrupted runs left, collections, face
+Every phase (albums, what an interrupted write left, collections, face
 clusters) runs even when an earlier one fails, so one invocation reports
 every problem; the exit code is 1 if any phase failed.
 
@@ -1491,8 +1489,7 @@ tags) are preserved from the current on-disk album name.
 The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
-&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
-album an interrupted run left in its staging area. The gallery is then
+&#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed. The gallery is then
 refreshed.
 
 **Usage**:

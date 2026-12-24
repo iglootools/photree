@@ -16,7 +16,6 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_gallery_albums
-from photree.album.store.hidden_names import find_stranded_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.naming import check_collection_naming
@@ -25,7 +24,6 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
 )
 from photree.collection.store.collection_discovery import discover_collections
-from photree.collection.store.hidden_names import find_stranded_collection_moves
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
@@ -122,44 +120,6 @@ def scan_existing_collections(
     )
 
 
-def _stranded_move_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ...]:
-    """
-    Report each collection an earlier run left in the staging area.
-
-    A refresh moves each collection it renames through
-    ``.photree/staging/moving/<id>/<name>``, which discovery never enters, so
-    such a collection is invisible: planning without it would mint a new ID
-    for its series and orphan every reference to the old one. Its name says
-    where it belongs.
-    """
-    return tuple(
-        CollectionRefreshError(
-            CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE,
-            path=stranded.path,
-            target=stranded.target,
-        )
-        for stranded in find_stranded_collection_moves(gallery_dir)
-    )
-
-
-def _stranded_album_errors(gallery_dir: Path) -> tuple[CollectionRefreshError, ...]:
-    """
-    Report each album an interrupted reimport or rename left in the staging area.
-
-    Discovery skips it, so planning without it would drop it from its
-    collections, deleting an implicit one it alone backs, and the refresh
-    after it is renamed back would recreate that collection with a new ID.
-    """
-    return tuple(
-        CollectionRefreshError(
-            CollectionRefreshErrorKind.STRANDED_ALBUM,
-            path=stranded.path,
-            stranded_album=stranded,
-        )
-        for stranded in find_stranded_albums(gallery_dir)
-    )
-
-
 def _date_collision_errors(
     albums: tuple[AlbumInfo, ...],
 ) -> tuple[CollectionRefreshError, ...]:
@@ -193,8 +153,6 @@ def scan_gallery(gallery_dir: Path) -> GalleryScan:
         errors=(
             *album_errors,
             *collection_errors,
-            *_stranded_move_errors(gallery_dir),
-            *_stranded_album_errors(gallery_dir),
             *(() if album_errors else _date_collision_errors(albums)),
         ),
     )

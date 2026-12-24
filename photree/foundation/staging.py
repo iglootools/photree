@@ -110,6 +110,21 @@ def staged_nested_dirs(root: Path, kind: StagingKind) -> tuple[Path, ...]:
     )
 
 
+def find_set_aside(root: Path) -> tuple[Path, ...]:
+    """
+    Return the albums and collections in *root*'s staging area, moved there.
+
+    Each may be the only copy. A command that completes, or is undone, leaves
+    none: what is here was left by a discarded command, or by a version of
+    photree older than the command log.
+    """
+    return (
+        *staged_dirs(root, StagingKind.REPLACED),
+        *staged_nested_dirs(root, StagingKind.MOVING),
+        *staged_nested_dirs(root, StagingKind.RENAMING),
+    )
+
+
 def _is_empty_dir(directory: Path) -> bool:
     return directory.is_dir() and next(directory.iterdir(), None) is None
 

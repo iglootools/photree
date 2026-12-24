@@ -15,6 +15,7 @@ import pytest
 import typer
 from typer.testing import Result
 
+from photree.album.id import format_album_external_id
 from photree.album.store.metadata import load_album_metadata
 from photree.cli import app
 from photree.cli.command import find_spec
@@ -235,6 +236,74 @@ class TestDiscard:
         assert accepted.exit_code == 0, accepted.output
         assert find_command(killed_move[0]) is None
         assert ".photree/discarded-commands/" in accepted.output
+
+
+class TestSetAside:
+    """What a discarded command left in the staging area, hidden from discovery."""
+
+    @pytest.fixture
+    def gallery(self, tmp_path: Path) -> Path:
+        return make_gallery(tmp_path / "g", faces_enabled=False)
+
+    @pytest.mark.parametrize("kind", ["replaced", "renaming/0", "moving/some-id"])
+    @pytest.mark.parametrize(
+        "command",
+        [
+            ["gallery", "refresh"],
+            ["gallery", "refresh", "--dry-run"],
+            ["gallery", "check"],
+        ],
+    )
+    def test_stops_the_commands_that_would_miss_it(
+        self,
+        gallery: Path,
+        kind: str,
+        command: list[str],
+    ) -> None:
+        """Regression: a refresh deleted the collection the album alone backed."""
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        hidden = gallery / ".photree/staging" / kind / album.name
+        hidden.parent.mkdir(parents=True)
+        album.rename(hidden)
+        before = tree_snapshot(gallery)
+
+        result = invoke_cli([*command, "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert str(hidden) in result.output
+        assert "Move each one back" in result.output
+        assert tree_snapshot(gallery) == before
+
+    def test_album_outside_a_gallery_is_looked_for_beside_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, _ = make_album(tmp_path, "2024-07-14 - Trip")
+        hidden = tmp_path / ".photree/staging/renaming/0/2024-07-15 - Hike"
+        hidden.mkdir(parents=True)
+
+        result = invoke_cli(["album", "refresh", "-a", str(album)])
+
+        assert result.exit_code == 1
+        assert str(hidden) in result.output
+
+    def test_discard_names_it(self, tmp_path: Path) -> None:
+        album, album_id = make_album(tmp_path, "2024-07-14 - Trip")
+        csv_file = tmp_path / "rename.csv"
+        csv_file.write_text(
+            f"id,series,title,location\n{format_album_external_id(album_id)},,Hike,\n",
+            encoding="utf-8",
+        )
+        rename = ["albums", "rename-from-csv", str(csv_file), "-d", str(tmp_path)]
+        # The second move, out of the staging area, is recorded but not made.
+        _kill(rename, step="Moved", count=2)
+
+        result = invoke_cli(["command", "discard", "--unsafe", "-d", str(tmp_path)])
+
+        assert result.exit_code == 0, result.output
+        assert str(tmp_path / ".photree/staging/renaming/0" / album.name) in (
+            result.output
+        )
 
 
 class TestFailedCommand:

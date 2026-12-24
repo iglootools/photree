@@ -5,10 +5,8 @@ from typing import Annotated
 
 import typer
 
-from photree.album.store.hidden_names import find_stranded_albums
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
-from photree.albums.output import format_stranded_album
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import (
@@ -32,7 +30,7 @@ from photree.collection.output import format_collection_issue
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 from photree.gallery.cli.app import app
-from photree.gallery.cli.check_output import format_gallery_leftovers
+from photree.gallery.cli.check_output import format_temp_files
 from photree.gallery.faces.check import (
     AlbumFaceDataChanged,
     AlbumFaceDataNotIndexed,
@@ -42,7 +40,7 @@ from photree.gallery.faces.check import (
     FaceIndexSizeMismatch,
     check_face_clusters,
 )
-from photree.gallery.leftovers import find_gallery_leftovers
+from photree.gallery.leftovers import find_gallery_temp_files
 
 
 @app.command("check")
@@ -74,8 +72,7 @@ def check_cmd(
     """
     Check all albums and collections in the gallery.
 
-    Every phase (albums, albums an interrupted reimport or rename left in the
-    staging area, what other interrupted runs left, collections, face
+    Every phase (albums, what an interrupted write left, collections, face
     clusters) runs even when an earlier one fails, so one invocation reports
     every problem; the exit code is 1 if any phase failed.
     """
@@ -100,8 +97,7 @@ def check_cmd(
     )
     results = [
         albums_ok,
-        _check_stranded_albums(resolved, cwd),
-        _check_leftovers(resolved, cwd, fatal_warnings=fatal_warnings),
+        _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
         _check_faces(resolved, cwd),
     ]
@@ -109,49 +105,20 @@ def check_cmd(
         raise typer.Exit(code=1)
 
 
-def _check_stranded_albums(gallery_dir: Path, cwd: Path) -> bool:
+def _check_temp_files(gallery_dir: Path, cwd: Path, *, fatal_warnings: bool) -> bool:
     """
-    Report the albums left in the staging area. Returns whether there are none.
+    Report the temporary files outside the albums. Returns whether none fails.
 
-    Album discovery skips them, so the album checks above never see them.
+    They are safe to delete: warnings, which fail the phase only under
+    *fatal_warnings*.
     """
-    stranded = find_stranded_albums(gallery_dir)
-    if not stranded:
-        return True
-    typer.echo("\nAlbums left in the staging area:")
-    console.print(
-        "\n".join(
-            line
-            for album in stranded
-            for problem, fix in [format_stranded_album(album, cwd).split("\n", 1)]
-            for line in [
-                f"{CROSS} {markup_escape(problem)}",
-                indent(markup_escape(fix), 2),
-            ]
-        ),
-    )
-    return False
-
-
-def _check_leftovers(gallery_dir: Path, cwd: Path, *, fatal_warnings: bool) -> bool:
-    """
-    Report what interrupted runs left outside the albums. Returns whether none fails.
-
-    Discovery never enters the staging area they are in, so no other phase
-    sees them. The leftovers that are safe to delete are warnings, which fail
-    the phase only under *fatal_warnings*.
-    """
-    leftovers = find_gallery_leftovers(gallery_dir)
-    report = format_gallery_leftovers(
-        leftovers,
-        cwd,
-        gallery_flag=format_gallery_flag(gallery_dir, cwd),
-        fatal_warnings=fatal_warnings,
-    )
-    if report:
+    temp_files = find_gallery_temp_files(gallery_dir)
+    if temp_files:
         typer.echo("\nLeft by interrupted runs:")
-        console.print(report)
-    return not (leftovers.has_errors or (fatal_warnings and leftovers.has_warnings))
+        console.print(
+            format_temp_files(temp_files, cwd, fatal_warnings=fatal_warnings),
+        )
+    return not (fatal_warnings and temp_files)
 
 
 def _check_collections(gallery_dir: Path, cwd: Path) -> bool:

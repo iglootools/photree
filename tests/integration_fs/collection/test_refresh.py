@@ -28,12 +28,14 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.common.journal import journaling
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.gallery.browsable_refresh import refresh_browsable
 from tests.testkit import (
     make_gallery,
     make_gallery_album,
     make_gallery_collection,
+    make_journal,
     write_file,
 )
 
@@ -774,25 +776,6 @@ class TestImplicitCollectionMoveFailure:
         assert discover_collections(gallery) == [col_dir]
         assert _load_metadata(col_dir).id == col_id
 
-    def test_collection_left_under_temporary_name_stops_the_refresh(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        gallery = make_gallery(tmp_path)
-        _move_series_to_2025(gallery)
-        [col_dir] = discover_collections(gallery)
-        moving = gallery / ".photree" / "staging" / "moving"
-        stranded = moving / _load_metadata(col_dir).id / col_dir.name
-        stranded.parent.mkdir(parents=True)
-        col_dir.rename(stranded)
-
-        result = refresh_collections(gallery)
-
-        assert [(e.kind, e.path, e.target) for e in result.errors] == [
-            (CollectionRefreshErrorKind.STRANDED_COLLECTION_MOVE, stranded, col_dir),
-        ]
-        assert discover_collections(gallery) == []
-
     def test_moves_leave_no_staging_directory_behind(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _move_series_to_2025(gallery)
@@ -802,38 +785,6 @@ class TestImplicitCollectionMoveFailure:
         assert result.errors == ()
         assert result.renamed
         assert not (gallery / ".photree" / "staging").exists()
-
-
-class TestStrandedAlbums:
-    @pytest.mark.parametrize(
-        "staged_at",
-        [
-            "replaced/2024-07-14 - Trip - Hiking",
-            "renaming/0/2024-07-14 - Trip - Hiking",
-        ],
-    )
-    def test_album_in_the_staging_area_stops_the_refresh(
-        self,
-        tmp_path: Path,
-        staged_at: str,
-    ) -> None:
-        """Regression: the refresh deleted the collection the album alone backed."""
-        gallery = make_gallery(tmp_path)
-        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip - Hiking")
-        refresh_collections(gallery)
-        [col_dir] = discover_collections(gallery)
-        before = _load_metadata(col_dir)
-        hidden = gallery / ".photree" / "staging" / staged_at
-        hidden.parent.mkdir(parents=True)
-        album.rename(hidden)
-
-        result = refresh_collections(gallery)
-
-        assert [(e.kind, e.path) for e in result.errors] == [
-            (CollectionRefreshErrorKind.STRANDED_ALBUM, hidden),
-        ]
-        assert discover_collections(gallery) == [col_dir]
-        assert _load_metadata(col_dir) == before
 
 
 class TestRefreshErrors:
@@ -989,31 +940,30 @@ _ROOT_WRITES_ANYWHERE = pytest.mark.skipif(
 
 class TestRefreshFilesystemErrors:
     @_ROOT_WRITES_ANYWHERE
-    def test_failed_album_rename_reports_the_renames_already_done(
+    def test_failed_album_rename_undoes_the_renames_before_it(
         self,
         tmp_path: Path,
     ) -> None:
-        """Regression: the OSError left as a traceback, the done renames unlisted."""
         gallery = make_gallery(tmp_path)
-        _, done_id = make_gallery_album(gallery, "2023-07-14 - 01 - Trip - Hiking")
+        done, done_id = make_gallery_album(gallery, "2023-07-14 - 01 - Trip - Hiking")
         stuck, stuck_id = make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Hiking")
         make_gallery_collection(gallery, "2023 - Trip", albums=[done_id, stuck_id])
         stuck.parent.chmod(0o500)
         try:
-            result = refresh_collections(gallery)
+            with journaling(make_journal(tmp_path / "journal")):
+                result = refresh_collections(gallery)
         finally:
             stuck.parent.chmod(0o700)
 
-        assert result.album_renames == (
-            ("2023-07-14 - 01 - Trip - Hiking", "2023-07-14 - 01 - Hiking"),
-        )
+        assert result.album_renames == ()
         [error] = result.errors
         assert error.kind is CollectionRefreshErrorKind.FILESYSTEM_ERROR
         assert error.path == stuck
         assert isinstance(error.cause, PermissionError)
+        assert done.is_dir()
 
     @_ROOT_WRITES_ANYWHERE
-    def test_series_restore_stopped_part_way_resumes_on_the_next_refresh(
+    def test_series_restore_that_failed_starts_over_on_the_next_refresh(
         self,
         tmp_path: Path,
     ) -> None:
@@ -1021,30 +971,27 @@ class TestRefreshFilesystemErrors:
         gallery = make_gallery(tmp_path)
         first, aid1 = make_gallery_album(gallery, "2023-07-14 - 01 - Trip - Hiking")
         second, aid2 = make_gallery_album(gallery, "2024-07-14 - 01 - Trip - Diving")
-        col_dir, implicit = _strip_series_then_convert_back(gallery)
+        _, implicit = _strip_series_then_convert_back(gallery)
         stuck_year = second.parent
         stuck_year.chmod(0o500)
         try:
-            stopped = refresh_collections(gallery)
+            with journaling(make_journal(tmp_path / "journal")):
+                stopped = refresh_collections(gallery)
         finally:
             stuck_year.chmod(0o700)
-        assert stopped.album_renames == (("2023-07-14 - 01 - Hiking", first.name),)
         assert [e.kind for e in stopped.errors] == [
             CollectionRefreshErrorKind.FILESYSTEM_ERROR,
         ]
-        assert _load_metadata(col_dir).restoring_series
 
-        resumed = refresh_collections(gallery)
+        again = refresh_collections(gallery)
 
-        assert resumed.success
-        assert resumed.album_renames == (("2024-07-14 - 01 - Diving", second.name),)
+        assert again.success
         assert first.is_dir()
         assert second.is_dir()
         [col_dir] = discover_collections(gallery)
         restored = _load_metadata(col_dir)
         assert sorted(restored.albums) == sorted([aid1, aid2])
         assert restored.id == implicit.id
-        assert not restored.restoring_series
 
     @_ROOT_WRITES_ANYWHERE
     def test_failed_implicit_collection_creation_reports_the_changes_already_done(

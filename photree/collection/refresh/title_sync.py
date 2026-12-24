@@ -7,14 +7,10 @@ explicit gets its title added back as the series of its series-less members;
 once any member carries the series again, a member without it is one the user
 took out of the series, and phase 3 drops it from the collection.
 
-Telling the two apart from the names alone fails when a restore stops
-part-way: the members already renamed carry the series, so the others would
-read as taken out. The collection is therefore marked ``restoring-series``
-before its first member is renamed, and phase 3 clears the mark when it
-rewrites the collection's metadata, so an interrupted restore resumes.
+So a restore that stopped partway would read as members taken out: the renames
+are made all or none, those before a failure being undone.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass, replace
 
 from photree.album.naming import ParsedAlbumName, reconstruct_name
@@ -25,10 +21,9 @@ from photree.collection.refresh.result import (
     filesystem_error,
 )
 from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
-from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import CollectionLifecycle
-from photree.common.batch import run_until_failure
 from photree.common.filechanges import rename_path
+from photree.common.journal import undone_on_failure
 
 
 @dataclass(frozen=True)
@@ -39,7 +34,7 @@ class TitleSync:
     """Albums as they are after the sync, its renames applied."""
 
     collections: tuple[ExistingCollection, ...]
-    """Collections as they are after the sync, its restores marked."""
+    """The collections the sync was planned from."""
 
     renames: tuple[tuple[str, str], ...] = ()
     errors: tuple[CollectionRefreshError, ...] = ()
@@ -98,18 +93,14 @@ def _restoring_collections(
     An implicit collection counts as just converted from explicit when none of
     its members carries its title as their series: the explicit collection had
     them stripped. Phase 3 writes the series into every member's name, so once
-    one member carries it, a member without it was taken out by the user,
-    unless the collection is marked as part-way through its restore.
+    one member carries it, a member without it was taken out by the user.
     """
     series_by_id = {album.album_id: album.parsed.series for album in albums}
     return tuple(
         col
         for col in existing
         if col.metadata.lifecycle == CollectionLifecycle.IMPLICIT
-        and (
-            col.metadata.restoring_series
-            or not any(series_by_id.get(a) == _title(col) for a in col.metadata.albums)
-        )
+        and not any(series_by_id.get(a) == _title(col) for a in col.metadata.albums)
     )
 
 
@@ -158,7 +149,7 @@ def _rename_conflicts(
 @dataclass(frozen=True)
 class TitleSyncPlan:
     """
-    The album renames and restore marks the title sync makes, before any is made.
+    The album renames the title sync makes, before any is made.
 
     *albums* and *collections* are what the plan was made from.
     """
@@ -166,7 +157,6 @@ class TitleSyncPlan:
     albums: tuple[AlbumInfo, ...]
     collections: tuple[ExistingCollection, ...]
     renames: tuple[tuple[AlbumInfo, AlbumInfo], ...] = ()
-    to_mark: tuple[ExistingCollection, ...] = ()
 
 
 def plan_title_sync(
@@ -183,22 +173,6 @@ def plan_title_sync(
         albums=albums,
         collections=existing,
         renames=tuple(renames),
-        to_mark=_unmarked_restores(albums, existing, renames),
-    )
-
-
-def _synced(
-    plan: TitleSyncPlan,
-    applied: Sequence[tuple[AlbumInfo, AlbumInfo]],
-    error: CollectionRefreshError | None,
-) -> TitleSync:
-    marked = {col.path: _marked(col) for col in plan.to_mark}
-    renamed = {old.path: new for old, new in applied}
-    return TitleSync(
-        albums=tuple(renamed.get(a.path, a) for a in plan.albums),
-        collections=tuple(marked.get(col.path, col) for col in plan.collections),
-        renames=tuple((old.path.name, new.path.name) for old, new in applied),
-        errors=(error,) if error is not None else (),
     )
 
 
@@ -206,80 +180,32 @@ def planned_title_sync(plan: TitleSyncPlan) -> TitleSync:
     """
     Return the sync carrying out *plan* makes, without making it.
 
-    Its albums and collections are as the sync leaves them, so later stages
-    plan from the names the sync gives.
+    Its albums are as the sync leaves them, so later stages plan from the names
+    the sync gives.
     """
-    return _synced(plan, plan.renames, None)
+    renamed = {old.path: new for old, new in plan.renames}
+    return TitleSync(
+        albums=tuple(renamed.get(a.path, a) for a in plan.albums),
+        collections=plan.collections,
+        renames=tuple((old.path.name, new.path.name) for old, new in plan.renames),
+    )
 
 
 def carry_out_title_sync(plan: TitleSyncPlan) -> TitleSync:
     """
-    Mark the restoring collections, then rename the albums of *plan*.
+    Rename the albums of *plan*, all or none.
 
-    A write that fails stops the sync, which returns it as an error with the
-    renames made before it.
+    When one fails, those before it are undone, and the sync returned holds the
+    error and no rename.
     """
     try:
-        _mark_restoring(plan.to_mark)
+        with undone_on_failure():
+            for old, new in plan.renames:
+                rename_path(old.path, new.path)
     except OSError as exc:
         return TitleSync(
             albums=plan.albums,
             collections=plan.collections,
             errors=(filesystem_error(exc),),
         )
-    applied, error = _apply_renames(plan.renames)
-    return _synced(plan, applied, error)
-
-
-def _unmarked_restores(
-    albums: tuple[AlbumInfo, ...],
-    existing: tuple[ExistingCollection, ...],
-    plan: list[tuple[AlbumInfo, AlbumInfo]],
-) -> tuple[ExistingCollection, ...]:
-    """Return the unmarked restoring collections *plan* renames a member of."""
-    restored_ids = {
-        old.album_id
-        for old, new in plan
-        if old.parsed.series is None and new.parsed.series is not None
-    }
-    return tuple(
-        col
-        for col in _restoring_collections(albums, existing)
-        if not col.metadata.restoring_series
-        and restored_ids.intersection(col.metadata.albums)
-    )
-
-
-def _marked(col: ExistingCollection) -> ExistingCollection:
-    return replace(
-        col,
-        metadata=col.metadata.model_copy(update={"restoring_series": True}),
-    )
-
-
-def _mark_restoring(collections: tuple[ExistingCollection, ...]) -> None:
-    """
-    Record on disk that each collection's restore has begun, before any rename.
-
-    Raises :class:`OSError` when a metadata file cannot be written.
-    """
-    for col in collections:
-        save_collection_metadata(col.path, _marked(col).metadata)
-
-
-def _apply_renames(
-    plan: Sequence[tuple[AlbumInfo, AlbumInfo]],
-) -> tuple[Sequence[tuple[AlbumInfo, AlbumInfo]], CollectionRefreshError | None]:
-    """
-    Rename the albums of *plan* in order, stopping at the first that fails.
-
-    Returns the renames done and the failure, so a refresh that stops part-way
-    still reports the albums it already renamed.
-    """
-    done, exc = run_until_failure(_rename, plan)
-    return plan[:done], filesystem_error(exc) if exc is not None else None
-
-
-def _rename(rename: tuple[AlbumInfo, AlbumInfo]) -> None:
-    old, new = rename
-    rename_path(old.path, new.path)
+    return planned_title_sync(plan)

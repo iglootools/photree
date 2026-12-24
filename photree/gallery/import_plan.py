@@ -23,7 +23,6 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import has_media_sources
-from photree.album.store.hidden_names import backed_up_album_dir, find_reimport_backups
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
@@ -95,21 +94,6 @@ class ClobberConflict:
 
 
 @dataclass(frozen=True)
-class InterruptedReimport:
-    """
-    A gallery album a reimport moved aside and did not remove.
-
-    *live* is the gallery album holding the same ID: the reimport finished
-    and *backup* is a stale copy. ``None`` means the album exists only as
-    *backup*, hidden from the gallery, and belongs back at *album_dir*.
-    """
-
-    backup: Path
-    album_dir: Path
-    live: Path | None
-
-
-@dataclass(frozen=True)
 class GalleryImportPlan:
     """
     The planned outcome of importing a batch of albums into a gallery.
@@ -125,7 +109,6 @@ class GalleryImportPlan:
     source_duplicate_ids: tuple[SourceDuplicate, ...] = ()
     clobber_conflicts: tuple[ClobberConflict, ...] = ()
     gallery_duplicate_ids: tuple[GalleryDuplicate, ...] = ()
-    interrupted_reimports: tuple[InterruptedReimport, ...] = ()
     reimport_losses: tuple[ReimportLoss, ...] = ()
     force: bool = False
 
@@ -139,7 +122,6 @@ class GalleryImportPlan:
             or self.source_duplicate_ids
             or self.clobber_conflicts
             or self.gallery_duplicate_ids
-            or self.interrupted_reimports
             or self.refused_losses,
         )
 
@@ -243,28 +225,6 @@ def _clobber_conflict(
     )
 
 
-def _find_interrupted_reimports(
-    gallery_dir: Path,
-    index: AlbumIndex,
-) -> tuple[InterruptedReimport, ...]:
-    """
-    Find the albums an interrupted reimport left moved aside.
-
-    Importing on top of one would not see the hidden album: its source would be
-    imported as new, with fresh media IDs that orphan every collection
-    referring to the album's media.
-    """
-    return tuple(
-        InterruptedReimport(
-            backup=backup,
-            album_dir=backed_up_album_dir(gallery_dir, backup),
-            live=index.id_to_path.get(meta.id) if meta is not None else None,
-        )
-        for backup in find_reimport_backups(gallery_dir)
-        for meta in [load_album_metadata(backup)]
-    )
-
-
 def _plan_album_import(
     source: Path,
     meta: AlbumMetadata | None,
@@ -301,10 +261,10 @@ def plan_imports(
     Plan the import of *albums* and collect all pre-import validation errors.
 
     The returned :class:`GalleryImportPlan` carries a per-album plan plus
-    any naming, structure, unfinished album import, collision, duplicate-ID
-    (in the batch or the gallery), clobber or interrupted-reimport errors, and
-    the files reimports would lose, which are errors unless *force*. The caller
-    must abort (import nothing) when ``has_errors`` is true.
+    any naming, structure, collision, duplicate-ID (in the batch or the
+    gallery) or clobber errors, and the files reimports would lose, which are
+    errors unless *force*. The caller must abort (import nothing) when
+    ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
 
@@ -342,7 +302,6 @@ def plan_imports(
             for a, meta in metas.items()
             if meta is not None and meta.id in index.duplicates
         ),
-        interrupted_reimports=_find_interrupted_reimports(gallery_dir, index),
         reimport_losses=tuple(
             loss
             for p in plans

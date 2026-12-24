@@ -26,7 +26,6 @@ from photree.gallery.import_plan import (
     ClobberConflict,
     GalleryDuplicate,
     GalleryImportPlan,
-    InterruptedReimport,
     SourceDuplicate,
 )
 from photree.gallery.importer import TargetExistsError
@@ -118,33 +117,6 @@ def _clobber_block(conflict: ClobberConflict, cwd: Path) -> list[str]:
     ]
 
 
-def _interrupted_reimport_block(
-    interrupted: InterruptedReimport,
-    cwd: Path,
-) -> list[str]:
-    match interrupted.live:
-        case None:
-            return [
-                (
-                    f"{CROSS} {_shown(interrupted.backup, cwd)} — an interrupted "
-                    "reimport left this album hidden from the gallery"
-                ),
-                indent(
-                    "Rename it back to "
-                    f"{_shown(interrupted.album_dir, cwd)}, then import again.",
-                    2,
-                ),
-            ]
-        case live:
-            return [
-                (
-                    f"{CROSS} {_shown(interrupted.backup, cwd)} — a stale copy "
-                    f"an interrupted reimport left of {_shown(live, cwd)}"
-                ),
-                indent("Delete it, then import again.", 2),
-            ]
-
-
 def _loss_lines(loss: ReimportLoss) -> list[str]:
     return [
         indent(line, 2)
@@ -199,10 +171,6 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
         *(_duplicate_id_block(dup, cwd) for dup in plan.source_duplicate_ids),
         *(_clobber_block(conflict, cwd) for conflict in plan.clobber_conflicts),
         *(_gallery_duplicate_block(dup, cwd) for dup in plan.gallery_duplicate_ids),
-        *(
-            _interrupted_reimport_block(interrupted, cwd)
-            for interrupted in plan.interrupted_reimports
-        ),
         *(_refused_loss_block(loss, cwd) for loss in plan.refused_losses),
     ]
     return "\n".join(line for block in blocks for line in block)
