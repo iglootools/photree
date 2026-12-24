@@ -28,6 +28,7 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
 from photree.gallery.importer import compute_target_dir
+from photree.gallery.reimport_loss import ReimportLoss, find_reimport_loss
 
 
 class ImportAction(StrEnum):
@@ -110,7 +111,12 @@ class InterruptedReimport:
 
 @dataclass(frozen=True)
 class GalleryImportPlan:
-    """The planned outcome of importing a batch of albums into a gallery."""
+    """
+    The planned outcome of importing a batch of albums into a gallery.
+
+    *reimport_losses* are the files reimports would lose, which refuse the
+    batch unless *force*.
+    """
 
     plans: tuple[AlbumPlan, ...]
     naming_errors: tuple[tuple[Path, tuple[NamingIssue, ...]], ...] = ()
@@ -120,6 +126,8 @@ class GalleryImportPlan:
     clobber_conflicts: tuple[ClobberConflict, ...] = ()
     gallery_duplicate_ids: tuple[GalleryDuplicate, ...] = ()
     interrupted_reimports: tuple[InterruptedReimport, ...] = ()
+    reimport_losses: tuple[ReimportLoss, ...] = ()
+    force: bool = False
 
     @property
     def has_errors(self) -> bool:
@@ -131,8 +139,14 @@ class GalleryImportPlan:
             or self.source_duplicate_ids
             or self.clobber_conflicts
             or self.gallery_duplicate_ids
-            or self.interrupted_reimports,
+            or self.interrupted_reimports
+            or self.refused_losses,
         )
+
+    @property
+    def refused_losses(self) -> tuple[ReimportLoss, ...]:
+        """Return the losses that refuse the batch: all of them, unless forced."""
+        return () if self.force else self.reimport_losses
 
     @property
     def to_import(self) -> list[AlbumPlan]:
@@ -281,14 +295,16 @@ def plan_imports(
     gallery_dir: Path,
     *,
     reimport: bool,
+    force: bool = False,
 ) -> GalleryImportPlan:
     """
     Plan the import of *albums* and collect all pre-import validation errors.
 
     The returned :class:`GalleryImportPlan` carries a per-album plan plus
     any naming, structure, collision, duplicate-ID (in the batch or the
-    gallery), clobber or interrupted-reimport errors. The caller must abort
-    (import nothing) when ``has_errors`` is true.
+    gallery), clobber or interrupted-reimport errors, and the files reimports
+    would lose, which are errors unless *force*. The caller must abort (import
+    nothing) when ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
 
@@ -327,4 +343,12 @@ def plan_imports(
             if meta is not None and meta.id in index.duplicates
         ),
         interrupted_reimports=_find_interrupted_reimports(gallery_dir, index),
+        reimport_losses=tuple(
+            loss
+            for p in plans
+            if p.action is ImportAction.REIMPORT
+            and p.existing is not None
+            and (loss := find_reimport_loss(p.source, p.existing)) is not None
+        ),
+        force=force,
     )

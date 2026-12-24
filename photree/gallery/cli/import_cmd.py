@@ -10,6 +10,7 @@ from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     GALLERY_DIR_OPTION,
     LINK_MODE_OPTION,
+    REIMPORT_FORCE_OPTION,
     REIMPORT_OPTION,
 )
 from photree.clihelpers.paths import expand_user_path
@@ -50,6 +51,7 @@ def import_cmd(
     *,
     dry_run: DRY_RUN_OPTION = False,
     reimport: REIMPORT_OPTION = False,
+    force: REIMPORT_FORCE_OPTION = False,
 ) -> None:
     """Import an existing album directory into the gallery."""
     runtime = album_runtime_of(ctx)
@@ -66,6 +68,7 @@ def import_cmd(
         resolved_gallery,
         cwd,
         reimport=reimport,
+        force=force,
     )
     plan = import_plan.plans[0]
 

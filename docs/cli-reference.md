@@ -1215,6 +1215,7 @@ $ photree gallery import-all [OPTIONS]
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
+* `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
 * `--help`: Show this message and exit.
 
 ### `photree gallery import`
@@ -1234,6 +1235,7 @@ $ photree gallery import [OPTIONS]
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
+* `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
 * `--help`: Show this message and exit.
 
 ### `photree gallery init`

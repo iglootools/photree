@@ -703,7 +703,22 @@ restored over it (the source's own, when the gallery copy has none), and derived
 data rebuilt: media IDs keep the UUID of every surviving key, drop removed keys,
 and give new keys fresh UUIDs. The result is swapped in.
 
-Refused even with `--reimport` (the **clobber guard**):
+Everything the gallery copy gained since the first import would go with it, so
+before anything is written, each file of the gallery copy is compared with the
+source (`gallery/reimport_loss.py`), leaving out the browsable and JPEG
+directories and hidden files. The whole run is refused, dry runs included, when
+a file:
+
+- is **not in the source**, and would be deleted: a photo imported straight into
+  the gallery album, a note;
+- has **another content in the source**, compared byte by byte, and would be
+  replaced: a date fixed with `fix-exif` in the gallery.
+
+The refusal lists every such file. `--force` lists them as a warning and
+proceeds. A reimport that only adds files, or brings back ones removed from the
+gallery copy, needs no `--force`.
+
+Refused even with `--reimport --force` (the **clobber guard**):
 
 - the target name holds a different album (the source's ID differs from the
   copy's);

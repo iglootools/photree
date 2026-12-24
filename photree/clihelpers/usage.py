@@ -75,6 +75,12 @@ def exactly_one_error(options: Sequence[str]) -> typer.Exit:
     )
 
 
+def requires_option_error(options: tuple[str, str]) -> typer.Exit:
+    """Print that the first of *options* needs the second, and return the exit."""
+    option, required = options
+    return usage_error(f"{option} only applies with {required}.", markup=False)
+
+
 def no_fields_error(options: Sequence[str]) -> typer.Exit:
     """Print that no field *options* was given, and return the exit to raise."""
     return usage_error(

@@ -460,7 +460,8 @@ in [internals.md — Album Import](./internals.md#album-import).
 **2. Into the gallery** (`gallery import`). The finished album is placed under
 `albums/YYYY/<album-name>/`. Its ID tells photree whether it is already in the
 gallery, even under a new name. A **reimport** (`--reimport`) replaces its
-media while keeping its ID and its media IDs. See
+media while keeping its ID and its media IDs, and is refused, unless forced,
+when the gallery copy holds files it would lose. See
 [internals.md — Gallery Import](./internals.md#gallery-import).
 
 ## Collection

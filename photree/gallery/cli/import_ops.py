@@ -20,6 +20,7 @@ from photree.albums.batchcli.check import on_check_end
 from photree.albums.index import AlbumIndex
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, StageProgressBar
+from photree.clihelpers.usage import requires_option_error
 from photree.common.exif import exiftool_session
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
@@ -41,6 +42,7 @@ from photree.gallery.import_plan import (
 )
 from photree.gallery.importer import AlbumImportResult
 from photree.gallery.output import (
+    format_forced_losses,
     format_import_error,
     format_import_errors,
     format_import_failure_labels,
@@ -57,12 +59,23 @@ def plan_imports_or_exit(
     cwd: Path,
     *,
     reimport: bool,
+    force: bool,
 ) -> GalleryImportPlan:
-    """Plan a gallery import; exit 1 if any album fails pre-import validation."""
-    plan = plan_imports(albums, index, gallery_dir, reimport=reimport)
+    """
+    Plan a gallery import; exit 1 if any album fails pre-import validation.
+
+    A reimport that would lose files of the gallery fails it, unless *force*:
+    those files are then listed as a warning. *force* without *reimport* is a
+    usage error.
+    """
+    if force and not reimport:
+        raise requires_option_error(("--force", "--reimport"))
+    plan = plan_imports(albums, index, gallery_dir, reimport=reimport, force=force)
     if plan.has_errors:
         err_console.print(format_import_errors(plan, cwd))
         raise typer.Exit(code=1)
+    if plan.reimport_losses:
+        err_console.print(format_forced_losses(plan.reimport_losses, cwd) + "\n")
     return plan
 
 
