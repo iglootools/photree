@@ -8,7 +8,6 @@ mint a fresh ID and silently orphan every collection reference to the old
 one.
 """
 
-import os
 from collections.abc import Callable
 from enum import StrEnum
 from pathlib import Path
@@ -17,7 +16,7 @@ from typing import cast
 import yaml
 from pydantic import BaseModel, ValidationError
 
-from photree.common.fs import temp_path
+from photree.common.replacement import replaced_file
 
 # libyaml's safe loader and dumper when PyYAML was built with it (its
 # wheels are): as safe as the pure-Python ones, about eight times faster on
@@ -157,16 +156,8 @@ def write_yaml(path: Path, data: object) -> None:
         default_flow_style=False,
         sort_keys=False,
     )
-    tmp_path = temp_path(path)
-    try:
-        with tmp_path.open("w", encoding="utf-8") as f:
-            f.write(text)
-            f.flush()
-            os.fsync(f.fileno())
-        tmp_path.replace(path)
-    except BaseException:
-        tmp_path.unlink(missing_ok=True)
-        raise
+    with replaced_file(path) as f:
+        f.write(text.encode())
 
 
 def read_or_none[T](load: Callable[[Path], T | None], directory: Path) -> T | None:

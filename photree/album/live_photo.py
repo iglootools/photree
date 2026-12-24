@@ -125,8 +125,14 @@ def augment_browsable_img_with_live_photo_videos(
     vid_extensions: frozenset[str],
     key_fn: KeyFn,
     link_mode: LinkMode,
+    link_dir: Path | None = None,
 ) -> int:
-    """Place Live Photo videos in the browsable img dir, returning how many."""
+    """
+    Place Live Photo videos in the browsable img dir, returning how many.
+
+    *link_dir* is where that directory ends up when it is built elsewhere (see
+    :func:`~photree.album.browsable.place_file`).
+    """
     videos = compute_live_photo_videos(
         orig_img_dir,
         edit_img_dir,
@@ -138,6 +144,11 @@ def augment_browsable_img_with_live_photo_videos(
         return 0
 
     for filename, source_dir in videos:
-        place_file(source_dir / filename, browsable_img_dir / filename, link_mode)
+        place_file(
+            source_dir / filename,
+            browsable_img_dir / filename,
+            link_mode,
+            link_dir=link_dir,
+        )
 
     return len(videos)

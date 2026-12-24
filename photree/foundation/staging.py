@@ -3,11 +3,12 @@ Where photree keeps the directories an operation builds or moves aside.
 
 Every directory an operation builds before renaming it into place, or moves
 aside while it renames others, lives under ``<root>/.photree/staging/<kind>/``.
-*root* is the gallery, or, for an album rename outside any gallery, the
-albums' parent directory. One place, inside photree's own directory, leaves no
-hidden sibling in the user's directories, gives one place to look for what a
-killed run left, and one naming scheme for it. Discovery never descends into
-``.photree/``, so nothing staged is mistaken for an album or a collection.
+*root* is the gallery, the album whose derived directories are rebuilt, or, for
+an album rename outside any gallery, the albums' parent directory. One place,
+inside photree's own directory, leaves no hidden sibling in the user's
+directories, gives one place to look for what a killed run left, and one naming
+scheme for it. Discovery never descends into ``.photree/``, so nothing staged is
+mistaken for an album or a collection.
 
 A staged directory is renamed into place, so the staging area has to be on the
 filesystem of ``albums/`` and ``collections/``: with either on a volume of its
@@ -36,6 +37,12 @@ class StagingKind(StrEnum):
 
     MOVING = "moving"
     """A collection a refresh renames, under ``<id>/<its name>``."""
+
+    DERIVED = "derived"
+    """An album's browsable or JPEG directory a refresh rebuilds, under its name."""
+
+    BROWSABLE = "browsable"
+    """The gallery's ``browsable/`` tree, while a refresh renders it."""
 
     RENAMING = "renaming"
     """An album ``rename-from-csv`` renames, under ``<index>/<its name>``."""
@@ -92,6 +99,7 @@ def prune_staging_dir(root: Path, kind: StagingKind) -> None:
         if _is_empty_dir(key):
             key.rmdir()
     for level in (directory, directory.parent, directory.parent.parent):
-        if not _is_empty_dir(level):
-            return
-        level.rmdir()
+        if level.is_dir():
+            if not _is_empty_dir(level):
+                return
+            level.rmdir()

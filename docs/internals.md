@@ -17,6 +17,7 @@ in the [CLI reference](./cli-reference.md).
 - [Staying Consistent When a Run Fails](#staying-consistent-when-a-run-fails)
   - [Plan, then validate, then write](#plan-then-validate-then-write)
   - [Build hidden, then rename into place](#build-hidden-then-rename-into-place)
+  - [Keep reads working during a write](#keep-reads-working-during-a-write)
   - [Swap, with the old copy moved aside](#swap-with-the-old-copy-moved-aside)
   - [Detect a hidden copy a killed run left behind](#detect-a-hidden-copy-a-killed-run-left-behind)
   - [Copy into a staging area, then rename each file in](#copy-into-a-staging-area-then-rename-each-file-in)
@@ -100,6 +101,49 @@ hidden sibling in the user's directories. With `albums/` or `collections/` on a
 volume of its own, the first rename fails (`EXDEV`) before anything has moved.
 An operation removes the staging directories it leaves empty.
 
+### Keep reads working during a write
+
+A command that only reads (`show`, `stats`, `list-*`, `check`), and whoever is
+browsing the gallery's directories, should not be disturbed by a command that
+writes. So a read takes no lock and never refuses because a write is running or
+was interrupted, and a write builds its new content out of sight, then puts it
+in place in one step, wherever that is practical:
+
+- **A file** is
+  [written to a temporary name and renamed over the original](#write-a-temporary-file-then-rename-it-over-the-original).
+- **A directory** (`<name>-img/`, `<name>-vid/`, `<name>-jpg/`, the gallery's
+  `browsable/`) is built in the staging area, then the two directories are
+  exchanged in one system call (`common/replacement.py`): `renamex_np` with
+  `RENAME_SWAP` on macOS, `renameat2` with `RENAME_EXCHANGE` on Linux. The old
+  directory is deleted afterwards. A symlink inside a directory built this way
+  is written relative to where the directory ends up, not to where it is built.
+
+A directory of the user's inside a derived directory, or a derived directory
+that is a link to elsewhere, is kept: photree then replaces the files in place,
+one by one.
+
+#### Where a write still disturbs a read
+
+This is a goal rather than a guarantee. These are the known shortcomings, to be
+addressed at some point:
+
+- **No snapshot across files.** A read that spans several files can see some
+  from before the write and some from after it, such as media IDs older than the
+  directories they describe.
+- **A file can vanish between being listed and being read**, when a write
+  replaces the directory holding it. Running the command again succeeds.
+- **Moves and renames show.** While `album mv-media`, `rename-from-csv`,
+  `gallery refresh` renaming a collection, or an import adding files to an
+  archive runs, an item can be missing, in two places or under its old name.
+- **A gallery reimport takes two renames**, so the album is missing between
+  them.
+- **The gallery's face index is four files**, renamed one after the other. A
+  read between two renames finds them disagreeing.
+- **exFAT and some network shares cannot exchange two directories.** photree
+  falls back to two renames there, and the directory is missing between them.
+- **A rebuild needs room for a second copy** of the directory it replaces, until
+  the old one is deleted: the JPEGs, and everything with the `copy` link mode.
+
 ### Swap, with the old copy moved aside
 
 Replacing an existing directory takes two renames and a delete: the old copy
@@ -133,6 +177,7 @@ recreate it with a new ID once the album came back:
 | `<gallery>/.photree/staging/moving/<id>/<name>` | a collection refresh whose rollback failed, or that was killed | `gallery refresh` refuses until it is renamed back to `collections/<year>/<name>` |
 | `<root>/.photree/staging/renaming/<n>/<album>` | `rename-from-csv` whose rollback failed, or that was killed | `rename-from-csv` and `gallery refresh` refuse, and `gallery check` reports it, until it is renamed back to its album name (`albums/YYYY/<album>` in a gallery, `<root>/<album>` outside one) |
 | `<gallery>/.photree/staging/import/<album>`, `reimport/<album>` | a gallery import killed while building | nothing refuses: it is only ever a partial copy, and the next import of that album deletes it |
+| `<album>/.photree/staging/derived/<directory>`, `<gallery>/.photree/staging/browsable/` | a refresh killed while rebuilding a derived directory | nothing refuses: the live directory is whole, and the next refresh deletes the partial copy |
 | `<album>/.photree/import-in-progress/` | an album import killed while copying | nothing refuses: the next import of the album deletes it before validating, dry runs aside |
 
 ### Copy into a staging area, then rename each file in
@@ -160,8 +205,8 @@ between two renames) rebuilds them rather than extending them.
 
 ### Mark a directory incomplete while rebuilding it
 
-A refresh that empties a browsable directory and fills it again first creates
-an empty marker named after it in `.photree/incomplete/`
+A refresh that rebuilds a browsable directory, or replaces its files, first
+creates an empty marker named after it in `.photree/incomplete/`
 (`.photree/incomplete/main-jpg`), and removes the marker only once every file is
 in place. The next refresh rebuilds a marked directory even when its files pass
 the check, and destructive fixes refuse to trust a marked directory. See
@@ -225,13 +270,13 @@ the job.
 | `album import`: a later media source, or derived data | import marker; incomplete marker | Detected and converges: `album check` reports it, what would change or copy the media refuses, and `album import` or `album refresh` finishes it |
 | `gallery import`: a new album | build hidden (`staging/import/<album>`) | Undone; a killed run's copy is deleted by the next import of that album |
 | `gallery import --reimport`, and moving a renamed source | build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back. Killed mid-swap, detected by gallery import, `gallery refresh` and `gallery check` |
-| `album refresh`: browsable and JPEG dirs | incomplete marker | Detected and converges: the next refresh rebuilds the marked dirs |
+| `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); incomplete marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
-| `album refresh`: face data | temporary file (state), `.npz` before state | Converges; a truncated `.npz` is reported, and `--redetect-faces` replaces it |
+| `album refresh`: face data | temporary files, `.npz` before state | Converges |
 | `gallery refresh`: album renames (phase 2) | plan first; a marker (`restoring-series`) before restoring a series | Converges: the next refresh finishes the renames, a series restore included |
 | `gallery refresh`: implicit collections (phase 3) | plan first; staging area (`staging/moving/<id>/<name>`) | Moves undone; a stranded move detected. Other writes are listed, and the next refresh finishes them |
 | `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
-| `gallery refresh`: `browsable/` | plan first; rebuild | Converges: rebuilt whole by the next refresh |
+| `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | temporary files, renamed together | Undone on an error. Killed between the renames, detected: the next run re-clusters in full |
 | `album mv-media` | plan first; move back | Undone on an error or Ctrl-C. **Killed, neither**: the item is split between the two albums and further moves are refused; a refresh then gives the moved files new IDs, orphaning the collection references to the old ones. `album check` reports the split |
 | `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | plan first (moves) | Converges: the re-run finds what is left by key |
@@ -993,7 +1038,9 @@ The last step of a gallery refresh
    warning.
 2. **Check `browsable/` holds only directories and symlinks**, so a file a user
    saved there by mistake is never deleted.
-3. **Delete and recreate it.**
+3. **Build the new tree out of sight, then
+   [swap it in](#keep-reads-working-during-a-write).** A write that fails leaves
+   the old tree in place.
 
 A collection reached again while rendering its own members is a cycle: that
 branch is left out, the rest of the tree is built, and the command reports the

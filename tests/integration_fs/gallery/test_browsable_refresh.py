@@ -561,6 +561,27 @@ class TestBrowsableRefreshFilesystemErrors:
         assert isinstance(result.errors[0].cause, PermissionError)
         assert result.symlinks_created == 0
 
+    @pytest.mark.skipif(
+        os.geteuid() == 0,
+        reason="root writes whatever the permissions",
+    )
+    def test_failed_write_leaves_the_previous_tree(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _setup_album(gallery, "2024-07-14 - Trip")
+        assert refresh_browsable(gallery).success
+        before = sorted((gallery / BROWSABLE_DIR).rglob("*"))
+        _setup_album(gallery, "2024-07-15 - Lake")
+        gallery.chmod(0o500)
+        try:
+            result = refresh_browsable(gallery)
+        finally:
+            gallery.chmod(0o700)
+
+        assert not result.success
+        after = sorted((gallery / BROWSABLE_DIR).rglob("*"))
+        assert after == before
+        assert all(p.exists() for p in after)
+
 
 class TestBrowsableRefreshLinkCollisions:
     def test_album_listed_twice_in_a_collection_renders_once(
