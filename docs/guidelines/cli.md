@@ -42,9 +42,8 @@ Commands act at one of three scopes (see `docs/usage.md`):
 | **Batch** | `albums <op>`, `collections <op>` | `--dir` (scan) or `--album-dir`/`--collection-dir` (repeatable) | `albums check` |
 | **Gallery** | `gallery <op>` | `--gallery-dir` or resolved from cwd via `.photree/gallery.yaml` | `gallery check` |
 
-**Why:** the scope a command acts on is in its name, so a user moves from one
-album to a batch to the whole gallery by changing the group, not by learning new
-commands.
+**Why:** a user moves from one album to a batch to the whole gallery by changing
+the group, not by learning new commands.
 
 **Not checked:** judgement.
 
@@ -71,8 +70,8 @@ asks:
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |
 | `metadata set` | Update settings after init | collection, gallery |
 
-**Why:** the reason is the shared rule's; this table is the vocabulary a new
-entity type reuses.
+**Why:** a new entity type then reuses this vocabulary, for the shared rule's
+reason.
 
 **Not checked:** judgement.
 
@@ -119,8 +118,8 @@ asks, without its `json` format, a
   `write_text` and `write_csv` from `clihelpers/sink.py`, never with
   `typer.echo`, which also closes the file.
 
-**Why:** the sink is where a listing meets its file or standard output, so the
-rules on what a machine format may print are kept in one place.
+**Why:** the rules on what a machine format may print are then kept in one
+place.
 
 **Not checked:** judgement.
 
@@ -204,9 +203,8 @@ and
   (`clihelpers/progress.py`) escape the labels they are given, so callers pass
   plain text.
 
-**Why:** one helper per concern makes every command escape, indent and print
-paths the same way; a format written by hand drifts from the others, and is
-where unescaped user text slips into Rich markup.
+**Why:** every command then escapes, indents and prints paths the same way, and
+no unescaped user text slips into Rich markup.
 
 **Not checked:** judgement.
 
@@ -224,8 +222,7 @@ An error prints the problem with `err_console.print()`, then the fix
 usage error does both in one call, `raise usage_error("<problem>\n<fix>")`,
 which exits 2.
 
-**Why:** these are the cases a new command most often has to place; the reason
-for the codes is the shared rule's.
+**Why:** these are the cases a new command most often has to place.
 
 **Not checked:** judgement.
 
@@ -237,8 +234,8 @@ anything that shells out to `sips` or `exiftool` resolves its requirement
 through `clihelpers/sysdeps.py` (`import_deps()`, `refresh_deps()`,
 `EXIF_DEPS`, `FACE_DETECTION_DEPS`).
 
-**Why:** a requirement written inline at the call site is one a new binary
-leaves behind.
+**Why:** a requirement written inline at the call site is missed when a new
+binary is added.
 
 **Checked by:** `lint-boundaries`. **Not checked:** judgement.
 
@@ -266,14 +263,14 @@ import `clihelpers`, and what renders the statuses instead, is in
 
 ### Resolve the gallery in the CLI layer, and pass the value in
 
-Finding the gallery (walking up to `.photree/gallery.yaml`) is ambient state,
+Finding the gallery (walking up to `.photree/gallery.yaml`) reads ambient state,
 like probing PATH, so it is the CLI layer's job too. Core functions take the
-resolved value — e.g. `link_mode: LinkMode` on `refresh_album_derived_data`
-and `run_album_check` — and the CLI (or `albums/batchcli/`) calls
+resolved value, such as `link_mode: LinkMode` on `refresh_album_derived_data`
+and `run_album_check`, and the CLI (or `albums/batchcli/`) calls
 `foundation.gallery_metadata.resolve_link_mode`. A batch handler whose albums
-may live in different galleries takes a resolver instead
-(`link_mode_for=...` on `batch_refresh`, `batch_check` and the album batch
-import), still supplied by the CLI.
+may live in different galleries takes a resolver instead (`link_mode_for=...` on
+`batch_refresh`, `batch_check` and the album batch import), still supplied by
+the CLI.
 
 **Why:** a core function that takes the value is tested with any link mode and
 no gallery on disk, and runs unchanged when its albums come from several
@@ -327,9 +324,8 @@ Two levels of album validation, used in different contexts:
   `check` commands. Supports `--no-checksum` and
   `--no-check-exif-date-match` to skip expensive operations.
 
-**Why:** the light check is cheap enough to gate every gallery-wide change,
-catching a collision before it is written; the full check reads every file, so
-it runs when asked.
+**Why:** the light check is cheap enough to gate every gallery-wide change; the
+full check reads every file, so it runs when asked.
 
 **Not checked:** judgement.
 
