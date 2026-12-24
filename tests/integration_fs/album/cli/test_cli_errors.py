@@ -69,7 +69,7 @@ _IMPORT_REFUSALS: list[tuple[Callable[[Path], Exception], str]] = [
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ),
-        "Rename to-import-std-nelu",
+        "rename to-import-std-nelu",
     ),
     (
         lambda _album: MediaSourceClashError(

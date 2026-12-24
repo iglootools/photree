@@ -23,7 +23,17 @@ from photree.album.check.std import (
 )
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
 from photree.album.importer.archive_copy import copy_into_archive
-from photree.album.importer.collision import ArchiveCollision, build_archive_collision
+from photree.album.importer.collision import (
+    ArchiveCollision,
+    ArchiveCollisionErrorKind,
+    build_archive_collision,
+)
+from photree.album.importer.replacement import (
+    ArchivedFiles,
+    Copies,
+    other_originals,
+    plan_replacement,
+)
 from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_files
 from photree.album.importer.tasks import ImportTask
 from photree.album.store.media_source import MediaSource
@@ -208,9 +218,56 @@ def _existing_archive_stems(album_dir: Path, ms: MediaSource) -> set[str]:
     }
 
 
-def find_std_collision(album_dir: Path, task: ImportTask) -> ArchiveCollision | None:
+def _archived_files(album_dir: Path, ms: MediaSource, copies: Copies) -> ArchivedFiles:
+    """Return the media the archive holds under the stems of *copies*."""
+    stems = {folded_stem(src.name) for src, _ in copies}
+    originals, edits = (
+        tuple(
+            album_dir / subdir / f
+            for subdir in subdirs
+            for f in list_files(album_dir / subdir)
+            if _is_media(f) and folded_stem(f) in stems
+        )
+        for subdirs in (
+            (ms.orig_img_dir, ms.orig_vid_dir),
+            (ms.edit_img_dir, ms.edit_vid_dir),
+        )
+    )
+    return ArchivedFiles(originals=originals, edits=edits)
+
+
+def _other_original_collision(
+    album_dir: Path,
+    task: ImportTask,
+) -> ArchiveCollision | None:
+    """Find the staged stems under which the archive holds another original."""
+    ms = task.media_source
+    copies = _plan_copies(album_dir, _staging_dir(task), ms)
+    others = other_originals(copies, _archived_files(album_dir, ms, copies))
+    stems = {folded_stem(f.name) for f in others}
+    return (
+        ArchiveCollision(
+            ms,
+            tuple(
+                sorted({s.stem for s, _ in copies if folded_stem(s.name) in stems}),
+            ),
+            ArchiveCollisionErrorKind.OTHER_ORIGINAL,
+        )
+        if others
+        else None
+    )
+
+
+def find_std_collision(
+    album_dir: Path,
+    task: ImportTask,
+    *,
+    replace: bool = False,
+) -> ArchiveCollision | None:
     """
     Find the staged filename stems that the target archive already holds.
+
+    With *replace*, only one whose original differs is a collision.
 
     Matched by stem regardless of extension and of case (see
     :func:`~photree.album.check.std.folded_stem`), across the four archive
@@ -218,6 +275,8 @@ def find_std_collision(album_dir: Path, task: ImportTask) -> ArchiveCollision | 
     collision tells apart staged files an interrupted import already copied
     (:func:`~photree.album.importer.collision.build_archive_collision`).
     """
+    if replace:
+        return _other_original_collision(album_dir, task)
     ms = task.media_source
     existing = _existing_archive_stems(album_dir, ms)
     colliding = [
@@ -284,11 +343,17 @@ class StdSourceImportPlan:
     """
     What importing one std media source does, decided before anything is copied.
 
-    *copies* lists each staged media file with the archive directory it goes to.
+    *copies* lists each media file copied with the archive directory it goes to,
+    *replaced* the archived files they take the place of, and *staged* every
+    staged media file, removed from staging once imported. *replaces* says that
+    the copies may join photos the archive already holds.
     """
 
     task: ImportTask
     copies: tuple[tuple[Path, Path], ...]
+    staged: tuple[Path, ...]
+    replaced: tuple[Path, ...] = ()
+    replaces: bool = False
 
     def result(self) -> StdImportResult:
         """Return the import's result: the media files it copies."""
@@ -298,11 +363,30 @@ class StdSourceImportPlan:
         )
 
 
-def plan_std_source_import(album_dir: Path, task: ImportTask) -> StdSourceImportPlan:
-    """List the staged media files of one std media source, copying nothing."""
+def plan_std_source_import(
+    album_dir: Path,
+    task: ImportTask,
+    *,
+    replace: bool = False,
+) -> StdSourceImportPlan:
+    """
+    List the staged media files of one std media source, copying nothing.
+
+    With *replace*, the stems the archive already holds are replaced
+    (:func:`~photree.album.importer.replacement.plan_replacement`).
+    """
+    ms = task.media_source
+    staged = _plan_copies(album_dir, _staging_dir(task), ms)
+    plan = plan_replacement(
+        staged,
+        (_archived_files(album_dir, ms, staged) if replace else ArchivedFiles()),
+    )
     return StdSourceImportPlan(
         task=task,
-        copies=tuple(_plan_copies(album_dir, _staging_dir(task), task.media_source)),
+        copies=plan.copies,
+        staged=tuple(src for src, _ in staged),
+        replaced=plan.removed,
+        replaces=replace,
     )
 
 
@@ -323,8 +407,8 @@ def carry_out_std_source_import(
     job, before any mutation: :func:`photree.album.importer.album_import.run_import`
     runs it for every task up front.
     """
-    copy_into_archive(album_dir, list(plan.copies))
-    _consume_staging(_staging_dir(plan.task), [src for src, _ in plan.copies])
+    copy_into_archive(album_dir, plan.copies, replacing=plan.replaced)
+    _consume_staging(_staging_dir(plan.task), plan.staged)
     return plan.result()
 
 

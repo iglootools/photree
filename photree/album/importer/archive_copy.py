@@ -15,6 +15,8 @@ from pathlib import Path
 from photree.foundation.layout import PHOTREE_DIR
 
 IMPORT_IN_PROGRESS_DIR = "import-in-progress"
+# Beside the copies, which are under the archive dirs' own names (ios-*, std-*).
+_REPLACED_DIR = "replaced"
 
 
 def _in_progress_dir(album_dir: Path) -> Path:
@@ -61,35 +63,68 @@ def _move_into_place(staged: Sequence[tuple[Path, Path]]) -> None:
         raise
 
 
+def _move(path: Path, target: Path) -> None:
+    target.parent.mkdir(parents=True, exist_ok=True)
+    path.rename(target)
+
+
+def _swap_into_place(
+    album_dir: Path,
+    staged: Sequence[tuple[Path, Path]],
+    replacing: Sequence[Path],
+) -> None:
+    """Move *replacing* aside, then *staged* into place; on failure, move it back."""
+    aside = _in_progress_dir(album_dir) / _REPLACED_DIR
+    moves = [(path, aside / path.relative_to(album_dir)) for path in replacing]
+    try:
+        for path, backup in moves:
+            _move(path, backup)
+        _move_into_place(staged)
+    except BaseException:
+        for path, backup in moves:
+            if backup.exists():
+                backup.rename(path)
+        raise
+
+
 def clear_interrupted_import(album_dir: Path) -> None:
     """
     Remove what an import killed outright left in *album_dir*'s in-progress dir.
 
-    Only copies the import made itself are there, never the only copy of a
-    file: the staged files are consumed once they are in the archive. The
+    Only copies the import made itself are there, and the edits it was
+    replacing, whose new versions are still staged: the staged files are
+    consumed once they are in the archive. The
     import commands call it before validating, since an import refused by
     validation never reaches :func:`copy_into_archive`, which clears it too.
     """
     shutil.rmtree(_in_progress_dir(album_dir), ignore_errors=True)
 
 
-def copy_into_archive(album_dir: Path, copies: Sequence[tuple[Path, Path]]) -> None:
+def copy_into_archive(
+    album_dir: Path,
+    copies: Sequence[tuple[Path, Path]],
+    *,
+    replacing: Sequence[Path] = (),
+) -> None:
     """
     Copy each ``(source file, archive dir)`` of *copies*, all or nothing.
 
     The archive dirs must lie under *album_dir*, and must not hold any of the
-    files yet (the importers' collision checks). Leaves the archive as it was
-    when any copy fails, and removes what a run killed outright left in the
-    in-progress dir the next time it is called.
+    files yet (the importers' collision checks), but for those in *replacing*,
+    the archived files the copies take the place of, which are removed. Leaves
+    the archive as it was when any copy fails, and removes what a run killed
+    outright left in the in-progress dir the next time it is called.
     """
     clear_interrupted_import(album_dir)
     try:
-        _move_into_place(
+        _swap_into_place(
+            album_dir,
             [
                 _copy_to_in_progress(album_dir, src, dst)
                 # A pair listed twice would find its copy already moved.
                 for src, dst in dict.fromkeys(copies)
             ],
+            replacing,
         )
     finally:
         clear_interrupted_import(album_dir)

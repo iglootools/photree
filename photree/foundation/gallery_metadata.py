@@ -120,17 +120,26 @@ def resolve_gallery_dir(explicit: Path | None, *, start_dir: Path) -> Path:
         raise GalleryNotFoundError(explicit=None, searched_from=current) from None
 
 
+def find_gallery_dir(start_dir: Path) -> Path | None:
+    """Return the gallery holding *start_dir*, ``None`` when there is none."""
+    try:
+        return resolve_gallery_dir(None, start_dir=start_dir)
+    except GalleryNotFoundError:
+        return None
+
+
 def resolve_gallery_metadata(start_dir: Path) -> GalleryMetadata | None:
     """
     Walk up from *start_dir* looking for ``.photree/gallery.yaml``.
 
     Returns the first :class:`GalleryMetadata` found, or ``None``.
     """
-    try:
-        gallery_dir = resolve_gallery_dir(None, start_dir=start_dir)
-    except GalleryNotFoundError:
-        return None
-    return load_gallery_metadata(gallery_dir / PHOTREE_DIR / GALLERY_YAML)
+    gallery_dir = find_gallery_dir(start_dir)
+    return (
+        load_gallery_metadata(gallery_dir / PHOTREE_DIR / GALLERY_YAML)
+        if gallery_dir is not None
+        else None
+    )
 
 
 def resolve_link_mode(explicit: LinkMode | None, start_dir: Path) -> LinkMode:

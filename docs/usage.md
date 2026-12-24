@@ -145,11 +145,24 @@ those out first.
 # Import all staged media for a single album
 photree album import -a "2024-06-15 - Summer Vacation"
 
-# Import staged media for all albums under a directory
+# Import staged media for all albums under a directory, at any depth
 photree albums import -d ~/Pictures/albums
 
 # Dry run to preview what would happen
 photree album import -n
+```
+
+**Photos edited again after their import.** Stage them again and add
+`--replace`: their edits are replaced by the new ones, and they keep their
+media IDs, so collections still find them. For an iOS source, download the new
+versions with Image Capture first. For a std source, stage the original in
+`orig/` next to the new edit. A photo whose original changed is refused, since
+it may be another photo with the same number.
+
+```bash
+# See which files would be replaced, then replace them
+photree album import --replace -n
+photree album import --replace
 ```
 
 The Image Capture source directory (needed only when an iOS source is present)

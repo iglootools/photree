@@ -23,9 +23,9 @@ from photree.album.importer.tasks import (
     has_import_tasks,
 )
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
-from photree.album.store.album_discovery import AlbumSelectionError
+from photree.album.store.album_discovery import AlbumSelectionError, is_album
 from photree.common.exif import ExifTagReader
-from photree.common.fs import list_files
+from photree.common.fs import list_files, matching_subdirectories
 from photree.foundation.linking import LinkMode
 
 
@@ -62,6 +62,11 @@ class AlbumScan:
     no_selection: tuple[Path, ...] = ()
     empty_selection: tuple[Path, ...] = ()
     to_import: tuple[Path, ...] = ()
+
+    @property
+    def total(self) -> int:
+        """Return how many albums were scanned."""
+        return len(self.no_selection) + len(self.empty_selection) + len(self.to_import)
 
 
 @dataclass(frozen=True)
@@ -173,9 +178,23 @@ class BatchResult:
 
 
 def scan_albums(albums_dir: Path) -> AlbumScan:
-    """Sort the immediate subdirectories of *albums_dir* by what they have to import."""
-    subdirs = sorted(p for p in albums_dir.iterdir() if p.is_dir())
-    return categorize_albums(subdirs)
+    """
+    Sort the albums under *albums_dir*, at any depth, by what they have to import.
+
+    An album being filled for the first time has no ``album.yaml`` yet, so a
+    directory with a staging entry counts as one too. An immediate
+    subdirectory holding neither is kept, to be reported as skipped.
+    """
+    albums = matching_subdirectories(
+        albums_dir,
+        lambda d: has_import_tasks(d) or is_album(d),
+    )
+    holds_none = [
+        p
+        for p in albums_dir.iterdir()
+        if p.is_dir() and not any(a.is_relative_to(p) for a in albums)
+    ]
+    return categorize_albums(sorted([*albums, *holds_none]))
 
 
 def _album_has_content(album_dir: Path) -> bool:
@@ -366,6 +385,7 @@ def run_batch_import(
     image_capture_dir: Path,
     link_mode_for: Callable[[Path], LinkMode] = lambda _: LinkMode.HARDLINK,
     faces_enabled_for: Callable[[Path], bool] = lambda _: True,
+    gallery_of: Callable[[Path], Path | None] = lambda _: None,
     dry_run: bool = False,
     on_importing: Callable[[str], None] | None = None,
     on_imported: Callable[[str], None] | None = None,
@@ -380,7 +400,7 @@ def run_batch_import(
     """
     Import each album, after validating them all.
 
-    Provide exactly one of *albums_dir* (scan immediate subdirectories) or
+    Provide exactly one of *albums_dir* (scan it, see :func:`scan_albums`) or
     *album_dirs* (explicit list of album directories).
 
     Validates ALL albums before importing ANY: first the light check (names
@@ -405,14 +425,15 @@ def run_batch_import(
     since the albums may live in different galleries; an album whose link mode
     cannot be resolved fails, and the batch carries on. *faces_enabled_for*
     says, the same way, whether an album detects faces with
-    *analyzer_factory* (its gallery's ``faces-enabled``).
+    *analyzer_factory* (its gallery's ``faces-enabled``). *gallery_of* gives the
+    gallery an album is in, whose albums its date must not collide with.
     """
     scan = _scan(albums_dir, album_dirs)
     if not dry_run:
         _clear_interrupted_imports(scan)
     _report_skips(scan, on_skipped)
 
-    naming_check = check_import_naming(scan.to_import)
+    naming_check = check_import_naming(scan.to_import, gallery_of=gallery_of)
     if not naming_check.success:
         return BatchResult(scan=scan, naming_check=naming_check)
 

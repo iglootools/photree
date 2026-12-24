@@ -290,6 +290,11 @@ and imports each into its target media source:
 - ``to-import-std-&lt;name&gt;/`` holds ``orig/`` and ``edit/`` files that are
   imported directly (no Image Capture source needed).
 
+A photo the archive already holds is refused, unless --replace is given: its
+edits are then replaced by the new ones, listed first, and its media ID
+kept. A photo whose original differs is refused even so, since it may be
+another photo with the same number.
+
 The Image Capture source directory is resolved in this order:
 1. --source flag (explicit)
 2. image-capture-dir from config file
@@ -309,6 +314,7 @@ $ photree album import [OPTIONS]
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `-f, --force`: Skip preflight checks on the source directory.
+* `--replace`: Replace the edits of photos already imported, keeping their IDs.
 * `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the sips availability check).
 * `--help`: Show this message and exit.
 
@@ -612,7 +618,7 @@ $ photree albums import-check [OPTIONS]
 
 **Options**:
 
-* `-d, --dir <dir>`: Parent directory containing album subdirectories.
+* `-d, --dir <dir>`: Directory containing albums, at any depth.
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-s, --source <dir>`: Image Capture output directory. Overrides config and default.
 * `--config <path>`: Path to config file.
@@ -622,7 +628,7 @@ $ photree albums import-check [OPTIONS]
 
 Batch import staged media for multiple albums.
 
-Either scan immediate subdirectories of --dir for a non-empty
+Either scan --dir, at any depth, for albums with a non-empty
 to-import-{ios,std}-&lt;name&gt; staging entry, or provide explicit album
 directories via --album-dir (repeatable). The two options are mutually
 exclusive. Albums without any staging entry (or with only empty ones)
@@ -636,7 +642,7 @@ $ photree albums import [OPTIONS]
 
 **Options**:
 
-* `-d, --dir <dir>`: Parent directory containing album subdirectories.
+* `-d, --dir <dir>`: Directory containing albums, at any depth.
 * `-a, --album-dir <list[Path]>`: Album directory to import (repeatable).
 * `-s, --source <dir>`: Image Capture output directory. Overrides config and default.
 * `--config <path>`: Path to config file.

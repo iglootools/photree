@@ -161,7 +161,7 @@ def import_check_cmd(
         typer.Option(
             "--dir",
             "-d",
-            help="Parent directory containing album subdirectories.",
+            help="Directory containing albums, at any depth.",
             file_okay=False,
             callback=expand_user_path(exists=True, file_okay=False),
         ),

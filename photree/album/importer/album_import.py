@@ -43,6 +43,7 @@ from photree.album.importer.std import (
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
+from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.partial_import import mark_partial_import
@@ -138,6 +139,8 @@ def _validate_ios_task(
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace_archived: bool,
 ) -> AlbumImportValidation:
     ms = task.media_source
     try:
@@ -146,7 +149,13 @@ def _validate_ios_task(
         # Nothing to plan from: the unreadable CSV is the task's one error.
         return AlbumImportValidation(album_dir, errors=_issues(ms, [exc.problem]))
     plan_errors, plan_warnings = validate_import_plan(plan)
-    collision = image_capture.find_ios_collision(album_dir, ms, plan, image_capture_dir)
+    collision = image_capture.find_ios_collision(
+        album_dir,
+        ms,
+        plan,
+        image_capture_dir,
+        replace=replace_archived,
+    )
     return AlbumImportValidation(
         album_dir=album_dir,
         errors=_issues(ms, [*plan_errors, *([collision] if collision else [])]),
@@ -155,8 +164,13 @@ def _validate_ios_task(
     )
 
 
-def _validate_std_task(album_dir: Path, task: ImportTask) -> AlbumImportValidation:
-    collision = std.find_std_collision(album_dir, task)
+def _validate_std_task(
+    album_dir: Path,
+    task: ImportTask,
+    *,
+    replace_archived: bool,
+) -> AlbumImportValidation:
+    collision = std.find_std_collision(album_dir, task, replace=replace_archived)
     return AlbumImportValidation(
         album_dir=album_dir,
         errors=_issues(
@@ -171,6 +185,8 @@ def _validate_task_type(
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace_archived: bool,
 ) -> AlbumImportValidation:
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
@@ -179,9 +195,14 @@ def _validate_task_type(
                 task,
                 image_capture_dir,
                 image_capture_files,
+                replace_archived=replace_archived,
             )
         case MediaSourceType.STD:
-            return _validate_std_task(album_dir, task)
+            return _validate_std_task(
+                album_dir,
+                task,
+                replace_archived=replace_archived,
+            )
 
 
 def _validate_task(
@@ -190,12 +211,15 @@ def _validate_task(
     tasks: Sequence[ImportTask],
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace_archived: bool,
 ) -> AlbumImportValidation:
     validation = _validate_task_type(
         album_dir,
         task,
         image_capture_dir,
         image_capture_files,
+        replace_archived=replace_archived,
     )
     clash = _find_clash(album_dir, task, tasks)
     return replace(
@@ -221,6 +245,7 @@ def validate_album_import(
     image_capture_files: list[str],
     *,
     image_capture_dir: Path,
+    replace_archived: bool = False,
 ) -> AlbumImportValidation:
     """
     Validate every import task of an album before anything is copied.
@@ -231,11 +256,19 @@ def validate_album_import(
     archive collisions, and for a media source name that the other type
     already claims, on disk or staged, so every reason an import would be
     refused is known before anything is copied. *image_capture_files* are
-    the names of the files in *image_capture_dir*.
+    the names of the files in *image_capture_dir*. With *replace_archived*,
+    photos the archive already holds collide only when their originals differ.
     """
     tasks = discover_import_tasks(album_dir)
     per_task = [
-        _validate_task(album_dir, task, tasks, image_capture_dir, image_capture_files)
+        _validate_task(
+            album_dir,
+            task,
+            tasks,
+            image_capture_dir,
+            image_capture_files,
+            replace_archived=replace_archived,
+        )
         for task in tasks
     ]
     return AlbumImportValidation(
@@ -332,6 +365,8 @@ def _find_collision(
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace_archived: bool,
 ) -> ArchiveCollision | None:
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
@@ -341,9 +376,10 @@ def _find_collision(
                 task.media_source,
                 plan,
                 image_capture_dir,
+                replace=replace_archived,
             )
         case MediaSourceType.STD:
-            return std.find_std_collision(album_dir, task)
+            return std.find_std_collision(album_dir, task, replace=replace_archived)
 
 
 def _raise_on_clash(album_dir: Path, tasks: Sequence[ImportTask]) -> None:
@@ -367,6 +403,8 @@ def _raise_on_collision(
     tasks: Sequence[ImportTask],
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace_archived: bool,
 ) -> None:
     """
     Refuse the whole import before any mutation if any task would collide.
@@ -384,6 +422,7 @@ def _raise_on_collision(
                     task,
                     image_capture_dir,
                     image_capture_files,
+                    replace_archived=replace_archived,
                 )
             )
         ),
@@ -415,6 +454,11 @@ class AlbumImportPlan:
 
     sources: tuple[SourceImportPlan, ...]
 
+    @property
+    def replaced(self) -> tuple[Path, ...]:
+        """Return the archived files the import replaces or removes."""
+        return tuple(f for source in self.sources for f in source.replaced)
+
     def result(self) -> AlbumImportResult:
         """Return the import's result as the plan describes it, nothing left behind."""
         return AlbumImportResult(
@@ -432,6 +476,8 @@ def _plan_source_import(
     task: ImportTask,
     image_capture_dir: Path,
     image_capture_files: list[str],
+    *,
+    replace_archived: bool,
 ) -> SourceImportPlan:
     match task.media_source.media_source_type:
         case MediaSourceType.IOS:
@@ -440,17 +486,25 @@ def _plan_source_import(
                 task,
                 image_capture_dir,
                 image_capture_files,
+                replace=replace_archived,
             )
         case MediaSourceType.STD:
-            return std.plan_std_source_import(album_dir, task)
+            return std.plan_std_source_import(album_dir, task, replace=replace_archived)
 
 
-def plan_album_import(*, album_dir: Path, image_capture_dir: Path) -> AlbumImportPlan:
+def plan_album_import(
+    *,
+    album_dir: Path,
+    image_capture_dir: Path,
+    replace_archived: bool = False,
+) -> AlbumImportPlan:
     """
     Decide what importing every task of an album does, copying nothing.
 
     The Image Capture directory is only consulted when at least one iOS task
-    is present.
+    is present. With *replace_archived*, photos the archive already holds are
+    replaced instead of refused
+    (:mod:`photree.album.importer.replacement`).
 
     Raises :class:`NoImportTasksError` / :class:`EmptyImageCaptureDirError`
     when there is nothing to import, :class:`MediaSourceClashError` when a
@@ -462,10 +516,22 @@ def plan_album_import(*, album_dir: Path, image_capture_dir: Path) -> AlbumImpor
     tasks = _require_tasks(album_dir)
     image_capture_files = _image_capture_files(tasks, image_capture_dir)
     _raise_on_clash(album_dir, tasks)
-    _raise_on_collision(album_dir, tasks, image_capture_dir, image_capture_files)
+    _raise_on_collision(
+        album_dir,
+        tasks,
+        image_capture_dir,
+        image_capture_files,
+        replace_archived=replace_archived,
+    )
     return AlbumImportPlan(
         sources=tuple(
-            _plan_source_import(album_dir, task, image_capture_dir, image_capture_files)
+            _plan_source_import(
+                album_dir,
+                task,
+                image_capture_dir,
+                image_capture_files,
+                replace_archived=replace_archived,
+            )
             for task in tasks
         ),
     )
@@ -500,6 +566,27 @@ def _carry_out_source_import(
             return std.carry_out_std_source_import(album_dir, plan)
 
 
+def _mark_changed_dirs(album_dir: Path, plan: SourceImportPlan) -> None:
+    """
+    Have the refresh rebuild the browsable dirs of the photos *plan* changes.
+
+    The refresh looks for files missing from them, and cannot see a new edit
+    under the name of the file it takes the place of.
+    """
+    ms = plan.task.media_source
+    changed = (
+        {*(f.parent for f in plan.replaced), *(dst for _, dst in plan.copies)}
+        if plan.replaces
+        else set()
+    )
+    for browsable_dir, *archive_dirs in (
+        (ms.img_dir, ms.orig_img_dir, ms.edit_img_dir),
+        (ms.vid_dir, ms.orig_vid_dir, ms.edit_vid_dir),
+    ):
+        if any(album_dir / d in changed for d in archive_dirs):
+            mark_incomplete(album_dir, browsable_dir)
+
+
 def _run_source_stage(
     album_dir: Path,
     plan: SourceImportPlan,
@@ -508,6 +595,7 @@ def _run_source_stage(
     on_stage_end: Callable[[str], None] | None,
 ) -> IosSourceImportResult | StdImportResult:
     _notify(on_stage_start, _stage(plan.task))
+    _mark_changed_dirs(album_dir, plan)
     result = _carry_out_source_import(album_dir, plan)
     _notify(on_stage_end, _stage(plan.task))
     return result
@@ -575,6 +663,7 @@ def run_import(
     *,
     album_dir: Path,
     image_capture_dir: Path,
+    replace_archived: bool = False,
     link_mode: LinkMode = LinkMode.HARDLINK,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
@@ -593,7 +682,11 @@ def run_import(
     """
     return carry_out_album_import(
         album_dir,
-        plan_album_import(album_dir=album_dir, image_capture_dir=image_capture_dir),
+        plan_album_import(
+            album_dir=album_dir,
+            image_capture_dir=image_capture_dir,
+            replace_archived=replace_archived,
+        ),
         link_mode=link_mode,
         on_stage_start=on_stage_start,
         on_stage_end=on_stage_end,

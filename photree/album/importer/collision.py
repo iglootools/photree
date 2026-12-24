@@ -10,10 +10,14 @@ during validation and again at the start of
 media source can never leave another source half-imported.
 
 A collision whose staged files are all already in the archive, byte for
-byte, is told apart: it is what an import leaves when it is interrupted after
-copying into the archive and before consuming its staging entry, and the way
-out is to remove the staged entries, not to import them a second time under
-another media source.
+byte, is told apart: the photos were staged again, or their import was
+interrupted after copying into the archive and before consuming its staging
+entry. The way out is to remove the staged entries, not to import them a second
+time under another media source.
+
+A replacing import (``album import --replace``) accepts the keys the archive
+holds, unless their originals differ
+(:mod:`photree.album.importer.replacement`).
 """
 
 import filecmp
@@ -36,9 +40,13 @@ class ArchiveCollisionErrorKind(StrEnum):
 
     # Other media, or not every staged file of the keys.
     CONFLICTING = "conflicting"
-    # Every staged file of the keys, byte for byte: an earlier import of them
-    # was interrupted before it consumed the staging entry.
+    # Every staged file of the keys, byte for byte: they were staged again after
+    # being imported, or their import was interrupted before it consumed the
+    # staging entry.
     ALREADY_IMPORTED = "already-imported"
+    # Another original than the staged one, which a replacing import refuses:
+    # it may be another photo under the same key.
+    OTHER_ORIGINAL = "other-original"
 
 
 @dataclass(frozen=True)
