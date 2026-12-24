@@ -138,6 +138,22 @@ class TestHoldLog:
         assert found is not None
         assert found.record == record
 
+    def test_lock_is_let_go_when_its_file_cannot_be_deleted(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the lock then outlived the command, as long as its error."""
+        album = _album(tmp_path)
+        log_dir = album / PHOTREE_DIR
+
+        with pytest.raises(PermissionError) as error, hold_log(_record(album)):
+            log_dir.chmod(0o500)
+        log_dir.chmod(0o700)
+        found = find_command(album)
+
+        assert error.tb is not None
+        assert found is None or found.state is not CommandState.RUNNING
+
     def test_unreadable_log_refuses(self, tmp_path: Path) -> None:
         album = _album(tmp_path)
         write_file(log_path(album), "not a log\n")
