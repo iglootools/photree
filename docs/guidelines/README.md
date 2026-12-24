@@ -14,7 +14,6 @@ them.
   - [Defer an import inside the function that needs it, not with `lazy import`](#defer-an-import-inside-the-function-that-needs-it-not-with-lazy-import)
   - [Offer no JSON output yet](#offer-no-json-output-yet)
 - [Rules](#rules)
-  - [Read `.photree/*.yaml` through `metadata_io`](#read-photreeyaml-through-metadata_io)
   - [Render errors and output with photree's helpers](#render-errors-and-output-with-photrees-helpers)
 - [Documentation](#documentation)
 <!-- tocstop -->
@@ -74,19 +73,6 @@ from release to release.
 `-o/--output human|json`, and the listing commands keep `csv`.
 
 ## Rules
-
-### Read `.photree/*.yaml` through `metadata_io`
-
-Read metadata through `foundation.metadata_io.load_yaml_mapping` /
-`validate_metadata`: `None` means the file does not exist, and anything
-present but unusable raises `InvalidMetadataError`.
-
-**Why:** it is photree's form of
-[error-handling.md › Treat a file that exists but cannot be read as an error, never as absent](https://github.com/iglootools/common/blob/main/guidelines/cross-cutting-concerns/error-handling.md#treat-a-file-that-exists-but-cannot-be-read-as-an-error-never-as-absent):
-a truncated `album.yaml` read as absent gets a fresh ID, orphaning every
-reference to the old one.
-
-**Not checked:** not written yet.
 
 ### Render errors and output with photree's helpers
 
