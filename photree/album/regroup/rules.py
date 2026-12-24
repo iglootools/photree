@@ -34,14 +34,24 @@ class RegroupErrorKind(StrEnum):
     DATE_COLLISION = "date-collision"
     """Other albums of a day would not be told apart from the new ones."""
 
+    DUPLICATE_ALBUM = "duplicate-album"
+    DIFFERENT_GALLERIES = "different-galleries"
+    MIXED_PRIVACY = "mixed-privacy"
+    MEDIA_SOURCE_TYPE_MISMATCH = "media-source-type-mismatch"
+    MEDIA_CONFLICT = "media-conflict"
+    """The same media item, or file, is in several albums."""
+    EXTRA_FILES = "extra-files"
+    """An album holds files a merge would not carry over, and so would lose."""
+
 
 class RegroupError(ValueError):
     """
     Albums that cannot be split or merged.
 
     *names* holds what the kind is about: album names for DATE_COLLISION,
-    and the media source asked for then those of the album for
-    NO_SUCH_MEDIA_SOURCE. *issues* is set for
+    media sources for MEDIA_SOURCE_TYPE_MISMATCH, the one asked for then those
+    of the album for NO_SUCH_MEDIA_SOURCE, and paths starting with the
+    album's name for MEDIA_CONFLICT and EXTRA_FILES. *issues* is set for
     INVALID_NAME, whose *path* carries the invalid name.
     """
 

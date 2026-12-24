@@ -269,6 +269,17 @@ class TestRegroupedAlbums:
         _kill(args, step=step, count=count)
         return before
 
+    def _kill_merge(self, parent: Path, step: str, count: int) -> dict[str, str]:
+        """Kill a merge, and return what *parent* held before."""
+        albums = [
+            make_timed_album(parent / name, {"std-main": {stem: "unknown"}})
+            for name, stem in (("2024-07-14 - A", "a"), ("2024-07-15 - B", "b"))
+        ]
+        before = tree_snapshot(parent)
+        dirs = [arg for a in albums for arg in ("-a", str(a))]
+        _kill(["albums", "merge", *dirs], step=step, count=count)
+        return before
+
     def _command_log(self, action: str, parent: Path) -> None:
         result = invoke_cli(
             ["command-log", action, "-d", str(parent)],
@@ -298,6 +309,30 @@ class TestRegroupedAlbums:
             "2024-07-14 - 01 - Lake": {"a.jpg", "b.jpg"},
             "2024-07-14 - 02 - Lake": {"c.jpg", "d.jpg"},
         }
+
+    @pytest.mark.parametrize(
+        ("step", "count"),
+        [("Moved", 1), ("Replaced", 1), ("Moved", 2)],
+        ids=["photo-moved", "album-deleted", "album-renamed"],
+    )
+    def test_merge_is_undone_or_resumed(
+        self,
+        parent: Path,
+        step: str,
+        count: int,
+    ) -> None:
+        before = self._kill_merge(parent, step, count)
+
+        self._command_log("rollback", parent)
+        assert tree_snapshot(parent) == before
+
+        dirs = [arg for a in sorted(parent.iterdir()) for arg in ("-a", str(a))]
+        _kill(["albums", "merge", *dirs], step=step, count=count)
+        self._command_log("resume", parent)
+        [merged] = parent.iterdir()
+        assert merged.name == "2024-07-14--2024-07-15 - A"
+        photos = {p.name for p in (merged / "std-main/orig-img").iterdir()}
+        assert photos == {"a.jpg", "b.jpg"}
 
     def test_undo_restores_the_collections(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)

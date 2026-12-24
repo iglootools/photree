@@ -94,6 +94,14 @@ def no_files_error() -> typer.Exit:
     return usage_error("No files specified.", markup=False)
 
 
+def too_few_albums_error() -> typer.Exit:
+    """Print that a merge needs two albums, and return the exit to raise."""
+    return usage_error(
+        "Name at least two albums to merge, each with --album-dir.\n"
+        "Run 'photree albums merge --help' for details.",
+    )
+
+
 def invalid_fix_error(error: Exception, *, command: str) -> typer.Exit:
     """
     Print why the fix options of *command* are invalid, and return the exit to raise.

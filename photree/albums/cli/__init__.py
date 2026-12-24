@@ -13,6 +13,7 @@ from photree.albums.cli import (
     init_cmd as init_cmd,
     list_cmd as list_cmd,
     list_media_cmd as list_media_cmd,
+    merge_cmd as merge_cmd,
     refresh_cmd as refresh_cmd,
     rename_from_csv_cmd as rename_from_csv_cmd,
     stats_cmd as stats_cmd,

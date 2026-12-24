@@ -4,6 +4,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from photree.album.output import format_naming_issue
+from photree.album.regroup.merge import AlbumMergePlan
 from photree.album.regroup.rules import RegroupError, RegroupErrorKind
 from photree.album.regroup.split import AlbumSplitPlan, SplitPart
 from photree.common.fs import relative_path
@@ -60,7 +61,38 @@ def _format_problem(exc: RegroupError, cwd: Path) -> str:
             return (
                 "The new albums would share a date, or a part number, with:\n"
                 f"{listed}\n"
-                "Give them other part numbers first."
+                "Merge them with this one first ('photree albums merge'), or give "
+                "them other part numbers."
+            )
+        case RegroupErrorKind.DUPLICATE_ALBUM:
+            return f"{path} is listed more than once."
+        case RegroupErrorKind.DIFFERENT_GALLERIES:
+            return (
+                f"{path} is not in the same gallery as {', '.join(exc.names)}. "
+                "Import it there first ('photree gallery import')."
+            )
+        case RegroupErrorKind.MIXED_PRIVACY:
+            return (
+                f"Only one of {path} and {', '.join(exc.names)} is [private]: "
+                "private and public photos do not share an album."
+            )
+        case RegroupErrorKind.MEDIA_SOURCE_TYPE_MISMATCH:
+            return (
+                "These media sources are iOS in one album and std in another:\n"
+                f"{listed}\nRename them in one of the albums first."
+            )
+        case RegroupErrorKind.MEDIA_CONFLICT:
+            return (
+                "These files are in an album listed before theirs too, under the "
+                f"same name or number:\n{listed}\n"
+                "Remove the duplicates with 'photree album rm-media' first, or "
+                "keep the albums apart if they are other photos."
+            )
+        case RegroupErrorKind.EXTRA_FILES:
+            return (
+                "These files belong to no media source, and the merge would delete "
+                f"them with their album:\n{listed}\n"
+                "Move them elsewhere, or import them, first."
             )
 
 
@@ -126,6 +158,25 @@ def format_split_warnings(
             for part in plan.parts
             if part.counted > max_media
         ),
+    )
+
+
+def format_merge(plan: AlbumMergePlan, cwd: Path, *, dry_run: bool) -> str:
+    """Return what the merge did, or would do."""
+    verb = "Would merge" if dry_run else "Merged"
+    target = relative_path(plan.target, cwd)
+    return "\n".join(
+        [
+            f"{verb} {len(plan.merged) + 1} albums into {target}:",
+            indent(str(relative_path(plan.album_dir, cwd))),
+            *(
+                indent(
+                    f"{relative_path(album.album_dir, cwd)} "
+                    f"({sum(len(files) for _, files in album.files)} files)",
+                )
+                for album in plan.merged
+            ),
+        ],
     )
 
 

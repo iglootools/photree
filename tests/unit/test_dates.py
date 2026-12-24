@@ -9,6 +9,7 @@ from photree.dates import (
     DatePrefixError,
     DatePrefixKind,
     InvalidDateError,
+    compute_covering_date,
     date_range,
     format_days,
     is_day_precision,
@@ -267,3 +268,27 @@ class TestFormatDays:
         spec = format_days(date(2024, 7, 14), date(2024, 8, 1))
 
         assert spec == "2024-07-14--2024-08-01"
+
+
+class TestComputeCoveringDate:
+    @pytest.mark.parametrize(
+        ("specs", "covering"),
+        [
+            (["2024-07-14", "2024-07-14"], "2024-07-14"),
+            (["2024-07-16", "2024-07-14"], "2024-07-14--2024-07-16"),
+            (["2024-07-14--2024-07-15", "2024-07-16"], "2024-07-14--2024-07-16"),
+            (["2024-07-14", "2024-07"], "2024-07"),
+            (["2024-07", "2024-08-03"], "2024-07--2024-08-03"),
+            (["2023", "2024-01-05"], "2023--2024-01-05"),
+        ],
+    )
+    def test_covers_all_keeping_precisions(
+        self,
+        specs: list[str],
+        covering: str,
+    ) -> None:
+        assert compute_covering_date(specs) == covering
+
+    def test_invalid_date_raises(self) -> None:
+        with pytest.raises(InvalidDateError):
+            compute_covering_date(["2024-07-14", "2024-02-31"])
