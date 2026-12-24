@@ -112,11 +112,12 @@ in place in one step, wherever that is practical:
 - **A file** is
   [written to a temporary name and renamed over the original](#write-a-temporary-file-then-rename-it-over-the-original).
 - **A directory** (`<name>-img/`, `<name>-vid/`, `<name>-jpg/`, the gallery's
-  `browsable/`) is built in the staging area, then the two directories are
-  exchanged in one system call (`common/replacement.py`): `renamex_np` with
-  `RENAME_SWAP` on macOS, `renameat2` with `RENAME_EXCHANGE` on Linux. The old
-  directory is deleted afterwards. A symlink inside a directory built this way
-  is written relative to where the directory ends up, not to where it is built.
+  `browsable/` and `.photree/faces/`) is built in the staging area, then the two
+  directories are exchanged in one system call (`common/replacement.py`):
+  `renamex_np` with `RENAME_SWAP` on macOS, `renameat2` with `RENAME_EXCHANGE`
+  on Linux. The old directory is deleted afterwards. A symlink inside a
+  directory built this way is written relative to where the directory ends up,
+  not to where it is built.
 
 A directory of the user's inside a derived directory, or a derived directory
 that is a link to elsewhere, is kept: photree then replaces the files in place,
@@ -137,10 +138,10 @@ addressed at some point:
   archive runs, an item can be missing, in two places or under its old name.
 - **A gallery reimport takes two renames**, so the album is missing between
   them.
-- **The gallery's face index is four files**, renamed one after the other. A
-  read between two renames finds them disagreeing.
 - **exFAT and some network shares cannot exchange two directories.** photree
   falls back to two renames there, and the directory is missing between them.
+  The gallery's four face index files are renamed one by one instead, and a read
+  between two renames finds them disagreeing.
 - **A rebuild needs room for a second copy** of the directory it replaces, until
   the old one is deleted: the JPEGs, and everything with the `copy` link mode.
 
@@ -191,17 +192,18 @@ collisions.
 
 ### Write a temporary file, then rename it over the original
 
-Every metadata file (`foundation.metadata_io.write_yaml`) and the gallery's face
-index files are written to a temporary name beside the original
-(`.<name>.tmp`), and the iOS selection CSV to one in its album's `.photree/`,
-flushed to disk, then renamed over it. A run
+Every metadata file (`foundation.metadata_io.write_yaml`) is written to a
+temporary name beside the original (`.<name>.tmp`), and the iOS selection CSV to
+one in its album's `.photree/`, flushed to disk, then renamed over it. A run
 killed mid-write leaves the old file whole; the next write overwrites the
 temporary file.
 
-When several files have to agree (the four gallery face files), each is written
-to its temporary name first, then all are renamed, the one that records what
-the others hold renamed last. A reader that still finds them disagreeing (a kill
-between two renames) rebuilds them rather than extending them.
+When several files have to agree (the four gallery face files), their whole
+directory is [built hidden and exchanged](#keep-reads-working-during-a-write)
+instead. Where the filesystem cannot exchange two directories, the files are
+renamed one after the other, the one that records what the others hold last: a
+refresh that finds them disagreeing (a kill between two renames) rebuilds them
+rather than extending them.
 
 ### Mark a directory incomplete while rebuilding it
 
@@ -277,7 +279,7 @@ the job.
 | `gallery refresh`: implicit collections (phase 3) | plan first; staging area (`staging/moving/<id>/<name>`) | Moves undone; a stranded move detected. Other writes are listed, and the next refresh finishes them |
 | `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
-| Face clustering | temporary files, renamed together | Undone on an error. Killed between the renames, detected: the next run re-clusters in full |
+| Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
 | `album mv-media` | plan first; move back | Undone on an error or Ctrl-C. **Killed, neither**: the item is split between the two albums and further moves are refused; a refresh then gives the moved files new IDs, orphaning the collection references to the old ones. `album check` reports the split |
 | `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | plan first (moves) | Converges: the re-run finds what is left by key |
 | `album fix --rm-upstream` | plan first; refuses marked dirs | Converges when run again first. A refresh in between restores the browsable file from the remaining original |
@@ -1159,8 +1161,9 @@ and in `gallery cluster-faces`, in `.photree/faces/`:
 | `album-checksums.yaml` | the checksum of each album `.npz` already ingested |
 
 The four files are
-[saved together](#write-a-temporary-file-then-rename-it-over-the-original),
-checksums last.
+[replaced together](#keep-reads-working-during-a-write). A read of several of
+them that sees the directory replaced meanwhile starts again
+(`common.replacement.read_whole`).
 
 #### Full or incremental
 

@@ -8,19 +8,21 @@ full re-cluster that mints fresh cluster UUIDs and loses every identity.
 """
 
 import hashlib
-from collections.abc import Callable
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 
+from photree.common.replacement import ExchangeFn, exchange_paths
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     load_yaml_mapping,
     validate_metadata,
     write_yaml,
 )
+from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 from photree.gallery.faces.protocol import (
     FACE_CHECKSUMS_FILE,
     FACE_CLUSTERS_FILE,
@@ -36,6 +38,14 @@ if TYPE_CHECKING:
     # Annotations only: faiss is imported in the functions that use it, to keep
     # the face ML stack out of CLI startup.
     import faiss
+
+# The checksums say which faces the other files hold, so they come last.
+_RENAME_ORDER = (
+    FACE_INDEX_FILE,
+    FACE_MANIFEST_FILE,
+    FACE_CLUSTERS_FILE,
+    FACE_CHECKSUMS_FILE,
+)
 
 
 def gallery_faces_dir(gallery_dir: Path) -> Path:
@@ -120,32 +130,45 @@ class GalleryFaceState:
     checksums: AlbumFaceChecksums
 
 
-def save_face_state(gallery_dir: Path, state: GalleryFaceState) -> None:
+def save_face_state(
+    gallery_dir: Path,
+    state: GalleryFaceState,
+    *,
+    exchange: ExchangeFn = exchange_paths,
+) -> None:
     """
-    Save *state*'s four files so that an interrupted save keeps the previous ones.
+    Save *state*'s four files in one step, so a reader finds all of one save.
 
-    Each file is written beside its target first, then all are renamed into
-    place, checksums last. Writing takes as long as the index is large, and an
-    interruption then leaves the previous state whole, cluster IDs included;
-    only one between the renames leaves a mix, which the next refresh detects
-    and re-clusters.
+    They are written to a directory in the gallery's staging area, which then
+    changes places with the current one: an interrupted save leaves the previous
+    state whole, cluster IDs included.
+
+    Where the filesystem cannot exchange two directories, the files are renamed
+    into place one by one, checksums last. Moving the current directory aside
+    instead would leave none, and lose the cluster IDs, if interrupted there. An
+    interruption between two renames leaves a mix, which the next refresh
+    detects and re-clusters.
     """
     from photree.gallery.faces.clustering import save_faiss_index  # noqa: PLC0415 - numpy, kept out of CLI startup
 
-    writes: tuple[tuple[Path, Callable[[Path], None]], ...] = (
-        (faiss_index_path(gallery_dir), lambda p: save_faiss_index(state.index, p)),
-        (manifest_path(gallery_dir), lambda p: _save_yaml(p, state.manifest)),
-        (clusters_path(gallery_dir), lambda p: _save_yaml(p, state.clusters)),
-        (checksums_path(gallery_dir), lambda p: _save_yaml(p, state.checksums)),
-    )
-    for path, write in writes:
-        write(_staging_path(path))
-    for path, _ in writes:
-        _staging_path(path).replace(path)
-
-
-def _staging_path(path: Path) -> Path:
-    return path.with_name(f"{path.name}.tmp")
+    live = gallery_faces_dir(gallery_dir)
+    staging = staging_dir(gallery_dir, StagingKind.FACES)
+    if staging.is_dir():
+        shutil.rmtree(staging)
+    try:
+        save_faiss_index(state.index, staging / FACE_INDEX_FILE)
+        _save_yaml(staging / FACE_MANIFEST_FILE, state.manifest)
+        _save_yaml(staging / FACE_CLUSTERS_FILE, state.clusters)
+        _save_yaml(staging / FACE_CHECKSUMS_FILE, state.checksums)
+        if not live.exists():
+            staging.rename(live)
+        elif not exchange(staging, live):
+            for name in _RENAME_ORDER:
+                (staging / name).replace(live / name)
+    finally:
+        # The previous state, or what a failed save wrote.
+        shutil.rmtree(staging, ignore_errors=True)
+        prune_staging_dir(gallery_dir, StagingKind.FACES)
 
 
 def compute_npz_checksum(npz_path: Path) -> str:

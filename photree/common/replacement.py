@@ -84,6 +84,39 @@ def exchange_paths(a: Path, b: Path, *, platform: str = sys.platform) -> bool:
     raise OSError(code, os.strerror(code), str(a), None, str(b))
 
 
+def read_whole[T](
+    directory: Path,
+    read: Callable[[], T],
+    *,
+    attempts: int = 3,
+) -> T:
+    """
+    Return what *read* reads from several files of *directory*, all of one version.
+
+    Each file is opened by its path, so a *directory* replaced meanwhile gives
+    some of the old files and some of the new, or fails to find one: *read* then
+    runs again, up to *attempts* times in all.
+    """
+    for _ in range(attempts - 1):
+        before = _inode(directory)
+        try:
+            result = read()
+        except Exception:
+            if _inode(directory) == before:
+                raise
+        else:
+            if _inode(directory) == before:
+                return result
+    return read()
+
+
+def _inode(path: Path) -> int | None:
+    try:
+        return path.stat().st_ino
+    except FileNotFoundError:
+        return None
+
+
 def replace_dir(
     new: Path,
     live: Path,
