@@ -7,11 +7,20 @@ from pathlib import Path
 import pytest
 import typer
 
-from photree.clihelpers.gallery_refresh import GalleryRefresh, managed_gallery_of
+from photree.clihelpers.gallery_refresh import (
+    AlbumState,
+    GalleryRefresh,
+    managed_gallery_of,
+)
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
 from photree.common.sysdeps import SystemDependency
 from tests.fakes import ALL_DEPS_RUNTIME, fake_runtime
-from tests.testkit import make_album, make_gallery, make_gallery_album
+from tests.testkit import (
+    make_album,
+    make_gallery,
+    make_gallery_album,
+    make_gallery_collection,
+)
 
 
 @dataclass(frozen=True)
@@ -36,6 +45,12 @@ class TestManagedGalleryOf:
         album, _ = make_gallery_album(gallery, "2024-07-14 - Hiking")
 
         assert managed_gallery_of(album) == gallery.resolve()
+
+    def test_collection_under_collections_is_managed(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        collection, _ = make_gallery_collection(gallery, "2024 - Best")
+
+        assert managed_gallery_of(collection) == gallery.resolve()
 
     def test_album_elsewhere_in_the_gallery_is_not(self, tmp_path: Path) -> None:
         album, _ = make_album(make_gallery(tmp_path) / "inbox", "2024-07-14 - Hiking")
@@ -73,7 +88,7 @@ class TestRun:
             _runtime(port),
             enabled=True,
             dry_run=False,
-            refresh_albums=True,
+            leaves=AlbumState.STALE,
         )
 
         assert not refresh.run([a, b, outside, c])
@@ -128,13 +143,13 @@ class TestRun:
         port = _RecordingRefresh(failing=[gallery.resolve()])
 
         with pytest.raises(typer.Exit) as raised:
-            GalleryRefresh(_runtime(port), enabled=True, dry_run=False).run_or_exit(
+            GalleryRefresh(_runtime(port), enabled=True, dry_run=False).finish(
                 [album],
             )
 
         assert raised.value.exit_code == 1
         err = capsys.readouterr().err
-        assert "The changes to the albums were made" in err
+        assert "The changes above were made" in err
         assert "photree gallery refresh --gallery-dir" in err
 
     def test_rebuild_by_hand_names_the_album(
@@ -149,8 +164,7 @@ class TestRun:
             _runtime(_RecordingRefresh()),
             enabled=False,
             dry_run=False,
-            refresh_albums=True,
-            rebuild=True,
+            leaves=AlbumState.REWRITTEN,
         ).run([album])
 
         assert (
@@ -170,24 +184,25 @@ class TestDeps:
             ALL_DEPS_RUNTIME,
             enabled=True,
             dry_run=False,
-            refresh_albums=True,
+            leaves=AlbumState.STALE,
         )
 
         assert set(needed.deps([outside, inside])) == set(SystemDependency)
         assert needed.deps([outside]) == ()
         assert replace(needed, enabled=False).deps([inside]) == ()
         assert replace(needed, dry_run=True).deps([inside]) == ()
-        assert replace(needed, refresh_albums=False).deps([inside]) == ()
+        assert replace(needed, leaves=AlbumState.FRESH).deps([inside]) == ()
 
     def test_missing_program_exits_before_any_change(self, tmp_path: Path) -> None:
         album, _ = make_gallery_album(make_gallery(tmp_path), "2024-07-14 - A")
 
         with pytest.raises(typer.Exit) as raised:
-            GalleryRefresh(
+            GalleryRefresh.prepare(
                 fake_runtime(),
+                [album],
                 enabled=True,
                 dry_run=False,
-                refresh_albums=True,
-            ).require_deps([album])
+                leaves=AlbumState.STALE,
+            )
 
         assert raised.value.exit_code == 1

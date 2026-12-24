@@ -100,11 +100,10 @@ def detect_faces_cmd(
         for line in format_face_failures(result.failures):
             err_console.print(indent(line), markup=False)
     # The faces found are new to the gallery even when some images failed.
-    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [album_dir],
+        failed=bool(result.failures),
     )
-    if result.failures:
-        raise typer.Exit(code=1)
 
 
 def _planned(

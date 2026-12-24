@@ -15,7 +15,6 @@ from photree.albums.output import (
     format_missing_ids_report,
 )
 from photree.clihelpers.console import err_console
-from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
@@ -65,12 +64,8 @@ def rename_from_csv_cmd(
         csv_file,
         staging_root_fn=_staging_root,
         dry_run=dry_run,
-        cwd=cwd,
-        gallery_refresh=GalleryRefresh(
-            runtime,
-            enabled=gallery_refresh,
-            dry_run=dry_run,
-        ),
+        refresh_gallery=gallery_refresh,
+        runtime=runtime,
     )
 
 

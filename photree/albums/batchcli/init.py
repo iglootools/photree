@@ -13,6 +13,7 @@ from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.init import batch_init
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
+from photree.clihelpers.runtime import Runtime
 from photree.common.output.formatting import format_dry_run, format_flags
 
 
@@ -21,14 +22,15 @@ def run_batch_init(
     display_base: Path | None,
     *,
     dry_run: bool = False,
-    cwd: Path,
-    gallery_refresh: GalleryRefresh,
+    refresh_gallery: bool,
+    runtime: Runtime,
 ) -> None:
     """
     Initialize the metadata of *albums*, print a summary, exit 1 on any failure.
 
     Albums that already have an ID are skipped, not failed.
     """
+    cwd = runtime.cwd()
     exit_if_no_albums(albums, display_base)
 
     with BatchProgressBar(
@@ -71,5 +73,9 @@ def run_batch_init(
         cwd,
         extra_flags=format_flags([("--dry-run", dry_run)]),
         changed=result.initialized,
-        gallery_refresh=gallery_refresh,
+        gallery_refresh=GalleryRefresh(
+            runtime,
+            enabled=refresh_gallery,
+            dry_run=dry_run,
+        ),
     )

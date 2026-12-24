@@ -13,6 +13,7 @@ fills in.
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 
 import typer
@@ -24,55 +25,94 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.gallery_metadata import find_gallery_dir
-from photree.foundation.layout import ALBUMS_DIR
+from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR
 
 
-def managed_gallery_of(album_dir: Path) -> Path | None:
+def managed_gallery_of(item_dir: Path) -> Path | None:
     """
-    Return the gallery that manages *album_dir*, ``None`` when none does.
+    Return the gallery that manages *item_dir*, ``None`` when none does.
 
-    A gallery manages what is under its ``albums/``: an album being filled
-    elsewhere in the gallery's directory is not part of it yet.
+    A gallery manages the albums under its ``albums/`` and the collections under
+    its ``collections/``: one being filled elsewhere in the gallery's directory
+    is not part of it yet.
     """
-    gallery_dir = find_gallery_dir(album_dir)
+    gallery_dir = find_gallery_dir(item_dir)
+    resolved = item_dir.resolve()
     return (
         gallery_dir
         if gallery_dir is not None
-        and album_dir.resolve().is_relative_to(gallery_dir / ALBUMS_DIR)
+        and any(
+            resolved.is_relative_to(gallery_dir / managed)
+            for managed in (ALBUMS_DIR, COLLECTIONS_DIR)
+        )
         else None
     )
 
 
-def _albums_by_gallery(albums: Iterable[Path]) -> dict[Path, tuple[Path, ...]]:
-    """Group the *albums* a gallery manages by that gallery, in order."""
+def _by_gallery(items: Iterable[Path]) -> dict[Path, tuple[Path, ...]]:
+    """Group the *items* a gallery manages by that gallery, in order."""
     managed = [
-        (gallery_dir, album_dir)
-        for album_dir in albums
-        if (gallery_dir := managed_gallery_of(album_dir)) is not None
+        (gallery_dir, item)
+        for item in items
+        if (gallery_dir := managed_gallery_of(item)) is not None
     ]
     return {
-        gallery_dir: tuple(album for g, album in managed if g == gallery_dir)
+        gallery_dir: tuple(item for g, item in managed if g == gallery_dir)
         for gallery_dir in dict.fromkeys(g for g, _ in managed)
     }
+
+
+class AlbumState(StrEnum):
+    """What a command leaves for the refresh to do in the albums it changes."""
+
+    FRESH = "fresh"
+    """Nothing: it refreshed them itself, or touched nothing they derive."""
+    STALE = "stale"
+    """Files were added, moved or deleted: refresh the albums first."""
+    REWRITTEN = "rewritten"
+    """
+    Files were rewritten in place: rebuild the browsable and JPEG directories. A
+    plain refresh compares them by name, and would keep the old JPEGs.
+    """
 
 
 @dataclass(frozen=True)
 class GalleryRefresh:
     """
-    How a command refreshes the galleries of the albums it changes.
+    The refresh every command that changes albums or collections ends with.
 
-    *refresh_albums* is for a command that changes an album's media without
-    refreshing the album: the albums are then refreshed first, since the
-    gallery's data is built from theirs. *rebuild* is for one that rewrites
-    files in place: a refresh compares the browsable files by name, and would
-    keep the old JPEGs.
+    A command that changes collections, or leaves its albums
+    :attr:`AlbumState.FRESH`, builds one and calls :meth:`finish`. Any other
+    starts with :meth:`prepare`, before its first change, which checks the
+    programs the refresh will need.
     """
 
     runtime: Runtime
     enabled: bool
     dry_run: bool
-    refresh_albums: bool = False
-    rebuild: bool = False
+    leaves: AlbumState = AlbumState.FRESH
+
+    @classmethod
+    def prepare(
+        cls,
+        runtime: Runtime,
+        albums: Iterable[Path],
+        *,
+        enabled: bool,
+        dry_run: bool,
+        leaves: AlbumState,
+        deps: tuple[SystemDependency, ...] = (),
+    ) -> GalleryRefresh:
+        """
+        Return the refresh for a command about to change *albums*.
+
+        Exits 1 when a program is missing: one of *deps*, the command's own, or
+        one that refreshing an album of a gallery runs.
+        """
+        refresh = cls(runtime, enabled=enabled, dry_run=dry_run, leaves=leaves)
+        if needed := tuple(dict.fromkeys((*deps, *refresh.deps(albums)))):
+            require_system_deps(needed, which=runtime.which)
+        return refresh
 
     def deps(self, albums: Iterable[Path]) -> tuple[SystemDependency, ...]:
         """
@@ -85,21 +125,16 @@ class GalleryRefresh:
             refresh_deps()
             if (
                 self.enabled
-                and self.refresh_albums
+                and self.leaves is not AlbumState.FRESH
                 and not self.dry_run
                 and any(managed_gallery_of(a) is not None for a in albums)
             )
             else ()
         )
 
-    def require_deps(self, albums: Iterable[Path]) -> None:
-        """Exit 1, before any change, when refreshing *albums* lacks a program."""
-        if deps := self.deps(albums):
-            require_system_deps(deps, which=self.runtime.which)
-
     def run(self, changed: Sequence[Path]) -> bool:
         """
-        Refresh each gallery that manages an album of *changed*, once.
+        Refresh each gallery that manages an item of *changed*, once.
 
         Returns whether every refresh succeeded. A failure is reported here,
         apart from the outcome of the command, whose changes are already made.
@@ -107,13 +142,18 @@ class GalleryRefresh:
         # Run them all before looking: a failed gallery must not stop the next.
         outcomes = [
             self._refresh(gallery_dir, albums)
-            for gallery_dir, albums in _albums_by_gallery(changed).items()
+            for gallery_dir, albums in _by_gallery(changed).items()
         ]
         return all(outcomes)
 
-    def run_or_exit(self, changed: Sequence[Path]) -> None:
-        """Run the refresh for *changed*, and exit 1 when it failed."""
-        if not self.run(changed):
+    def finish(self, changed: Sequence[Path], *, failed: bool = False) -> None:
+        """
+        End the command: refresh for *changed*, then exit 1 if anything failed.
+
+        *failed* says that the command, which reported it, failed in part.
+        """
+        refreshed = self.run(changed)
+        if failed or not refreshed:
             raise typer.Exit(code=1)
 
     def _refresh(self, gallery_dir: Path, albums: tuple[Path, ...]) -> bool:
@@ -135,13 +175,13 @@ class GalleryRefresh:
             self.runtime,
             GalleryRefreshRequest(
                 gallery_dir,
-                albums=albums if self.refresh_albums else (),
-                rebuild=self.rebuild,
+                albums=() if self.leaves is AlbumState.FRESH else albums,
+                rebuild=self.leaves is AlbumState.REWRITTEN,
             ),
         )
         if not refreshed:
             err_console.print(
-                "\nThe changes to the albums were made: only the gallery refresh "
+                "\nThe changes above were made: only the gallery refresh "
                 f"failed. Fix the problem above, then run {by_hand}.",
                 markup=False,
             )
@@ -161,7 +201,7 @@ class GalleryRefresh:
                 f'"{relative_path(album, cwd)}"\''
                 for album in albums
             )
-            if self.rebuild
+            if self.leaves is AlbumState.REWRITTEN
             else "'photree gallery refresh --gallery-dir "
             f'"{relative_path(gallery_dir, cwd)}"\''
         )

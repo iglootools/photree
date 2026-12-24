@@ -14,7 +14,7 @@ from photree.album.cli.media_op_output import (
 )
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.clihelpers.console import err_console
-from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
@@ -66,13 +66,13 @@ def mv_media_cmd(
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
-    galleries = GalleryRefresh(
+    galleries = GalleryRefresh.prepare(
         runtime,
+        [source_album, dest_album],
         enabled=gallery_refresh,
         dry_run=dry_run,
-        refresh_albums=True,
+        leaves=AlbumState.STALE,
     )
-    galleries.require_deps([source_album, dest_album])
     with exit_on_media_source_conflict(cwd):
         try:
             result = (
@@ -98,4 +98,4 @@ def mv_media_cmd(
             ],
         ),
     )
-    galleries.run_or_exit([source_album, dest_album])
+    galleries.finish([source_album, dest_album])

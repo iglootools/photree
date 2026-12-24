@@ -9,7 +9,6 @@ from photree.albums.batchcli.detect_faces import run_batch_detect_faces
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
-from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.sysdeps import FACE_DETECTION_DEPS, require_system_deps
 
@@ -56,13 +55,8 @@ def detect_faces_cmd(
         redetect=redetect,
         refresh_thumbs=refresh_thumbs,
         dry_run=dry_run,
-        cwd=cwd,
-        max_workers=runtime.cpu_count(),
+        refresh_gallery=gallery_refresh,
+        runtime=runtime,
         analyzer_factory=runtime.face_analyzer_factory,
         make_thumbnail=runtime.make_face_thumbnail,
-        gallery_refresh=GalleryRefresh(
-            runtime,
-            enabled=gallery_refresh,
-            dry_run=dry_run,
-        ),
     )

@@ -173,7 +173,8 @@ content beyond the flat album structure.
 - **Private tag virality**: non-private collections cannot contain private
   members; private smart collections only include private members
 - CLI commands: `collection init`, `collection show`, `collection check`,
-  `collection import`, `collection metadata set`
+  `collection import`, `collection metadata set`. `init` and `import` refresh
+  the gallery afterwards
 
 ## Face Detection and Clustering
 

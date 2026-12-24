@@ -4,14 +4,13 @@ from typing import Annotated
 
 import typer
 
-from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 from photree.gallery.cli.app import app
-from photree.gallery.cli.refresh_ops import refresh_gallery_data
+from photree.gallery.cli.refresh_ops import run_gallery_refresh
 
 
 @app.command("refresh")
@@ -67,9 +66,10 @@ def refresh_cmd(
 
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     albums, display_base = resolve_gallery_albums(resolved)
-    run_batch_refresh(
+    run_gallery_refresh(
+        resolved,
         albums,
-        display_base,
+        display_base=display_base,
         dry_run=dry_run,
         force_browsable=refresh_browsable,
         force_jpeg=refresh_jpeg,
@@ -77,10 +77,4 @@ def refresh_cmd(
         redetect_faces=redetect_faces,
         refresh_face_thumbs=refresh_face_thumbs,
         runtime=runtime,
-    )
-    refresh_gallery_data(
-        resolved,
-        cwd,
-        dry_run=dry_run,
-        force_full_clustering=redetect_faces or refresh_face_thumbs,
     )

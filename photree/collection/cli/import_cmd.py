@@ -6,7 +6,12 @@ from typing import Annotated
 import typer
 
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import (
+    DRY_RUN_OPTION,
+    GALLERY_DIR_OPTION,
+    GALLERY_REFRESH_OPTION,
+)
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.resolution import resolve_gallery_or_exit
@@ -132,8 +137,13 @@ def import_cmd(
     gallery_dir: GALLERY_DIR_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
-    """Import members into a collection from to-import/ or to-import.csv."""
+    """
+    Import members into a collection from to-import/ or to-import.csv.
+
+    The gallery holding the collection is then refreshed.
+    """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
@@ -150,3 +160,6 @@ def import_cmd(
             cwd=cwd,
         )
     _print_result(result, dry_run=dry_run, cwd=cwd)
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
+        [collection_dir],
+    )

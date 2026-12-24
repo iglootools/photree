@@ -150,9 +150,7 @@ def refresh_cmd(
         console.print(f"{CHECK} album refresh complete")
     else:
         _report_failures(result, album_dir=relative_path(album_dir, cwd))
-    galleries.run_or_exit([album_dir])
-    if not result.success:
-        raise typer.Exit(code=1)
+    galleries.finish([album_dir], failed=not result.success)
 
 
 def _require_album(album_dir: Path, cwd: Path) -> None:

@@ -6,7 +6,12 @@ from typing import Annotated
 import typer
 
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import (
+    DRY_RUN_OPTION,
+    GALLERY_DIR_OPTION,
+    GALLERY_REFRESH_OPTION,
+)
 from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.resolution import (
@@ -35,7 +40,7 @@ from photree.collections.cmd_handler.import_members import (
 )
 from photree.common.exif import exiftool_session
 from photree.common.fs import relative_path
-from photree.common.output.formatting import format_dry_run, indent
+from photree.common.output.formatting import format_dry_run, format_flags, indent
 from photree.common.sysdeps import WhichFn
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
@@ -127,6 +132,7 @@ def _format_rerun(
     gallery_dir: Path | None,
     *,
     dry_run: bool,
+    gallery_refresh: bool,
     cwd: Path,
 ) -> str:
     """Return the single-collection import that repeats this run's flags."""
@@ -138,7 +144,9 @@ def _format_rerun(
     return (
         "photree collection import --collection-dir "
         f'"{relative_path(collection_dir, cwd)}"{gallery}'
-        + (" --dry-run" if dry_run else "")
+        + format_flags(
+            [("--dry-run", dry_run), ("--no-gallery-refresh", not gallery_refresh)],
+        )
     )
 
 
@@ -147,6 +155,7 @@ def _print_summary(
     gallery_dir: Path | None,
     *,
     dry_run: bool,
+    gallery_refresh: bool,
     cwd: Path,
 ) -> None:
     """
@@ -183,6 +192,7 @@ def _print_summary(
                         o.collection_dir,
                         gallery_dir,
                         dry_run=dry_run,
+                        gallery_refresh=gallery_refresh,
                         cwd=cwd,
                     ),
                 )
@@ -190,7 +200,6 @@ def _print_summary(
             ),
             markup=False,
         )
-        raise typer.Exit(code=1)
 
 
 @app.command("import")
@@ -219,8 +228,13 @@ def import_cmd(
     gallery_dir: GALLERY_DIR_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
-    """Batch import members for multiple collections."""
+    """
+    Batch import members for multiple collections.
+
+    The gallery holding them is refreshed once at the end.
+    """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
@@ -248,7 +262,17 @@ def import_cmd(
     )
     _print_unreadable(result.outcomes, cwd)
     _print_warnings(result.outcomes, cwd)
-    _print_summary(result, gallery_dir, dry_run=dry_run, cwd=cwd)
+    _print_summary(
+        result,
+        gallery_dir,
+        dry_run=dry_run,
+        gallery_refresh=gallery_refresh,
+        cwd=cwd,
+    )
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
+        [o.collection_dir for o in result.outcomes if o.success],
+        failed=bool(result.failures),
+    )
 
 
 def _import_all(

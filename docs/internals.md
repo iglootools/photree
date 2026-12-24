@@ -38,7 +38,7 @@ in the [CLI reference](./cli-reference.md).
   - [Album import](#album-import)
   - [Gallery import](#gallery-import)
   - [Album refresh](#album-refresh)
-  - [Refreshing the gallery after an album command](#refreshing-the-gallery-after-an-album-command)
+  - [Refreshing the gallery after a command](#refreshing-the-gallery-after-a-command)
   - [Collection refresh](#collection-refresh)
   - [Refreshing the `browsable/` tree](#refreshing-the-browsable-tree)
   - [Face detection](#face-detection)
@@ -720,7 +720,7 @@ filled outside the gallery into `albums/YYYY/<album>/`.
    [swapped](#swap-with-the-old-copy-moved-aside). Derived data is refreshed in
    the hidden copy, before the rename.
 4. **Check** each placed album with the full check, then
-   [refresh the gallery](#refreshing-the-gallery-after-an-album-command), once
+   [refresh the gallery](#refreshing-the-gallery-after-a-command), once
    for the batch.
 
 An album whose placement fails is reported and the batch carries on; the
@@ -816,17 +816,19 @@ Before step 1, the markers of directories no media source owns are dropped.
 - **A failed JPEG conversion or face detection** fails the album: the command
   reports it and exits 1. The image is retried on the next refresh.
 
-### Refreshing the gallery after an album command
+### Refreshing the gallery after a command
 
-The `album`, `albums` and `gallery` commands that change albums end by
-refreshing the gallery holding them (`photree/clihelpers/gallery_refresh.py`),
-with the last three steps of `gallery refresh`: face clustering, when the
-gallery has `faces-enabled`, collections, and `browsable/`.
+The commands that change albums, and `collection init` and the collection
+imports, end by refreshing the gallery holding them
+(`photree/clihelpers/gallery_refresh.py`), with the cycle `gallery refresh` runs
+(`run_gallery_refresh`), limited to the albums that changed. After the albums
+come the gallery's own steps: face clustering, when the gallery has
+`faces-enabled`, collections, and `browsable/`.
 
-- **Which gallery**: the one found by walking up from each changed album, when
-  the album is under its `albums/`. An album being filled elsewhere in the
-  gallery's directory is not part of it yet. A batch refreshes each gallery
-  once, even when some of its albums failed.
+- **Which gallery**: the one found by walking up from each changed album or
+  collection, when it is under the gallery's `albums/` or `collections/`. An
+  album being filled elsewhere in the gallery's directory is not part of it yet.
+  A batch refreshes each gallery once, even when some of its albums failed.
 - **The changed albums first**: a command that changes media without refreshing
   the album (`fix --rm-upstream`, `fix --rm-orphan`, `fix-ios`, `fix-exif`,
   `mv-media`, `rm-media`) has the album refreshed before the gallery, and
@@ -837,12 +839,16 @@ gallery has `faces-enabled`, collections, and `browsable/`.
   rewrites the originals in place, and the JPEG check compares names only.
 - **Nothing changed, nothing refreshed**: a fix that finds nothing to fix, and a
   dry run, which says what it would refresh.
+- **Not after `collection metadata set`**, nor `collection init --lifecycle
+  implicit`: a refresh can drop the members of a collection just converted, and
+  deletes an implicit collection no album series matches. The user runs it when
+  ready.
 - **Not after `gallery cluster-faces`**, which changes no album: the refresh
   would cluster again at the threshold of `gallery.yaml`, undoing `--threshold`.
   Nor after `gallery metadata set`: its settings apply at the next refresh.
-- **A failed refresh** exits 1 and says that the album changes were made. The
-  gallery's checks (date collisions, leftovers, duplicate IDs) can stop it for
-  a reason unrelated to the command.
+- **A failed refresh** exits 1 and says that the command's changes were made.
+  The gallery's checks (date collisions, leftovers, duplicate IDs) can stop it
+  for a reason unrelated to the command.
 - **`--no-gallery-refresh`** skips it all and prints the command to run later.
 
 ### Collection refresh
@@ -1095,8 +1101,8 @@ detects every image of the source again.
 
 Clustering groups the faces of every album of the gallery by person. It runs in
 `gallery refresh` after the album refresh,
-[after an album command](#refreshing-the-gallery-after-an-album-command), and in
-`gallery cluster-faces`, in `.photree/faces/`:
+[after a command that changes albums](#refreshing-the-gallery-after-a-command),
+and in `gallery cluster-faces`, in `.photree/faces/`:
 
 | File | Holds |
 |---|---|

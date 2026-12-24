@@ -886,6 +886,8 @@ $ photree collection check [OPTIONS]
 
 Import members into a collection from to-import/ or to-import.csv.
 
+The gallery holding the collection is then refreshed.
+
 **Usage**:
 
 ```console
@@ -897,11 +899,16 @@ $ photree collection import [OPTIONS]
 * `-c, --collection-dir <dir>`: Collection directory (must be initialized).  [default: .]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree collection init`
 
 Initialize collection metadata (.photree/collection.yaml).
+
+The gallery holding the collection is then refreshed, which fills a smart
+collection. Not for an implicit one: a refresh deletes it when no album
+series matches it.
 
 **Usage**:
 
@@ -916,6 +923,7 @@ $ photree collection init [OPTIONS]
 * `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).  [default: explicit]
 * `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter. Default: import for manual members, date-range for smart ones, album-series for an implicit collection.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree collection show`
@@ -1009,6 +1017,8 @@ $ photree collections check [OPTIONS]
 
 Batch import members for multiple collections.
 
+The gallery holding them is refreshed once at the end.
+
 **Usage**:
 
 ```console
@@ -1021,6 +1031,7 @@ $ photree collections import [OPTIONS]
 * `-c, --collection-dir <list[Path]>`: Collection directory to import (repeatable).
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree demo`

@@ -17,8 +17,9 @@ from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.fix import batch_fix
 from photree.albums.cmd_handler.fix_ios import batch_fix_ios
 from photree.clihelpers.console import console
-from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
+from photree.clihelpers.runtime import Runtime
 from photree.common.output.formatting import format_dry_run, format_flags
 
 
@@ -92,10 +93,18 @@ def run_batch_fix(
     rm_orphan: bool = False,
     dry_run: bool = False,
     force: bool = False,
-    cwd: Path,
-    gallery_refresh: GalleryRefresh,
+    refresh_gallery: bool,
+    runtime: Runtime,
 ) -> None:
     """Shared implementation for gallery fix / albums fix."""
+    cwd = runtime.cwd()
+    galleries = GalleryRefresh.prepare(
+        runtime,
+        albums,
+        enabled=refresh_gallery,
+        dry_run=dry_run,
+        leaves=AlbumState.STALE if rm_upstream or rm_orphan else AlbumState.FRESH,
+    )
     exit_if_no_albums(albums, display_base)
 
     with BatchProgressBar(
@@ -143,7 +152,7 @@ def run_batch_fix(
         cwd,
         extra_flags=retry_flags,
         changed=result.changed,
-        gallery_refresh=gallery_refresh,
+        gallery_refresh=galleries,
     )
 
 
@@ -157,10 +166,18 @@ def run_batch_fix_ios(
     rm_miscategorized: bool = False,
     rm_miscategorized_safe: bool = False,
     mv_miscategorized: bool = False,
-    cwd: Path,
-    gallery_refresh: GalleryRefresh,
+    refresh_gallery: bool,
+    runtime: Runtime,
 ) -> None:
     """Shared implementation for gallery fix-ios / albums fix-ios."""
+    cwd = runtime.cwd()
+    galleries = GalleryRefresh.prepare(
+        runtime,
+        albums,
+        enabled=refresh_gallery,
+        dry_run=dry_run,
+        leaves=AlbumState.STALE,
+    )
     exit_if_no_albums(albums, display_base, noun="iOS album")
 
     with BatchProgressBar(
@@ -207,5 +224,5 @@ def run_batch_fix_ios(
             ),
         ),
         changed=result.changed,
-        gallery_refresh=gallery_refresh,
+        gallery_refresh=galleries,
     )

@@ -6,7 +6,6 @@ from photree.albums.batchcli.init import run_batch_init
 from photree.albums.batchcli.resolution import resolve_init_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
-from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 
@@ -33,10 +32,6 @@ def init_cmd(
         albums,
         display_base,
         dry_run=dry_run,
-        cwd=cwd,
-        gallery_refresh=GalleryRefresh(
-            runtime,
-            enabled=gallery_refresh,
-            dry_run=dry_run,
-        ),
+        refresh_gallery=gallery_refresh,
+        runtime=runtime,
     )
