@@ -123,7 +123,7 @@ the metadata, and a refresh rebuilds the rest.
 | One album outside any gallery | The album's `.photree/` |
 | Several albums outside any gallery, found with `--dir` | The `.photree/` of that directory |
 | Several albums or galleries named one by one | The first one's `.photree/` |
-| Albums outside any gallery, by `album split` or `albums merge` | The `.photree/` of the directory holding the first: these commands rename or delete the albums themselves |
+| Albums outside any gallery, named one by one, by `album split`, `albums merge` or `albums rename-from-csv` | The `.photree/` of the directory holding the first: these commands rename or delete the albums themselves |
 
 Every other gallery or album the command changes gets a pointer to that log,
 `.photree/command-elsewhere.json`, so it is held too. A pointer whose command is

@@ -27,7 +27,7 @@ from photree.foundation.gallery_metadata import (
 
 
 @app.command("rename-from-csv")
-@logged("albums rename-from-csv", changes_batch(discover_albums))
+@logged("albums rename-from-csv", changes_batch(discover_albums, renames=True))
 def rename_from_csv_cmd(
     ctx: typer.Context,
     csv_file: Annotated[
