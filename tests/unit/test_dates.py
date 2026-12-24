@@ -9,7 +9,9 @@ from photree.dates import (
     DatePrefixError,
     DatePrefixKind,
     InvalidDateError,
+    compute_covering_date,
     date_range,
+    format_days,
     is_day_precision,
     is_valid_date,
     parse_month_prefix,
@@ -256,3 +258,37 @@ class TestParseMonthPrefix:
         with pytest.raises(DatePrefixError) as exc_info:
             parse_month_prefix("2024 - Family")
         assert exc_info.value.kind == DatePrefixKind.MONTH
+
+
+class TestFormatDays:
+    def test_one_day(self) -> None:
+        assert format_days(date(2024, 7, 14), date(2024, 7, 14)) == "2024-07-14"
+
+    def test_several_days(self) -> None:
+        spec = format_days(date(2024, 7, 14), date(2024, 8, 1))
+
+        assert spec == "2024-07-14--2024-08-01"
+
+
+class TestComputeCoveringDate:
+    @pytest.mark.parametrize(
+        ("specs", "covering"),
+        [
+            (["2024-07-14", "2024-07-14"], "2024-07-14"),
+            (["2024-07-16", "2024-07-14"], "2024-07-14--2024-07-16"),
+            (["2024-07-14--2024-07-15", "2024-07-16"], "2024-07-14--2024-07-16"),
+            (["2024-07-14", "2024-07"], "2024-07"),
+            (["2024-07", "2024-08-03"], "2024-07--2024-08-03"),
+            (["2023", "2024-01-05"], "2023--2024-01-05"),
+        ],
+    )
+    def test_covers_all_keeping_precisions(
+        self,
+        specs: list[str],
+        covering: str,
+    ) -> None:
+        assert compute_covering_date(specs) == covering
+
+    def test_invalid_date_raises(self) -> None:
+        with pytest.raises(InvalidDateError):
+            compute_covering_date(["2024-07-14", "2024-02-31"])

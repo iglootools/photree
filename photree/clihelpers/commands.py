@@ -292,6 +292,24 @@ def changes_param(*names: str) -> ChangesFn:
     return lambda params, cwd: Changes(tuple(cwd / params[name] for name in names))
 
 
+def changes_regrouped(name: str) -> ChangesFn:
+    """
+    Return the changes of a command that renames or deletes the albums it is given.
+
+    *name* is the parameter holding the album, or the list of them. Outside any
+    gallery the log goes to the parent of the first: in an album, it would be
+    renamed or deleted with it.
+    """
+
+    def changes(params: Params, cwd: Path) -> Changes:
+        given = params[name]
+        albums = given if isinstance(given, list) else [given] if given else []
+        targets = tuple((cwd / album).resolve() for album in albums)
+        return Changes(targets, base_dir=targets[0].parent if targets else None)
+
+    return changes
+
+
 def changes_gallery(params: Params, cwd: Path) -> Changes:
     """Return the changes of a ``gallery`` command: the one given, or around *cwd*."""
     gallery_dir = params["gallery_dir"] or find_gallery_dir(cwd)

@@ -18,6 +18,7 @@ collections beyond the grammar they share.
 
 import calendar
 import re
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from enum import StrEnum
 
@@ -124,6 +125,41 @@ def date_range(spec: str) -> DateRange | None:
     return (start, end) if start <= end else None
 
 
+def format_days(first: date, last: date) -> str:
+    """Return the spec of the days from *first* to *last*: one day, or a range."""
+    return (
+        first.isoformat()
+        if first == last
+        else f"{first.isoformat()}--{last.isoformat()}"
+    )
+
+
+def compute_covering_date(specs: Sequence[str]) -> str:
+    """
+    Return the narrowest spec covering every one of *specs*, keeping precisions.
+
+    ``2024-07`` and ``2024-08-03`` give ``2024-07--2024-08-03``; a spec that
+    already covers the others is returned as it is. Raises
+    :class:`InvalidDateError` when one is not a real date range.
+    """
+    ranges = {spec: _require_range(spec) for spec in specs}
+    start = min(first for first, _ in ranges.values())
+    end = max(last for _, last in ranges.values())
+    covering = next((s for s, rng in ranges.items() if rng == (start, end)), None)
+    if covering is not None:
+        return covering
+    starting = next(s for s, (first, _) in ranges.items() if first == start)
+    ending = next(s for s, (_, last) in ranges.items() if last == end)
+    return f"{starting.partition('--')[0]}--{ending.rpartition('--')[2]}"
+
+
+def _require_range(spec: str) -> DateRange:
+    rng = date_range(spec)
+    if rng is None:
+        raise InvalidDateError(spec)
+    return rng
+
+
 def is_valid_date(spec: str) -> bool:
     """Whether *spec* denotes a real date range (see :func:`date_range`)."""
     return date_range(spec) is not None
@@ -159,11 +195,7 @@ def timestamp_in_range(timestamp: datetime, spec: str) -> bool:
     there is nothing to compare against, and answering ``True`` would
     silently pass every timestamp.
     """
-    rng = date_range(spec)
-    if rng is None:
-        raise InvalidDateError(spec)
-
-    start, end = rng
+    start, end = _require_range(spec)
     tolerance_days = 2 if is_day_precision(spec) else 1
     return start <= timestamp.date() < end + timedelta(days=tolerance_days)
 

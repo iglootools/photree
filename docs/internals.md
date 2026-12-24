@@ -49,6 +49,8 @@ in the [CLI reference](./cli-reference.md).
   - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
   - [Collection import](#collection-import)
   - [Moving and removing media](#moving-and-removing-media)
+  - [Splitting an album](#splitting-an-album)
+  - [Merging albums](#merging-albums)
   - [Carrying deletions back to the archive](#carrying-deletions-back-to-the-archive)
   - [Format priority](#format-priority)
 - [External Tools](#external-tools)
@@ -121,6 +123,7 @@ the metadata, and a refresh rebuilds the rest.
 | One album outside any gallery | The album's `.photree/` |
 | Several albums outside any gallery, found with `--dir` | The `.photree/` of that directory |
 | Several albums or galleries named one by one | The first one's `.photree/` |
+| Albums outside any gallery, by `album split` or `albums merge` | The `.photree/` of the directory holding the first: these commands rename or delete the albums themselves |
 
 Every other gallery or album the command changes gets a pointer to that log,
 `.photree/command-elsewhere.json`, so it is held too. A pointer whose command is
@@ -239,7 +242,8 @@ addressed at some point:
   directories they describe.
 - **A file can vanish between being listed and being read**, when a write
   replaces the directory holding it. Running the command again succeeds.
-- **Moves and renames show.** While `album mv-media`, `rename-from-csv`,
+- **Moves and renames show.** While `album mv-media`, `album split`,
+  `albums merge`, `rename-from-csv`,
   `gallery refresh` renaming a collection, or an import adding files to an
   archive runs, an item can be missing, in two places or under its old name.
 - **A gallery reimport takes two renames**, so the album is missing between
@@ -362,6 +366,8 @@ the job.
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
 | `album mv-media` | command log; plan first; move back | Undone |
+| `album split` | command log; plan first; build hidden (`staging/split/<album>`: each new album, before any photo joins it) | Undone |
+| `albums merge` | command log; plan first | Undone |
 | `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | command log; plan first (moves) | Undone |
 | `album fix --rm-upstream` | command log; plan first; refuses marked dirs | Undone |
 | `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | command log; temporary file | Undone, album by album. Resuming `--new-id` keeps the new IDs already given |
@@ -959,7 +965,8 @@ come the gallery's own steps: face clustering, when the gallery has
   A batch refreshes each gallery once, even when some of its albums failed.
 - **The changed albums first**: a command that changes media without refreshing
   the album (`fix --rm-upstream`, `fix --rm-orphan`, `fix-ios`, `fix-exif`,
-  `mv-media`, `rm-media`) has the album refreshed before the gallery, and
+  `mv-media`, `rm-media`, `split`, `merge`) has the album refreshed before the
+  gallery, and
   needs `sips` and `exiftool` for it. The gallery's other albums are not
   refreshed. A new ID, a rename or a face detection leaves the album's derived
   data alone, so its files are not touched.
@@ -1488,6 +1495,54 @@ sources of the same type, in one album or two:
 `album rm-media` removes items with all their variants. Both commands refuse a
 path that matches no file, and treat a Live Photo's video as part of its image.
 
+### Splitting an album
+
+`album split` plans from the archive, then moves files
+(`photree/album/regroup/split.py`):
+
+- **What it counts**: images and videos of the media source chosen, by key. A
+  Live Photo is one item, and edits and sidecars do not count.
+- **Capture times come from the originals**, read with `exiftool` in one run,
+  and only when the album is over the maximum. The EXIF cache is not used: it
+  may be missing or out of date outside a refresh.
+- **Even sizes**: it finds the fewest albums that hold everything, then the
+  lowest maximum that needs no more of them. 81 photos give 41 and 40, not 80
+  and a lone one.
+- **A photo with no capture time** stays beside the one before it by key,
+  usually the previous shot, with a warning. When no counted photo has one, the
+  split is refused.
+- **A time outside the dates of a longer album** counts as the nearest day of
+  the album, with a warning:
+  [the name holds the date](./domain.md#why-the-name-not-exif-holds-the-date).
+- **The other media sources follow**: an album takes their photos from its first
+  counted photo, or the start of that photo's day when cutting between days, up
+  to the start of the next album.
+
+The album is renamed to the first of the new ones, and the photos of the others
+move out of it with all their variants and media IDs. A file with no original
+stays in the first. A part number or a name that another album has is refused.
+
+### Merging albums
+
+`albums merge` moves the files of each album into the first one listed, then
+deletes it (`photree/album/regroup/merge.py`). It has no `--dir`, so that no
+album is merged because of where it is. It refuses, before any change:
+
+- **a media item or a file name that two of the albums hold**, ignoring case.
+  iOS numbers start over after 9999, so the same number may be another photo;
+- **a file that belongs to no media source** in an album it would delete, but
+  for those macOS writes (`.DS_Store`, `._*`);
+- **private albums with public ones**, albums of different galleries, and a
+  media source that is iOS in one and std in another.
+
+**Browsable directories are marked for rebuild** when one album had to rebuild
+its own, or has none while another does. Without the mark, `fix --rm-upstream`
+would take the missing files for
+[deletions](#carrying-deletions-back-to-the-archive) and delete their originals.
+
+Both commands also rewrite the manual collections that list the albums. They are
+read before the first change, so one that cannot be read stops the command.
+
 ### Carrying deletions back to the archive
 
 `album fix --rm-upstream` deletes from the archive each item the user deleted
@@ -1556,6 +1611,8 @@ agree on what is installed.
 | `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
 | `album fix-exif` | `exiftool`; `sips` too for an album in a gallery |
 | `album mv-media`, `album rm-media`; `fix --rm-*` and `fix-ios` at every scope | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
+| `album split` | `exiftool`; `sips` too for an album in a gallery, not with `--no-gallery-refresh` |
+| `albums merge` | `sips`, `exiftool` for albums in a gallery, not with `--no-gallery-refresh` |
 | `check system` | reports both, exits 1 if either is missing |
 
 The check commands need `exiftool` only to refresh the cache: EXIF date matching

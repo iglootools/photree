@@ -1,6 +1,6 @@
 """Factories for the files, albums, galleries and collections the tests set up."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TypedDict, Unpack
 
@@ -141,6 +141,25 @@ def make_album(
     album_dir = parent / name
     add_ios_media_source(album_dir)
     return album_dir, mark_album(album_dir, album_id)
+
+
+def make_timed_album(
+    album_dir: Path,
+    sources: Mapping[str, Mapping[str, str]],
+) -> Path:
+    """
+    Create an album of dated JPEGs, whose capture times the fakes can read.
+
+    *sources* maps an archive directory (``std-main``) to its photos: the ISO
+    capture time of each, by name without extension. The time is the start of
+    the file (``tests.fakes.read_written_timestamps``).
+    """
+    for archive, photos in sources.items():
+        for stem, captured in photos.items():
+            content = f"{captured}\n{album_dir.name}/{archive}/{stem}"
+            write_file(album_dir / archive / "orig-img" / f"{stem}.jpg", content)
+    mark_album(album_dir)
+    return album_dir
 
 
 def make_album_with_exif_mismatch(parent: Path) -> Path:

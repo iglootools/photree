@@ -39,6 +39,9 @@ class StagingKind(StrEnum):
     REIMPORT = "reimport"
     """A gallery reimport's new copy of an album, built under its name."""
 
+    SPLIT = "split"
+    """The directory of a new album a split makes, before any photo joins it."""
+
     REPLACED = "replaced"
     """The album a reimport replaces, moved aside under its name during the swap."""
 
@@ -64,6 +67,7 @@ class StagingKind(StrEnum):
 REBUILDABLE = (
     StagingKind.IMPORT,
     StagingKind.REIMPORT,
+    StagingKind.SPLIT,
     StagingKind.DERIVED,
     StagingKind.BROWSABLE,
     StagingKind.FACES,

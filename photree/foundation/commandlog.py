@@ -548,7 +548,8 @@ class HeldLog:
         """
         self.journal.path.unlink(missing_ok=True)
         for root in self._all_roots:
-            _purge(root)
+            # The command may have renamed an album, with what is kept in it.
+            _purge(self.journal.location_of(root))
 
     def discard(self) -> tuple[Path, ...]:
         """

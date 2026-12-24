@@ -17,6 +17,7 @@ from photree.album.cli import (
     refresh_cmd as refresh_cmd,
     rm_media_cmd as rm_media_cmd,
     show_cmd as show_cmd,
+    split_cmd as split_cmd,
     stats_cmd as stats_cmd,
 )
 from photree.album.cli.app import app

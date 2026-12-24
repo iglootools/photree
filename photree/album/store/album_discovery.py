@@ -1,5 +1,6 @@
 """Finding the albums, and the would-be albums, under a directory."""
 
+from collections.abc import Sequence
 from pathlib import Path
 
 from photree.album.store.media_sources_discovery import has_any_media_source
@@ -64,6 +65,32 @@ def discover_gallery_albums(gallery_dir: Path) -> list[Path]:
     gallery-wide operation goes through here so that they all agree.
     """
     return discover_albums(gallery_dir / ALBUMS_DIR)
+
+
+def discover_peer_albums(
+    albums: Sequence[Path],
+    gallery_dir: Path | None,
+) -> list[Path]:
+    """
+    Return *albums*, their siblings and their gallery's albums, deduplicated.
+
+    Those are the albums a name has to be told apart from: outside a gallery
+    (*gallery_dir* is ``None``), only the albums next to each one are known.
+    """
+    parents = dict.fromkeys(a.parent for a in albums)
+    return list(
+        dict.fromkeys(
+            [
+                *albums,
+                *(peer for parent in parents for peer in discover_albums(parent)),
+                *(
+                    discover_gallery_albums(gallery_dir)
+                    if gallery_dir is not None
+                    else ()
+                ),
+            ],
+        ),
+    )
 
 
 def discover_potential_albums(base_dir: Path) -> tuple[list[Path], list[Path]]:

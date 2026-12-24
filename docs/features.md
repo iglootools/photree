@@ -9,6 +9,7 @@
 - [Album Integrity Checks](#album-integrity-checks)
 - [Linked Browsable Directories](#linked-browsable-directories)
 - [Album Fixes](#album-fixes)
+- [Splitting and Merging Albums](#splitting-and-merging-albums)
 - [Gallery Commands](#gallery-commands)
 - [Interrupted Commands](#interrupted-commands)
 - [Collections](#collections)
@@ -132,6 +133,21 @@ Repair and maintain iOS album consistency with targeted fix commands.
 - **`--rm-miscategorized`** / **`--rm-miscategorized-safe`** /
   **`--mv-miscategorized`**: Fix files in the wrong directory
 - `fix` and `fix-ios` support dry-run mode (`-n`, `--dry-run`)
+
+## Splitting and Merging Albums
+
+Regroup photos into albums of the size you want, such as the 80 photos Facebook
+accepts in one album.
+
+- **`album split`**: Split an album by capture time into albums of at most
+  `--max-media` photos and videos (80 by default). It counts one media source
+  (`main`, or the one named with `--media-source`) or all of them
+  (`--all-media-sources`); the others follow its time ranges
+- An album of one day becomes numbered parts; a longer one is split between
+  days, and each new album is dated by the days it holds
+- **`albums merge`**: Merge the albums listed, and only those, into the first
+- IDs are kept, and the manual collections listing the albums are updated
+- Both support dry-run mode (`-n`, `--dry-run`)
 
 ## Gallery Commands
 

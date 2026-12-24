@@ -7,7 +7,7 @@ and moves or deletes them. A move carries the media IDs of the moved keys
 along, so collections that reference them still resolve.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 from functools import partial
@@ -108,6 +108,26 @@ def _find_matching_files(
     return find_files_by_key(keys, directory, ms.key_fn)
 
 
+def find_variant_files(
+    album_dir: Path,
+    ms: MediaSource,
+    keys: set[str],
+    *,
+    is_video: bool,
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """
+    Return ``(subdir, files)`` for every variant of the *keys* of *ms*.
+
+    *is_video* says which of the source's media the keys name: an image and a
+    video may share one. Sidecars and a Live Photo's video come with the image.
+    """
+    return tuple(
+        (subdir, tuple(files))
+        for subdir in (ms.video_variant_dirs if is_video else ms.image_variant_dirs)
+        if (files := _find_matching_files(album_dir, subdir, keys, ms))
+    )
+
+
 @dataclass(frozen=True)
 class _Target:
     """One requested file, located: its media source, kind, and key."""
@@ -178,19 +198,11 @@ def _resolve_groups(album_dir: Path, relative_paths: list[str]) -> list[_MediaGr
         _MediaGroup(
             ms=ms,
             is_video=video,
-            variants=tuple(
-                (subdir, tuple(files))
-                for subdir in (
-                    ms.video_variant_dirs if video else ms.image_variant_dirs
-                )
-                if (
-                    files := _find_matching_files(
-                        album_dir,
-                        subdir,
-                        {t.key for t in targets if t.ms == ms and t.is_video == video},
-                        ms,
-                    )
-                )
+            variants=find_variant_files(
+                album_dir,
+                ms,
+                {t.key for t in targets if t.ms == ms and t.is_video == video},
+                is_video=video,
             ),
         )
         for ms, video in groups
@@ -253,7 +265,7 @@ def _rmdir_if_empty(directory: Path) -> bool:
     return is_empty
 
 
-def _remove_empty_dirs(album_dir: Path, subdirs: list[str]) -> None:
+def remove_empty_dirs(album_dir: Path, subdirs: Iterable[str]) -> None:
     """Remove each emptied subdir, and the archive dir holding it once empty too."""
     for directory in (album_dir / subdir for subdir in subdirs):
         if _rmdir_if_empty(directory) and directory.parent != album_dir:
@@ -494,7 +506,7 @@ def carry_out_media_move(
             plan.moved_keys,
         ),
     )
-    _remove_empty_dirs(plan.source_album, [subdir for subdir, _ in variants])
+    remove_empty_dirs(plan.source_album, [subdir for subdir, _ in variants])
     return plan.result()
 
 
@@ -544,7 +556,7 @@ def _move_all_or_nothing(
         then()
     except BaseException:
         _undo_moves(moves, move_file=move_file)
-        _remove_empty_dirs(dest_album, [subdir for subdir, _ in variants])
+        remove_empty_dirs(dest_album, [subdir for subdir, _ in variants])
         raise
 
 
@@ -619,7 +631,7 @@ def carry_out_media_removal(plan: MediaRemovalPlan) -> MediaOpResult:
     """Delete the files of *plan*, and the directories that leaves empty."""
     for subdir, files in plan.files_by_dir:
         delete_files(plan.album_dir / subdir, list(files))
-    _remove_empty_dirs(plan.album_dir, [subdir for subdir, _ in plan.files_by_dir])
+    remove_empty_dirs(plan.album_dir, [subdir for subdir, _ in plan.files_by_dir])
     return plan.result()
 
 
