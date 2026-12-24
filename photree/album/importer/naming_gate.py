@@ -19,7 +19,7 @@ from photree.album.naming import (
     check_batch_date_collisions,
     parse_album_name,
 )
-from photree.album.store.album_discovery import discover_albums, discover_gallery_albums
+from photree.album.store.album_discovery import discover_peer_albums
 
 
 @dataclass(frozen=True)
@@ -40,24 +40,6 @@ class ImportNamingCheck:
         return not self.naming_errors and not self.date_collisions
 
 
-def _peers(albums: Sequence[Path], gallery_dir: Path | None) -> list[Path]:
-    """Return *albums*, their siblings and their gallery's albums, deduplicated."""
-    parents = dict.fromkeys(a.parent for a in albums)
-    return list(
-        dict.fromkeys(
-            [
-                *albums,
-                *(peer for parent in parents for peer in discover_albums(parent)),
-                *(
-                    discover_gallery_albums(gallery_dir)
-                    if gallery_dir is not None
-                    else ()
-                ),
-            ],
-        ),
-    )
-
-
 def _date_collisions(
     albums: Sequence[Path],
     gallery_dir: Path | None,
@@ -72,7 +54,7 @@ def _date_collisions(
     collisions = check_batch_date_collisions(
         [
             (p.name, parsed)
-            for p in _peers(albums, gallery_dir)
+            for p in discover_peer_albums(albums, gallery_dir)
             if (parsed := parse_album_name(p.name)) is not None
         ],
     ).date_collisions
