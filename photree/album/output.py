@@ -5,6 +5,8 @@ Formatters return plain, unindented text: callers indent it, and escape it
 when they print with Rich markup on.
 """
 
+from pathlib import Path
+
 from photree.album.browsable import CrossDeviceHardlinkError
 from photree.album.fix.rm_upstream import (
     RmUpstreamIncompleteSignalError,
@@ -18,6 +20,7 @@ from photree.album.naming import (
     NamingIssue,
     NamingIssueCode,
 )
+from photree.common.fs import relative_path
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.output import format_metadata_problem
 
@@ -94,6 +97,17 @@ def format_jpeg_failure(source: str, failure: JpegConversionFailure) -> str:
     """Return the ``source/file: reason`` line for a JPEG that failed to convert."""
     reason = str(failure.cause) if failure.cause is not None else "unknown error"
     return f"{source}/{failure.filename}: {reason}"
+
+
+def format_os_error(exc: OSError, cwd: Path) -> str:
+    """Return *exc*'s reason, naming the file it concerns relative to *cwd*."""
+    match exc.strerror, exc.filename:
+        case str() as reason, str() | Path() as filename:
+            return f"{reason}: {relative_path(Path(filename), cwd)}"
+        case str() as reason, _:
+            return reason
+        case _:
+            return format_album_error(exc)
 
 
 def format_album_error(exc: BaseException) -> str:

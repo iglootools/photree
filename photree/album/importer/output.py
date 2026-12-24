@@ -48,7 +48,7 @@ from photree.album.importer.preflight import (
 )
 from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
-from photree.album.output import format_naming_issue
+from photree.album.output import format_naming_issue, format_os_error
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
@@ -320,6 +320,23 @@ def import_refusal(
 def import_error(exc: NoImportTasksError | EmptyImageCaptureDirError, cwd: Path) -> str:
     """Format a :func:`~photree.album.importer.album_import.run_import` refusal."""
     return markup_escape(import_refusal(exc, cwd))
+
+
+def import_failure(exc: OSError, album_dir: Path, cwd: Path, *, staged: bool) -> str:
+    """
+    Word a filesystem error that stopped an import, with how to finish it.
+
+    *staged* says whether the album still has something to import: when it
+    does not, only the refresh is left to run. Plain text, unlike this
+    module's other formatters.
+    """
+    album = relative_path(album_dir, cwd)
+    command = "import" if staged else "refresh"
+    return (
+        f"Import into {album} stopped: {format_os_error(exc, cwd)}\n"
+        "What was imported before that is kept. Fix the problem, then run "
+        f"'photree album {command} --album-dir \"{album}\"' to finish."
+    )
 
 
 def _ios_error_message(error: ValidationError) -> str:
