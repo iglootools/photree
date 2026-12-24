@@ -7,7 +7,8 @@ import typer
 
 from photree.album.output import format_naming_issue
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import usage_error
 from photree.collection.cli.app import app
@@ -69,9 +70,17 @@ def init_cmd(
     ] = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
-    """Initialize collection metadata (.photree/collection.yaml)."""
-    cwd = runtime_of(ctx).cwd()
+    """
+    Initialize collection metadata (.photree/collection.yaml).
+
+    The gallery holding the collection is then refreshed, which fills a smart
+    collection. Not for an implicit one: a refresh deletes it when no album
+    series matches it.
+    """
+    runtime = runtime_of(ctx)
+    cwd = runtime.cwd()
     collection_yaml = relative_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
     resolved_strategy = (
         strategy if strategy is not None else default_strategy(members, lifecycle)
@@ -130,3 +139,10 @@ def init_cmd(
             f"strategy: {resolved_strategy}",
         ),
     )
+    GalleryRefresh(
+        runtime,
+        # A refresh deletes an implicit collection no album series matches: the
+        # user runs it once the albums are named.
+        enabled=gallery_refresh and lifecycle is not CollectionLifecycle.IMPLICIT,
+        dry_run=dry_run,
+    ).finish([collection_dir])

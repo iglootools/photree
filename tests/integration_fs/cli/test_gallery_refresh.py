@@ -21,6 +21,8 @@ from photree.albums import cli as albums_cli
 from photree.cli import main
 from photree.cli.gallery_refresh import refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
+from photree.collection import cli as collection_cli
+from photree.collections import cli as collections_cli
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
 from photree.gallery import cli as gallery_cli
@@ -65,7 +67,16 @@ def _run(*args: str | Path) -> str:
 
 
 class TestEveryCommandHasTheOption:
-    @pytest.mark.parametrize("app", [album_cli.app, albums_cli.app, gallery_cli.app])
+    @pytest.mark.parametrize(
+        "app",
+        [
+            album_cli.app,
+            albums_cli.app,
+            gallery_cli.app,
+            collection_cli.app,
+            collections_cli.app,
+        ],
+    )
     def test_each_command_that_changes_albums(self, app: typer.Typer) -> None:
         group = typer.main.get_command(app)
         assert isinstance(group, TyperGroup)
@@ -236,6 +247,68 @@ class TestCommands:
 
         assert "Gallery not refreshed." in output
         assert not (gallery / "browsable").exists()
+
+
+class TestCollectionCommands:
+    def _dir(self, gallery: Path, name: str) -> Path:
+        directory = gallery / "collections" / "2024" / name
+        directory.mkdir(parents=True)
+        return directory
+
+    def _shown_albums(self, gallery: Path, name: str) -> set[str]:
+        return {
+            p.name
+            for p in gallery.glob(
+                f"browsable/public/collections/by-year/*/{name}/albums/*",
+            )
+        }
+
+    def test_init_fills_a_smart_collection(self, gallery: Path) -> None:
+        lake = _album(gallery, "2024-07-14 - Lake", "a")
+        _run("album", "refresh", "-a", lake)
+        best = self._dir(gallery, "2024 - Best")
+
+        _run("collection", "init", "-c", best, "--members", "smart")
+
+        assert self._shown_albums(gallery, best.name) == {lake.name}
+
+    def test_init_leaves_an_implicit_collection_for_later(self, gallery: Path) -> None:
+        """A refresh would delete it: no album series matches it yet."""
+        trip = self._dir(gallery, "2024-07-14 - Trip")
+
+        output = _run(
+            *("collection", "init", "-c", trip),
+            *("--members", "smart", "--lifecycle", "implicit"),
+        )
+
+        assert "Gallery not refreshed." in output
+        assert (trip / ".photree/collection.yaml").is_file()
+
+    @pytest.mark.parametrize("group", ["collection", "collections"])
+    def test_import(self, gallery: Path, group: str) -> None:
+        lake = _album(gallery, "2024-07-14 - Lake", "a")
+        _run("album", "refresh", "-a", lake)
+        best = self._dir(gallery, "2024 - Best")
+        _run("collection", "init", "-c", best, "--no-gallery-refresh")
+        write_file(best / "to-import.csv", f"entry,date\n{lake.name},\n")
+
+        _run(group, "import", "-c", best, "-g", gallery)
+
+        assert self._shown_albums(gallery, best.name) == {lake.name}
+
+    def test_batch_import_refreshes_beside_a_failure(self, gallery: Path) -> None:
+        lake = _album(gallery, "2024-07-14 - Lake", "a")
+        _run("album", "refresh", "-a", lake)
+        good, bad = self._dir(gallery, "2024 - Good"), self._dir(gallery, "2024 - Bad")
+        for directory, entry in ((good, lake.name), (bad, "2024-01-01 - Nowhere")):
+            _run("collection", "init", "-c", directory, "--no-gallery-refresh")
+            write_file(directory / "to-import.csv", f"entry,date\n{entry},\n")
+
+        result = invoke_cli(["collections", "import", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "1 collection(s) imported, 0 skipped, 1 failed." in result.output
+        assert self._shown_albums(gallery, good.name) == {lake.name}
 
 
 class TestFailures:

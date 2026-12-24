@@ -15,7 +15,12 @@ from photree.clihelpers.gallery_refresh import (
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
 from photree.common.sysdeps import SystemDependency
 from tests.fakes import ALL_DEPS_RUNTIME, fake_runtime
-from tests.testkit import make_album, make_gallery, make_gallery_album
+from tests.testkit import (
+    make_album,
+    make_gallery,
+    make_gallery_album,
+    make_gallery_collection,
+)
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,12 @@ class TestManagedGalleryOf:
         album, _ = make_gallery_album(gallery, "2024-07-14 - Hiking")
 
         assert managed_gallery_of(album) == gallery.resolve()
+
+    def test_collection_under_collections_is_managed(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        collection, _ = make_gallery_collection(gallery, "2024 - Best")
+
+        assert managed_gallery_of(collection) == gallery.resolve()
 
     def test_album_elsewhere_in_the_gallery_is_not(self, tmp_path: Path) -> None:
         album, _ = make_album(make_gallery(tmp_path) / "inbox", "2024-07-14 - Hiking")
@@ -138,7 +149,7 @@ class TestRun:
 
         assert raised.value.exit_code == 1
         err = capsys.readouterr().err
-        assert "The changes to the albums were made" in err
+        assert "The changes above were made" in err
         assert "photree gallery refresh --gallery-dir" in err
 
     def test_rebuild_by_hand_names_the_album(

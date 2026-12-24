@@ -25,34 +25,39 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.gallery_metadata import find_gallery_dir
-from photree.foundation.layout import ALBUMS_DIR
+from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR
 
 
-def managed_gallery_of(album_dir: Path) -> Path | None:
+def managed_gallery_of(item_dir: Path) -> Path | None:
     """
-    Return the gallery that manages *album_dir*, ``None`` when none does.
+    Return the gallery that manages *item_dir*, ``None`` when none does.
 
-    A gallery manages what is under its ``albums/``: an album being filled
-    elsewhere in the gallery's directory is not part of it yet.
+    A gallery manages the albums under its ``albums/`` and the collections under
+    its ``collections/``: one being filled elsewhere in the gallery's directory
+    is not part of it yet.
     """
-    gallery_dir = find_gallery_dir(album_dir)
+    gallery_dir = find_gallery_dir(item_dir)
+    resolved = item_dir.resolve()
     return (
         gallery_dir
         if gallery_dir is not None
-        and album_dir.resolve().is_relative_to(gallery_dir / ALBUMS_DIR)
+        and any(
+            resolved.is_relative_to(gallery_dir / managed)
+            for managed in (ALBUMS_DIR, COLLECTIONS_DIR)
+        )
         else None
     )
 
 
-def _albums_by_gallery(albums: Iterable[Path]) -> dict[Path, tuple[Path, ...]]:
-    """Group the *albums* a gallery manages by that gallery, in order."""
+def _by_gallery(items: Iterable[Path]) -> dict[Path, tuple[Path, ...]]:
+    """Group the *items* a gallery manages by that gallery, in order."""
     managed = [
-        (gallery_dir, album_dir)
-        for album_dir in albums
-        if (gallery_dir := managed_gallery_of(album_dir)) is not None
+        (gallery_dir, item)
+        for item in items
+        if (gallery_dir := managed_gallery_of(item)) is not None
     ]
     return {
-        gallery_dir: tuple(album for g, album in managed if g == gallery_dir)
+        gallery_dir: tuple(item for g, item in managed if g == gallery_dir)
         for gallery_dir in dict.fromkeys(g for g, _ in managed)
     }
 
@@ -74,11 +79,12 @@ class AlbumState(StrEnum):
 @dataclass(frozen=True)
 class GalleryRefresh:
     """
-    The refresh every command that changes albums ends with.
+    The refresh every command that changes albums or collections ends with.
 
-    A command that leaves its albums :attr:`AlbumState.FRESH` builds one and
-    calls :meth:`finish`. Any other starts with :meth:`prepare`, before its
-    first change, which checks the programs the refresh will need.
+    A command that changes collections, or leaves its albums
+    :attr:`AlbumState.FRESH`, builds one and calls :meth:`finish`. Any other
+    starts with :meth:`prepare`, before its first change, which checks the
+    programs the refresh will need.
     """
 
     runtime: Runtime
@@ -128,7 +134,7 @@ class GalleryRefresh:
 
     def run(self, changed: Sequence[Path]) -> bool:
         """
-        Refresh each gallery that manages an album of *changed*, once.
+        Refresh each gallery that manages an item of *changed*, once.
 
         Returns whether every refresh succeeded. A failure is reported here,
         apart from the outcome of the command, whose changes are already made.
@@ -136,7 +142,7 @@ class GalleryRefresh:
         # Run them all before looking: a failed gallery must not stop the next.
         outcomes = [
             self._refresh(gallery_dir, albums)
-            for gallery_dir, albums in _albums_by_gallery(changed).items()
+            for gallery_dir, albums in _by_gallery(changed).items()
         ]
         return all(outcomes)
 
@@ -175,7 +181,7 @@ class GalleryRefresh:
         )
         if not refreshed:
             err_console.print(
-                "\nThe changes to the albums were made: only the gallery refresh "
+                "\nThe changes above were made: only the gallery refresh "
                 f"failed. Fix the problem above, then run {by_hand}.",
                 markup=False,
             )
