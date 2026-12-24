@@ -81,6 +81,7 @@ graph TD
     demo --> clihelpers
     demo --> common
     foundation --> common
+    foundation --> dates
     gallery --> album
     gallery --> albums
     gallery --> clihelpers
@@ -181,7 +182,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Collection | `collection/` | Everything about a single collection, described below |
 | Batch | `albums/`, `collections/` | Operations over a set of albums or collections, no gallery needed |
 | Gallery & tools | `gallery/`, `demo/`, `check/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo`. `check/`: `photree check system` |
-| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); `photree command`, which resumes or undoes an interrupted command of any group (`command.py`) |
+| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); `photree command-log`, which resumes or undoes an interrupted command of any group (`command_log.py`) |
 
 Each domain package keeps its core logic and its Typer commands (`cli/`) side by
 side; output modules live next to the logic they render (`output.py` or

@@ -101,14 +101,14 @@ Undoing reads the log backwards. Each step looks at the files before touching
 them, since a kill can fall between a line of the log and its change, and is
 itself recorded, so an undo that is killed continues.
 
-`photree command` handles a log that stayed:
+`photree command-log` handles a log that stayed:
 
 | Command | Does |
 |---|---|
 | `show` | Says which command it is, and from when |
 | `resume` | Undoes the item in progress, then runs the handler again with the recorded parameters. Items already complete are skipped. Typing the same command again from the same directory does the same |
 | `rollback` | Undoes every change, complete items included |
-| `discard --unsafe` | Deletes nothing and undoes nothing: the log and the kept files move to `.photree/discarded-commands/<id>/` |
+| `discard --unsafe` | Deletes nothing and undoes nothing: the log and the kept files move to `.photree/discarded-commands/<id>/`. Works on a log that cannot be read, too |
 
 Derived files are not in the log: undoing a command puts back the archive and
 the metadata, and a refresh rebuilds the rest.
@@ -135,7 +135,8 @@ commands report the command, and fail when it is unfinished.
 
 The lock is `flock(2)` on `.photree/command.lock`. The kernel releases it when
 the process ends, however it ends, so a dead command is never mistaken for one
-still running, and no process ID has to be guessed at. The log is a file of
+still running. The lock file names the process and its command, but only for the
+messages. The log is a file of
 JSON lines, to which only the lock's holder appends. That is all one command at
 a time needs. RocksDB or SQLite would add a dependency and files that a user
 cannot read, and would still not make the changes to the photos part of their
@@ -246,13 +247,13 @@ old copy moves back. A failure before the swap leaves the live copy untouched.
 An album or a collection moved aside is in the staging area, where discovery
 does not see it. A refresh would then drop it from its collections, and an
 import would give it a new ID. [The command log](#the-command-log) puts it back
-in every case but two: the log was discarded (`photree command discard
+in every case but two: the log was discarded (`photree command-log discard
 --unsafe`), or a version of photree older than the log was killed.
 
 So every command that changes files first looks in `staging/replaced/`,
 `staging/moving/` and `staging/renaming/`, and refuses while one holds
 something. The check commands report it and fail. Each directory there keeps its
-own name, which says where it belongs.
+own name, which says where it belongs: the messages give that place.
 
 ### Copy into a staging area, then rename each file in
 
@@ -316,7 +317,7 @@ stale, and deleting them is always safe.
 
 Each row says what happens when the operation fails partway (an error) or is
 killed partway (Ctrl-C, a crash, a power cut). *Undone*: the previous state is
-restored, by the operation when it fails, and by `photree command resume` or
+restored, by the operation when it fails, and by `photree command-log resume` or
 `rollback` when it was killed. *Detected*: the next run finds what was left and
 refuses until it is dealt with. *Converges*: running the command again finishes
 the job.
@@ -360,7 +361,7 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
                             moving (see Build hidden, then rename into place)
     command.lock            present while a command runs (see The command log)
     command.jsonl           the command running, or left unfinished
-    discarded-commands/     what `photree command discard` kept
+    discarded-commands/     what `photree command-log discard` kept
   albums/                   created by the first gallery import
     2023/
       2023-12-25 - Christmas/

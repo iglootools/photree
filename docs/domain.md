@@ -152,15 +152,16 @@ One command changes a gallery, or an album outside one, at a time. A command
 that fails puts back what it was changing. One that is **killed** partway holds
 the gallery or the album: every other command that changes it refuses until the
 user **resumes** the killed command or **rolls it back**, with
-`photree command`. Commands that only read go on working.
+`photree command-log`. Commands that only read go on working.
 
 An operation that moves whole albums or collections (a reimport, a collection
 refresh, a batch rename) parks them in the gallery's **staging area**,
 `<gallery>/.photree/staging/`, where discovery does not look. One left there,
 hidden from the gallery, is **stranded**: it happens when the user gives up on
-an interrupted command (`photree command discard --unsafe`). No command changes
-the gallery until each is **moved back** to where its name says it belongs, or
-**deleted**, when it is a stale copy of something the gallery already holds.
+an interrupted command (`photree command-log discard --unsafe`). No command
+changes the gallery until each is **moved back** to where its name says it
+belongs, or **deleted**, when it is a stale copy of something the gallery
+already holds.
 
 How each operation stays safe is in
 [internals.md — Staying Consistent When a Run Fails](./internals.md#staying-consistent-when-a-run-fails).

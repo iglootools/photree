@@ -24,6 +24,7 @@ from photree.foundation.commandlog import (
     NoCommandError,
     UnreadableLogError,
 )
+from photree.foundation.staging import SetAside
 
 
 def format_dir_flag(directory: Path, cwd: Path) -> str:
@@ -45,8 +46,8 @@ def format_recovery(record: CommandRecord, cwd: Path) -> str:
     """Return the commands that finish *record*, or undo it."""
     flag = format_dir_flag(record.home, cwd)
     return (
-        f"Run 'photree command resume{flag}' to finish it, "
-        f"or 'photree command rollback{flag}' to undo it."
+        f"Run 'photree command-log resume{flag}' to finish it, "
+        f"or 'photree command-log rollback{flag}' to undo it."
     )
 
 
@@ -59,6 +60,7 @@ def format_command_held(held: LoggedCommand, cwd: Path) -> str:
             return (
                 f"Another command is changing {where}: {request}.\n"
                 "Run this one again once it is done."
+                f"{_format_stuck(held)}"
             )
         case CommandState.UNFINISHED:
             return (
@@ -67,13 +69,24 @@ def format_command_held(held: LoggedCommand, cwd: Path) -> str:
             )
 
 
+def _format_stuck(held: LoggedCommand) -> str:
+    """Say how to stop a command that no longer moves, on a line of its own."""
+    return (
+        f"\nIf it is stuck, press Ctrl-C where it runs, or run 'kill {held.pid}'. "
+        "Running this command again then says how to finish or undo it."
+        if held.pid is not None
+        else ""
+    )
+
+
 def format_logged_command(held: LoggedCommand, cwd: Path) -> str:
     """Describe the command that holds a gallery, and what can be done about it."""
     record = held.record
     return "\n".join(
         [
             f"Command: photree {record.command}",
-            f"State: {held.state}",
+            f"State: {held.state}"
+            + (f" (process {held.pid})" if held.pid is not None else ""),
             f"Started: {record.started_at.astimezone():%Y-%m-%d %H:%M}",
             f"In: {relative_path(record.home, cwd)}",
             f"Run from: {record.cwd}",
@@ -130,7 +143,7 @@ def format_rollback(
     )
 
 
-def format_set_aside(paths: Sequence[Path], cwd: Path) -> str:
+def format_set_aside(found: Sequence[SetAside], cwd: Path) -> str:
     """Name the albums and collections hidden in a staging area, and the fix."""
     return "\n".join(
         [
@@ -138,19 +151,33 @@ def format_set_aside(paths: Sequence[Path], cwd: Path) -> str:
                 "Moved aside by a command that was discarded, or by an older photree, "
                 "and hidden from the gallery:"
             ),
-            *(indent(str(relative_path(p, cwd))) for p in paths),
-            (
-                "Move each one back to where its name says it belongs, or delete it if "
-                "a complete copy is there. No command changes files here until then."
+            *(
+                line
+                for hidden in found
+                for line in (
+                    indent(str(relative_path(hidden.path, cwd))),
+                    indent(_format_set_aside_fix(hidden, cwd), 2),
+                )
             ),
+            "No command changes files here until this is done.",
         ],
+    )
+
+
+def _format_set_aside_fix(hidden: SetAside, cwd: Path) -> str:
+    home = relative_path(hidden.home, cwd)
+    return (
+        f"{home} exists too: keep the complete one there, and delete the other."
+        if hidden.home.exists()
+        else f"Move it to {home}, or delete it if the gallery holds a complete copy "
+        "under another name."
     )
 
 
 def format_discarded(
     record: CommandRecord,
     kept: Sequence[Path],
-    set_aside: Sequence[Path],
+    set_aside: Sequence[SetAside],
     cwd: Path,
 ) -> str:
     """Say where a discarded command's log and files went, and what it hides."""
@@ -171,7 +198,7 @@ def format_not_resumable(record: CommandRecord, cwd: Path) -> str:
     return (
         f"This version of photree cannot resume {format_request(record)}: version "
         f"{record.photree_version} ran it.\n"
-        f"Run 'photree command rollback{flag}' to undo it, or resume it with that "
+        f"Run 'photree command-log rollback{flag}' to undo it, or resume it with that "
         "version."
     )
 
@@ -183,12 +210,36 @@ def format_no_command(exc: NoCommandError, cwd: Path) -> str:
 
 def format_unreadable_log(exc: UnreadableLogError, cwd: Path) -> str:
     """Word a log this version cannot read."""
+    path = relative_path(exc.path, cwd)
     return (
-        f"The command log {relative_path(exc.path, cwd)} cannot be read: it is "
-        "damaged, or another version of photree wrote it.\n"
-        "Run the version that wrote it. Failing that, look at the files under "
-        "staging/undo/ beside it, which hold what the command deleted or "
-        "replaced, before you delete the log."
+        (
+            f"Another version of photree is changing {relative_path(exc.home, cwd)}.\n"
+            "Run this command again once it is done."
+        )
+        if exc.running
+        else (
+            f"The command log {path} cannot be read: it is damaged, or another "
+            "version of photree wrote it.\n"
+            "If another version did, resume or roll back the command with it. "
+            f"Otherwise, run '{_discard_command(exc.home, cwd)}', which keeps the "
+            "log and what the command deleted, then run the check commands."
+        )
+    )
+
+
+def _discard_command(home: Path, cwd: Path) -> str:
+    return f"photree command-log discard --unsafe{format_dir_flag(home, cwd)}"
+
+
+def format_discarded_unreadable(kept: Path, cwd: Path) -> str:
+    """Say where a log that cannot be read went."""
+    return (
+        "Put aside a command log that cannot be read. It is in "
+        f"{relative_path(kept, cwd)}, with what the command deleted or replaced.\n"
+        "If the command also changed albums outside this directory, what it deleted "
+        "there is in their .photree/staging/undo/: copy it before another command "
+        "changes them.\n"
+        "Run the check commands, and delete this directory once all is well."
     )
 
 
@@ -206,7 +257,9 @@ def format_undo_failure(record: CommandRecord, exc: UndoError, cwd: Path) -> str
     return (
         f"Could not undo what the command changed: {format_change(exc.change, cwd)} "
         f"({exc.cause.strerror or exc.cause}).\n"
-        f"Fix the problem, then: {format_recovery(record, cwd)}"
+        f"Fix the problem. {format_recovery(record, cwd)}\n"
+        f"If you cannot, '{_discard_command(record.home, cwd)}' lets other commands "
+        "run, leaves the change half done, and keeps what the command deleted."
     )
 
 

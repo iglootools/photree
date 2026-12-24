@@ -12,6 +12,7 @@
   - [Import Media into an Album](#import-media-into-an-album)
   - [Import Albums into Gallery](#import-albums-into-gallery)
   - [Check Albums](#check-albums)
+  - [One Command at a Time](#one-command-at-a-time)
   - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
   - [Collections](#collections)
   - [Export Albums](#export-albums)
@@ -304,30 +305,65 @@ photree gallery check --no-checksum
 photree gallery check -W
 ```
 
+### One Command at a Time
+
+photree lets one command change a gallery at a time, or an album when it is
+outside any gallery. A second one is refused and names the first: run it again
+once the first is done.
+
+- **Commands that only read keep working** meanwhile: `show`, `stats`, the
+  `list-*` commands and the `check` commands. A `check` also names the command
+  that is running, since its changes can explain what the check finds.
+- **An export, and the source of a `gallery import`, are refused** too, because
+  they would copy albums that are half changed.
+- **A dry run** is refused as the real run would be.
+
+What a command leaves when it does not reach its end:
+
+| The command | What it changed |
+|---|---|
+| Fails, or is stopped with Ctrl-C | Put back. In a batch, the albums already done stay done |
+| Fails on one album of a batch | That album is put back, and the batch goes on |
+| Is killed (`kill`, a crash, a power cut) | Left half done, until you [finish or undo it](#finish-or-undo-an-interrupted-command) |
+
+`photree command-log show` says what is running, since when, and in which
+process. If a command is stuck, press Ctrl-C where it runs. If that does not
+stop it, `kill` that process, then finish or undo it.
+
 ### Finish or Undo an Interrupted Command
 
-When a command was killed partway, every later command that changes the same
-gallery or album refuses, and names it. From the gallery or the album:
+After a command was killed, every other command that changes the same gallery or
+album refuses, names it, and prints the commands below. Run them from the
+gallery or the album, or pass `--dir`:
 
 ```bash
 # See which command it was
-photree command show
+photree command-log show
 
 # Finish it: albums already done are not done again
-photree command resume
+photree command-log resume
 
-# Or undo all of it (-n lists what would be undone)
-photree command rollback -n
-photree command rollback
+# Or undo all of it, albums already done included (-n lists what would be undone)
+photree command-log rollback -n
+photree command-log rollback
 ```
 
-After a rollback, run `photree gallery refresh` to bring the JPEGs and the other
-derived files up to date.
+After a rollback, run `photree gallery refresh`, or `photree album refresh`
+outside a gallery, to bring the JPEGs and the other derived files up to date.
 
-If neither works, `photree command discard --unsafe` lets other commands run
-again and leaves the files half changed. What the command had deleted or
-replaced is kept under `.photree/discarded-commands/`. Run
-`photree gallery check` afterwards.
+When neither works, the message says why, such as a file that cannot be written.
+Fix that and try again. If you cannot, give up on the command:
+
+```bash
+photree command-log discard --unsafe
+photree gallery check
+```
+
+The files stay half changed, and other commands run again. What the command had
+deleted or replaced is kept under `.photree/discarded-commands/`: copy back what
+you need, then delete that directory. An album the command had moved aside is
+named, with the place to move it back to, and has to be dealt with before
+another command runs.
 
 ### Collections
 
