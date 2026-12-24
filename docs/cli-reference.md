@@ -56,6 +56,7 @@ $ photree album [OPTIONS] COMMAND [ARGS]...
 * `refresh`: Refresh derived album data (browsable,...
 * `rm-media`: Remove media files and all their variants...
 * `show`: Display album metadata and parsed name.
+* `split`: Split an album into several, each holding...
 * `stats`: Show disk usage and content statistics for...
 
 ### `photree album check`
@@ -458,6 +459,34 @@ $ photree album show [OPTIONS]
 **Options**:
 
 * `-a, --album-dir <dir>`: Album directory.  [default: .]
+* `--help`: Show this message and exit.
+
+### `photree album split`
+
+Split an album into several, each holding at most a number of media.
+
+An album of one day is split by capture time into numbered parts (01, 02,
+...). A longer one is split between days only, and each new album is dated by
+the days it holds. The media sources that are not counted follow the time
+ranges of the one that is.
+
+The first album keeps the ID, and media keep theirs. In a gallery, the
+manual collections listing the album list the new ones too.
+
+**Usage**:
+
+```console
+$ photree album split [OPTIONS]
+```
+
+**Options**:
+
+* `-a, --album-dir <dir>`: Album directory.  [default: .]
+* `--max-media <int range>`: Most photos and videos an album may hold. The default is what Facebook accepts in one album.  [default: 80; x&gt;=1]
+* `--media-source <str>`: Media source whose photos and videos are counted, and whose capture times decide where to split.  [default: (main)]
+* `--all-media-sources`: Count every media source together, instead of one.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree album stats`

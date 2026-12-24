@@ -24,12 +24,14 @@ from photree.cli.command_log import find_spec
 from photree.clihelpers.commands import CommandSpec
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.commandlog import find_command, log_path
-from tests.fakes import fake_runtime, invoke_cli
+from tests.fakes import WRITTEN_TIMESTAMPS_RUNTIME, fake_runtime, invoke_cli
 from tests.testkit import (
     add_consistent_ios_album,
     make_album,
     make_gallery,
     make_gallery_album,
+    make_gallery_collection,
+    make_timed_album,
     tree_snapshot,
     write_file,
 )
@@ -41,7 +43,7 @@ _MOVED = "ios-main/orig-img/IMG_0001.HEIC"
 _KILLED = """
 import os, sys
 from photree.common import journal
-from tests.fakes import invoke_cli
+from tests.fakes import WRITTEN_TIMESTAMPS_RUNTIME, invoke_cli
 
 step, count, *args = sys.argv[1:]
 real_announce = journal.Journal.announce
@@ -52,7 +54,7 @@ def announce(self, *entries):
     if len(seen) >= int(count):
         os._exit(9)
 journal.Journal.announce = announce
-result = invoke_cli(args)
+result = invoke_cli(args, runtime=WRITTEN_TIMESTAMPS_RUNTIME)
 print(result.output)
 os._exit(0)
 """
@@ -246,6 +248,72 @@ class TestResume:
         assert result.exit_code == 0, result.output
         assert load_album_metadata(first) == new_id
         assert load_album_metadata(second) != old_id
+
+
+class TestRegroupedAlbums:
+    """A split or merge renames, makes and deletes the albums it is given."""
+
+    @pytest.fixture(params=[False, True], ids=["outside-gallery", "in-gallery"])
+    def parent(self, request: pytest.FixtureRequest, tmp_path: Path) -> Path:
+        """Where the albums are."""
+        if not request.param:
+            return tmp_path / "albums"
+        return make_gallery(tmp_path, faces_enabled=False) / "albums/2024"
+
+    def _kill_split(self, parent: Path, step: str, count: int) -> dict[str, str]:
+        """Kill a split, and return what *parent* held before."""
+        photos = {k: f"2024-07-14T1{n}:00:00" for n, k in enumerate("abcd")}
+        album = make_timed_album(parent / "2024-07-14 - Lake", {"std-main": photos})
+        before = tree_snapshot(parent)
+        args = ["album", "split", "-a", str(album), "--max-media", "2"]
+        _kill(args, step=step, count=count)
+        return before
+
+    def _command_log(self, action: str, parent: Path) -> None:
+        result = invoke_cli(
+            ["command-log", action, "-d", str(parent)],
+            runtime=WRITTEN_TIMESTAMPS_RUNTIME,
+        )
+        assert result.exit_code == 0, result.output
+
+    # The album renamed, the new one moved in, then its photos one by one.
+    @pytest.mark.parametrize("count", [1, 2, 3, 4])
+    def test_split_is_undone(self, parent: Path, count: int) -> None:
+        before = self._kill_split(parent, "Moved", count)
+
+        self._command_log("rollback", parent)
+
+        assert tree_snapshot(parent) == before
+
+    @pytest.mark.parametrize("count", [1, 2, 3, 4])
+    def test_split_is_resumed(self, parent: Path, count: int) -> None:
+        self._kill_split(parent, "Moved", count)
+
+        self._command_log("resume", parent)
+
+        assert {
+            p.name: {f.name for f in (p / "std-main/orig-img").iterdir()}
+            for p in parent.iterdir()
+        } == {
+            "2024-07-14 - 01 - Lake": {"a.jpg", "b.jpg"},
+            "2024-07-14 - 02 - Lake": {"c.jpg", "d.jpg"},
+        }
+
+    def test_undo_restores_the_collections(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        parent = gallery / "albums/2024"
+        photos = {"a": "2024-07-14T10:00:00", "b": "2024-07-14T11:00:00"}
+        album = make_timed_album(parent / "2024-07-14 - Lake", {"std-main": photos})
+        metadata = load_album_metadata(album)
+        assert metadata is not None
+        make_gallery_collection(gallery, "2024 - Best", albums=[metadata.id])
+        before = tree_snapshot(gallery)
+        args = ["album", "split", "-a", str(album), "--max-media", "1"]
+        _kill(args, step="Replaced", count=1)
+
+        self._command_log("rollback", gallery)
+
+        assert tree_snapshot(gallery) == before
 
 
 class TestLogOfAnotherVersion:

@@ -19,6 +19,7 @@ from typer.core import TyperGroup
 from photree.album import cli as album_cli
 from photree.albums import cli as albums_cli
 from photree.cli import main
+from photree.cli.collections_update import plan_collections_update
 from photree.cli.gallery_refresh import refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.collection import cli as collection_cli
@@ -96,12 +97,13 @@ class TestEveryCommandHasTheOption:
 
 
 class TestMain:
-    def test_gives_commands_the_real_gallery_refresh(self) -> None:
+    def test_gives_commands_the_real_gallery_ports(self) -> None:
         given: list[Runtime] = []
 
         main(run=lambda *, obj: given.append(obj))
 
         assert [r.refresh_gallery for r in given] == [refresh_changed_gallery]
+        assert [r.plan_collections_update for r in given] == [plan_collections_update]
 
 
 class TestCommands:

@@ -124,6 +124,15 @@ def date_range(spec: str) -> DateRange | None:
     return (start, end) if start <= end else None
 
 
+def format_days(first: date, last: date) -> str:
+    """Return the spec of the days from *first* to *last*: one day, or a range."""
+    return (
+        first.isoformat()
+        if first == last
+        else f"{first.isoformat()}--{last.isoformat()}"
+    )
+
+
 def is_valid_date(spec: str) -> bool:
     """Whether *spec* denotes a real date range (see :func:`date_range`)."""
     return date_range(spec) is not None

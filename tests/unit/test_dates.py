@@ -10,6 +10,7 @@ from photree.dates import (
     DatePrefixKind,
     InvalidDateError,
     date_range,
+    format_days,
     is_day_precision,
     is_valid_date,
     parse_month_prefix,
@@ -256,3 +257,13 @@ class TestParseMonthPrefix:
         with pytest.raises(DatePrefixError) as exc_info:
             parse_month_prefix("2024 - Family")
         assert exc_info.value.kind == DatePrefixKind.MONTH
+
+
+class TestFormatDays:
+    def test_one_day(self) -> None:
+        assert format_days(date(2024, 7, 14), date(2024, 7, 14)) == "2024-07-14"
+
+    def test_several_days(self) -> None:
+        spec = format_days(date(2024, 7, 14), date(2024, 8, 1))
+
+        assert spec == "2024-07-14--2024-08-01"

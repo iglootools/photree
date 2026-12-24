@@ -3,6 +3,7 @@
 import shutil
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -11,12 +12,15 @@ import numpy as np
 from typer.testing import CliRunner, Result  # noqa: TID251 - wrapped by invoke_cli
 
 from photree.album.cli.runtime import AlbumRuntime, RunImportFn, widen
+from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.faces.detect import MakeThumbnailFn, ThumbnailResult
 from photree.album.faces.protocol import EMBEDDING_DIM
 from photree.album.importer import album_import
 from photree.album.jpeg import jpeg_name
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
+from photree.album.regroup.split import ReadTimestampsFn
 from photree.cli import app
+from photree.cli.collections_update import plan_collections_update
 from photree.cli.gallery_refresh import refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.common.sysdeps import SystemDependency, WhichFn
@@ -53,6 +57,7 @@ def fake_runtime(*present: SystemDependency, cpu_count: int = 2) -> Runtime:
         site_config_dir=lambda app: str(FAKE_HOME / "site-config" / app),
         cpu_count=lambda: cpu_count,
         refresh_gallery=refresh_changed_gallery,
+        plan_collections_update=plan_collections_update,
     )
 
 
@@ -70,16 +75,29 @@ def real_exiftool_runtime() -> Runtime:
     return replace(runtime, which=which)
 
 
+def read_written_timestamps(files: list[Path]) -> list[tuple[Path, datetime]]:
+    """
+    Read as capture time the ISO timestamp a file starts with, in place of EXIF.
+
+    A test writes when a photo was taken as its content, on its first line. A
+    file starting with anything else has no capture time.
+    """
+    lines = [(f, f.read_text(encoding="utf-8").partition("\n")[0]) for f in files]
+    return [(f, datetime.fromisoformat(line)) for f, line in lines if line[:2] == "20"]
+
+
 def fake_album_runtime(
     *present: SystemDependency,
     run_import: RunImportFn = album_import.run_import,
     refresh: RefreshFn = refresh_album_derived_data,
+    read_timestamps: ReadTimestampsFn = read_exif_timestamps_by_file,
 ) -> AlbumRuntime:
     """:func:`fake_runtime` with fakes in place of the album operations given."""
     return replace(
         widen(fake_runtime(*present)),
         run_import=run_import,
         refresh=refresh,
+        read_timestamps=read_timestamps,
     )
 
 
@@ -173,6 +191,13 @@ def invoke_cli(args: Sequence[str], *, runtime: Runtime = ALL_DEPS_RUNTIME) -> R
     TID251) so that no test can skip it.
     """
     return CliRunner().invoke(app, args, obj=runtime)
+
+
+WRITTEN_TIMESTAMPS_RUNTIME = fake_album_runtime(
+    *SystemDependency,
+    read_timestamps=read_written_timestamps,
+)
+"""Every dependency installed, and :func:`read_written_timestamps` for EXIF."""
 
 
 class FakeExifTool:

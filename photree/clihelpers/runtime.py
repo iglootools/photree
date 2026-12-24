@@ -42,6 +42,26 @@ type RefreshGalleryFn = Callable[[Runtime, GalleryRefreshRequest], bool]
 
 
 @dataclass(frozen=True)
+class CollectionsUpdate:
+    """
+    The collections to update once albums they list are split or merged.
+
+    Planned before the albums change, so that a collection that cannot be read
+    stops the command first. *carry_out* writes them.
+    """
+
+    collections: tuple[Path, ...] = ()
+    carry_out: Callable[[], None] = lambda: None
+
+
+type PlanCollectionsUpdateFn = Callable[
+    [Path, Mapping[str, tuple[str, ...]]],
+    CollectionsUpdate,
+]
+"""Plans replacing album IDs, each by others, in the collections of a gallery."""
+
+
+@dataclass(frozen=True)
 class Runtime:
     """The ports of a command."""
 
@@ -68,6 +88,12 @@ class Runtime:
     """Refreshes the gallery an album command changed. ``gallery/`` sits above
     this package, so ``photree.cli`` fills it in; without it, the command tells
     the user to refresh the gallery (``clihelpers/gallery_refresh.py``)."""
+
+    plan_collections_update: PlanCollectionsUpdateFn = lambda _gallery, _ids: (
+        CollectionsUpdate()
+    )
+    """Updates the collections listing an album that is split or merged.
+    ``collection/`` sits above this package, so ``photree.cli`` fills it in."""
 
     def load_config(self, config_path: Path | None) -> PhotreeConfig:
         """Load the config file, searched for in this runtime's environment."""

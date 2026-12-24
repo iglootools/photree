@@ -4,6 +4,7 @@ import sys
 from collections.abc import Callable
 
 from photree.cli.app import app
+from photree.cli.collections_update import plan_collections_update
 from photree.cli.domain_errors import DOMAIN_ERRORS, format_domain_error
 from photree.cli.gallery_refresh import refresh_changed_gallery
 from photree.clihelpers.config_errors import format_config_error
@@ -27,7 +28,10 @@ def main(*, run: Callable[..., object] = app, runtime: Runtime | None = None) ->
     resolved = (
         runtime
         if runtime is not None
-        else Runtime(refresh_gallery=refresh_changed_gallery)
+        else Runtime(
+            refresh_gallery=refresh_changed_gallery,
+            plan_collections_update=plan_collections_update,
+        )
     )
     try:
         run(obj=resolved)

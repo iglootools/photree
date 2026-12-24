@@ -11,6 +11,7 @@ from dataclasses import dataclass, field, fields
 
 import typer
 
+from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.faces.detect import (
     FaceAnalyzerFactory,
     MakeThumbnailFn,
@@ -20,6 +21,7 @@ from photree.album.faces.detect import (
 from photree.album.importer import album_import
 from photree.album.importer.album_import import AlbumImportResult
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
+from photree.album.regroup.split import ReadTimestampsFn
 from photree.clihelpers.runtime import Runtime
 
 type RunImportFn = Callable[..., AlbumImportResult]
@@ -40,6 +42,9 @@ class AlbumRuntime(Runtime):
 
     refresh: RefreshFn = refresh_album_derived_data
     """Refreshes an album's derived data (the last stage of ``gallery import``)."""
+
+    read_timestamps: ReadTimestampsFn = read_exif_timestamps_by_file
+    """Reads the capture times ``album split`` cuts by."""
 
 
 def widen(base: Runtime) -> AlbumRuntime:
