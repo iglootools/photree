@@ -1092,7 +1092,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `check`: Check all albums and collections in the...
 * `cluster-faces`: Run face detection and clustering on all...
 * `export`: Batch export the gallery&#x27;s albums to a...
-* `fix`: Fix all albums in the gallery.
+* `fix`: Fix all albums in the gallery, then...
 * `fix-ios`: Apply fix-ios to all iOS albums in the...
 * `import-all`: Batch import album directories into the...
 * `import`: Import an existing album directory into...
@@ -1187,7 +1187,7 @@ $ photree gallery export [OPTIONS]
 
 ### `photree gallery fix`
 
-Fix all albums in the gallery.
+Fix all albums in the gallery, then refresh what changed.
 
 To give albums new IDs, name them: &#x27;photree albums fix --new-id --album-dir
 &lt;album&gt;&#x27;. A gallery-wide --new-id would orphan every collection and face
@@ -1207,11 +1207,12 @@ $ photree gallery fix [OPTIONS]
 * `--rm-orphan`: Delete edited and main files that have no corresponding orig file.
 * `--force`: With --rm-upstream: also trust an empty {name}-jpg/ as a deletion signal, and allow deleting every item of an archive.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree gallery fix-ios`
 
-Apply fix-ios to all iOS albums in the gallery.
+Apply fix-ios to all iOS albums in the gallery, then refresh what changed.
 
 **Usage**:
 
@@ -1228,6 +1229,7 @@ $ photree gallery fix-ios [OPTIONS]
 * `--rm-miscategorized-safe`: Delete miscategorized files only if they already exist in the correct directory.
 * `--mv-miscategorized`: Move files in the wrong directory to the correct one.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree gallery import-all`
@@ -1387,7 +1389,8 @@ The CSV needs the id, series, title and location columns; other columns
 are ignored. A missing column, an album ID on more than one row, or a
 field that would not read back from the new name (one holding &#x27;/&#x27;, &#x27; - &#x27;,
 &#x27; @ &#x27; or a &#x27;&#x27;) stops the run before anything is renamed, as does an
-album an interrupted run left in its staging area.
+album an interrupted run left in its staging area. The gallery is then
+refreshed.
 
 **Usage**:
 
@@ -1403,6 +1406,7 @@ $ photree gallery rename-from-csv [OPTIONS] {csv_file}
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree gallery show`

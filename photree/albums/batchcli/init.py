@@ -22,7 +22,7 @@ def run_batch_init(
     *,
     dry_run: bool = False,
     cwd: Path,
-    gallery_refresh: GalleryRefresh | None = None,
+    gallery_refresh: GalleryRefresh,
 ) -> None:
     """
     Initialize the metadata of *albums*, print a summary, exit 1 on any failure.

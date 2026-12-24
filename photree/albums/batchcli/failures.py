@@ -152,8 +152,8 @@ def finish_batch(
     Refresh the galleries of the *changed* albums, report *failures*, exit 1 on any.
 
     The galleries are refreshed even when some albums failed: the others did
-    change. *gallery_refresh* is ``None`` for the ``gallery`` commands, which
-    see to their own gallery.
+    change. *gallery_refresh* is ``None`` for ``gallery refresh`` and
+    ``cluster-faces``, whose album refresh is a step of their own work.
     """
     refreshed = gallery_refresh is None or gallery_refresh.run(changed)
     skipped = gallery_refresh is not None and not gallery_refresh.enabled

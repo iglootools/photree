@@ -93,7 +93,7 @@ def run_batch_fix(
     dry_run: bool = False,
     force: bool = False,
     cwd: Path,
-    gallery_refresh: GalleryRefresh | None = None,
+    gallery_refresh: GalleryRefresh,
 ) -> None:
     """Shared implementation for gallery fix / albums fix."""
     exit_if_no_albums(albums, display_base)
@@ -158,7 +158,7 @@ def run_batch_fix_ios(
     rm_miscategorized_safe: bool = False,
     mv_miscategorized: bool = False,
     cwd: Path,
-    gallery_refresh: GalleryRefresh | None = None,
+    gallery_refresh: GalleryRefresh,
 ) -> None:
     """Shared implementation for gallery fix-ios / albums fix-ios."""
     exit_if_no_albums(albums, display_base, noun="iOS album")
