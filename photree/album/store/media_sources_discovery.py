@@ -78,6 +78,22 @@ def find_media_source_conflicts(album_dir: Path) -> tuple[str, ...]:
     return tuple(sorted(ios_names & std_names))
 
 
+def browsable_dir_names(album_dir: Path) -> frozenset[str]:
+    """
+    Return the names of the browsable and JPEG directories *album_dir* derives.
+
+    ``{name}-img``, ``{name}-vid`` and ``{name}-jpg`` of each archive, whether
+    or not they exist. Does not raise on an iOS/std name conflict: both
+    archives derive the same directories.
+    """
+    ios_names, std_names = _archive_names(album_dir)
+    return frozenset(
+        subdir
+        for ms in map(ios_media_source, ios_names | std_names)
+        for subdir in (ms.img_dir, ms.vid_dir, ms.jpg_dir)
+    )
+
+
 def has_media_source_archive(album_dir: Path, ms: MediaSource) -> bool:
     """
     Return whether *album_dir* holds *ms*'s archive, as discovery finds one.

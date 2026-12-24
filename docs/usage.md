@@ -217,8 +217,18 @@ new keys get fresh UUIDs), and swaps the result into place atomically — the
 existing copy is left untouched if anything fails. On a not-yet-imported
 album, `--reimport` behaves like a normal import.
 
+`--reimport` is refused when it would lose something: a file the gallery album
+has and the source does not (photos you imported straight into it), or one whose
+content differs (dates you fixed there). The files are listed; copy the ones you
+want into the source, or add `--force` to lose them:
+
+```bash
+photree gallery import -a "2024-06-15 - Summer Vacation" --reimport --force
+```
+
 If the target name is already occupied by a *different* album (a different
-ID), the import is refused even with `--reimport`; rename the source first.
+ID), the import is refused even with `--reimport --force`; rename the source
+first.
 
 > **Note:** media-id UUIDs are preserved only when the source's keys (iOS
 > image numbers, std filename stems) are stable. A re-export that renumbers

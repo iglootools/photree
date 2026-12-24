@@ -30,6 +30,7 @@ from photree.gallery.import_plan import (
     SourceDuplicate,
 )
 from photree.gallery.importer import LeftoverBackup, TargetExistsError
+from photree.gallery.reimport_loss import ReimportLoss
 
 
 def _shown(path: Path, cwd: Path) -> str:
@@ -144,6 +145,51 @@ def _interrupted_reimport_block(
             ]
 
 
+def _loss_lines(loss: ReimportLoss) -> list[str]:
+    return [
+        indent(line, 2)
+        for label, files in (
+            ("deleted (not in the source)", loss.deleted),
+            ("replaced (different in the source)", loss.replaced),
+        )
+        if files
+        for line in (
+            f"{label}: {len(files)} file(s)",
+            *(indent(markup_escape(f)) for f in files),
+        )
+    ]
+
+
+def _refused_loss_block(loss: ReimportLoss, cwd: Path) -> list[str]:
+    return [
+        (
+            f"{CROSS} {_shown(loss.existing, cwd)} — reimporting "
+            f"{_shown(loss.source, cwd)} would lose files of the gallery album:"
+        ),
+        *_loss_lines(loss),
+        indent(
+            "Copy what you want to keep into the source album, or add --force to "
+            "lose these files.",
+            2,
+        ),
+    ]
+
+
+def format_forced_losses(losses: Sequence[ReimportLoss], cwd: Path) -> str:
+    """Warn about the files of the gallery that forced reimports lose."""
+    return "\n".join(
+        line
+        for loss in losses
+        for line in (
+            (
+                f"{WARNING} {_shown(loss.existing, cwd)} — reimporting "
+                f"{_shown(loss.source, cwd)} loses files of the gallery album:"
+            ),
+            *_loss_lines(loss),
+        )
+    )
+
+
 def format_leftover_backups(leftovers: Sequence[LeftoverBackup], cwd: Path) -> str:
     """
     Warn about the old copies reimports placed the new ones over but left behind.
@@ -187,6 +233,7 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
             _interrupted_reimport_block(interrupted, cwd)
             for interrupted in plan.interrupted_reimports
         ),
+        *(_refused_loss_block(loss, cwd) for loss in plan.refused_losses),
     ]
     return "\n".join(line for block in blocks for line in block)
 

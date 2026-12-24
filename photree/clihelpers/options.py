@@ -220,6 +220,17 @@ REIMPORT_OPTION = Annotated[
     ),
 ]
 
+REIMPORT_FORCE_OPTION = Annotated[
+    bool,
+    typer.Option(
+        "--force",
+        help=(
+            "With --reimport: proceed even when files of the gallery album would "
+            "be deleted, or replaced by different ones. They are listed first."
+        ),
+    ),
+]
+
 SHARE_DIR_OPTION = Annotated[
     Path | None,
     typer.Option(

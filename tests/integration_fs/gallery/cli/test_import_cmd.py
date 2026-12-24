@@ -120,7 +120,7 @@ def _reimport_leaving_old_copy(tmp_path: Path, *args: str) -> tuple[Path, Result
     """
     Reimport an album whose old gallery copy cannot be deleted.
 
-    Runs ``gallery`` with *args*, then ``-g <gallery> --reimport``; the
+    Runs ``gallery`` with *args*, then ``-g <gallery> --reimport --force``; the
     source is ``tmp_path/incoming/2024-07-14 - Hiking``. Returns the gallery
     album and the result.
     """
@@ -133,7 +133,7 @@ def _reimport_leaving_old_copy(tmp_path: Path, *args: str) -> tuple[Path, Result
     _make_source(tmp_path / "incoming", "2024-07-14 - Hiking", album_id=album_id)
     try:
         result = invoke_cli(
-            ["gallery", *args, "-g", str(gallery), "--reimport"],
+            ["gallery", *args, "-g", str(gallery), "--reimport", "--force"],
             runtime=_runtime_refreshing_with(_copy_refresh),
         )
     finally:
@@ -342,6 +342,73 @@ class TestInterruptedReimport:
         assert str(replaced / album.name) in result.output
         assert f"Rename it back to {album}" in result.output
         assert not album.exists()
+
+
+class TestReimportLoss:
+    """A reimport that would lose files of the gallery needs ``--force``."""
+
+    @staticmethod
+    def _setup(tmp_path: Path) -> tuple[Path, Path, Path]:
+        """Return a gallery, its album holding a photo of its own, and the source."""
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album_id = generate_album_id()
+        name = "2024-07-14 - Hiking"
+        album = _place_gallery_album(gallery, name, album_id=album_id)
+        write_file(album / "ios-main/orig-img/IMG_0002.HEIC", "added-in-gallery")
+        source = _make_source(tmp_path / "incoming", name, album_id=album_id)
+        return gallery, album, source
+
+    @pytest.mark.parametrize("dry_run", [(), ("--dry-run",)])
+    @pytest.mark.parametrize("command", ["import", "import-all"])
+    def test_loss_is_refused_and_listed(
+        self,
+        tmp_path: Path,
+        command: str,
+        dry_run: tuple[str, ...],
+    ) -> None:
+        gallery, album, source = self._setup(tmp_path)
+
+        result = invoke_cli(
+            [
+                *("gallery", command, "-a", str(source), "-g", str(gallery)),
+                *("--reimport", *dry_run),
+            ],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+
+        assert result.exit_code == 1
+        assert "ios-main/orig-img/IMG_0002.HEIC" in result.output
+        assert "--force" in result.output
+        assert (album / "ios-main/orig-img/IMG_0002.HEIC").is_file()
+
+    @pytest.mark.parametrize("command", ["import", "import-all"])
+    def test_force_lists_the_loss_and_proceeds(
+        self,
+        tmp_path: Path,
+        command: str,
+    ) -> None:
+        gallery, album, source = self._setup(tmp_path)
+
+        result = invoke_cli(
+            [
+                *("gallery", command, "-a", str(source), "-g", str(gallery)),
+                *("--reimport", "--force"),
+            ],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "ios-main/orig-img/IMG_0002.HEIC" in result.output
+        assert not (album / "ios-main/orig-img/IMG_0002.HEIC").exists()
+
+    def test_force_without_reimport_is_a_usage_error(self, tmp_path: Path) -> None:
+        gallery, _, source = self._setup(tmp_path)
+
+        result = invoke_cli(
+            ["gallery", "import", "-a", str(source), "-g", str(gallery), "--force"],
+        )
+
+        assert result.exit_code == 2
 
 
 class TestDryRun:
