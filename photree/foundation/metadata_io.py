@@ -47,7 +47,7 @@ class InvalidMetadataError(ValueError):
     Carries the path and the *kind* of problem as structured data, so the CLI
     words it and renders the path with ``relative_path``, and tests assert on
     fields, not prose. *detail* is the text of the library that refused the
-    file (the YAML parser, pydantic, the OS), kept as it is for the edge to
+    file (the YAML parser, pydantic, the OS), kept as it is for the CLI to
     print; *found* is the YAML type a ``NOT_MAPPING`` file holds instead.
     *derived* marks a cache photree rebuilds from the album's files, which
     the user can delete, unlike a file holding IDs nothing else records.
