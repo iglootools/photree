@@ -5,6 +5,7 @@ A command is killed for real: it runs in a process of its own, which exits
 without cleaning up at a chosen point, as ``kill -9`` or a power cut would.
 """
 
+import json
 import os
 import subprocess
 import sys
@@ -245,6 +246,62 @@ class TestResume:
         assert result.exit_code == 0, result.output
         assert load_album_metadata(first) == new_id
         assert load_album_metadata(second) != old_id
+
+
+class TestLogOfAnotherVersion:
+    """What killed the command was, say, an upgrade."""
+
+    @staticmethod
+    def _rewrite(album: Path, change: Callable[[dict[str, object]], object]) -> None:
+        """Rewrite the header of *album*'s log as version 0.1 would have."""
+        log = log_path(album)
+        header, *entries = log.read_text(encoding="utf-8").splitlines(keepends=True)
+        record = json.loads(header)
+        record["photree_version"] = "0.1"
+        change(record)
+        log.write_text(
+            "".join([json.dumps(record) + "\n", *entries]),
+            encoding="utf-8",
+        )
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            lambda record: record.update(command="album gone"),
+            lambda record: record["params"].update(gone=True),
+            lambda record: record["params"].update(files=3),
+            lambda record: record["params"].pop("files"),
+        ],
+        ids=["command-gone", "param-gone", "param-changed", "param-now-required"],
+    )
+    def test_command_that_changed_is_undone_or_resumed_with_its_version(
+        self,
+        killed_move: tuple[Path, Path],
+        change: Callable[[dict[str, object]], object],
+    ) -> None:
+        source, dest = killed_move
+        self._rewrite(source, change)
+
+        resumed = invoke_cli(["command-log", "resume", "-d", str(source)])
+        undone = invoke_cli(["command-log", "rollback", "-d", str(source)])
+
+        assert resumed.exit_code == 1
+        assert "'uvx photree@0.1 command-log resume --dir" in _output(resumed)
+        assert undone.exit_code == 0, undone.output
+        assert (source / "ios-main/orig-img/IMG_0001.AAE").is_file()
+        assert find_command(dest) is None
+
+    def test_log_that_cannot_be_read_names_its_version(
+        self,
+        killed_move: tuple[Path, Path],
+    ) -> None:
+        source = killed_move[0]
+        self._rewrite(source, lambda record: record.pop("roots"))
+
+        result = invoke_cli(["album", "refresh", "-a", str(source)])
+
+        assert result.exit_code == 1
+        assert "'uvx photree@0.1 command-log rollback --dir" in _output(result)
 
 
 class TestDiscard:

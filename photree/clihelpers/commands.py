@@ -96,14 +96,17 @@ class CommandSpec:
         """
         Return the parameters the log recorded.
 
-        Raises :class:`pydantic.ValidationError` or :class:`KeyError` when they
-        are those of another version of the command.
+        Raises :class:`pydantic.ValidationError`, :class:`KeyError` or
+        :class:`TypeError` when they are those of another version of the command.
         """
         adapters = self._adapters()
-        return {
+        params = {
             name: adapters[name].validate_python(value)
             for name, value in recorded.items()
         }
+        # A parameter this version requires, and that one did not have.
+        inspect.signature(self.handler).bind(None, **params)
+        return params
 
     def _adapters(self) -> dict[str, TypeAdapter[typing.Any]]:
         return {
