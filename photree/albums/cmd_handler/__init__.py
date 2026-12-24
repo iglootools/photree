@@ -13,6 +13,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from photree.common.journal import item_done, undone_on_failure
 from photree.common.progress import ItemEnd
 
 
@@ -61,15 +62,17 @@ def run_album_step[T](
     Every exception becomes a :class:`BatchFailure` carrying it: one bad
     album must never abort the batch nor be counted as a success. Calls
     ``on_start(name)`` before the step and ``on_end(name, error)`` after it,
-    *error* being ``None`` on success.
+    *error* being ``None`` on success. What a failed step changed is undone.
     """
     if on_start:
         on_start(name)
     try:
-        value = step()
+        with undone_on_failure():
+            value = step()
     except Exception as exc:
         failure = BatchFailure(album_dir, exc)
     else:
+        item_done(str(album_dir))
         if on_end:
             on_end(name, None)
         return StepOutcome(album_dir, name, value, None)

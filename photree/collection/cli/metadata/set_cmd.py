@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.runtime import runtime_of
@@ -111,6 +112,7 @@ def _format_changes(
 
 
 @app.command("set")
+@logged("collection metadata set", changes_param("collection_dir"))
 def set_cmd(
     ctx: typer.Context,
     collection_dir: COLLECTION_DIR_OPTION = Path(),

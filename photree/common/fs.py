@@ -1,6 +1,5 @@
 """Generic file utilities (not photree-specific)."""
 
-import shutil
 from collections.abc import Callable, Iterable, Iterator
 from pathlib import Path
 
@@ -164,67 +163,3 @@ def _merge_partitions(
         [p for matched, _ in pairs for p in matched],
         [p for _, skipped in pairs for p in skipped],
     )
-
-
-def move_files(
-    src_dir: Path,
-    dst_dir: Path,
-    filenames: list[str],
-) -> None:
-    """Move *filenames* from *src_dir* to *dst_dir*, creating *dst_dir* if needed."""
-    if not filenames:
-        return
-    dst_dir.mkdir(parents=True, exist_ok=True)
-    for f in filenames:
-        shutil.move(str(src_dir / f), str(dst_dir / f))
-
-
-class FileDeletionError(OSError):
-    """
-    Deleting one of several files failed, after the files before it were deleted.
-
-    Carries the *directory*, the files already *deleted*, the one that
-    *failed*, and those never attempted (*remaining*), so the caller can report
-    the partial state. The original error is *cause*, and the ``__cause__``.
-    """
-
-    def __init__(
-        self,
-        directory: Path,
-        *,
-        deleted: tuple[str, ...],
-        failed: str,
-        remaining: tuple[str, ...],
-        cause: OSError,
-    ) -> None:
-        """Build the error from where the deletion stopped and why."""
-        self.directory = directory
-        self.deleted = deleted
-        self.failed = failed
-        self.remaining = remaining
-        self.cause = cause
-        super().__init__(
-            f"Could not delete {failed} from {directory} ({cause}) after deleting "
-            f"{len(deleted)} file(s) there: {', '.join(deleted) or 'none'}",
-        )
-
-
-def delete_files(directory: Path, filenames: list[str]) -> int:
-    """
-    Delete *filenames* from *directory*. Returns the number of files deleted.
-
-    Stops at the first file that cannot be deleted, raising
-    :class:`FileDeletionError` with the files already deleted.
-    """
-    for index, f in enumerate(filenames):
-        try:
-            (directory / f).unlink()
-        except OSError as exc:
-            raise FileDeletionError(
-                directory,
-                deleted=tuple(filenames[:index]),
-                failed=f,
-                remaining=tuple(filenames[index + 1 :]),
-                cause=exc,
-            ) from exc
-    return len(filenames)

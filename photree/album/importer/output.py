@@ -322,20 +322,17 @@ def import_error(exc: NoImportTasksError | EmptyImageCaptureDirError, cwd: Path)
     return markup_escape(import_refusal(exc, cwd))
 
 
-def import_failure(exc: OSError, album_dir: Path, cwd: Path, *, staged: bool) -> str:
+def import_failure(exc: OSError, album_dir: Path, cwd: Path) -> str:
     """
-    Word a filesystem error that stopped an import, with how to finish it.
+    Word a filesystem error that stopped an import, whose changes were undone.
 
-    *staged* says whether the album still has something to import: when it
-    does not, only the refresh is left to run. Plain text, unlike this
-    module's other formatters.
+    Plain text, unlike this module's other formatters.
     """
     album = relative_path(album_dir, cwd)
-    command = "import" if staged else "refresh"
     return (
         f"Import into {album} stopped: {format_os_error(exc, cwd)}\n"
-        "What was imported before that is kept. Fix the problem, then run "
-        f"'photree album {command} --album-dir \"{album}\"' to finish."
+        "Nothing was imported: the album and what is staged are as they were. "
+        "Fix the problem, then run the import again."
     )
 
 

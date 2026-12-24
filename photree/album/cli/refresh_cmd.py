@@ -17,6 +17,7 @@ from photree.album.refresh import (
 )
 from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.metadata import album_metadata_path
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
@@ -33,6 +34,7 @@ from photree.foundation.gallery_metadata import (
 
 
 @app.command("refresh")
+@logged("album refresh", changes_param("album_dir"))
 def refresh_cmd(
     ctx: typer.Context,
     album_dir: Annotated[

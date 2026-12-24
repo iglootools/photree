@@ -4,6 +4,7 @@ from pathlib import Path
 
 import typer
 
+from photree.clihelpers.commands import changes_gallery, reports_command
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
@@ -41,6 +42,7 @@ def _format_result(result: CollectionCheckResult, cwd: Path) -> str:
 
 
 @app.command("check")
+@reports_command(changes_gallery)
 def check_cmd(
     ctx: typer.Context,
     gallery_dir: GALLERY_DIR_OPTION = None,

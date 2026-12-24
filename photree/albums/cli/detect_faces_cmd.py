@@ -5,15 +5,18 @@ from typing import Annotated
 import typer
 
 from photree.album.cli.runtime import album_runtime_of
+from photree.album.store.album_discovery import discover_albums
 from photree.albums.batchcli.detect_faces import run_batch_detect_faces
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.sysdeps import FACE_DETECTION_DEPS, require_system_deps
 
 
 @app.command("detect-faces")
+@logged("albums detect-faces", changes_batch(discover_albums))
 def detect_faces_cmd(
     ctx: typer.Context,
     base_dir: DIR_OPTION = None,

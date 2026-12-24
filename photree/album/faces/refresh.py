@@ -40,6 +40,7 @@ from photree.album.faces.store import (
 from photree.album.store.file_matching import dedup_media_dict
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.common.filechanges import derived_change
 from photree.common.fs import list_files
 from photree.common.parallelism import ParallelResult, run_parallel
 from photree.common.progress import FileEnd
@@ -596,6 +597,7 @@ def _generate_thumbnails(
     image was never analysed and never counted — indistinguishable from one
     that had no faces. Every failure is returned instead.
     """
+    derived_change(thumb_dir)
     thumb_dir.mkdir(parents=True, exist_ok=True)
 
     needs_thumb = _keys_needing_thumbnail(

@@ -10,6 +10,7 @@ Read it before changing any Python file, in `photree/`,
 
 - [Exceptions](#exceptions)
   - [Defer an import inside the function that needs it, not with `lazy import`](#defer-an-import-inside-the-function-that-needs-it-not-with-lazy-import)
+  - [Find the command's journal through a context variable](#find-the-commands-journal-through-a-context-variable)
 <!-- tocstop -->
 
 ## Exceptions
@@ -34,3 +35,19 @@ to every CLI invocation.
 
 **Retires when:** photree moves to Python 3.15, once onnxruntime publishes
 cp315 wheels: these imports then become `lazy import`s.
+
+### Find the command's journal through a context variable
+
+Departs from
+[general.md › Coding](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md),
+which keeps ambient state out of the core: `photree/common/journal.py` holds the
+journal of the command in progress in a `ContextVar`, which the functions of
+`photree/common/filechanges.py` read. Nothing else in the core reads ambient
+state.
+
+**Why:** a journal passed as a parameter would go through every function between
+a command and each of its writes, and one call that left it out would make a
+change that cannot be undone, with nothing to show it. With no command in
+progress, as in most tests, the functions only make the change.
+
+**Retires when:** never: the number of functions in between does not shrink.

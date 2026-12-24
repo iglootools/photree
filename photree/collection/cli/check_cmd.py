@@ -4,6 +4,7 @@ from pathlib import Path
 
 import typer
 
+from photree.clihelpers.commands import changes_param, reports_command
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
@@ -21,6 +22,7 @@ from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 
 
 @app.command("check")
+@reports_command(changes_param("collection_dir"))
 def check_cmd(
     ctx: typer.Context,
     collection_dir: COLLECTION_DIR_OPTION = Path(),

@@ -9,6 +9,7 @@ from photree.album.store.hidden_names import find_stranded_albums
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.albums.output import format_stranded_album
+from photree.clihelpers.commands import changes_gallery, logged, reports_command
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import (
     CHECK_DATE_PART_COLLISION_OPTION,
@@ -45,6 +46,12 @@ from photree.gallery.leftovers import find_gallery_leftovers
 
 
 @app.command("check")
+@logged(
+    "gallery check",
+    changes_gallery,
+    applies=lambda params: params["refresh_exif_cache"],
+)
+@reports_command(changes_gallery)
 def check_cmd(
     ctx: typer.Context,
     gallery_dir: GALLERY_DIR_OPTION = None,

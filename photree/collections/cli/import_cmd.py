@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.commands import Changes, Params, changes_gallery, logged
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
@@ -202,7 +203,19 @@ def _print_summary(
         )
 
 
+def _changes(params: Params, cwd: Path) -> Changes:
+    """Return the gallery, and the collections named, which it may not hold."""
+    named = params["collection_dirs"] or [params["collections_dir"]]
+    return Changes(
+        (
+            *changes_gallery(params, cwd).targets,
+            *(cwd / d for d in named if d is not None),
+        ),
+    )
+
+
 @app.command("import")
+@logged("collections import", _changes)
 def import_cmd(
     ctx: typer.Context,
     collections_dir: Annotated[

@@ -26,6 +26,8 @@ from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_singl
 from photree.album.store.album_discovery import AlbumSelectionError, is_album
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files, matching_subdirectories
+from photree.common.journal import item_done, undone_on_failure
+from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 
 
@@ -192,7 +194,9 @@ def scan_albums(albums_dir: Path) -> AlbumScan:
     holds_none = [
         p
         for p in albums_dir.iterdir()
-        if p.is_dir() and not any(a.is_relative_to(p) for a in albums)
+        if p.is_dir()
+        and p.name != PHOTREE_DIR
+        and not any(a.is_relative_to(p) for a in albums)
     ]
     return categorize_albums(sorted([*albums, *holds_none]))
 
@@ -360,7 +364,9 @@ def _import_one(
     if callbacks.on_importing:
         callbacks.on_importing(album_dir.name)
     try:
-        failure = result_failure(album_dir, _import_album(album_dir, options))
+        with undone_on_failure():
+            failure = result_failure(album_dir, _import_album(album_dir, options))
+        item_done(str(album_dir))
     # OSError rather than FileNotFoundError alone: a batch should report
     # any per-album filesystem failure and carry on, matching the gallery
     # batch importer. A missing system dependency is deliberately not

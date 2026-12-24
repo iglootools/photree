@@ -14,6 +14,7 @@ from photree.album.store.album_id import (
     plan_album_id_assignment,
 )
 from photree.album.store.metadata import album_metadata_path
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
@@ -24,6 +25,7 @@ from photree.common.output.formatting import format_dry_run, indent
 
 
 @app.command("init")
+@logged("album init", changes_param("album_dir"))
 def init_cmd(
     ctx: typer.Context,
     album_dir: Annotated[

@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
@@ -23,6 +24,7 @@ from photree.gallery.settings import (
 
 
 @app.command("init")
+@logged("gallery init", changes_param("gallery_dir"))
 def init_cmd(
     ctx: typer.Context,
     gallery_dir: Annotated[

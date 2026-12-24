@@ -8,6 +8,7 @@ import typer
 from photree.album import cli as album
 from photree.albums import cli as albums
 from photree.check import cli as check
+from photree.cli import command
 from photree.collection import cli as collection
 from photree.collections import cli as collections
 from photree.demo.cli import cmd as demo
@@ -47,6 +48,7 @@ app.add_typer(album.app)
 app.add_typer(albums.app)
 app.add_typer(check.app)
 app.add_typer(collection.app)
+app.add_typer(command.app)
 app.add_typer(collections.app)
 app.add_typer(demo.app)
 app.add_typer(gallery.app)

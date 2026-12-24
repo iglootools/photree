@@ -54,6 +54,8 @@ def replaced_file(path: Path) -> Generator[IO[bytes]]:
         raise
 
 
+# Called through ctypes, as the one library doing it (atomicswap) also is: it would
+# save a few lines, and does not import on every platform photree runs on.
 def exchange_paths(a: Path, b: Path, *, platform: str = sys.platform) -> bool:
     """
     Exchange what *a* and *b* name, atomically; both must exist.

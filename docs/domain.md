@@ -148,11 +148,17 @@ Most operations come in three scopes:
 
 ### Interrupted Operations
 
+One command changes a gallery, or an album outside one, at a time. A command
+that fails puts back what it was changing. One that is **killed** partway holds
+the gallery or the album: every other command that changes it refuses until the
+user **resumes** the killed command or **rolls it back**, with
+`photree command`. Commands that only read go on working.
+
 An operation that moves whole albums or collections (a reimport, a collection
-refresh, a batch rename) builds or parks them in the gallery's **staging
-area**, `<gallery>/.photree/staging/`, where discovery does not look. A run
-that is killed partway can leave an album or a collection there, hidden from
-the gallery: a **stranded** album or collection.
+refresh, a batch rename) builds or parks them in the gallery's **staging area**,
+`<gallery>/.photree/staging/`, where discovery does not look. A run whose
+changes could not be undone can leave an album or a collection there, hidden
+from the gallery: a **stranded** album or collection.
 
 A gallery with something stranded is inconsistent, so the commands that would
 act on the wrong picture refuse until it is resolved. A refresh would otherwise
@@ -735,6 +741,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
 | Strategy | The rule that selects a collection's members |
 | Stranded | An album or collection an interrupted operation left in the staging area |
+| Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
 | Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
 
 ### Abbreviations in the code

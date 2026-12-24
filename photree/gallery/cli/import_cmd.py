@@ -1,11 +1,13 @@
 """The ``photree gallery import`` command."""
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from photree.album.cli.runtime import album_runtime_of
+from photree.clihelpers.commands import Changes, Params, changes_gallery, logged
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
@@ -34,7 +36,12 @@ from photree.gallery.cli.index_ops import build_index_or_exit
 from photree.gallery.import_plan import ImportAction
 
 
+def _changes(params: Params, cwd: Path) -> Changes:
+    return replace(changes_gallery(params, cwd), reads=(cwd / params["album_dir"],))
+
+
 @app.command("import")
+@logged("gallery import", _changes)
 def import_cmd(
     ctx: typer.Context,
     album_dir: Annotated[

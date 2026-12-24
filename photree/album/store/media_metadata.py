@@ -15,6 +15,7 @@ from pathlib import Path
 from pydantic import Field
 
 from photree.album.store.protocol import MEDIA_IDS_DIR
+from photree.common.filechanges import delete_path, make_dirs
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
@@ -91,11 +92,11 @@ def save_media_metadata(album_dir: Path, metadata: MediaMetadata) -> None:
     that *metadata* no longer holds.
     """
     ids_dir = _media_ids_dir(album_dir)
-    ids_dir.mkdir(parents=True, exist_ok=True)
+    make_dirs(ids_dir)
 
     existing_files = {p.stem for p in ids_dir.glob("*.yaml")}
     for stale in existing_files - set(metadata.media_sources.keys()):
-        (ids_dir / f"{stale}.yaml").unlink()
+        delete_path(ids_dir / f"{stale}.yaml")
 
     for name, source_meta in metadata.media_sources.items():
         write_yaml(

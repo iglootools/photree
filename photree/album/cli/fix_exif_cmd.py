@@ -12,7 +12,7 @@ import typer
 from photree.album import exif as album_exif
 from photree.album.cli.app import app
 from photree.album.store.album_discovery import find_containing_album
-from photree.album.store.partial_import import require_complete_import
+from photree.clihelpers.commands import Changes, Params, logged
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
@@ -237,7 +237,14 @@ def _format_retry(
             )
 
 
+def _changes(params: Params, cwd: Path) -> Changes:
+    """Return the albums holding the files, and the directory of any other."""
+    files = [cwd / f for f in params["files"]]
+    return Changes(tuple(find_containing_album(f) or f.parent for f in files))
+
+
 @app.command("fix-exif")
+@logged("album fix-exif", _changes)
 def fix_exif_cmd(
     ctx: typer.Context,
     *,
@@ -311,8 +318,6 @@ def fix_exif_cmd(
         leaves=AlbumState.REWRITTEN,
         deps=EXIF_DEPS,
     )
-    for album_dir in albums:
-        require_complete_import(album_dir)
 
     try:
         changes = _plan(operation, [Path(f) for f in files])

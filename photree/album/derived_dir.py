@@ -11,6 +11,7 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
+from photree.common.filechanges import derived_change
 from photree.common.replacement import replace_dir
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 
@@ -57,6 +58,7 @@ def _put_in_place(staging: Path, live: Path) -> None:
     A directory the user made inside *live*, or a *live* that is a link to
     elsewhere, would be lost with the old directory.
     """
+    derived_change(live)
     if live.is_symlink() or (live.is_dir() and _holds_a_directory(live)):
         for old in live.iterdir():
             if old.is_symlink() or old.is_file():

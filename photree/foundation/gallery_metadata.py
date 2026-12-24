@@ -11,6 +11,7 @@ from pathlib import Path
 
 from pydantic import Field
 
+from photree.common.filechanges import make_dirs
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.metadata_io import (
@@ -53,7 +54,7 @@ class GalleryMetadata(PhotreeModel):
 def save_gallery_metadata(gallery_dir: Path, metadata: GalleryMetadata) -> None:
     """Write :class:`GalleryMetadata` to ``.photree/gallery.yaml``."""
     photree_dir = gallery_dir / PHOTREE_DIR
-    photree_dir.mkdir(exist_ok=True)
+    make_dirs(photree_dir)
     write_yaml(
         photree_dir / GALLERY_YAML,
         metadata.model_dump(by_alias=True, mode="json"),

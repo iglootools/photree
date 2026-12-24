@@ -2,15 +2,18 @@
 
 import typer
 
+from photree.album.store.album_discovery import discover_potential_albums
 from photree.albums.batchcli.init import run_batch_init
 from photree.albums.batchcli.resolution import resolve_init_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 
 
 @app.command("init")
+@logged("albums init", changes_batch(lambda d: discover_potential_albums(d)[0]))
 def init_cmd(
     ctx: typer.Context,
     base_dir: DIR_OPTION = None,

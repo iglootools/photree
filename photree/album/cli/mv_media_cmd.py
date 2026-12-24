@@ -13,6 +13,7 @@ from photree.album.cli.media_op_output import (
     format_media_op_summary,
 )
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
@@ -23,6 +24,7 @@ from photree.common.output.formatting import format_dry_run
 
 
 @app.command("mv-media")
+@logged("album mv-media", changes_param("source_album", "dest_album"))
 def mv_media_cmd(
     ctx: typer.Context,
     source_album: Annotated[

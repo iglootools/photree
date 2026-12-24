@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from photree.common.fs import FileDeletionError, relative_path
-from photree.common.output.formatting import indent
+from photree.common.filechanges import FileDeletionError
+from photree.common.fs import relative_path
 
 
 def format_os_error(exc: OSError) -> str:
@@ -12,21 +12,8 @@ def format_os_error(exc: OSError) -> str:
 
 
 def format_file_deletion_error(exc: FileDeletionError, cwd: Path) -> str:
-    """Return the lines reporting a deletion that stopped partway, and its state."""
-    directory = relative_path(exc.directory, cwd)
-    reason = format_os_error(exc.cause)
-    return "\n".join(
-        [
-            f"Could not delete {exc.failed} from {directory}: {reason}.",
-            *(
-                [
-                    f"Already deleted from {directory} before it failed:",
-                    *(indent(f) for f in exc.deleted),
-                ]
-                if exc.deleted
-                else []
-            ),
-            f"Not deleted (still in {directory}):",
-            *(indent(f) for f in (exc.failed, *exc.remaining)),
-        ],
+    """Return the line reporting a deletion a command stopped at, then undid."""
+    return (
+        f"Could not delete {exc.failed} from {relative_path(exc.directory, cwd)}: "
+        f"{format_os_error(exc.cause)}. The files deleted before it were put back."
     )

@@ -20,7 +20,6 @@ from photree.album.naming import (
     NamingIssue,
     NamingIssueCode,
 )
-from photree.album.store.partial_import import PartialImportError
 from photree.common.fs import relative_path
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.output import format_metadata_problem
@@ -111,18 +110,6 @@ def format_os_error(exc: OSError, cwd: Path) -> str:
             return format_album_error(exc)
 
 
-def format_partial_import(exc: PartialImportError, cwd: Path) -> str:
-    """Word the refusal of an album whose import did not finish, with the way out."""
-    album = relative_path(exc.album_dir, cwd)
-    return (
-        f"The last import of {album} into {', '.join(exc.archive_dirs)} did not "
-        "finish: its archive holds media the rest of the album does not show yet.\n"
-        f"Run 'photree album import --album-dir \"{album}\"' to import what is "
-        "still staged, or 'photree album refresh --album-dir "
-        f'"{album}"\' to keep what was imported, then try again.'
-    )
-
-
 def format_album_error(exc: BaseException) -> str:
     """
     Return the one-line message for an error an album operation raised.
@@ -153,11 +140,6 @@ def format_album_error(exc: BaseException) -> str:
                 f"{', '.join(directories)} of media source {media_source!r} "
                 "were left incomplete by a failed or interrupted refresh; run "
                 "'photree album refresh' before --rm-upstream"
-            )
-        case PartialImportError(archive_dirs=archive_dirs):
-            return (
-                f"its import into {', '.join(archive_dirs)} did not finish; run "
-                "'photree album import' again, or 'photree album refresh', first"
             )
         case InvalidMetadataError(path=path):
             return f"Invalid metadata in {path}: {format_metadata_problem(exc)}"

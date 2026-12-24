@@ -4,7 +4,8 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.common.fs import delete_files, list_files
+from photree.common.filechanges import delete_files
+from photree.common.fs import list_files
 
 
 @dataclass(frozen=True)

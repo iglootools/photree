@@ -37,6 +37,7 @@ from photree.album.importer.replacement import (
 from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_files
 from photree.album.importer.tasks import ImportTask
 from photree.album.store.media_source import MediaSource
+from photree.common.filechanges import delete_path
 from photree.common.fs import file_ext, list_files
 
 ORIG_SUBDIR = "orig"
@@ -333,7 +334,7 @@ def _consume_staging(staging: Path, copied: Sequence[Path]) -> None:
     else, but should something appear in between, it stays where it is.
     """
     for src in copied:
-        src.unlink()
+        delete_path(src)
     for directory in (staging / ORIG_SUBDIR, staging / EDIT_SUBDIR, staging):
         remove_dir_if_only_hidden_files(directory)
 

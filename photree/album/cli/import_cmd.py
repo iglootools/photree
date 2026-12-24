@@ -30,9 +30,10 @@ from photree.album.importer.collision import (
 )
 from photree.album.importer.naming_gate import check_import_naming
 from photree.album.importer.selection import SelectionCsvError
-from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
+from photree.album.importer.tasks import discover_import_tasks
 from photree.album.jpeg import convert_single_file, noop_convert_single
 from photree.album.naming import parse_album_name
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
@@ -44,7 +45,8 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import StageProgressBar
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.fs import FileDeletionError, list_files, relative_path
+from photree.common.filechanges import FileDeletionError
+from photree.common.fs import list_files, relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -56,6 +58,7 @@ from photree.foundation.linking import LinkMode
 
 
 @app.command("import")
+@logged("album import", changes_param("album_dir"))
 def import_cmd(
     ctx: typer.Context,
     album_dir: Annotated[
@@ -344,17 +347,12 @@ def _run_import(
             )
             raise typer.Exit(code=1) from exc
         except FileDeletionError, ModelChecksumError, ModelDownloadError:
-            # OSErrors the entry point words better, naming the files deleted
-            # or how to get the model.
+            # OSErrors the entry point words better, naming the file or how to
+            # get the model.
             raise
         except OSError as exc:
             err_console.print(
-                importer_output.import_failure(
-                    exc,
-                    album_dir,
-                    cwd,
-                    staged=has_import_tasks(album_dir),
-                ),
+                importer_output.import_failure(exc, album_dir, cwd),
                 markup=False,
             )
             raise typer.Exit(code=1) from exc

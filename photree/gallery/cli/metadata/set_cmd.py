@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     GALLERY_DIR_OPTION,
@@ -26,6 +27,7 @@ from photree.gallery.settings import (
 
 
 @app.command("set")
+@logged("gallery metadata set", changes_gallery)
 def set_cmd(
     ctx: typer.Context,
     gallery_dir: GALLERY_DIR_OPTION = None,

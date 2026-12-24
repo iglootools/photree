@@ -6,6 +6,7 @@ import typer
 
 from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
@@ -21,6 +22,7 @@ from photree.gallery.cli.face_ops import require_valid_threshold, run_face_clust
 
 
 @app.command("cluster-faces")
+@logged("gallery cluster-faces", changes_gallery)
 def cluster_faces_cmd(
     ctx: typer.Context,
     gallery_dir: GALLERY_DIR_OPTION = None,

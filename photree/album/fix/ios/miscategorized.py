@@ -8,7 +8,7 @@ from photree.album.fix.helpers import require_ios
 from photree.album.fix.removed_files import list_remaining
 from photree.album.store.file_matching import ios_file_prefix
 from photree.album.store.media_source import MediaSource
-from photree.common.fs import delete_files, move_files
+from photree.common.filechanges import delete_files, move_files
 
 
 class MiscategorizedAction(StrEnum):

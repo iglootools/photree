@@ -245,3 +245,17 @@ def make_gallery_collection(
 ) -> tuple[Path, str]:
     """:func:`make_collection` in the gallery's ``collections/<year>/``."""
     return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
+
+
+def tree_snapshot(root: Path) -> dict[str, str]:
+    """Return what *root* holds: each path, with a file's content or what it is."""
+    return {
+        str(path.relative_to(root)): (
+            f"link to {path.readlink()}"
+            if path.is_symlink()
+            else "directory"
+            if path.is_dir()
+            else path.read_bytes().hex()
+        )
+        for path in root.rglob("*")
+    }

@@ -28,6 +28,7 @@ from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import CollectionLifecycle
 from photree.common.batch import run_until_failure
+from photree.common.filechanges import rename_path
 
 
 @dataclass(frozen=True)
@@ -281,4 +282,4 @@ def _apply_renames(
 
 def _rename(rename: tuple[AlbumInfo, AlbumInfo]) -> None:
     old, new = rename
-    old.path.rename(new.path)
+    rename_path(old.path, new.path)

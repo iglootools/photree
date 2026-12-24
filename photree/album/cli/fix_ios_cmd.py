@@ -15,6 +15,7 @@ from photree.album.fix.ios import (
     validate_fix_flags,
 )
 from photree.album.fix.ios.output import format_fix_ios_result
+from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import (
@@ -33,6 +34,7 @@ from photree.common.fs import relative_path
 
 
 @app.command("fix-ios")
+@logged("album fix-ios", changes_param("album_dir"))
 def fix_ios_cmd(
     ctx: typer.Context,
     album_dir: Annotated[

@@ -38,6 +38,7 @@ from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_fil
 from photree.album.importer.tasks import ImportTask
 from photree.album.store.file_matching import pick_media_priority
 from photree.album.store.media_source import MediaSource, ios_img_number
+from photree.common.filechanges import delete_path
 from photree.common.fs import file_ext, list_files
 
 
@@ -662,7 +663,7 @@ def _consume_selection(
     if task.selection_dir is not None:
         for f in sources.dir_files:
             if ios_img_number(f) in processed_numbers:
-                (task.selection_dir / f).unlink(missing_ok=True)
+                delete_path(task.selection_dir / f, missing_ok=True)
         remove_dir_if_only_hidden_files(task.selection_dir)
     if task.selection_csv is not None and sources.csv_files:
         remaining = [
@@ -671,7 +672,7 @@ def _consume_selection(
         if remaining:
             write_selection_csv(task.selection_csv, remaining)
         else:
-            task.selection_csv.unlink(missing_ok=True)
+            delete_path(task.selection_csv, missing_ok=True)
 
 
 def _leftover_entries(

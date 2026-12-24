@@ -2,11 +2,13 @@
 
 import typer
 
+from photree.album.check import discover_archive_albums
 from photree.album.fix.ios import FixIosValidationError, validate_fix_flags
 from photree.albums.batchcli.fix import run_batch_fix_ios
 from photree.albums.batchcli.resolution import resolve_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
+from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     GALLERY_REFRESH_OPTION,
@@ -21,6 +23,7 @@ from photree.clihelpers.usage import invalid_fix_error
 
 
 @app.command("fix-ios")
+@logged("albums fix-ios", changes_batch(discover_archive_albums))
 def fix_ios_cmd(
     ctx: typer.Context,
     base_dir: DIR_OPTION = None,

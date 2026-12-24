@@ -20,7 +20,8 @@ from photree.album.jpeg import jpeg_name
 from photree.album.store.file_matching import find_files_by_key
 from photree.album.store.incomplete import is_incomplete
 from photree.album.store.media_source import MediaSource
-from photree.common.fs import delete_files, list_files
+from photree.common.filechanges import delete_files
+from photree.common.fs import list_files
 
 
 class MediaKind(StrEnum):

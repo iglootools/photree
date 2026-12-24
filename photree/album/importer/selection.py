@@ -13,6 +13,7 @@ from enum import StrEnum
 from pathlib import Path
 
 from photree.album.store.media_source import ios_img_number
+from photree.common.filechanges import replacing
 from photree.common.fs import list_files, temp_path
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -118,7 +119,8 @@ def write_selection_csv(csv_path: Path, filenames: list[str]) -> None:
             csv.writer(f).writerows([name] for name in filenames)
             f.flush()
             os.fsync(f.fileno())
-        tmp_path.replace(csv_path)
+        with replacing(csv_path):
+            tmp_path.replace(csv_path)
     except BaseException:
         tmp_path.unlink(missing_ok=True)
         raise

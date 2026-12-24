@@ -1,0 +1,335 @@
+"""
+The commands that change files, run through the command log.
+
+A command is killed for real: it runs in a process of its own, which exits
+without cleaning up at a chosen point, as ``kill -9`` or a power cut would.
+"""
+
+import subprocess
+import sys
+from collections.abc import Callable, Iterator
+from dataclasses import replace
+from pathlib import Path
+
+import pytest
+import typer
+from typer.testing import Result
+
+from photree.album.store.metadata import load_album_metadata
+from photree.cli import app
+from photree.cli.command import find_spec
+from photree.clihelpers.commands import CommandSpec
+from photree.common.sysdeps import SystemDependency
+from photree.foundation.commandlog import find_command, log_path
+from tests.fakes import fake_runtime, invoke_cli
+from tests.testkit import (
+    add_consistent_ios_album,
+    make_album,
+    make_gallery,
+    make_gallery_album,
+    tree_snapshot,
+    write_file,
+)
+
+_MOVED = "ios-main/orig-img/IMG_0001.HEIC"
+
+# Runs a command and exits the process, with nothing cleaned up, as it ends the
+# step named: a move, or the first album of a batch.
+_KILLED = """
+import os, sys
+from photree.common import journal
+from tests.fakes import invoke_cli
+
+step, count, *args = sys.argv[1:]
+real_announce = journal.Journal.announce
+seen = []
+def announce(self, *entries):
+    real_announce(self, *entries)
+    seen.extend(e for e in entries if type(e).__name__ == step)
+    if len(seen) >= int(count):
+        os._exit(9)
+journal.Journal.announce = announce
+result = invoke_cli(args)
+print(result.output)
+os._exit(0)
+"""
+
+
+def _kill(args: list[str], *, step: str, count: int = 1) -> None:
+    """Run *args*, killed as it writes its *count*-th *step* to the journal."""
+    completed = subprocess.run(
+        [sys.executable, "-c", _KILLED, step, str(count), *args],
+        cwd=Path(__file__).parents[3],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 9, completed.stdout + completed.stderr
+
+
+def _output(result: Result) -> str:
+    return " ".join(result.output.split())
+
+
+@pytest.fixture
+def albums(tmp_path: Path) -> tuple[Path, Path]:
+    """Two albums outside any gallery."""
+    source, _ = make_album(tmp_path, "2024-07-14 - Source")
+    dest, _ = make_album(tmp_path, "2024-07-15 - Dest")
+    write_file(source / "ios-main/orig-img/IMG_0001.AAE")
+    (dest / _MOVED).unlink()
+    return source, dest
+
+
+def _mv_args(albums: tuple[Path, Path]) -> list[str]:
+    source, dest = albums
+    return ["album", "mv-media", "-s", str(source), "-d", str(dest), _MOVED]
+
+
+@pytest.fixture
+def killed_move(albums: tuple[Path, Path]) -> tuple[Path, Path]:
+    """Kill a move between *albums* with one of its two files moved."""
+    _kill(_mv_args(albums), step="Moved", count=2)
+    return albums
+
+
+class TestInterruptedCommand:
+    @pytest.mark.parametrize("held", [0, 1], ids=["source", "dest"])
+    def test_every_album_it_changes_refuses_another_change(
+        self,
+        killed_move: tuple[Path, Path],
+        held: int,
+    ) -> None:
+        album = killed_move[held]
+
+        for dry_run in ([], ["-n"]):
+            result = invoke_cli(["album", "refresh", "-a", str(album), *dry_run])
+
+            assert result.exit_code == 1
+            assert "did not finish: 'photree album mv-media'" in _output(result)
+            assert "'photree command resume --dir" in _output(result)
+
+    def test_reading_goes_on(self, killed_move: tuple[Path, Path]) -> None:
+        for command in ("show", "stats", "list-media"):
+            result = invoke_cli(["album", command, "-a", str(killed_move[0])])
+
+            assert result.exit_code == 0, result.output
+
+    def test_check_fails_and_names_it(self, killed_move: tuple[Path, Path]) -> None:
+        result = invoke_cli(["album", "check", "-a", str(killed_move[1])])
+
+        assert result.exit_code == 1
+        assert "did not finish: 'photree album mv-media'" in _output(result)
+
+    def test_export_is_refused(
+        self,
+        tmp_path: Path,
+        killed_move: tuple[Path, Path],
+    ) -> None:
+        write_file(tmp_path / "share/.photree-share")
+        share = ["--share-dir", str(tmp_path / "share")]
+
+        for group in ("album", "albums"):
+            result = invoke_cli([group, "export", "-a", str(killed_move[0]), *share])
+
+            assert result.exit_code == 1
+            assert "did not finish" in _output(result)
+
+    def test_gallery_import_of_it_is_refused(
+        self,
+        tmp_path: Path,
+        killed_move: tuple[Path, Path],
+    ) -> None:
+        gallery = make_gallery(tmp_path / "g")
+
+        result = invoke_cli(
+            ["gallery", "import", "-a", str(killed_move[0]), "-g", str(gallery)],
+        )
+
+        assert result.exit_code == 1
+        assert "did not finish" in _output(result)
+        assert not (gallery / "albums").exists()
+
+    def test_show_describes_it(self, killed_move: tuple[Path, Path]) -> None:
+        result = invoke_cli(["command", "show", "-d", str(killed_move[1])])
+
+        assert "Command: photree album mv-media" in result.output
+        assert "State: unfinished" in result.output
+        assert f"files: {_MOVED}" in result.output
+
+
+class TestRollback:
+    def test_puts_everything_back(self, albums: tuple[Path, Path]) -> None:
+        before = [tree_snapshot(a) for a in albums]
+        _kill(_mv_args(albums), step="Moved", count=2)
+
+        planned = invoke_cli(["command", "rollback", "-n", "-d", str(albums[0])])
+        assert "Would undo" in planned.output
+        assert find_command(albums[0]) is not None
+        result = invoke_cli(["command", "rollback", "-d", str(albums[0])])
+
+        assert result.exit_code == 0, result.output
+        assert [tree_snapshot(a) for a in albums] == before
+        assert find_command(albums[1]) is None
+
+    def test_nothing_to_roll_back_is_an_error(self, tmp_path: Path) -> None:
+        result = invoke_cli(["command", "rollback", "-d", str(tmp_path)])
+
+        assert result.exit_code == 1
+        assert "No unfinished command" in result.output
+
+
+class TestResume:
+    @pytest.mark.parametrize(
+        "again",
+        [
+            lambda albums: ["command", "resume", "-d", str(albums[1])],
+            _mv_args,
+        ],
+        ids=["resume", "same-command-typed-again"],
+    )
+    def test_finishes_the_command(
+        self,
+        killed_move: tuple[Path, Path],
+        again: Callable[[tuple[Path, Path]], list[str]],
+        chdir: Callable[[Path], None],
+    ) -> None:
+        source, dest = killed_move
+        # The killed command ran from there, which "the same request" includes.
+        chdir(Path(__file__).parents[3])
+
+        result = invoke_cli(again(killed_move))
+
+        assert result.exit_code == 0, result.output
+        assert "Resuming 'photree album mv-media'" in result.output
+        assert (dest / _MOVED).is_file()
+        assert (dest / "ios-main/orig-img/IMG_0001.AAE").is_file()
+        assert not (source / _MOVED).exists()
+        assert find_command(source) is None
+        assert find_command(dest) is None
+
+    def test_batch_keeps_the_albums_already_done(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        first, _ = make_gallery_album(gallery, "2024-07-14 - First")
+        second, _ = make_gallery_album(gallery, "2024-07-15 - Second")
+        flags = ["-a", str(first), "-a", str(second), "--no-gallery-refresh"]
+        _kill(["albums", "fix", "--new-id", *flags], step="ItemDone")
+        new_id = load_album_metadata(first)
+        old_id = load_album_metadata(second)
+
+        result = invoke_cli(["command", "resume", "-d", str(gallery)])
+
+        assert result.exit_code == 0, result.output
+        assert load_album_metadata(first) == new_id
+        assert load_album_metadata(second) != old_id
+
+
+class TestDiscard:
+    def test_needs_unsafe(self, killed_move: tuple[Path, Path]) -> None:
+        source = str(killed_move[0])
+
+        refused = invoke_cli(["command", "discard", "-d", source])
+        accepted = invoke_cli(["command", "discard", "--unsafe", "-d", source])
+
+        assert refused.exit_code == 2
+        assert accepted.exit_code == 0, accepted.output
+        assert find_command(killed_move[0]) is None
+        assert ".photree/discarded-commands/" in accepted.output
+
+
+class TestFailedCommand:
+    def test_failed_album_of_a_batch_is_put_back(self, tmp_path: Path) -> None:
+        good, _ = make_album(tmp_path, "2024-07-14 - Good")
+        bad, _ = make_album(tmp_path, "2024-07-15 - Bad")
+        for album in (good, bad):
+            add_consistent_ios_album(album)
+            write_file(album / "ios-main/edit-img/IMG_E0009.HEIC")
+            write_file(album / "ios-main/orig-img/IMG_0008.AAE")
+        before = tree_snapshot(bad)
+        # Its second deletion fails: the directory holding it is read-only.
+        (bad / "ios-main/orig-img").chmod(0o500)
+
+        result = invoke_cli(
+            ["albums", "fix-ios", "--rm-orphan-sidecar", "-d", str(tmp_path)],
+        )
+
+        (bad / "ios-main/orig-img").chmod(0o700)
+        assert result.exit_code == 1
+        assert not (good / "ios-main/orig-img/IMG_0008.AAE").exists()
+        assert tree_snapshot(bad) == before
+        assert not log_path(tmp_path).exists()
+
+    def test_interruption_puts_back_what_was_changing(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        def _interrupt(*_: object) -> bool:
+            raise KeyboardInterrupt
+
+        gallery = make_gallery(tmp_path / "g", faces_enabled=False)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        before = (album / _MOVED).read_bytes()
+        runtime = replace(
+            fake_runtime(*SystemDependency),
+            refresh_gallery=_interrupt,
+        )
+
+        result = invoke_cli(
+            ["album", "rm-media", "-a", str(album), _MOVED],
+            runtime=runtime,
+        )
+
+        assert result.exit_code != 0
+        assert "What it was changing was put back." in result.output
+        assert (album / _MOVED).read_bytes() == before
+        assert find_command(album) is None
+
+
+def _commands() -> Iterator[tuple[str, typer.main.TyperCommand]]:
+    def walk(group: object, path: str) -> Iterator[tuple[str, typer.main.TyperCommand]]:
+        for name, command in getattr(group, "commands", {}).items():
+            if isinstance(command, typer.main.TyperCommand):
+                yield f"{path}{name}", command
+            yield from walk(command, f"{path}{name} ")
+
+    return walk(typer.main.get_command(app), "")
+
+
+def _specs() -> Iterator[tuple[str, CommandSpec]]:
+    root = typer.main.get_command(app)
+    return (
+        (path, spec)
+        for path, _ in _commands()
+        if (spec := find_spec(root, path)) is not None
+    )
+
+
+class TestSpecs:
+    def test_each_is_named_after_its_command(self) -> None:
+        """The log finds the command to resume by that name."""
+        specs = dict(_specs())
+
+        assert len(specs) > 30
+        assert {path: spec.name for path, spec in specs.items()} == {
+            path: path for path in specs
+        }
+
+    def test_every_command_with_a_dry_run_is_logged(self) -> None:
+        """A command that can be tried without changing anything changes files."""
+        logged = dict(_specs())
+
+        assert [
+            path
+            for path, command in _commands()
+            if any(p.name == "dry_run" for p in command.params) and path not in logged
+        ] == ["command rollback"]
+
+    def test_parameters_survive_the_log(self, tmp_path: Path) -> None:
+        spec = dict(_specs())["gallery import-all"]
+        params = {
+            "base_dir": None,
+            "album_dirs": [tmp_path / "a", tmp_path / "b"],
+            "dry_run": False,
+        }
+
+        assert spec.load_params(spec.dump_params(params)) == params

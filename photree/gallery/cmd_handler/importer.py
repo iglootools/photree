@@ -8,6 +8,7 @@ from pathlib import Path
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.common.exif import ExifTagReader, exiftool_session
+from photree.common.journal import item_done, undone_on_failure
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode
 from photree.gallery.import_plan import AlbumPlan, ImportAction
@@ -20,7 +21,6 @@ from photree.gallery.importer import (
     FaceFailures,
     ImportPipeline,
     JpegFailures,
-    LeftoverBackup,
     carry_out_album_import,
     plan_album_import,
     planned_import_result,
@@ -150,28 +150,19 @@ class AlbumImportOutcome:
     """
     How one album of a batch went.
 
-    *failure* is ``None`` when it imported cleanly; *leftover_backup* names
-    the old copy a reimport placed the new one over but could not delete,
-    which does not make the album fail.
+    *failure* is ``None`` when it imported cleanly.
     """
 
     source: Path
     failure: AlbumImportFailure | None = None
-    leftover_backup: LeftoverBackup | None = None
 
 
 @dataclass(frozen=True)
 class BatchImportResult:
-    """
-    The outcome of a batch import: the sources imported cleanly and the failures.
-
-    *leftover_backups* are the old copies reimports could not delete, each of
-    an album now in the gallery.
-    """
+    """The outcome of a batch import: the sources imported cleanly and the failures."""
 
     imported: tuple[Path, ...] = ()
     failures: tuple[AlbumImportFailure, ...] = ()
-    leftover_backups: tuple[LeftoverBackup, ...] = ()
 
     @property
     def placed(self) -> tuple[Path, ...]:
@@ -200,16 +191,18 @@ def _import_one(
 ) -> AlbumImportOutcome:
     """Import one album, returning how it went."""
     try:
-        result = _execute_plan(
-            plan,
-            gallery_dir,
-            link_mode,
-            dry_run=dry_run,
-            exiftool=exiftool,
-            analyzer_factory=analyzer_factory,
-            max_workers=max_workers,
-            refresh=refresh,
-        )
+        with undone_on_failure():
+            result = _execute_plan(
+                plan,
+                gallery_dir,
+                link_mode,
+                dry_run=dry_run,
+                exiftool=exiftool,
+                analyzer_factory=analyzer_factory,
+                max_workers=max_workers,
+                refresh=refresh,
+            )
+        item_done(str(plan.target))
     except (ValueError, OSError) as exc:
         return AlbumImportOutcome(
             plan.source,
@@ -218,7 +211,6 @@ def _import_one(
     return AlbumImportOutcome(
         plan.source,
         failure=import_failure_of(plan.source, result),
-        leftover_backup=result.leftover_backup,
     )
 
 
@@ -288,9 +280,6 @@ def run_batch_import(
     return BatchImportResult(
         imported=tuple(o.source for o in outcomes if o.failure is None),
         failures=tuple(o.failure for o in outcomes if o.failure is not None),
-        leftover_backups=tuple(
-            o.leftover_backup for o in outcomes if o.leftover_backup is not None
-        ),
     )
 
 

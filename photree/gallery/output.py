@@ -29,7 +29,7 @@ from photree.gallery.import_plan import (
     InterruptedReimport,
     SourceDuplicate,
 )
-from photree.gallery.importer import LeftoverBackup, TargetExistsError
+from photree.gallery.importer import TargetExistsError
 from photree.gallery.reimport_loss import ReimportLoss
 
 
@@ -50,23 +50,6 @@ def _structure_block(album: Path, cwd: Path) -> list[str]:
         (
             f"{CROSS} {_shown(album, cwd)} — no media source found "
             "(expected an ios-* or std-* archive directory)"
-        ),
-    ]
-
-
-def _partial_import_block(album: Path, cwd: Path) -> list[str]:
-    shown = _shown(album, cwd)
-    return [
-        f"{CROSS} {shown} — its last 'album import' did not finish",
-        indent(
-            f"Run 'photree album import --album-dir \"{shown}\"' to import what is "
-            "still staged, or",
-            2,
-        ),
-        indent(
-            f"'photree album refresh --album-dir \"{shown}\"' to keep what was "
-            "imported.",
-            2,
         ),
     ]
 
@@ -207,42 +190,11 @@ def format_forced_losses(losses: Sequence[ReimportLoss], cwd: Path) -> str:
     )
 
 
-def format_leftover_backups(leftovers: Sequence[LeftoverBackup], cwd: Path) -> str:
-    """
-    Warn about the old copies reimports placed the new ones over but left behind.
-
-    Worded like the stale copy the next import refuses to run past
-    (:func:`_interrupted_reimport_block`), since that is what each becomes.
-    """
-    return "\n".join(
-        line
-        for leftover in leftovers
-        for line in (
-            (
-                f"{WARNING} {_shown(leftover.path, cwd)} — a stale copy of "
-                f"{_shown(leftover.target_dir, cwd)} that the reimport could not "
-                f"delete ({markup_escape(_os_error_reason(leftover.error))})"
-            ),
-            indent("Delete it before importing again.", 2),
-        )
-    )
-
-
-def format_leftover_backup_label(leftover: LeftoverBackup, cwd: Path) -> str:
-    """Return the progress-bar warning for a reimport's leftover copy (plain text)."""
-    return f"stale copy left at {relative_path(leftover.path, cwd)}: delete it"
-
-
-def _os_error_reason(error: OSError) -> str:
-    return error.strerror or type(error).__name__
-
-
 def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
     """Format every pre-import validation error as a single block."""
     blocks = [
         *(_naming_block(album, issues, cwd) for album, issues in plan.naming_errors),
         *(_structure_block(album, cwd) for album in plan.structure_errors),
-        *(_partial_import_block(album, cwd) for album in plan.partial_imports),
         *(_collision_block(d, names) for d, names in plan.date_collisions),
         *(_duplicate_id_block(dup, cwd) for dup in plan.source_duplicate_ids),
         *(_clobber_block(conflict, cwd) for conflict in plan.clobber_conflicts),

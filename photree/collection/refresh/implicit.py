@@ -31,6 +31,12 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from photree.common.batch import run_until_failure
+from photree.common.filechanges import (
+    delete_path,
+    make_dirs,
+    remove_empty_dir,
+    rename_path,
+)
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
@@ -242,8 +248,8 @@ type _Move = tuple[Path, Path]  # source, then destination
 
 def _move(move: _Move) -> None:
     src, dst = move
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    src.rename(dst)
+    make_dirs(dst.parent)
+    rename_path(src, dst)
 
 
 def _undo(moves: list[_Move]) -> tuple[_Move, ...]:
@@ -364,8 +370,8 @@ def _remove_orphan_metadata(orphan: _Orphan) -> None:
 
 
 def _remove_emptied_directory(orphan: _Orphan) -> None:
-    (orphan.col.path / _FINDER_METADATA).unlink(missing_ok=True)
-    orphan.col.path.rmdir()
+    delete_path(orphan.col.path / _FINDER_METADATA, missing_ok=True)
+    remove_empty_dir(orphan.col.path)
 
 
 def _save_update(update: _Update) -> None:
@@ -373,7 +379,7 @@ def _save_update(update: _Update) -> None:
 
 
 def _create(create: _Create) -> None:
-    create.path.mkdir(parents=True)
+    make_dirs(create.path)
     save_collection_metadata(create.path, create.metadata)
 
 

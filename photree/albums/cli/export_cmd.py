@@ -12,6 +12,7 @@ from photree.albums.batchcli.export import (
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION
 from photree.albums.cmd_handler.exporter import find_export_dirs
+from photree.clihelpers.commands import logged, reads_batch
 from photree.clihelpers.options import (
     ALBUM_LAYOUT_OPTION,
     CONFIG_OPTION,
@@ -26,6 +27,7 @@ from photree.clihelpers.usage import mutually_exclusive_error
 
 
 @app.command("export")
+@logged("albums export", reads_batch)
 def export_cmd(
     ctx: typer.Context,
     *,

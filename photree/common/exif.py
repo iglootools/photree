@@ -20,6 +20,7 @@ from typing import Protocol, cast
 # that imports it: the others take an ExifTagReader.
 from exiftool import ExifToolHelper
 
+from photree.common.filechanges import rewriting
 from photree.common.sysdeps import SystemDependency, WhichFn, is_available, require
 
 _EXIF_DATE_FORMAT = "%Y:%m:%d %H:%M:%S"
@@ -330,6 +331,7 @@ def write_exif_date_changes(changes: Sequence[ExifDateChange]) -> None:
     """
     if not changes:
         return
+    rewriting([c.path for c in changes])
     blocks = [
         [
             *(f"-{tag}={value}" for tag, value in c.tag_values),

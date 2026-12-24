@@ -11,7 +11,6 @@ from photree.album.importer.collision import (
 )
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.album.store.media_metadata import load_media_metadata
-from photree.album.store.partial_import import find_partial_import
 from photree.foundation.linking import LinkMode
 from tests.fakes import copy_convert_single
 from tests.testkit import file_names, write_file
@@ -81,7 +80,6 @@ class TestReplaceIosEdits:
         ):
             assert (album / copy).read_text() == "second edit"
         assert _ids(album) == ids
-        assert find_partial_import(album) == ()
         assert not (album / ios_import_dir("main")).exists()
 
     def test_first_edit_takes_the_place_of_the_original(

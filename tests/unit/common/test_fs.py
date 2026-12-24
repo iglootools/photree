@@ -3,9 +3,8 @@ from pathlib import Path
 
 import pytest
 
+from photree.common.filechanges import FileDeletionError, delete_files
 from photree.common.fs import (
-    FileDeletionError,
-    delete_files,
     find_temp_files,
     matching_subdirectories,
     partition_subdirectories,
@@ -67,39 +66,34 @@ class TestMatchingSubdirectories:
 
 
 class TestDeleteFiles:
-    def test_failure_reports_the_files_already_deleted(self, tmp_path: Path) -> None:
+    def test_stops_at_the_first_file_that_cannot_be_deleted(
+        self,
+        tmp_path: Path,
+    ) -> None:
         (tmp_path / "a.jpg").touch()
         (tmp_path / "c.jpg").touch()
 
         with pytest.raises(FileDeletionError) as exc_info:
             delete_files(tmp_path, ["a.jpg", "b.jpg", "c.jpg"])
 
-        assert exc_info.value.deleted == ("a.jpg",)
         assert exc_info.value.failed == "b.jpg"
-        assert exc_info.value.remaining == ("c.jpg",)
         assert not (tmp_path / "a.jpg").exists()
         assert (tmp_path / "c.jpg").exists()
 
-    def test_error_lists_deleted_and_kept_files_relative_to_cwd(
+    def test_error_names_the_file_relative_to_cwd(
         self,
         tmp_path: Path,
     ) -> None:
         exc = FileDeletionError(
             tmp_path / "album/main-jpg",
-            deleted=("a.jpg",),
-            failed="b.jpg",
-            remaining=("c.jpg",),
-            cause=PermissionError(errno.EACCES, "Permission denied"),
+            "b.jpg",
+            PermissionError(errno.EACCES, "Permission denied"),
         )
 
-        assert format_file_deletion_error(exc, tmp_path).splitlines() == [
-            "Could not delete b.jpg from album/main-jpg: Permission denied.",
-            "Already deleted from album/main-jpg before it failed:",
-            "  a.jpg",
-            "Not deleted (still in album/main-jpg):",
-            "  b.jpg",
-            "  c.jpg",
-        ]
+        assert format_file_deletion_error(exc, tmp_path) == (
+            "Could not delete b.jpg from album/main-jpg: Permission denied. "
+            "The files deleted before it were put back."
+        )
 
 
 class TestFindTempFiles:

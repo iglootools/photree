@@ -15,6 +15,7 @@ in the [CLI reference](./cli-reference.md).
 **On this page**
 
 - [Staying Consistent When a Run Fails](#staying-consistent-when-a-run-fails)
+  - [The command log](#the-command-log)
   - [Plan, then validate, then write](#plan-then-validate-then-write)
   - [Build hidden, then rename into place](#build-hidden-then-rename-into-place)
   - [Keep reads working during a write](#keep-reads-working-during-a-write)
@@ -23,7 +24,6 @@ in the [CLI reference](./cli-reference.md).
   - [Copy into a staging area, then rename each file in](#copy-into-a-staging-area-then-rename-each-file-in)
   - [Write a temporary file, then rename it over the original](#write-a-temporary-file-then-rename-it-over-the-original)
   - [Mark a directory incomplete while rebuilding it](#mark-a-directory-incomplete-while-rebuilding-it)
-  - [Mark an import until the album is refreshed](#mark-an-import-until-the-album-is-refreshed)
   - [Move back on failure](#move-back-on-failure)
   - [Rebuild what is derived](#rebuild-what-is-derived)
   - [Which operation uses which](#which-operation-uses-which)
@@ -68,6 +68,95 @@ they use, and link back.
 The aim, in order of preference: undo the partial change; failing that, leave
 something the next run detects and refuses to build on; failing that, make the
 operation converge when it is simply run again.
+
+### The command log
+
+Every command that changes a gallery or an album goes through the command log,
+which holds **one command at a time**. It does three things: keeps a second
+command from starting, undoes a command that fails, and lets one that was
+killed be finished or undone later. It follows
+[event sourcing's command side](https://github.com/iglootools/common/blob/main/guidelines/philosophy.md),
+reduced to a log of length one.
+
+A run goes like this (`clihelpers/commands.py`, `foundation/commandlog.py`):
+
+1. The command, its parameters and the directory it runs from become a record,
+   and the command locks the log. Another command running, or left unfinished,
+   refuses it.
+2. Its handler runs. Each function that changes a file
+   (`common/filechanges.py`) first writes the change to the log, flushed to
+   disk, and keeps what the change removes in `.photree/staging/undo/`. The file
+   is created with the first change: a dry run, a refusal and a command with
+   nothing to do leave none.
+3. The command ends, and the log says how:
+
+| The command | What happens |
+|---|---|
+| Ends, with or without failed items | The log is deleted, which makes the changes final, then what was kept to undo them |
+| Fails on one item of a batch | That item is undone and reported, and the batch goes on |
+| Stops on an error, or Ctrl-C | What it changed since the last complete item is undone, then the log is deleted |
+| Is killed, or cannot be undone | The log stays. Every other command that changes files refuses, and says so |
+
+Undoing reads the log backwards. Each step looks at the files before touching
+them, since a kill can fall between a line of the log and its change, and is
+itself recorded, so an undo that is killed continues.
+
+`photree command` handles a log that stayed:
+
+| Command | Does |
+|---|---|
+| `show` | Says which command it is, and from when |
+| `resume` | Undoes the item in progress, then runs the handler again with the recorded parameters. Items already complete are skipped. Typing the same command again from the same directory does the same |
+| `rollback` | Undoes every change, complete items included |
+| `discard --unsafe` | Deletes nothing and undoes nothing: the log and the kept files move to `.photree/discarded-commands/<id>/` |
+
+Derived files are not in the log: undoing a command puts back the archive and
+the metadata, and a refresh rebuilds the rest.
+
+#### Where the log is
+
+| The command changes | Its log is in |
+|---|---|
+| Anything in a gallery | The gallery's `.photree/` |
+| One album outside any gallery | The album's `.photree/` |
+| Several albums outside any gallery, found with `--dir` | The `.photree/` of that directory |
+| Several albums or galleries named one by one | The first one's `.photree/` |
+
+Every other gallery or album the command changes gets a pointer to that log,
+`.photree/command-elsewhere.json`, so it is held too. A pointer whose command is
+gone means nothing.
+
+A command that only reads takes no lock and never refuses. The exceptions are
+those that copy what they read, `export` and the source of a `gallery import`,
+which refuse an album that a command is changing or left half changed. The check
+commands report the command, and fail when it is unfinished.
+
+#### Why a file and a lock rather than a database
+
+The lock is `flock(2)` on `.photree/command.lock`. The kernel releases it when
+the process ends, however it ends, so a dead command is never mistaken for one
+still running, and no process ID has to be guessed at. The log is a file of
+JSON lines, to which only the lock's holder appends. That is all one command at
+a time needs. RocksDB or SQLite would add a dependency and files that a user
+cannot read, and would still not make the changes to the photos part of their
+transactions.
+
+#### What the log does not cover
+
+- **A filesystem without locks.** Some network shares have none: commands that
+  change files refuse there. Others accept a lock without honouring it between
+  machines, which photree cannot detect.
+- **Room for what is replaced.** Deleted files stay until the command
+  completes. `album fix-exif` keeps a copy of each file, which takes no room on
+  APFS and as much as the files elsewhere.
+- **An export that a write overtakes.** `export` checks the log as it starts
+  and holds nothing, since it may read a disk it cannot write to. A command
+  started meanwhile can leave the share with a mix, which the next export fixes.
+- **What other programs change.** Undoing refuses to overwrite a file that took
+  the place of one it has to put back, and says so.
+- **The share directory.** `export` writes it file by file, with no undo.
+- **A power cut** can undo a rename the disk had not stored yet. The log is
+  flushed before each change, so the log never knows less than the disk.
 
 ### Plan, then validate, then write
 
@@ -149,17 +238,8 @@ addressed at some point:
 
 Replacing an existing directory takes two renames and a delete: the old copy
 moves aside into the staging area, the new copy (built hidden, as above) moves
-to the real name, then the old copy is deleted, its `.photree/` last. If the
-second rename fails, the old copy moves back. A failure before the swap leaves
-the live copy untouched. A delete that fails once the new copy is in place is a
-warning: the operation succeeded, and the next run refuses until the user
-deletes the old copy.
-
-#### Why the old copy's `.photree/` is deleted last
-
-The next run tells a stale old copy from an album a killed swap hid by the ID in
-its `album.yaml`. A delete that stopped after removing `album.yaml` would leave
-a copy that reads as hidden, and the user would be told to rename it back.
+to the real name, then the old copy is deleted. If the second rename fails, the
+old copy moves back. A failure before the swap leaves the live copy untouched.
 
 ### Detect a hidden copy a killed run left behind
 
@@ -174,7 +254,7 @@ recreate it with a new ID once the album came back:
 
 | Leftover | Left by | The next run |
 |---|---|---|
-| `<gallery>/.photree/staging/replaced/<album>` | a gallery reimport killed mid-swap, or whose final delete failed | gallery import and `gallery refresh` refuse, and `gallery check` reports it. Each names the album to rename back to `albums/YYYY/<album>`, or, when another album already holds its ID (the swap finished), the stale copy to delete |
+| `<gallery>/.photree/staging/replaced/<album>` | a gallery reimport killed mid-swap | gallery import and `gallery refresh` refuse, and `gallery check` reports it. Each names the album to rename back to `albums/YYYY/<album>`, or, when another album already holds its ID (the swap finished), the stale copy to delete |
 | `<gallery>/.photree/staging/moving/<id>/<name>` | a collection refresh whose rollback failed, or that was killed | `gallery refresh` refuses until it is renamed back to `collections/<year>/<name>` |
 | `<root>/.photree/staging/renaming/<n>/<album>` | `rename-from-csv` whose rollback failed, or that was killed | `rename-from-csv` and `gallery refresh` refuse, and `gallery check` reports it, until it is renamed back to its album name (`albums/YYYY/<album>` in a gallery, `<root>/<album>` outside one) |
 | `<gallery>/.photree/staging/import/<album>`, `reimport/<album>` | a gallery import killed while building | nothing refuses: it is only ever a partial copy, and the next import of that album deletes it |
@@ -186,9 +266,9 @@ recreate it with a new ID once the album came back:
 When files join a directory that already holds others (an archive receiving an
 import), they are copied into `.photree/import-in-progress/` first, on the
 album's filesystem, then renamed into place one by one. If a rename fails, the
-files already renamed are removed again. The archive therefore gains all the
-files or none, and a retry imports them instead of reporting the first half as
-collisions.
+[command log](#the-command-log) removes the files already renamed. The archive
+therefore gains all the files or none, and a retry imports them instead of
+reporting the first half as collisions.
 
 ### Write a temporary file, then rename it over the original
 
@@ -220,35 +300,13 @@ The browsable directories are the user's to browse and share, so photree keeps
 its own files out of them. A marker inside the directory would also disappear
 with it if the user deleted the directory by hand.
 
-### Mark an import until the album is refreshed
-
-An album import copies its media sources one after the other, then refreshes the
-derived data once. Before the first copy it writes
-`.photree/partial-import.yaml`, listing the archive directories it copies into,
-and the refresh removes the file once the browsable directories and the media
-IDs match the archive again. While it is there:
-
-- `album fix --rm-upstream` and `--rm-orphan`, `fix-ios`, `fix-exif`,
-  `mv-media` (from or into the album), `rm-media`, `export` and
-  `gallery import` refuse the album, even with `--force`, and their batch
-  versions report it as failed.
-- `album check` fails, naming both ways out: `album import`, which imports what
-  is still staged and refreshes, and `album refresh`, which keeps what was
-  imported so far.
-
-#### Why the directory markers are not enough
-
-The import stopped before any refresh started, so no browsable directory is
-marked incomplete. A media source it had already copied is in the archive, gone
-from staging and missing from `<name>-img/`: exactly what a photo the user
-deleted looks like, and `album fix --rm-upstream` would delete the originals.
-
 ### Move back on failure
 
-An operation that moves existing files between albums (`album mv-media`)
-records each move and, if one fails or the run is interrupted, moves every file
-already moved back to where it was, deleting a partial cross-filesystem copy.
-Metadata that follows the files is written only once every file has arrived.
+An operation that moves existing files between albums (`album mv-media`) has
+each move in [the command log](#the-command-log). If one fails or the run is
+interrupted, every file already moved goes back to where it was, and a partial
+cross-filesystem copy is deleted. Metadata that follows the files is written
+only once every file has arrived.
 
 ### Rebuild what is derived
 
@@ -260,34 +318,33 @@ stale, and deleting them is always safe.
 ### Which operation uses which
 
 Each row says what happens when the operation fails partway (an error) or is
-killed partway (Ctrl-C, a crash, a power cut). *Undone*: the operation itself
-restores the previous state. *Detected*: the next run finds what was left and
+killed partway (Ctrl-C, a crash, a power cut). *Undone*: the previous state is
+restored, by the operation when it fails, and by `photree command resume` or
+`rollback` when it was killed. *Detected*: the next run finds what was left and
 refuses until it is dealt with. *Converges*: running the command again finishes
 the job.
 
 | Operation | Techniques | Failed or killed partway |
 |---|---|---|
-| `album import`, `albums import`: copying into the archive | plan first; staging area | Undone on an error or Ctrl-C. Killed, the next import is refused as a collision, and says when the staged files are already in the archive |
-| `album import`: consuming the staging entry | temporary file (the CSV) | Detected: the next import reports the entries left behind as collisions |
-| `album import`: a later media source, or derived data | import marker; incomplete marker | Detected and converges: `album check` reports it, what would change or copy the media refuses, and `album import` or `album refresh` finishes it |
-| `gallery import`: a new album | build hidden (`staging/import/<album>`) | Undone; a killed run's copy is deleted by the next import of that album |
-| `gallery import --reimport`, and moving a renamed source | build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back. Killed mid-swap, detected by gallery import, `gallery refresh` and `gallery check` |
+| `album import`, `albums import` | command log; plan first; staging area; incomplete marker | Undone, what was staged included: the album imports whole or not at all |
+| `gallery import`: a new album | command log; build hidden (`staging/import/<album>`) | Undone |
+| `gallery import --reimport`, and moving a renamed source | command log; build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back |
 | `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); incomplete marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
-| `gallery refresh`: album renames (phase 2) | plan first; a marker (`restoring-series`) before restoring a series | Converges: the next refresh finishes the renames, a series restore included |
-| `gallery refresh`: implicit collections (phase 3) | plan first; staging area (`staging/moving/<id>/<name>`) | Moves undone; a stranded move detected. Other writes are listed, and the next refresh finishes them |
+| `gallery refresh`: album renames (phase 2) | command log; plan first; a marker (`restoring-series`) before restoring a series | An error stops them and keeps those done: the next refresh finishes them. Killed, undone |
+| `gallery refresh`: implicit collections (phase 3) | command log; plan first; staging area (`staging/moving/<id>/<name>`) | An error undoes the moves, lists the other writes done, and the next refresh finishes them. Killed, undone |
 | `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
-| `album mv-media` | plan first; move back | Undone on an error or Ctrl-C. **Killed, neither**: the item is split between the two albums and further moves are refused; a refresh then gives the moved files new IDs, orphaning the collection references to the old ones. `album check` reports the split |
-| `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | plan first (moves) | Converges: the re-run finds what is left by key |
-| `album fix --rm-upstream` | plan first; refuses marked dirs | Converges when run again first. A refresh in between restores the browsable file from the remaining original |
-| `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | temporary file | Converges, album by album. A re-run of `--new-id` gives the albums already done another new ID |
-| `album fix-exif` | one exiftool run, absolute per-file values | `--set-date` and `--set-date-time` converge. A shift reports exactly the files it could not write, and the command to re-run on them alone: re-running the whole shift would shift the written files twice |
-| `rename-from-csv` | plan first; staging area (`staging/renaming/<n>/<album>`) | Undone, on an error or Ctrl-C. Killed, detected by `rename-from-csv`, `gallery refresh` and `gallery check` |
+| `album mv-media` | command log; plan first; move back | Undone |
+| `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | command log; plan first (moves) | Undone |
+| `album fix --rm-upstream` | command log; plan first; refuses marked dirs | Undone |
+| `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | command log; temporary file | Undone, album by album. Resuming `--new-id` keeps the new IDs already given |
+| `album fix-exif` | command log (a copy of each file); one exiftool run, absolute per-file values | Undone when killed or interrupted. When exiftool fails on some files, the others stay written, and the command to run again on the failed ones is printed |
+| `rename-from-csv` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
-| `collection import` | temporary file | Converges: entries already imported are not added twice |
+| `collection import` | command log; temporary file | Undone |
 | Face model download | temporary file (`.part`); build hidden; marker last | Converges: the next run downloads or extracts again |
 
 ## On-Disk Layout
@@ -304,6 +361,9 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
                             moving (see Build hidden, then rename into place)
+    command.lock            present while a command runs (see The command log)
+    command.jsonl           the command running, or left unfinished
+    discarded-commands/     what `photree command discard` kept
   albums/                   created by the first gallery import
     2023/
       2023-12-25 - Christmas/
@@ -348,7 +408,6 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     media-ids/              one file per media source: item UUID → key
       main.yaml
     incomplete/             markers for browsable dirs being rebuilt
-    partial-import.yaml     present while an import has not finished
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
       faces/main.npz        face data (see Face Detection)

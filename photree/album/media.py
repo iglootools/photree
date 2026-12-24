@@ -7,7 +7,6 @@ and moves or deletes them. A move carries the media IDs of the moved keys
 along, so collections that reference them still resolve.
 """
 
-import shutil
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
@@ -23,10 +22,15 @@ from photree.album.store.media_metadata import (
 )
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
-from photree.album.store.partial_import import require_complete_import
-from photree.common.fs import delete_files
+from photree.common import filechanges
+from photree.common.filechanges import (
+    delete_files,
+    delete_path,
+    make_dirs,
+    remove_empty_dir,
+)
 
-# Moves one file from its first path to its second, like shutil.move.
+# Moves one file from its first path to its second, like filechanges.move_file.
 type MoveFileFn = Callable[[Path, Path], object]
 
 # A media file sits in a directory: at least the directory and the file name.
@@ -245,7 +249,7 @@ def _rmdir_if_empty(directory: Path) -> bool:
     """Remove *directory* when it exists and is empty; return whether it did."""
     is_empty = directory.is_dir() and not any(directory.iterdir())
     if is_empty:
-        directory.rmdir()
+        remove_empty_dir(directory)
     return is_empty
 
 
@@ -447,12 +451,8 @@ def plan_media_move(
 
     Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when
     either album's media IDs cannot be read: moving without them would let
-    the next refresh mint new IDs, and
-    :class:`~photree.album.store.partial_import.PartialImportError` when
-    either album's last import did not finish.
+    the next refresh mint new IDs.
     """
-    require_complete_import(source_album)
-    require_complete_import(dest_album)
     groups = _resolve_groups(source_album, relative_paths)
     _validate_move(groups, dest_album)
     return MediaMovePlan(
@@ -468,7 +468,7 @@ def plan_media_move(
 def carry_out_media_move(
     plan: MediaMovePlan,
     *,
-    move_file: MoveFileFn = shutil.move,
+    move_file: MoveFileFn = filechanges.move_file,
 ) -> MediaOpResult:
     """
     Move the files of *plan*, then transfer their media IDs.
@@ -476,8 +476,8 @@ def carry_out_media_move(
     All or nothing: when a move fails or is interrupted (a full disk, Ctrl-C),
     the files already moved go back to the source album, so no media is left
     split between the two. The media IDs are written only once every file is
-    in the destination. *move_file* moves one file (``shutil.move`` by
-    default, which copies then deletes across filesystems).
+    in the destination. *move_file* moves one file (by default
+    :func:`~photree.common.filechanges.move_file`, across filesystems too).
     """
     variants = [(subdir, list(files)) for subdir, files in plan.files_by_dir]
     _move_all_or_nothing(
@@ -503,7 +503,7 @@ def move_media(
     dest_album: Path,
     relative_paths: list[str],
     *,
-    move_file: MoveFileFn = shutil.move,
+    move_file: MoveFileFn = filechanges.move_file,
 ) -> MediaOpResult:
     """
     Move media files and all their variants to another media source.
@@ -539,7 +539,7 @@ def _move_all_or_nothing(
     ]
     try:
         for src, dst in moves:
-            dst.parent.mkdir(parents=True, exist_ok=True)
+            make_dirs(dst.parent)
             move_file(src, dst)
         then()
     except BaseException:
@@ -561,7 +561,7 @@ def _undo_moves(moves: list[tuple[Path, Path]], *, move_file: MoveFileFn) -> Non
             case (False, True):
                 move_file(dst, src)
             case (True, True):
-                dst.unlink()
+                delete_path(dst)
             case _:
                 pass
 
@@ -607,11 +607,8 @@ def plan_media_removal(album_dir: Path, relative_paths: list[str]) -> MediaRemov
     Resolve the files at *relative_paths* and every variant of them, deleting nothing.
 
     Raises :class:`MediaOpError` when a path cannot be mapped to a media
-    source or matches no file, and
-    :class:`~photree.album.store.partial_import.PartialImportError` when the
-    album's last import did not finish.
+    source or matches no file.
     """
-    require_complete_import(album_dir)
     return MediaRemovalPlan(
         album_dir=album_dir,
         files_by_dir=_files_by_dir(resolve_variants(album_dir, relative_paths)),

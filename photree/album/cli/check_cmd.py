@@ -23,6 +23,7 @@ from photree.album.store.media_sources_discovery import (
     discover_media_sources,
     find_media_source_conflicts,
 )
+from photree.clihelpers.commands import changes_param, logged, reports_command
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import (
     CHECK_DATE_PART_COLLISION_OPTION,
@@ -44,6 +45,12 @@ from photree.foundation.gallery_metadata import resolve_link_mode
 
 
 @app.command("check")
+@logged(
+    "album check",
+    changes_param("album_dir"),
+    applies=lambda params: params["refresh_exif_cache"],
+)
+@reports_command(changes_param("album_dir"))
 def check_cmd(
     ctx: typer.Context,
     album_dir: Annotated[

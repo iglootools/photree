@@ -22,6 +22,7 @@ from photree.album.store.hidden_names import (
     rename_staging_dir,
     staged_rename_home,
 )
+from photree.common.filechanges import make_dirs, rename_path
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
@@ -423,7 +424,7 @@ class RenameInterruptedError(KeyboardInterrupt):
 
 
 type RenameFn = Callable[[Path, Path], object]
-"""Move a directory from its first path to its second, like :meth:`Path.rename`."""
+"""Move a directory from its first path to its second, like :func:`rename_path`."""
 
 
 def _rename_all(
@@ -442,7 +443,7 @@ def _rename_all(
         # Every exception, not only OSError: the caller rolls back the moves
         # done, then re-raises an interruption.
         try:
-            dst.parent.mkdir(parents=True, exist_ok=True)
+            make_dirs(dst.parent)
             rename(src, dst)
         except BaseException as exc:
             return done, exc
@@ -529,7 +530,7 @@ def execute_renames(
     actions: tuple[RenameAction, ...],
     *,
     staging_root_fn: Callable[[Path], Path],
-    rename: RenameFn = Path.rename,
+    rename: RenameFn = rename_path,
 ) -> RenameExecution:
     """
     Execute planned renames, all or nothing (best effort).
