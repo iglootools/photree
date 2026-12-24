@@ -1,6 +1,16 @@
 from pathlib import Path
 
 from photree.album.check.media_metadata import check_media_metadata
+from photree.album.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
+from photree.album.exif_cache.store import exif_cache_dir, save_exif_cache
+from photree.album.faces.protocol import FaceProcessingState
+from photree.album.faces.store import (
+    FaceData,
+    faces_dir,
+    save_face_data,
+    save_face_state,
+    thumbs_dir,
+)
 from photree.album.id import generate_album_id
 from photree.album.refresh import (
     AlbumRefreshPlan,
@@ -84,6 +94,28 @@ class TestRefreshFreshAlbum:
         assert meta is not None
         keys = set(meta.media_sources["main"].videos.values())
         assert keys == {"0115"}
+
+
+class TestCachesOfRemovedSources:
+    def test_are_deleted_and_the_others_kept(self, tmp_path: Path) -> None:
+        album = tmp_path / "album"
+        _setup_std_album(album)
+        for name in ("nelu", "gone"):
+            save_face_data(album, name, FaceData.empty())
+            save_face_state(album, name, FaceProcessingState())
+            write_file(thumbs_dir(album, name) / "a.jpg")
+            save_exif_cache(album, name, ExifCache(version=EXIF_CACHE_VERSION))
+
+        refresh_album_derived_data(
+            album,
+            link_mode=LinkMode.HARDLINK,
+            exiftool=FakeExifTool({}),
+            convert_file=copy_convert_single,
+        )
+
+        kept = {path.name for path in faces_dir(album).iterdir()}
+        assert kept == {"nelu.npz", "nelu.yaml", "nelu-thumbs"}
+        assert file_names(exif_cache_dir(album)) == {"nelu.yaml"}
 
 
 class TestRefreshIdempotent:

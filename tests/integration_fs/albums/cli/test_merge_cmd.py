@@ -116,6 +116,13 @@ class TestMerge:
         assert "[dry-run] Would merge 2 albums into" in output
         assert tree_snapshot(tmp_path) == before
 
+    def test_outside_a_gallery_names_the_refresh_to_run(self, tmp_path: Path) -> None:
+        first = _album(tmp_path, "2024-07-14 - A", "a")
+        second = _album(tmp_path, "2024-07-15 - B", "b")
+
+        assert "photree album refresh" not in _merge(first, second, flags=("-n",))
+        assert _merge(first, second).count("photree album refresh") == 1
+
     def test_media_keep_their_ids(self, tmp_path: Path) -> None:
         parent = make_gallery(tmp_path, faces_enabled=False) / "albums/2024"
         albums = [

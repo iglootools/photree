@@ -1,6 +1,8 @@
 """Reading and writing an album's face cache under ``.photree/cache/faces/``."""
 
+import shutil
 import zipfile
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
@@ -48,6 +50,40 @@ def data_path(album_dir: Path, media_source_name: str) -> Path:
 def thumbs_dir(album_dir: Path, media_source_name: str) -> Path:
     """Return the directory holding a media source's face thumbnails."""
     return faces_dir(album_dir) / f"{media_source_name}{THUMBS_DIR_SUFFIX}"
+
+
+def drop_stale_face_data(album_dir: Path, media_sources: Iterable[str]) -> None:
+    """
+    Delete the face cache of every media source but *media_sources*, by name.
+
+    The gallery clusters every ``.npz`` file it finds, so one left behind would
+    keep in this album faces of photos that are gone, or in another album.
+    """
+    keep = frozenset(
+        path
+        for name in media_sources
+        for path in (
+            state_path(album_dir, name),
+            data_path(album_dir, name),
+            thumbs_dir(album_dir, name),
+        )
+    )
+    directory = faces_dir(album_dir)
+    stale = [
+        path
+        for path in (directory.iterdir() if directory.is_dir() else ())
+        if path not in keep
+        and path.name.endswith(
+            (FACES_STATE_SUFFIX, FACES_DATA_SUFFIX, THUMBS_DIR_SUFFIX),
+        )
+    ]
+    if stale:
+        derived_change(directory)
+    for path in stale:
+        if path.is_dir():
+            shutil.rmtree(path)
+        else:
+            path.unlink()
 
 
 @dataclass(frozen=True)

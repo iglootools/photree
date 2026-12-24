@@ -13,9 +13,11 @@ from photree.album.check.jpeg import check_jpeg_dir
 from photree.album.check.media_metadata import check_media_metadata
 from photree.album.derived_dir import drop_leftover_builds, rebuilt_dir
 from photree.album.exif_cache.refresh import refresh_exif_cache
+from photree.album.exif_cache.store import drop_stale_exif_caches
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.faces.failures import FaceFailure
 from photree.album.faces.refresh import refresh_face_data
+from photree.album.faces.store import drop_stale_face_data
 from photree.album.id import generate_media_id
 from photree.album.jpeg import (
     ConvertFile,
@@ -461,8 +463,8 @@ def carry_out_album_refresh(
     The browsable and JPEG steps build each directory out of sight and swap it
     in (:mod:`photree.album.derived_dir`). They mark it for rebuild beforehand,
     and clear the mark once every file is in place
-    (:mod:`photree.album.store.needs_rebuild`); the marks of directories no
-    media source owns any more are dropped first.
+    (:mod:`photree.album.store.needs_rebuild`); the marks and the
+    caches no media source owns any more are dropped first.
     """
     media_sources = discover_media_sources(album_dir)
     by_name = {ms.name: ms for ms in media_sources}
@@ -471,6 +473,8 @@ def carry_out_album_refresh(
         album_dir,
         (d for ms in media_sources for d in (ms.img_dir, ms.vid_dir, ms.jpg_dir)),
     )
+    drop_stale_exif_caches(album_dir, by_name)
+    drop_stale_face_data(album_dir, by_name)
     for name in plan.browsable_img:
         _rebuild_browsable_img(album_dir, by_name[name], link_mode)
     for name in plan.browsable_vid:
