@@ -198,6 +198,24 @@ class TestRollback:
         assert [tree_snapshot(a) for a in albums] == before
         assert find_command(albums[1]) is None
 
+    def test_rename_leaves_no_staging_directory(self, tmp_path: Path) -> None:
+        _, album_id = make_album(tmp_path / "albums", "2024-07-14 - Trip")
+        csv_file = tmp_path / "rename.csv"
+        row = f"{format_album_external_id(album_id)},,Hike,"
+        write_file(csv_file, f"id,series,title,location\n{row}\n")
+        before = tree_snapshot(tmp_path / "albums")
+        directory = ["-d", str(tmp_path / "albums")]
+        _kill(
+            ["albums", "rename-from-csv", str(csv_file), *directory],
+            step="Moved",
+            count=2,
+        )
+
+        result = invoke_cli(["command-log", "rollback", *directory])
+
+        assert result.exit_code == 0, result.output
+        assert tree_snapshot(tmp_path / "albums") == before
+
     def test_nothing_to_roll_back_is_an_error(self, tmp_path: Path) -> None:
         result = invoke_cli(["command-log", "rollback", "-d", str(tmp_path)])
 

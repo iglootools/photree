@@ -602,6 +602,8 @@ def _purge(root: Path) -> None:
         if staging_dir(root, kind).is_dir():
             shutil.rmtree(staging_dir(root, kind), ignore_errors=True)
             prune_staging_dir(root, kind)
+    # An album may still be in there: only what is empty goes.
+    prune_staging_dir(root, StagingKind.RENAMING)
 
 
 @contextmanager
