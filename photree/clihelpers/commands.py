@@ -26,6 +26,7 @@ from photree.clihelpers.command_output import (
     format_command_held,
     format_lock_unavailable,
     format_request,
+    format_set_aside,
     format_undo_failure,
     format_unreadable_log,
 )
@@ -39,11 +40,14 @@ from photree.foundation.commandlog import (
     CommandState,
     HeldLog,
     LockUnavailableError,
+    SetAsideError,
     UnreadableLogError,
+    find_all_set_aside,
     find_command,
     hold_log,
     new_command_id,
     require_no_command,
+    require_nothing_set_aside,
     resolve_scope,
 )
 from photree.foundation.gallery_metadata import find_gallery_dir
@@ -159,11 +163,14 @@ def _run(ctx: typer.Context, spec: CommandSpec, params: Params) -> None:
     elif params.get("dry_run"):
         with exit_when_held(cwd):
             require_no_command((*scope.roots, *changes.reads))
+            require_nothing_set_aside(scope)
         handle()
     else:
         record = _new_record(spec, params, scope, now=runtime.now(), cwd=cwd)
         with exit_when_held(cwd), hold_log(record) as held:
             require_no_command(_outside(changes.reads, scope))
+            if not held.resuming:
+                require_nothing_set_aside(scope)
             run_held(held, handle, cwd=cwd)
 
 
@@ -206,6 +213,8 @@ def exit_when_held(cwd: Path) -> Generator[None]:
         _exit(format_command_held(exc.held, cwd), exc)
     except UnreadableLogError as exc:
         _exit(format_unreadable_log(exc, cwd), exc)
+    except SetAsideError as exc:
+        _exit(format_set_aside(exc.paths, cwd), exc)
     except LockUnavailableError as exc:
         _exit(format_lock_unavailable(exc, cwd), exc)
 
@@ -345,8 +354,9 @@ def reports_command[**P](
     """
     End a check command with the command that holds what it checked, if any.
 
-    One still running explains problems that will be gone once it is done; one
-    that did not finish is a problem itself, and the check fails.
+    One still running explains problems that will be gone once it is done. One
+    that did not finish is a problem itself, and so is what a discarded one left
+    hidden: the check fails.
     """
 
     def decorate(handler: Callable[P, None]) -> Callable[P, None]:
@@ -369,13 +379,17 @@ def reports_command[**P](
 
 
 def _report_command(checked: Changes, cwd: Path) -> bool:
-    """Print the command that holds what was *checked*; return whether it is dead."""
+    """Print what stands in the way of a command; return whether it is a problem."""
     if active_journal() is not None:
         # This very command holds it, as with --refresh-exif-cache.
         return False
     with exit_when_held(cwd):
         found = next(filter(None, map(find_command, checked.targets)), None)
     if found is None:
-        return False
+        scope = resolve_scope(checked.targets, base_dir=checked.base_dir)
+        hidden = find_all_set_aside(scope) if scope is not None else ()
+        if hidden:
+            err_console.print(f"\n{format_set_aside(hidden, cwd)}", markup=False)
+        return bool(hidden)
     err_console.print(f"\n{format_command_held(found, cwd)}", markup=False)
     return found.state is CommandState.UNFINISHED

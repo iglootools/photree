@@ -12,10 +12,8 @@ from photree.albums.renamer import (
     RenameCsvColumnsError,
     RenameInterruptedError,
     RenamePhase,
-    StrandedRenameError,
     check_rename_collisions,
     execute_renames,
-    require_no_stranded_renames,
     validate_rename_csv_columns,
 )
 
@@ -179,27 +177,6 @@ class TestInterruptedRenames:
         assert result.failure.cause.errno == errno.EXDEV
         assert result.failure.stranded == ()
         assert sorted(p.name for p in tmp_path.iterdir()) == [a.name, b.name]
-
-
-class TestRequireNoStrandedRenames:
-    def test_albums_left_by_an_earlier_run_are_named(self, tmp_path: Path) -> None:
-        staging = Path(".photree", "staging", "renaming")
-        a = _album(tmp_path / "a" / staging / "0", "2024-01-01 - A")
-        b = _album(tmp_path / "b" / staging / "2", "2024-01-01 - B")
-        _album(tmp_path / "a", "2024-01-01 - C")
-
-        with pytest.raises(StrandedRenameError) as excinfo:
-            require_no_stranded_renames([tmp_path / "a", tmp_path / "b"])
-
-        assert [(s.path, s.target) for s in excinfo.value.albums] == [
-            (a, tmp_path / "a" / a.name),
-            (b, tmp_path / "b" / b.name),
-        ]
-
-    def test_roots_without_staged_albums_pass(self, tmp_path: Path) -> None:
-        _album(tmp_path, "2024-01-01 - A")
-
-        require_no_stranded_renames([tmp_path])
 
 
 class TestCheckRenameCollisions:

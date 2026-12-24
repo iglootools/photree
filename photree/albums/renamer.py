@@ -3,7 +3,7 @@
 import csv
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -17,10 +17,7 @@ from photree.album.naming import (
     reconstruct_name,
 )
 from photree.album.store.hidden_names import (
-    StrandedAlbum,
-    find_stranded_renames,
     rename_staging_dir,
-    staged_rename_home,
 )
 from photree.common.filechanges import make_dirs, rename_path
 from photree.foundation.staging import StagingKind, prune_staging_dir
@@ -342,36 +339,9 @@ def check_rename_collisions(actions: tuple[RenameAction, ...]) -> None:
 # ---------------------------------------------------------------------------
 
 
-class StrandedRenameError(ValueError):
-    """
-    An earlier rename run left albums in its staging area.
-
-    Album discovery skips them, so a new run would not find them by ID, and
-    could take the staging paths they hold.
-    """
-
-    def __init__(self, albums: tuple[StrandedAlbum, ...]) -> None:
-        """Build the error from the albums found, each with where it belongs."""
-        self.albums = albums
-        super().__init__(f"Albums left in the staging area: {len(albums)}")
-
-
-def require_no_stranded_renames(roots: Iterable[Path]) -> None:
-    """
-    Refuse to rename while an earlier run left albums in its staging area.
-
-    Raises :class:`StrandedRenameError` naming every album found in the
-    staging area of *roots*.
-    """
-    stranded = find_stranded_renames(roots)
-    if stranded:
-        raise StrandedRenameError(stranded)
-
-
 class RenamePhase(StrEnum):
     """Where a rename run failed."""
 
-    PREFLIGHT = "preflight"  # a staging name was already taken
     STAGE = "stage"  # moving an album aside to its staging name
     FINALIZE = "finalize"  # moving a staged album to its new name
 
@@ -385,14 +355,12 @@ class RenameFailure:
     ``stranded`` lists the directories that could not be put back, each with
     the path it belongs at, and needs manual attention (empty when the
     rollback was complete). ``cause`` is the error that stopped the run: an
-    :class:`OSError`, or the :class:`KeyboardInterrupt` of a Ctrl-C. It is
-    ``None`` for a :attr:`RenamePhase.PREFLIGHT` failure, which stops on a
-    staging path already taken.
+    :class:`OSError`, or the :class:`KeyboardInterrupt` of a Ctrl-C.
     """
 
     action: RenameAction
     phase: RenamePhase
-    cause: BaseException | None
+    cause: BaseException
     stranded: tuple[tuple[Path, Path], ...] = ()
 
 
@@ -555,7 +523,7 @@ def execute_renames(
         for i, (a, root) in enumerate(zip(actions, roots, strict=True))
     ]
     try:
-        return _staged_and_renamed(actions, roots, temps, rename)
+        return _staged_and_renamed(actions, temps, rename)
     finally:
         for root in set(roots):
             prune_staging_dir(root, StagingKind.RENAMING)
@@ -563,21 +531,9 @@ def execute_renames(
 
 def _staged_and_renamed(
     actions: tuple[RenameAction, ...],
-    roots: list[Path],
     temps: list[Path],
     rename: RenameFn,
 ) -> RenameExecution:
-    occupied = next((i for i, t in enumerate(temps) if t.exists()), None)
-    if occupied is not None:
-        temp = temps[occupied]
-        failure = RenameFailure(
-            actions[occupied],
-            RenamePhase.PREFLIGHT,
-            None,
-            ((temp, staged_rename_home(roots[occupied], temp)),),
-        )
-        return RenameExecution(renamed=0, failure=failure)
-
     staged, exc = _rename_all(
         [(a.album_path, t) for a, t in zip(actions, temps, strict=True)],
         rename,

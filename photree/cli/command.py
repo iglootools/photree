@@ -37,8 +37,10 @@ from photree.clihelpers.usage import usage_error
 from photree.common.output.formatting import format_dry_run
 from photree.foundation.commandlog import (
     CommandRecord,
+    CommandScope,
     HeldLog,
     NoCommandError,
+    find_all_set_aside,
     find_command_around,
     hold_unfinished,
 )
@@ -146,7 +148,9 @@ def discard_cmd(
     cwd = runtime_of(ctx).cwd()
     with _unfinished(directory or cwd, cwd) as held:
         kept = held.discard()
-        typer.echo(format_discarded(held.record, kept, cwd))
+        record = held.record
+        set_aside = find_all_set_aside(CommandScope(record.home, record.roots))
+        typer.echo(format_discarded(record, kept, set_aside, cwd))
 
 
 @contextmanager

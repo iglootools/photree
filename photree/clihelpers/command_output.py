@@ -130,14 +130,37 @@ def format_rollback(
     )
 
 
-def format_discarded(record: CommandRecord, kept: Sequence[Path], cwd: Path) -> str:
-    """Say where a discarded command's log and files went."""
+def format_set_aside(paths: Sequence[Path], cwd: Path) -> str:
+    """Name the albums and collections hidden in a staging area, and the fix."""
+    return "\n".join(
+        [
+            (
+                "Moved aside by a command that was discarded, or by an older photree, "
+                "and hidden from the gallery:"
+            ),
+            *(indent(str(relative_path(p, cwd))) for p in paths),
+            (
+                "Move each one back to where its name says it belongs, or delete it if "
+                "a complete copy is there. No command changes files here until then."
+            ),
+        ],
+    )
+
+
+def format_discarded(
+    record: CommandRecord,
+    kept: Sequence[Path],
+    set_aside: Sequence[Path],
+    cwd: Path,
+) -> str:
+    """Say where a discarded command's log and files went, and what it hides."""
     return "\n".join(
         [
             f"Forgot {format_request(record)}, leaving its changes as they are.",
             "What it deleted or replaced, and its log, are in:",
             *(indent(str(relative_path(d, cwd))) for d in kept),
             "Run the check commands, and delete these directories once all is well.",
+            *([format_set_aside(set_aside, cwd)] if set_aside else []),
         ],
     )
 

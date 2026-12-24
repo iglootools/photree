@@ -51,8 +51,7 @@ def rename_from_csv_cmd(
     The CSV needs the id, series, title and location columns; other columns
     are ignored. A missing column, an album ID on more than one row, or a
     field that would not read back from the new name (one holding '/', ' - ',
-    ' @ ' or a '[tag]') stops the run before anything is renamed, as does an
-    album an interrupted run left in its staging area. The gallery is then
+    ' @ ' or a '[tag]') stops the run before anything is renamed. The gallery is then
     refreshed.
     """
     runtime = runtime_of(ctx)
@@ -72,7 +71,6 @@ def rename_from_csv_cmd(
         index.id_to_path,
         csv_file,
         staging_root_fn=lambda _album: resolved,
-        staging_roots=(resolved,),
         dry_run=dry_run,
         refresh_gallery=gallery_refresh,
         runtime=runtime,

@@ -155,19 +155,14 @@ user **resumes** the killed command or **rolls it back**, with
 `photree command`. Commands that only read go on working.
 
 An operation that moves whole albums or collections (a reimport, a collection
-refresh, a batch rename) builds or parks them in the gallery's **staging area**,
-`<gallery>/.photree/staging/`, where discovery does not look. A run whose
-changes could not be undone can leave an album or a collection there, hidden
-from the gallery: a **stranded** album or collection.
+refresh, a batch rename) parks them in the gallery's **staging area**,
+`<gallery>/.photree/staging/`, where discovery does not look. One left there,
+hidden from the gallery, is **stranded**: it happens when the user gives up on
+an interrupted command (`photree command discard --unsafe`). No command changes
+the gallery until each is **moved back** to where its name says it belongs, or
+**deleted**, when it is a stale copy of something the gallery already holds.
 
-A gallery with something stranded is inconsistent, so the commands that would
-act on the wrong picture refuse until it is resolved. A refresh would otherwise
-treat a hidden album as deleted, and drop it from its collections. The command
-names the stranded directory and the user's two choices: **move it back** to
-where it belongs, or **delete it**, when it is a stale copy of something the
-gallery already holds. `gallery check` reports the same leftovers, along with
-those an interrupted run leaves without hiding anything. How each operation
-stays safe is in
+How each operation stays safe is in
 [internals.md — Staying Consistent When a Run Fails](./internals.md#staying-consistent-when-a-run-fails).
 
 ## Album
@@ -452,7 +447,7 @@ The rules import enforces:
 - **A key is imported once.** A key already in the archive is a collision,
   refused before anything is copied, since importing it again would overwrite
   or duplicate it. When the staged files are byte-identical to the archive's,
-  an earlier import was interrupted, and the message says so.
+  they were staged again, and the message says to remove them.
 - **One number, one capture.** Several originals or edits for one image number
   in Image Capture (an AirDropped photo next to an iPhone's, a counter that
   wrapped) refuse the import: picking one would silently lose the other. Only
@@ -527,8 +522,7 @@ collection. On the next `gallery refresh`, album names follow:
   conversion; albums outside the collection keep their series.
 - **Explicit → implicit**: the collection's title is added back as the series
   of its albums (`2024-07-14 - 01 - Hiking` becomes
-  `2024-07-14 - 01 - Canada Trip - Hiking`). A refresh interrupted partway
-  through finishes the job on the next run.
+  `2024-07-14 - 01 - Canada Trip - Hiking`).
 
 Once an implicit collection's albums carry its series, the names are the source
 of truth: removing the series from one album takes it out of the collection on
@@ -740,7 +734,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
 | Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
 | Strategy | The rule that selects a collection's members |
-| Stranded | An album or collection an interrupted operation left in the staging area |
+| Stranded | An album or collection left hidden in the staging area by a command that was discarded |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
 | Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
 

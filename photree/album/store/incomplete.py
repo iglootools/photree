@@ -16,7 +16,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.store.protocol import INCOMPLETE_DIR
-from photree.common.filechanges import derived_change
+from photree.common.filechanges import delete_path, derived_change
 from photree.foundation.layout import PHOTREE_DIR
 
 
@@ -33,8 +33,13 @@ def mark_incomplete(album_dir: Path, subdir: str) -> None:
 
 
 def mark_complete(album_dir: Path, subdir: str) -> None:
-    """Clear the mark of the album's *subdir*, if any."""
-    (_marks_dir(album_dir) / subdir).unlink(missing_ok=True)
+    """
+    Clear the mark of the album's *subdir*, if any.
+
+    Undoing the command puts the mark back, and with it the next refresh rebuilds
+    *subdir*, made from an archive that is no longer there.
+    """
+    delete_path(_marks_dir(album_dir) / subdir, missing_ok=True)
 
 
 def is_incomplete(album_dir: Path, subdir: str) -> bool:

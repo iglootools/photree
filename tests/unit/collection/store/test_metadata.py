@@ -100,10 +100,7 @@ class TestCollectionMetadata:
         assert "strategy:" in content
         assert "collection_" not in content
 
-    def test_restoring_series_is_left_out_of_the_file_while_false(
-        self,
-        tmp_path: Path,
-    ) -> None:
+    def test_mark_of_an_older_version_is_ignored(self, tmp_path: Path) -> None:
         metadata = CollectionMetadata(
             id=generate_collection_id(),
             members=CollectionMembers.SMART,
@@ -111,21 +108,9 @@ class TestCollectionMetadata:
             strategy=CollectionStrategy.ALBUM_SERIES,
         )
         save_collection_metadata(tmp_path, metadata)
-        content = (tmp_path / PHOTREE_DIR / COLLECTION_YAML).read_text()
-        assert "restoring-series" not in content
-        assert load_collection_metadata(tmp_path) == metadata
+        path = tmp_path / PHOTREE_DIR / COLLECTION_YAML
+        path.write_text(path.read_text() + "restoring-series: true\n")
 
-    def test_restoring_series_round_trips_while_true(self, tmp_path: Path) -> None:
-        metadata = CollectionMetadata(
-            id=generate_collection_id(),
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
-            restoring_series=True,
-        )
-        save_collection_metadata(tmp_path, metadata)
-        content = (tmp_path / PHOTREE_DIR / COLLECTION_YAML).read_text()
-        assert "restoring-series: true" in content
         assert load_collection_metadata(tmp_path) == metadata
 
 

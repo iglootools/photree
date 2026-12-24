@@ -20,7 +20,7 @@ in the [CLI reference](./cli-reference.md).
   - [Build hidden, then rename into place](#build-hidden-then-rename-into-place)
   - [Keep reads working during a write](#keep-reads-working-during-a-write)
   - [Swap, with the old copy moved aside](#swap-with-the-old-copy-moved-aside)
-  - [Detect a hidden copy a killed run left behind](#detect-a-hidden-copy-a-killed-run-left-behind)
+  - [Refuse while an album or a collection is hidden](#refuse-while-an-album-or-a-collection-is-hidden)
   - [Copy into a staging area, then rename each file in](#copy-into-a-staging-area-then-rename-each-file-in)
   - [Write a temporary file, then rename it over the original](#write-a-temporary-file-then-rename-it-over-the-original)
   - [Mark a directory incomplete while rebuilding it](#mark-a-directory-incomplete-while-rebuilding-it)
@@ -241,25 +241,18 @@ moves aside into the staging area, the new copy (built hidden, as above) moves
 to the real name, then the old copy is deleted. If the second rename fails, the
 old copy moves back. A failure before the swap leaves the live copy untouched.
 
-### Detect a hidden copy a killed run left behind
+### Refuse while an album or a collection is hidden
 
-A run killed between two renames leaves content only in the staging area, where
-discovery cannot see it. If the next run went ahead, it would plan that content
-as missing and mint fresh IDs for it. So each staged directory that can hold the
-only copy keeps its owner's name, and every run of the operation looks for it
-first and refuses to start while one exists, naming where it belongs.
-`gallery refresh` looks for the album leftovers too, since a refresh that could
-not see a hidden album would delete or shrink its implicit collection, and
-recreate it with a new ID once the album came back:
+An album or a collection moved aside is in the staging area, where discovery
+does not see it. A refresh would then drop it from its collections, and an
+import would give it a new ID. [The command log](#the-command-log) puts it back
+in every case but two: the log was discarded (`photree command discard
+--unsafe`), or a version of photree older than the log was killed.
 
-| Leftover | Left by | The next run |
-|---|---|---|
-| `<gallery>/.photree/staging/replaced/<album>` | a gallery reimport killed mid-swap | gallery import and `gallery refresh` refuse, and `gallery check` reports it. Each names the album to rename back to `albums/YYYY/<album>`, or, when another album already holds its ID (the swap finished), the stale copy to delete |
-| `<gallery>/.photree/staging/moving/<id>/<name>` | a collection refresh whose rollback failed, or that was killed | `gallery refresh` refuses until it is renamed back to `collections/<year>/<name>` |
-| `<root>/.photree/staging/renaming/<n>/<album>` | `rename-from-csv` whose rollback failed, or that was killed | `rename-from-csv` and `gallery refresh` refuse, and `gallery check` reports it, until it is renamed back to its album name (`albums/YYYY/<album>` in a gallery, `<root>/<album>` outside one) |
-| `<gallery>/.photree/staging/import/<album>`, `reimport/<album>` | a gallery import killed while building | nothing refuses: it is only ever a partial copy, and the next import of that album deletes it |
-| `<album>/.photree/staging/derived/<directory>`, `<gallery>/.photree/staging/browsable/` | a refresh killed while rebuilding a derived directory | nothing refuses: the live directory is whole, and the next refresh deletes the partial copy |
-| `<album>/.photree/import-in-progress/` | an album import killed while copying | nothing refuses: the next import of the album deletes it before validating, dry runs aside |
+So every command that changes files first looks in `staging/replaced/`,
+`staging/moving/` and `staging/renaming/`, and refuses while one holds
+something. The check commands report it and fail. Each directory there keeps its
+own name, which says where it belongs.
 
 ### Copy into a staging area, then rename each file in
 
@@ -293,6 +286,10 @@ creates an empty marker named after it in `.photree/incomplete/`
 in place. The next refresh rebuilds a marked directory even when its files pass
 the check, and destructive fixes refuse to trust a marked directory. See
 [Browsable directories](#browsable-directories).
+
+Undoing a command puts back the marker of every directory it rebuilt: the
+archive is as before, the directory is not, and a JPEG made from an edit that
+is gone has the name of the right one.
 
 #### Why the marker lives in `.photree/`
 
@@ -332,7 +329,7 @@ the job.
 | `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); incomplete marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
-| `gallery refresh`: album renames (phase 2) | command log; plan first; a marker (`restoring-series`) before restoring a series | An error stops them and keeps those done: the next refresh finishes them. Killed, undone |
+| `gallery refresh`: album renames (phase 2) | command log; plan first | Undone |
 | `gallery refresh`: implicit collections (phase 3) | command log; plan first; staging area (`staging/moving/<id>/<name>`) | An error undoes the moves, lists the other writes done, and the next refresh finishes them. Killed, undone |
 | `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
@@ -578,7 +575,6 @@ videos: []
 | `collections` | list[string] | collection IDs |
 | `images` | list[string] | image IDs |
 | `videos` | list[string] | video IDs |
-| `restoring-series` | bool | written only while `true`: a refresh is restoring this collection's title to its members ([phase 2](#phase-2-album-title-sync)) |
 
 What each combination means is in
 [domain.md — Collection](./domain.md#collection).
@@ -697,7 +693,7 @@ browsable directories inside the share: see [Export](#export).
 A photo the archive already holds is an archive collision. When every file the
 import would copy for the colliding keys is already in the archive under its
 name, byte for byte, there is nothing new to import: the photos were staged
-again, or a run was killed between steps 2 and 3. The refusal then names the
+again. The refusal then names the
 staged entries to remove. Any other collision is either a new edit, which
 [`--replace`](#replacing-edits) brings in, or another photo, to import into
 another media source. photree deletes no staged file itself. A non-dry run first
@@ -815,9 +811,8 @@ filled outside the gallery into `albums/YYYY/<album>/`.
    date collisions against the batch and the albums the gallery will hold
    afterwards, the presence of a media source, duplicate IDs within the batch,
    and a source whose ID several gallery albums share (which of them it would
-   replace cannot be told). The run also refuses while a
-   [`staging/replaced/<album>` leftover](#detect-a-hidden-copy-a-killed-run-left-behind)
-   exists, dry runs included. Any problem refuses the whole run.
+   replace cannot be told). Any problem refuses the
+   whole run.
 2. **Decide what each album is**, new or already imported, by its ID, then by
    its target name (below).
 3. **Place each album**: a new one is
@@ -977,9 +972,6 @@ on:
   collide;
 - an album without a readable `album.yaml`, or a collection without a readable
   `collection.yaml`;
-- a [hidden leftover](#detect-a-hidden-copy-a-killed-run-left-behind) in the
-  gallery's staging area: a collection under `moving/`, or an album under
-  `replaced/` or `renaming/`;
 - a collection name that breaks the
   [naming rules](./domain.md#collection-naming).
 
@@ -1000,13 +992,9 @@ Renames albums to follow their collections' lifecycle; see
 All renames are planned and checked first: a target that exists, or two albums
 renaming to one name, is an error and nothing is renamed.
 
-Before the first rename that restores a series, the collection is marked
-`restoring-series: true` in its `collection.yaml`, and phase 3 clears the mark
-when it rewrites the collection. A marked implicit collection gets its title
-restored to every member without a series, whatever the names say, so a refresh
-stopped partway finishes the restore on the next run.
+The renames are made all or none: when one fails, those before it are undone.
 
-##### Why a marker rather than the names
+##### Why all or none
 
 Once one member carries the title again, the names alone read as "the user took
 the others out of the series", and phase 3 would drop them from the
@@ -1302,9 +1290,8 @@ one of them is only caught by `gallery import`.
   exists, model version, legacy `.npz` files;
 - across albums: date collisions with sibling albums (`album check`), and
   duplicate album and media IDs (`albums check`, `gallery check` only);
-- albums left in the
-  [staging area](#detect-a-hidden-copy-a-killed-run-left-behind)
-  (`gallery check` only).
+- the [unfinished command](#the-command-log), or what a discarded one
+  [left hidden](#refuse-while-an-album-or-a-collection-is-hidden).
 
 A browsable file linked to its archive file is trusted. A copied one is compared
 by size, and, unless `--no-checksum`, byte by byte with `filecmp`, which stops
@@ -1428,9 +1415,6 @@ Every album first moves to `<root>/.photree/staging/renaming/<n>/<album>`, then
 to its target, so a swap never meets its own target; *root* is the album's
 gallery, or its parent outside any gallery. An error or Ctrl-C rolls back every
 move done and lists any album it could not put back, with where it belongs.
-Before reading the CSV, the command looks in the staging area of every album
-(and, for `gallery rename-from-csv`, the gallery's), and refuses, dry runs
-included, while an album is left there.
 
 ### Collection import
 

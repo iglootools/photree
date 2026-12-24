@@ -36,6 +36,7 @@ from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import (
     REBUILDABLE,
     StagingKind,
+    find_set_aside,
     is_staged,
     prune_staging_dir,
     staging_dir,
@@ -117,6 +118,15 @@ class CommandHeldError(ValueError):
         """Build the error from the command that holds it."""
         self.held = held
         super().__init__(f"{held.state}: {held.record.command} on {held.record.home}")
+
+
+class SetAsideError(ValueError):
+    """Albums or collections are hidden in the staging area of what is changed."""
+
+    def __init__(self, paths: tuple[Path, ...]) -> None:
+        """Build the error from where each one is."""
+        self.paths = paths
+        super().__init__(f"Moved aside and not put back: {len(paths)}")
 
 
 class LockUnavailableError(OSError):
@@ -394,6 +404,32 @@ def require_no_command(directories: Iterable[Path]) -> None:
         found = find_command(directory)
         if found is not None:
             raise CommandHeldError(found)
+
+
+def find_all_set_aside(scope: CommandScope) -> tuple[Path, ...]:
+    """
+    Return the albums and collections left in the staging areas *scope* covers.
+
+    An album outside any gallery is renamed through its parent's.
+    """
+    directories = {
+        scope.home,
+        *scope.roots,
+        *(root.parent for root in scope.roots),
+    }
+    return tuple(path for d in sorted(directories) for path in find_set_aside(d))
+
+
+def require_nothing_set_aside(scope: CommandScope) -> None:
+    """
+    Raise :class:`SetAsideError` when an album or a collection is hidden there.
+
+    Discovery skips it, so a command would take it as deleted: a refresh would
+    drop it from its collections, an import would give it a new ID.
+    """
+    paths = find_all_set_aside(scope)
+    if paths:
+        raise SetAsideError(paths)
 
 
 # ---------------------------------------------------------------------------
