@@ -160,7 +160,9 @@ for how to change them.
   `albums` commands refresh the gallery holding the albums they changed, but
   `gallery/` sits above them: they call the `refresh_gallery` port of the
   command runtime (`clihelpers/runtime.py`), and `cli/` fills it with
-  `cli/gallery_refresh.py`.
+  `cli/gallery_refresh.py`. In the same way, `album split` and `albums merge`
+  update collections through `plan_collections_update`, filled with
+  `cli/collections_update.py`.
 - **Every command that changes files runs through the command log.** The
   `logged` decorator (`clihelpers/commands.py`) makes the Typer command's
   parameters the request and its body the handler. The core below it changes
@@ -182,7 +184,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Collection | `collection/` | Everything about a single collection, described below |
 | Batch | `albums/`, `collections/` | Operations over a set of albums or collections, no gallery needed |
 | Gallery & tools | `gallery/`, `demo/`, `check/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo`. `check/`: `photree check system` |
-| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); `photree command-log`, which resumes or undoes an interrupted command of any group (`command_log.py`) |
+| Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); the collections a split or merge updates (`collections_update.py`); `photree command-log`, which resumes or undoes an interrupted command of any group (`command_log.py`) |
 
 Each domain package keeps its core logic and its Typer commands (`cli/`) side by
 side; output modules live next to the logic they render (`output.py` or
@@ -199,14 +201,17 @@ side; output modules live next to the logic they render (`output.py` or
   - `importer/` (`album import`, Image Capture selection, std staging,
     collision checks, preflight), `exporter/` (export to a share directory),
     `refresh.py` with `browsable.py`, `jpeg.py`, `exif_cache/` and `faces/`
-    (derived data), `media.py` (move/remove media across sources).
+    (derived data), `media.py` (move/remove media across sources),
+    `regroup/` (`album split` and `albums merge`).
   - `check/` (the full check, including `exif_date.py` for EXIF date
     matching), `fix/` (repairs, with iOS-specific fixes in `fix/ios/`),
     `stats/`.
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery),
   `init.py`, `importer/` (`collection import`), `check.py`, `membership.py`
   (the membership graph and its cycles), `settings.py` (`collection metadata
-  set`: the lifecycle conversion, and the update it writes), `stats/`, and
+  set`: the lifecycle conversion, and the update it writes),
+  `album_replacement.py` (the albums a collection lists, once some are split or
+  merged), `stats/`, and
   `refresh/`: membership refresh with one module per phase (`scan`,
   `title_sync`, `implicit` / `implicit_match` / `series`, `smart`),
   orchestrated by `refresh_collections`. See

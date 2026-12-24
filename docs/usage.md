@@ -12,6 +12,7 @@
   - [Import Media into an Album](#import-media-into-an-album)
   - [Import Albums into Gallery](#import-albums-into-gallery)
   - [Check Albums](#check-albums)
+  - [Split and Merge Albums](#split-and-merge-albums)
   - [One Command at a Time](#one-command-at-a-time)
   - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
   - [Collections](#collections)
@@ -304,6 +305,41 @@ photree gallery check --no-checksum
 # Treat warnings as errors
 photree gallery check -W
 ```
+
+### Split and Merge Albums
+
+Split an album that holds too many photos, for instance to share it on Facebook,
+which accepts 80 in one album:
+
+```bash
+# See what would be done, then split into albums of at most 80
+photree album split -a "2024-07-14 - Hiking" -n
+photree album split -a "2024-07-14 - Hiking"
+
+# Another maximum
+photree album split -a "2024-07-14 - Hiking" --max-media 200
+
+# Count another media source than main, or all of them together
+photree album split -a "2024-07-14 - Hiking" --media-source nelu
+photree album split -a "2024-07-14 - Hiking" --all-media-sources
+```
+
+An album of one day becomes `2024-07-14 - 01 - Hiking`,
+`2024-07-14 - 02 - Hiking`, and so on. A longer one is split between days, and
+each new album is dated by the days it holds. When a single day is over the
+maximum, a warning gives the command that splits it into parts.
+
+To put albums together, list each one. The first one listed gives the merged
+album its title, and the others are deleted once their photos have moved:
+
+```bash
+photree albums merge -a "2024-07-14 - 01 - Hiking" -a "2024-07-14 - 02 - Hiking"
+```
+
+A merge that would lose something is refused, such as two albums holding the
+same photo, or a file photree does not manage in an album to delete. See
+[domain.md — Splitting and Merging](./domain.md#splitting-and-merging) for the
+rules on dates, parts and IDs.
 
 ### One Command at a Time
 

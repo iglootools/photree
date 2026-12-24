@@ -22,6 +22,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
 - [Album](#album)
   - [Album Naming](#album-naming)
   - [Date Collisions](#date-collisions)
+  - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
 - [Identity](#identity)
 - [Media Source](#media-source)
@@ -265,6 +266,37 @@ contiguous in that order. Part numbers give a day's albums their order;
 without them, two albums of one day sort by whatever text follows the date, and
 a series could be split into separate runs, and collections, by an unrelated
 album that sorts between them.
+
+### Splitting and Merging
+
+An album can be split into several, for instance to fit the number of photos a
+sharing site accepts, and several can be merged into one.
+
+**A split** counts the media of one media source, `main` unless another is
+named, or of all of them together. When they are over the maximum, it cuts the
+album by capture time, into as few albums of about the same size as possible.
+The media sources that are not counted follow the same cuts.
+
+| Album | Cut | The new albums' dates |
+|---|---|---|
+| One day | Between any two photos | The same day, numbered with [parts](#album-naming): from `01`, or from the album's own part |
+| Longer | Between two days only | The days each one holds: `2024-07-14--2024-07-20` may give `2024-07-14--2024-07-16` and `2024-07-17--2024-07-19` |
+
+A day that is over the maximum by itself stays whole. It is then an album of one
+day, which can be split again, into parts.
+
+**A merge** takes albums listed one by one. The first one listed stays: the
+others' media join it, then they are deleted. It keeps its series, title and
+location, and its date is extended to cover them all. It keeps a part number
+only while its day has other albums to be told apart from.
+
+In both, the first album keeps its ID, and media keep theirs. A manual
+collection that listed the album split lists all of the new ones, and one that
+listed a merged album lists the one it went into.
+
+**Why:** a day's albums are told apart by parts, so a day can be cut anywhere.
+Longer albums have no parts, so only their dates tell them apart, and two
+albums sharing a day could not be put in order.
 
 ### Private Albums
 
@@ -723,6 +755,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Manual collection | Collection whose members the user lists |
 | Media item | One image or video, identified by its key |
 | Media source | Named archive of one person's or device's media within an album |
+| Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
 | Private | `[private]` tag; keeps content in private albums and collections |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
@@ -732,6 +765,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Share layout / album layout | How an export arranges albums / what of each album it copies |
 | Sidecar | `.AAE` file describing iOS edits |
 | Smart collection | Collection whose members `gallery refresh` computes |
+| Split | Cutting an album into several by capture time (`album split`) |
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
 | Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
 | Strategy | The rule that selects a collection's members |
