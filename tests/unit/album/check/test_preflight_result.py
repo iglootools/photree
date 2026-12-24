@@ -73,8 +73,8 @@ _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
         {"exif_cache_check": ExifCacheStateCheck(missing_sources=("main",))},
     ),
     (
-        AlbumCheckFailureKind.INCOMPLETE_DIRS,
-        {"leftovers_check": AlbumLeftoversCheck(incomplete_dirs=("main-jpg",))},
+        AlbumCheckFailureKind.DIRS_TO_REBUILD,
+        {"leftovers_check": AlbumLeftoversCheck(dirs_to_rebuild=("main-jpg",))},
     ),
 )
 

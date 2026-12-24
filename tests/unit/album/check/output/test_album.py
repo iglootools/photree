@@ -37,13 +37,13 @@ class TestFormatLeftoversCheck:
             == "[green]✓[/green] no leftovers of interrupted runs"
         )
 
-    def test_incomplete_dirs_name_the_refresh_that_rebuilds_them(self) -> None:
-        check = AlbumLeftoversCheck(incomplete_dirs=("main-img", "main-jpg"))
+    def test_dirs_to_rebuild_name_the_refresh_that_rebuilds_them(self) -> None:
+        check = AlbumLeftoversCheck(dirs_to_rebuild=("main-img", "main-jpg"))
 
         assert format_leftovers_check(check, album_dir="2024/Trip").splitlines() == [
-            "[red]✗[/red] incomplete directories: main-img, main-jpg",
+            "[red]✗[/red] directories to rebuild: main-img, main-jpg",
             (
-                "    an interrupted refresh left them partly rebuilt, and "
+                "    a refresh of them failed or was interrupted, and "
                 "'album fix --rm-upstream' refuses them until rebuilt"
             ),
             (

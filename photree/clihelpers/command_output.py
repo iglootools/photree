@@ -198,8 +198,9 @@ def format_not_resumable(record: CommandRecord, cwd: Path) -> str:
     return (
         f"This version of photree cannot resume {format_request(record)}: version "
         f"{record.photree_version} ran it.\n"
-        f"Run 'photree command-log rollback{flag}' to undo it, or resume it with that "
-        "version."
+        f"Run 'photree command-log rollback{flag}' to undo it, or "
+        f"'{_with_version(record.photree_version, 'resume', record.home, cwd)}' to "
+        "finish it with that version."
     )
 
 
@@ -220,11 +221,28 @@ def format_unreadable_log(exc: UnreadableLogError, cwd: Path) -> str:
         else (
             f"The command log {path} cannot be read: it is damaged, or another "
             "version of photree wrote it.\n"
-            "If another version did, resume or roll back the command with it. "
+            f"{_other_version_fix(exc, cwd)}"
             f"Otherwise, run '{_discard_command(exc.home, cwd)}', which keeps the "
             "log and what the command deleted, then run the check commands."
         )
     )
+
+
+def _other_version_fix(exc: UnreadableLogError, cwd: Path) -> str:
+    return (
+        "If another version did, resume or roll back the command with it. "
+        if exc.written_by is None
+        else (
+            f"Version {exc.written_by} wrote it. If 'photree --version' says another "
+            "one, undo the command with "
+            f"'{_with_version(exc.written_by, 'rollback', exc.home, cwd)}'. "
+        )
+    )
+
+
+def _with_version(version: str, action: str, home: Path, cwd: Path) -> str:
+    flag = format_dir_flag(home, cwd)
+    return f"uvx photree@{version} command-log {action}{flag}"
 
 
 def _discard_command(home: Path, cwd: Path) -> str:

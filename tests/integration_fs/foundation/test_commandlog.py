@@ -8,6 +8,7 @@ import pytest
 from photree.common.filechanges import delete_path, rename_path
 from photree.common.journal import journaling
 from photree.foundation.commandlog import (
+    LOCK_FILE,
     POINTER_FILE,
     CommandHeldError,
     CommandRecord,
@@ -121,6 +122,21 @@ class TestHoldLog:
             held.complete()
 
         assert (album / "a.txt").is_file()
+
+    def test_lock_file_a_killed_command_left_is_written_over(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Regression: the end of its longer content made the holder unreadable."""
+        album = _album(tmp_path)
+        write_file(album / PHOTREE_DIR / LOCK_FILE, "x" * 10_000)
+        record = _record(album)
+
+        with hold_log(record):
+            found = find_command(album)
+
+        assert found is not None
+        assert found.record == record
 
     def test_unreadable_log_refuses(self, tmp_path: Path) -> None:
         album = _album(tmp_path)

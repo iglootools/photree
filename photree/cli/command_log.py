@@ -186,7 +186,7 @@ def _resolve_run_or_exit(
     spec = find_spec(ctx.find_root().command, record.command)
     try:
         params = spec.load_params(record.params) if spec is not None else None
-    except ValidationError, KeyError:
+    except ValidationError, KeyError, TypeError:
         params = None
     if spec is None or params is None:
         err_console.print(format_not_resumable(record, cwd), markup=False)

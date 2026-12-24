@@ -156,9 +156,10 @@ class LockUnavailableError(OSError):
 class UnreadableLogError(ValueError):
     """A log exists but this version of photree cannot read it."""
 
-    def __init__(self, path: Path) -> None:
-        """Build the error from the file that cannot be read."""
+    def __init__(self, path: Path, written_by: str | None = None) -> None:
+        """Build the error from the file, and the version that wrote it if known."""
         self.path = path
+        self.written_by = written_by
         self.home = path.parent.parent
         self.running = path.name == LOCK_FILE
         """Whether the command is running, by a version that writes locks otherwise."""
@@ -272,6 +273,8 @@ def _locked(home: Path, record: CommandRecord) -> Generator[bool]:
         yield False
         return
     try:
+        # A killed command left its file, with what it wrote.
+        os.ftruncate(fd, 0)
         os.write(fd, content.encode())
         yield True
     finally:
@@ -337,7 +340,16 @@ def _load_log(home: Path) -> tuple[CommandRecord, tuple[Entry, ...]] | None:
     except FileNotFoundError:
         return None
     except (JournalFormatError, ValidationError) as exc:
-        raise UnreadableLogError(path) from exc
+        raise UnreadableLogError(path, _version_that_wrote(path)) from exc
+
+
+def _version_that_wrote(path: Path) -> str | None:
+    """Return the version in the first line of a log that cannot be read."""
+    try:
+        with path.open(encoding="utf-8") as f:
+            return str(json.loads(f.readline())["photree_version"])
+    except ValueError, KeyError, TypeError:
+        return None
 
 
 def _find_at_home(home: Path) -> LoggedCommand | None:

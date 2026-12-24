@@ -281,10 +281,10 @@ Validates all albums in the gallery. photree uses two validation levels:
   `gallery import`, `album import` and `albums import`.
 - **Full check** — includes structure, integrity, checksums, EXIF dates,
   cross-album collision detection, and what an interrupted run left behind: what
-  needs fixing (a directory a refresh left incomplete, a command that did not
-  finish, an album or a collection left hidden in `.photree/staging/`) is an
-  error, and a temporary file, safe to delete, is a warning. Used by the `check`
-  commands below.
+  needs fixing (a directory a refresh did not finish rebuilding, a command that
+  did not finish, an album or a collection left hidden in `.photree/staging/`)
+  is an error, and a temporary file, safe to delete, is a warning. Used by the
+  `check` commands below.
 
 Use `--no-checksum` or `--no-check-exif-date-match` to skip expensive
 operations. See
@@ -350,6 +350,10 @@ photree command-log rollback
 
 After a rollback, run `photree gallery refresh`, or `photree album refresh`
 outside a gallery, to bring the JPEGs and the other derived files up to date.
+
+This also works when photree was upgraded in between. When the new version
+cannot resume or read what the old one started, the message gives the command
+that does it with the old version.
 
 When neither works, the message says why, such as a file that cannot be written.
 Fix that and try again. If you cannot, give up on the command:

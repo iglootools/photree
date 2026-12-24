@@ -33,7 +33,11 @@ from photree.album.live_photo import (
 )
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
-from photree.album.store.protocol import CACHE_DIR, INCOMPLETE_DIR
+from photree.album.store.protocol import (
+    CACHE_DIR,
+    NEEDS_REBUILD_DIR,
+    OLD_NEEDS_REBUILD_DIR,
+)
 from photree.dates import parse_month_prefix, parse_year_prefix
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
@@ -173,11 +177,11 @@ def _tree_copies(
 
 def _metadata_copies(album_dir: Path, target_dir: Path) -> list[_Copy]:
     """
-    Return the copies of ``.photree/`` metadata, minus ``cache/`` and ``incomplete/``.
+    Return the copies of ``.photree/`` metadata, minus the caches and marks.
 
     ``album.yaml`` (stable album ID) and ``media-ids/`` (stable image/video
     UUIDs) are preserved; ``cache/`` (EXIF + face data) is omitted because it
-    is regenerable via ``albums refresh``, and ``incomplete/`` because its
+    is regenerable via ``albums refresh``, and ``needs-rebuild/`` because its
     marks describe the album's own browsable directories, not the export's.
     """
     return _tree_copies(
@@ -185,7 +189,8 @@ def _metadata_copies(album_dir: Path, target_dir: Path) -> list[_Copy]:
         target_dir / PHOTREE_DIR,
         ignore=lambda _directory, _contents: {
             CACHE_DIR,
-            INCOMPLETE_DIR,
+            NEEDS_REBUILD_DIR,
+            OLD_NEEDS_REBUILD_DIR,
             STAGING_DIR,
         },
     )

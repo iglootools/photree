@@ -83,8 +83,8 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "face state stale"
         case AlbumCheckFailureKind.STALE_EXIF_CACHE:
             return "exif cache stale"
-        case AlbumCheckFailureKind.INCOMPLETE_DIRS:
-            return "incomplete dirs"
+        case AlbumCheckFailureKind.DIRS_TO_REBUILD:
+            return "dirs to rebuild"
         case AlbumCheckWarningKind.MISSING_SIDECARS:
             return "missing sidecars"
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
@@ -214,7 +214,7 @@ def format_leftovers_check(
     """
     flag = f'--album-dir "{album_dir}"'
     warning = CROSS if fatal_leftovers else WARNING
-    incomplete = check.incomplete_dirs
+    to_rebuild = check.dirs_to_rebuild
     return (
         f"{CHECK} no leftovers of interrupted runs"
         if check.is_clean
@@ -223,17 +223,17 @@ def format_leftovers_check(
                 *(
                     _leftover_lines(
                         CROSS,
-                        f"incomplete directories: {', '.join(incomplete)}",
+                        f"directories to rebuild: {', '.join(to_rebuild)}",
                         (
                             (
-                                "an interrupted refresh left them partly rebuilt, "
+                                "a refresh of them failed or was interrupted, "
                                 "and 'album fix --rm-upstream' refuses them until "
                                 "rebuilt"
                             ),
                             f"Run 'photree album refresh {flag}' to rebuild them.",
                         ),
                     )
-                    if incomplete
+                    if to_rebuild
                     else []
                 ),
                 *(

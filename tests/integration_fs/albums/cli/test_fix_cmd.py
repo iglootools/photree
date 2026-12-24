@@ -4,7 +4,7 @@ from photree.album.store.metadata import load_album_metadata
 from tests.fakes import invoke_cli
 from tests.testkit import (
     add_emptied_std_media_source,
-    add_incomplete_jpg_dir,
+    add_jpg_dir_to_rebuild,
     make_album,
 )
 
@@ -20,7 +20,7 @@ class TestAlbumsFix:
         tmp_path: Path,
     ) -> None:
         album = tmp_path / "2024-07-14 - Trip"
-        add_incomplete_jpg_dir(album)
+        add_jpg_dir_to_rebuild(album)
 
         result = invoke_cli(
             ["albums", "fix", "--rm-upstream", "--album-dir", str(album)],

@@ -12,7 +12,7 @@ from pathlib import Path
 from photree.album.exif_cache.store import exif_cache_dir
 from photree.album.faces.protocol import FACES_DIR
 from photree.album.importer.archive_copy import find_interrupted_import
-from photree.album.store.incomplete import find_incomplete_marks
+from photree.album.store.needs_rebuild import find_dirs_to_rebuild
 from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.common.fs import find_temp_files
 from photree.foundation.layout import PHOTREE_DIR
@@ -22,9 +22,9 @@ from photree.foundation.layout import PHOTREE_DIR
 class AlbumLeftoversCheck:
     """What interrupted runs left in an album."""
 
-    incomplete_dirs: tuple[str, ...] = ()
+    dirs_to_rebuild: tuple[str, ...] = ()
     """
-    Browsable or JPEG directories a refresh left incomplete: errors.
+    Browsable or JPEG directories that have to be rebuilt: errors.
 
     Their gaps look like files the user removed, so ``album fix
     --rm-upstream`` refuses to trust them until a refresh rebuilds them.
@@ -41,7 +41,7 @@ class AlbumLeftoversCheck:
     @property
     def success(self) -> bool:
         """Return whether no leftover needs fixing."""
-        return not self.incomplete_dirs
+        return not self.dirs_to_rebuild
 
     temp_files: tuple[str, ...] = ()
     """
@@ -79,7 +79,7 @@ def check_album_leftovers(album_dir: Path) -> AlbumLeftoversCheck:
     """Return what interrupted runs left in *album_dir*."""
     interrupted_import = find_interrupted_import(album_dir)
     return AlbumLeftoversCheck(
-        incomplete_dirs=find_incomplete_marks(album_dir),
+        dirs_to_rebuild=find_dirs_to_rebuild(album_dir),
         interrupted_import=(
             str(interrupted_import.relative_to(album_dir))
             if interrupted_import is not None

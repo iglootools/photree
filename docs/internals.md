@@ -23,7 +23,7 @@ in the [CLI reference](./cli-reference.md).
   - [Refuse while an album or a collection is hidden](#refuse-while-an-album-or-a-collection-is-hidden)
   - [Copy into a staging area, then rename each file in](#copy-into-a-staging-area-then-rename-each-file-in)
   - [Write a temporary file, then rename it over the original](#write-a-temporary-file-then-rename-it-over-the-original)
-  - [Mark a directory incomplete while rebuilding it](#mark-a-directory-incomplete-while-rebuilding-it)
+  - [Mark a directory while it has to be rebuilt](#mark-a-directory-while-it-has-to-be-rebuilt)
   - [Move back on failure](#move-back-on-failure)
   - [Rebuild what is derived](#rebuild-what-is-derived)
   - [Which operation uses which](#which-operation-uses-which)
@@ -141,6 +141,22 @@ JSON lines, to which only the lock's holder appends. That is all one command at
 a time needs. RocksDB or SQLite would add a dependency and files that a user
 cannot read, and would still not make the changes to the photos part of their
 transactions.
+
+#### When another version of photree wrote the log
+
+A command killed before an upgrade is finished or undone after it:
+
+- **Undoing depends on the log only**, not on the command, so a rollback works
+  as long as the log can be read.
+- **Resuming undoes the item in progress, then runs this version's command**
+  with the recorded parameters. It refuses when the command, or a parameter, no
+  longer exists or has to be given a value it did not have, and names the
+  version that can resume.
+- **A log this version cannot read** stops every command that changes files,
+  naming the version that wrote it.
+
+In each case the message gives the command to run with the other version,
+`uvx photree@<version> command-log …`.
 
 #### What the log does not cover
 
@@ -279,14 +295,27 @@ renamed one after the other, the one that records what the others hold last: a
 refresh that finds them disagreeing (a kill between two renames) rebuilds them
 rather than extending them.
 
-### Mark a directory incomplete while rebuilding it
+### Mark a directory while it has to be rebuilt
 
-A refresh that rebuilds a browsable directory, or replaces its files, first
-creates an empty marker named after it in `.photree/incomplete/`
-(`.photree/incomplete/main-jpg`), and removes the marker only once every file is
-in place. The next refresh rebuilds a marked directory even when its files pass
-the check, and destructive fixes refuse to trust a marked directory. See
-[Browsable directories](#browsable-directories).
+Each album marks its own browsable directories, in its own `.photree/`:
+
+```text
+2024-07-14 - Trip/
+  .photree/
+    needs-rebuild/
+      main-jpg              an empty file: this album's main-jpg/ is not to be trusted
+  main-jpg/
+```
+
+A refresh creates the marker before it rebuilds the directory, and removes it
+only once every file is in place. The next refresh rebuilds a marked directory
+even when its files pass the check, and destructive fixes refuse to trust it.
+The marker outlives [the command log](#the-command-log), which is gone once a
+command ends: a refresh that could not convert every photo is over, and its
+`main-jpg/` still has gaps. See [Browsable directories](#browsable-directories).
+
+Up to photree 0.14 the directory was `incomplete/`. Markers left there still
+count, and a refresh removes them.
 
 Undoing a command puts back the marker of every directory it rebuilt: the
 archive is as before, the directory is not, and a JPEG made from an edit that
@@ -324,10 +353,10 @@ the job.
 
 | Operation | Techniques | Failed or killed partway |
 |---|---|---|
-| `album import`, `albums import` | command log; plan first; staging area; incomplete marker | Undone, what was staged included: the album imports whole or not at all |
+| `album import`, `albums import` | command log; plan first; staging area; rebuild marker | Undone, what was staged included: the album imports whole or not at all |
 | `gallery import`: a new album | command log; build hidden (`staging/import/<album>`) | Undone |
 | `gallery import --reimport`, and moving a renamed source | command log; build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back |
-| `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); incomplete marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
+| `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); rebuild marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
 | `gallery refresh`: album renames (phase 2) | command log; plan first | Undone |
@@ -405,7 +434,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     album.yaml              the album ID
     media-ids/              one file per media source: item UUID → key
       main.yaml
-    incomplete/             markers for browsable dirs being rebuilt
+    needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
       faces/main.npz        face data (see Face Detection)
@@ -452,7 +481,7 @@ person browses or shares. They are derived from the archive and rebuilt by
 The files of `<name>-img/` and `<name>-vid/` are hardlinks, symlinks or copies
 of the archive's, as the [link mode](#link-modes) says. While a refresh rebuilds
 one of these directories it is
-[marked incomplete](#mark-a-directory-incomplete-while-rebuilding-it):
+[marked for rebuild](#mark-a-directory-while-it-has-to-be-rebuilt):
 
 - `album refresh` rebuilds a marked directory even when its files pass the
   check, and drops the markers of directories no media source owns any more.
@@ -461,7 +490,7 @@ one of these directories it is
   missing from it were never written, not deleted by the user.
 - `album check` fails on a marked directory, naming the refresh that rebuilds
   it. Only a refresh clears a marker.
-- Export leaves `incomplete/` out of the copied `.photree/`, as it does
+- Export leaves `needs-rebuild/` out of the copied `.photree/`, as it does
   `cache/`.
 
 With `--skip-heic-to-jpeg`, no image is converted or copied: `<name>-jpg/` is
@@ -719,8 +748,8 @@ each of them:
 The files about to be replaced are listed first, and are all a `--dry-run`
 shows. They move aside into `import-in-progress/replaced/` while the new ones
 move in, and back if that fails. The key does not change, so the refresh keeps
-the photo's media ID. The import marks the browsable directories it affects as
-incomplete, since the refresh only looks for missing files and would not see a
+the photo's media ID. The import marks the browsable directories it affects for
+rebuild, since the refresh only looks for missing files and would not see a
 new edit under the old name.
 
 #### iOS selection
@@ -849,7 +878,7 @@ normal import.
 #### Reimport
 
 The gallery copy's `album.yaml` and `media-ids/` are kept; everything else in
-its `.photree/` (`cache/`, `incomplete/`) is dropped. The source's media is
+its `.photree/` (`cache/`, `needs-rebuild/`) is dropped. The source's media is
 copied into the hidden `.photree/staging/reimport/<album>`, the kept metadata
 restored over it (the source's own, when the gallery copy has none), and derived
 data rebuilt: media IDs keep the UUID of every surviving key, drop removed keys,
@@ -898,8 +927,8 @@ skipped when its check finds it fresh, each forced by an option:
 
 | Step | Rebuilt when | Forced by |
 |---|---|---|
-| 1. Browsable dirs (`<name>-img/`, `<name>-vid/`) | a file is missing, extra, or linked with another link mode; or the dir is marked incomplete | `--refresh-browsable` (also rebuilds the JPEGs) |
-| 2. JPEG dirs (`<name>-jpg/`) | a JPEG is missing or extra; the dir is marked incomplete; or step 1 rebuilt the source's `<name>-img/` | `--refresh-jpeg` |
+| 1. Browsable dirs (`<name>-img/`, `<name>-vid/`) | a file is missing, extra, or linked with another link mode; or the dir is marked for rebuild | `--refresh-browsable` (also rebuilds the JPEGs) |
+| 2. JPEG dirs (`<name>-jpg/`) | a JPEG is missing or extra; the dir is marked for rebuild; or step 1 rebuilt the source's `<name>-img/` | `--refresh-jpeg` |
 | 3. Media IDs | `media-ids` is out of sync with the archive | (none) |
 | 4. EXIF cache | per file: new, or its mtime changed | `--refresh-exif-cache` |
 | 5. Face detection | per image: new, its mtime changed, or the model changed | `--redetect-faces`, `--refresh-face-thumbs` |
@@ -1371,8 +1400,8 @@ share layout ([domain.md — Exporting](./domain.md#exporting)). An export mirro
 the album: running it again brings the share up to date.
 
 1. **Plan every copy**: the files the album layout exports, plus `.photree/`
-   without `cache/`, `incomplete/` and dotfiles. A directory under `--dir` that
-   holds no album is exported whole, whatever the layout.
+   without `cache/`, `needs-rebuild/` and dotfiles. A directory under `--dir`
+   that holds no album is exported whole, whatever the layout.
 2. **Find stale files**: those in the album's target directory that this export
    would not write (media deleted since, a layout no longer exported).
 3. **Remove the stale files**, then empty directories.
@@ -1479,7 +1508,7 @@ is deleted, and a refusal leaves the album untouched:
   when conversion is skipped.
 - **A plan that would delete every item of an archive is refused** unless
   `--force` is given, such as after emptying `<name>-img/`.
-- **A [marked](#mark-a-directory-incomplete-while-rebuilding-it) directory
+- **A [marked](#mark-a-directory-while-it-has-to-be-rebuilt) directory
   refuses the run, even with `--force`**: its gaps are files refresh never
   wrote, and `--force` only vouches for the user's own deletions.
 

@@ -122,8 +122,8 @@ Repair and maintain iOS album consistency with targeted fix commands.
   (useful after curating photos in `main-jpg/`). A missing browsable dir is
   never read as "everything was deleted", a run that would empty an entire
   archive is refused unless `--force` is given (available on `album fix`,
-  `albums fix` and `gallery fix`), and a browsable dir that a failed or
-  interrupted refresh left incomplete is refused until a refresh completes
+  `albums fix` and `gallery fix`), and a browsable dir whose last
+  refresh failed or was interrupted is refused until a refresh completes
 - **`--rm-orphan`**: Remove edited and main files with no corresponding original
 - **`--rm-orphan-sidecar`**: Remove AAE sidecar files with no matching media
   file

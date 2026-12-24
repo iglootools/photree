@@ -43,9 +43,9 @@ from photree.album.importer.std import (
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
-from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.album.store.metadata import save_album_metadata
+from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import make_dirs
@@ -585,7 +585,7 @@ def _mark_changed_dirs(album_dir: Path, plan: SourceImportPlan) -> None:
         (ms.vid_dir, ms.orig_vid_dir, ms.edit_vid_dir),
     ):
         if any(album_dir / d in changed for d in archive_dirs):
-            mark_incomplete(album_dir, browsable_dir)
+            mark_for_rebuild(album_dir, browsable_dir)
 
 
 def _run_source_stage(

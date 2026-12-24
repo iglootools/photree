@@ -9,7 +9,7 @@ from pathlib import Path
 
 from photree.album.browsable import CrossDeviceHardlinkError
 from photree.album.fix.rm_upstream import (
-    RmUpstreamIncompleteSignalError,
+    RmUpstreamRebuildNeededError,
     RmUpstreamRefusedError,
 )
 from photree.album.jpeg import JpegConversionFailure
@@ -132,13 +132,13 @@ def format_album_error(exc: BaseException) -> str:
                 f"rm-upstream would delete all {key_count} {kind} of media source "
                 f"{media_source!r}; refusing without --force"
             )
-        case RmUpstreamIncompleteSignalError(
+        case RmUpstreamRebuildNeededError(
             media_source=media_source,
             directories=directories,
         ):
             return (
                 f"{', '.join(directories)} of media source {media_source!r} "
-                "were left incomplete by a failed or interrupted refresh; run "
+                "have to be rebuilt: a refresh failed or was interrupted; run "
                 "'photree album refresh' before --rm-upstream"
             )
         case InvalidMetadataError(path=path):

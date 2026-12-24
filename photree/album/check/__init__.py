@@ -59,7 +59,7 @@ class AlbumCheckFailureKind(StrEnum):
     NAMING = "naming"
     STALE_FACE_STATE = "stale-face-state"
     STALE_EXIF_CACHE = "stale-exif-cache"
-    INCOMPLETE_DIRS = "incomplete-dirs"
+    DIRS_TO_REBUILD = "dirs-to-rebuild"
 
 
 class AlbumCheckWarningKind(StrEnum):
@@ -220,9 +220,9 @@ class AlbumPreflightResult:
                 self.exif_cache_check is not None and not self.exif_cache_check.success,
             ),
             (
-                AlbumCheckFailureKind.INCOMPLETE_DIRS,
+                AlbumCheckFailureKind.DIRS_TO_REBUILD,
                 self.leftovers_check is not None
-                and bool(self.leftovers_check.incomplete_dirs),
+                and bool(self.leftovers_check.dirs_to_rebuild),
             ),
         )
 

@@ -28,7 +28,7 @@ from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import fake_album_runtime, invoke_cli
 from tests.testkit import (
     add_emptied_std_media_source,
-    add_incomplete_jpg_dir,
+    add_jpg_dir_to_rebuild,
     mark_album,
     write_file,
 )
@@ -133,7 +133,7 @@ class TestAlbumFix:
         tmp_path: Path,
     ) -> None:
         album = tmp_path / "album"
-        add_incomplete_jpg_dir(album)
+        add_jpg_dir_to_rebuild(album)
 
         result = invoke_cli(
             ["album", "fix", "--rm-upstream", "--force", "--album-dir", str(album)],
