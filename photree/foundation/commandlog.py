@@ -272,6 +272,8 @@ def _locked(home: Path, record: CommandRecord) -> Generator[bool]:
         yield False
         return
     try:
+        # A killed command left its file, with what it wrote.
+        os.ftruncate(fd, 0)
         os.write(fd, content.encode())
         yield True
     finally:
