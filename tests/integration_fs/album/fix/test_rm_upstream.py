@@ -4,7 +4,7 @@ import pytest
 
 from photree.album.fix import (
     MissingArchiveError,
-    RmUpstreamIncompleteSignalError,
+    RmUpstreamRebuildNeededError,
     RmUpstreamRefusedError,
     SignalSkipReason,
     rm_upstream,
@@ -15,8 +15,8 @@ from photree.album.fix.rm_upstream import MediaKind, plan_rm_upstream_all
 from photree.album.jpeg import ConvertFile
 from photree.album.output import format_album_error
 from photree.album.refresh import refresh_album_derived_data
-from photree.album.store.incomplete import is_incomplete, mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
+from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
 from photree.common.fs import list_files
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
@@ -381,28 +381,28 @@ class TestRmUpstreamAllKeysRefusal:
         assert "IMG_0002.HEIC" in file_names(tmp_path / "ios-main/orig-img")
 
 
-class TestRmUpstreamIncompleteSignal:
+class TestRmUpstreamRebuildNeeded:
     def test_failed_jpeg_conversions_are_not_deleted(self, tmp_path: Path) -> None:
         """Sips failed on 2 of 3 JPEGs: their originals must survive rm-upstream."""
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
         _refresh(tmp_path, convert_file=_convert_only_the_first)
         assert list_files(tmp_path / "main-jpg") == ["IMG_0001.jpg"]
 
-        with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
+        with pytest.raises(RmUpstreamRebuildNeededError) as exc_info:
             run_fix(tmp_path, rm_upstream_flag=True)
 
         assert exc_info.value.media_source == "main"
         assert exc_info.value.directories == ("main-jpg",)
-        # The core names what is incomplete; the output suggests the fix.
+        # The core names what to rebuild; the output suggests the fix.
         assert "photree album refresh" in format_album_error(exc_info.value)
         assert file_names(tmp_path / "ios-main/orig-img") == set(_THREE_HEICS)
         assert file_names(tmp_path / "main-img") == set(_THREE_HEICS)
 
-    def test_force_does_not_override_an_incomplete_signal(self, tmp_path: Path) -> None:
+    def test_force_does_not_override_a_rebuild_needed(self, tmp_path: Path) -> None:
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
         _refresh(tmp_path, convert_file=_convert_only_the_first)
 
-        with pytest.raises(RmUpstreamIncompleteSignalError):
+        with pytest.raises(RmUpstreamRebuildNeededError):
             run_fix(tmp_path, rm_upstream_flag=True, force=True)
 
         assert file_names(tmp_path / "ios-main/orig-img") == set(_THREE_HEICS)
@@ -416,7 +416,7 @@ class TestRmUpstreamIncompleteSignal:
             _refresh(tmp_path, convert_file=_interrupt_after_the_first)
         assert list_files(tmp_path / "main-jpg") == []
 
-        with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
+        with pytest.raises(RmUpstreamRebuildNeededError) as exc_info:
             run_fix(tmp_path, rm_upstream_flag=True)
 
         assert exc_info.value.directories == ("main-jpg",)
@@ -435,7 +435,7 @@ class TestRmUpstreamIncompleteSignal:
         with pytest.raises((FileExistsError, NotADirectoryError)):
             _refresh(tmp_path, convert_file=copy_convert_single, force_browsable=True)
 
-        with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
+        with pytest.raises(RmUpstreamRebuildNeededError) as exc_info:
             run_fix(tmp_path, rm_upstream_flag=True)
 
         assert exc_info.value.directories == ("main-img",)
@@ -448,8 +448,8 @@ class TestRmUpstreamIncompleteSignal:
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
         _refresh(tmp_path, convert_file=_convert_only_the_first)
 
-        assert is_incomplete(tmp_path, "main-jpg")
-        assert (tmp_path / PHOTREE_DIR / "incomplete" / "main-jpg").is_file()
+        assert needs_rebuild(tmp_path, "main-jpg")
+        assert (tmp_path / PHOTREE_DIR / "needs-rebuild" / "main-jpg").is_file()
         assert sorted(p.name for p in (tmp_path / "main-jpg").iterdir()) == [
             "IMG_0001.jpg",
         ]
@@ -477,23 +477,40 @@ class TestRmUpstreamIncompleteSignal:
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
         _refresh(tmp_path, convert_file=copy_convert_single)
         for subdir in ("main-img", "main-jpg"):
-            mark_incomplete(tmp_path, subdir)
+            mark_for_rebuild(tmp_path, subdir)
 
         _refresh(tmp_path, convert_file=copy_convert_single)
 
-        assert not is_incomplete(tmp_path, "main-img")
-        assert not is_incomplete(tmp_path, "main-jpg")
+        assert not needs_rebuild(tmp_path, "main-img")
+        assert not needs_rebuild(tmp_path, "main-jpg")
 
     def test_refresh_drops_the_marks_of_a_removed_media_source(
         self,
         tmp_path: Path,
     ) -> None:
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
-        mark_incomplete(tmp_path, "gone-jpg")
+        mark_for_rebuild(tmp_path, "gone-jpg")
 
         _refresh(tmp_path, convert_file=copy_convert_single)
 
-        assert not is_incomplete(tmp_path, "gone-jpg")
+        assert not needs_rebuild(tmp_path, "gone-jpg")
+
+
+class TestMarksOfAnOlderVersion:
+    """Regression guard: a mark ignored lets rm-upstream delete originals."""
+
+    def test_refuses_then_a_refresh_clears_it(self, tmp_path: Path) -> None:
+        write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
+        _refresh(tmp_path, convert_file=copy_convert_single)
+        (tmp_path / "main-jpg/IMG_0002.jpg").unlink()
+        write_files(tmp_path / PHOTREE_DIR / "incomplete", ["main-jpg"])
+
+        with pytest.raises(RmUpstreamRebuildNeededError):
+            run_fix(tmp_path, rm_upstream_flag=True)
+        _refresh(tmp_path, convert_file=copy_convert_single)
+
+        assert not needs_rebuild(tmp_path, "main-jpg")
+        assert (tmp_path / "main-jpg/IMG_0002.jpg").is_file()
 
 
 class TestRmUpstreamStd:

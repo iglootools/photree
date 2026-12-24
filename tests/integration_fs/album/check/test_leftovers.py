@@ -4,7 +4,7 @@ from photree.album.check.leftovers import AlbumLeftoversCheck, check_album_lefto
 from photree.album.exif_cache.store import cache_path
 from photree.album.faces.store import state_path
 from photree.album.staging import ios_import_csv
-from photree.album.store.incomplete import mark_incomplete
+from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import ALBUM_YAML, MEDIA_IDS_DIR
 from photree.common.fs import temp_path
 from photree.foundation.layout import PHOTREE_DIR
@@ -20,14 +20,14 @@ class TestCheckAlbumLeftovers:
         assert result == AlbumLeftoversCheck()
         assert result.success
 
-    def test_marked_directories_are_incomplete(self, tmp_path: Path) -> None:
+    def test_marked_directories_are_to_be_rebuilt(self, tmp_path: Path) -> None:
         album, _ = make_album(tmp_path, "2024-07-14 - Trip")
-        mark_incomplete(album, "main-jpg")
-        mark_incomplete(album, "main-img")
+        mark_for_rebuild(album, "main-jpg")
+        mark_for_rebuild(album, "main-img")
 
         result = check_album_leftovers(album)
 
-        assert result.incomplete_dirs == ("main-img", "main-jpg")
+        assert result.dirs_to_rebuild == ("main-img", "main-jpg")
         assert not result.success
 
     def test_mark_of_a_directory_no_media_source_owns_is_reported(
@@ -36,9 +36,9 @@ class TestCheckAlbumLeftovers:
     ) -> None:
         """The next refresh drops it, so it still says that refresh never ran."""
         album, _ = make_album(tmp_path, "2024-07-14 - Trip")
-        mark_incomplete(album, "gone-jpg")
+        mark_for_rebuild(album, "gone-jpg")
 
-        assert check_album_leftovers(album).incomplete_dirs == ("gone-jpg",)
+        assert check_album_leftovers(album).dirs_to_rebuild == ("gone-jpg",)
 
     def test_copies_a_killed_import_left_are_a_warning(self, tmp_path: Path) -> None:
         album, _ = make_album(tmp_path, "2024-07-14 - Trip")

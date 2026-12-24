@@ -9,8 +9,8 @@ from photree.album.exporter.single import (
     export_album,
     plan_export,
 )
-from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
+from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.config import ConfigError, ConfigErrorKind
 from photree.dates import DatePrefixError, DatePrefixKind
 from photree.foundation.layout import PHOTREE_DIR
@@ -309,7 +309,7 @@ class TestExportIosAll:
         assert (target / PHOTREE_DIR / "album.yaml").is_file()
         assert (target / PHOTREE_DIR / "media-ids" / "main.yaml").is_file()
         assert not (target / PHOTREE_DIR / "cache").exists()
-        assert not (target / PHOTREE_DIR / "incomplete").exists()
+        assert not (target / PHOTREE_DIR / "needs-rebuild").exists()
 
 
 def _setup_photree_metadata(album_dir: Path) -> None:
@@ -320,8 +320,8 @@ def _setup_photree_metadata(album_dir: Path) -> None:
     # cache/ is derived and must be excluded from the archive layout.
     write_files(photree / "cache" / "exif", ["main.yaml"])
     write_files(photree / "cache" / "faces", ["main.npz"])
-    # incomplete/ describes this album's browsable dirs, not the export's.
-    mark_incomplete(album_dir, MAIN_MEDIA_SOURCE.jpg_dir)
+    # needs-rebuild/ describes this album's browsable dirs, not the export's.
+    mark_for_rebuild(album_dir, MAIN_MEDIA_SOURCE.jpg_dir)
 
 
 class TestExportIosArchive:
@@ -355,7 +355,7 @@ class TestExportIosArchive:
         assert (target / PHOTREE_DIR / "album.yaml").exists()
         assert (target / PHOTREE_DIR / "media-ids" / "main.yaml").exists()
         assert not (target / PHOTREE_DIR / "cache").exists()
-        assert not (target / PHOTREE_DIR / "incomplete").exists()
+        assert not (target / PHOTREE_DIR / "needs-rebuild").exists()
 
 
 def _setup_std_source(album_dir: Path, name: str = "dana") -> None:

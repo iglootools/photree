@@ -9,9 +9,9 @@ import numpy as np
 
 from photree.album.id import generate_album_id
 from photree.album.refresh import refresh_album_derived_data
-from photree.album.store.incomplete import mark_incomplete
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
+from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
 from photree.collection.store.metadata import save_collection_metadata
@@ -80,7 +80,7 @@ def add_emptied_std_media_source(album_dir: Path) -> None:
     (album_dir / "nelu-vid").mkdir(parents=True)
 
 
-def add_incomplete_jpg_dir(album_dir: Path) -> None:
+def add_jpg_dir_to_rebuild(album_dir: Path) -> None:
     """
     Give the album an iOS media source whose ``main-jpg/`` a refresh left incomplete.
 
@@ -93,7 +93,7 @@ def add_incomplete_jpg_dir(album_dir: Path) -> None:
     write_file(album_dir / "main-img/IMG_0001.HEIC")
     write_file(album_dir / "main-img/IMG_0002.HEIC")
     write_file(album_dir / "main-jpg/IMG_0001.jpg")
-    mark_incomplete(album_dir, "main-jpg")
+    mark_for_rebuild(album_dir, "main-jpg")
 
 
 def add_consistent_ios_album(album: Path) -> None:

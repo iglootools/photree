@@ -11,7 +11,7 @@ from photree.album.cli.media_source_conflict import exit_on_media_source_conflic
 from photree.album.fix import (
     FixValidationError,
     MissingArchiveError,
-    RmUpstreamIncompleteSignalError,
+    RmUpstreamRebuildNeededError,
     RmUpstreamRefusedError,
 )
 from photree.album.fix.output import format_fix_result
@@ -86,7 +86,7 @@ def fix_cmd(
     upstream directories. A missing browsing directory, or an empty
     {name}-jpg/, is never taken as "everything was deleted"; a run that
     would delete every item of an archive is refused unless --force. A
-    browsing directory that a failed or interrupted refresh left incomplete
+    browsing directory whose last refresh failed or was interrupted
     is refused even with --force: run 'photree album refresh' first.
 
     --rm-orphan: Deletes edited and main files whose key has no
@@ -189,8 +189,8 @@ def _run_archive_fixes(
                 markup=False,
             )
             raise typer.Exit(code=1) from exc
-        except RmUpstreamIncompleteSignalError as exc:
-            _print_incomplete_signal(exc, album_dir, cwd)
+        except RmUpstreamRebuildNeededError as exc:
+            _print_rebuild_needed(exc, album_dir, cwd)
             raise typer.Exit(code=1) from exc
         except MissingArchiveError as exc:
             err_console.print(
@@ -206,8 +206,8 @@ def _run_archive_fixes(
     return result.changed
 
 
-def _print_incomplete_signal(
-    exc: RmUpstreamIncompleteSignalError,
+def _print_rebuild_needed(
+    exc: RmUpstreamRebuildNeededError,
     album_dir: Path,
     cwd: Path,
 ) -> None:

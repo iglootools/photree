@@ -28,12 +28,6 @@ from photree.album.live_photo import (
     compute_live_photo_videos,
 )
 from photree.album.store.file_matching import scan_media_keys
-from photree.album.store.incomplete import (
-    drop_stale_marks,
-    is_incomplete,
-    mark_complete,
-    mark_incomplete,
-)
 from photree.album.store.media_metadata import (
     MediaMetadata,
     MediaSourceMediaMetadata,
@@ -42,6 +36,12 @@ from photree.album.store.media_metadata import (
 )
 from photree.album.store.media_source import KeyFn, MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.album.store.needs_rebuild import (
+    drop_stale_marks,
+    mark_for_rebuild,
+    mark_rebuilt,
+    needs_rebuild,
+)
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files
 from photree.foundation.linking import LinkMode
@@ -303,9 +303,9 @@ def plan_album_refresh(
     Decide the steps a refresh of *album_dir* takes, reading only.
 
     1. **Browsable dirs** (``{name}-img/``, ``{name}-vid/``), when forced,
-       left incomplete by an earlier rebuild, or stale by
+       marked as having to be rebuilt, or stale by
        ``check_browsable_dir`` (no checksum, fast file-listing check).
-    2. **JPEG dirs** (``{name}-jpg/``), when forced, left incomplete, stale
+    2. **JPEG dirs** (``{name}-jpg/``), when forced, marked, stale
        by ``check_jpeg_dir`` (file presence check), or when step 1 rebuilds
        the source's img dir: the presence check cannot see an image whose
        content changed under the same name.
@@ -322,7 +322,7 @@ def plan_album_refresh(
         ms.name
         for ms in media_sources
         if force_browsable
-        or is_incomplete(album_dir, ms.img_dir)
+        or needs_rebuild(album_dir, ms.img_dir)
         or not _browsable_img_is_fresh(album_dir, ms, link_mode=link_mode)
     )
     return AlbumRefreshPlan(
@@ -331,7 +331,7 @@ def plan_album_refresh(
             ms.name
             for ms in media_sources
             if force_browsable
-            or is_incomplete(album_dir, ms.vid_dir)
+            or needs_rebuild(album_dir, ms.vid_dir)
             or not _browsable_is_fresh(
                 album_dir,
                 ms.orig_vid_dir,
@@ -381,7 +381,7 @@ def _jpeg_dir_is_due(
         img_dir.is_dir()
         and (
             force
-            or is_incomplete(album_dir, ms.jpg_dir)
+            or needs_rebuild(album_dir, ms.jpg_dir)
             or not check_jpeg_dir(img_dir, album_dir / ms.jpg_dir).success
         )
     )
@@ -459,9 +459,9 @@ def carry_out_album_refresh(
     Carry out *plan*'s steps in order, returning the plan and its failures.
 
     The browsable and JPEG steps build each directory out of sight and swap it
-    in (:mod:`photree.album.derived_dir`). They mark it incomplete beforehand,
+    in (:mod:`photree.album.derived_dir`). They mark it for rebuild beforehand,
     and clear the mark once every file is in place
-    (:mod:`photree.album.store.incomplete`); the marks of directories no
+    (:mod:`photree.album.store.needs_rebuild`); the marks of directories no
     media source owns any more are dropped first.
     """
     media_sources = discover_media_sources(album_dir)
@@ -512,7 +512,7 @@ def _rebuild_browsable_img(
     link_mode: LinkMode,
 ) -> None:
     """Rebuild ``{name}-img/``, plus Live Photo companion videos for iOS."""
-    mark_incomplete(album_dir, ms.img_dir)
+    mark_for_rebuild(album_dir, ms.img_dir)
     with rebuilt_dir(album_dir, ms.img_dir) as img_dir:
         refresh_browsable_dir(
             album_dir / ms.orig_img_dir,
@@ -534,7 +534,7 @@ def _rebuild_browsable_img(
                 link_mode=link_mode,
                 link_dir=album_dir / ms.img_dir,
             )
-    mark_complete(album_dir, ms.img_dir)
+    mark_rebuilt(album_dir, ms.img_dir)
 
 
 def _rebuild_browsable_vid(
@@ -543,7 +543,7 @@ def _rebuild_browsable_vid(
     link_mode: LinkMode,
 ) -> None:
     """Rebuild ``{name}-vid/``."""
-    mark_incomplete(album_dir, ms.vid_dir)
+    mark_for_rebuild(album_dir, ms.vid_dir)
     with rebuilt_dir(album_dir, ms.vid_dir) as vid_dir:
         refresh_browsable_dir(
             album_dir / ms.orig_vid_dir,
@@ -554,7 +554,7 @@ def _rebuild_browsable_vid(
             link_mode=link_mode,
             link_dir=album_dir / ms.vid_dir,
         )
-    mark_complete(album_dir, ms.vid_dir)
+    mark_rebuilt(album_dir, ms.vid_dir)
 
 
 def _browsable_is_fresh(
@@ -640,11 +640,11 @@ def _rebuild_jpeg_dir(
     """
     Rebuild ``{name}-jpg/``, returning the files that could not be converted.
 
-    The directory stays marked incomplete unless every file converted, so
+    The directory stays marked for rebuild unless every file converted, so
     rm-upstream never reads a JPEG that failed to convert as one the user
     deleted.
     """
-    mark_incomplete(album_dir, ms.jpg_dir)
+    mark_for_rebuild(album_dir, ms.jpg_dir)
     with rebuilt_dir(album_dir, ms.jpg_dir) as jpg_dir:
         result = refresh_jpeg_dir(
             album_dir / ms.img_dir,
@@ -653,7 +653,7 @@ def _rebuild_jpeg_dir(
             max_workers=max_workers,
         )
     if result.success:
-        mark_complete(album_dir, ms.jpg_dir)
+        mark_rebuilt(album_dir, ms.jpg_dir)
     return result.failed
 
 

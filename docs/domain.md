@@ -354,7 +354,7 @@ The browsable and derived tiers, and the caches under `.photree/cache/`, are
 rebuilt from the archive by `album refresh`, which is why the `archive` export
 layout is a complete backup.
 
-A browsable or derived directory can be **incomplete**: a refresh was
+A browsable or derived directory can **need a rebuild**: a refresh was
 interrupted while rebuilding it, or failed to convert some JPEGs. It is missing
 files the archive has, so it is never trusted as the user's curation: the
 album check fails, `--rm-upstream` refuses the album, and `album refresh`
@@ -365,11 +365,11 @@ rebuilds it.
 Deleting a file from `<name>-img/`, `<name>-vid/` or `<name>-jpg/` is how a
 person curates; `album fix --rm-upstream` carries the deletion back to the
 archive, every variant of the item included. Only clear deletions count: a
-missing or incomplete directory never reads as "delete everything", and a run
-that would empty an archive is refused unless `--force` is given. A Live Photo
-is deleted only once both its image and its video are gone from `<name>-img/`.
-The exact rules are in [internals.md — Browsable
-directories](./internals.md#browsable-directories).
+missing directory, or one to rebuild, never reads as "delete everything", and a
+run that would empty an archive is refused unless `--force` is given. A Live
+Photo is deleted only once both its image and its video are gone from
+`<name>-img/`. The exact rules are in
+[internals.md — Browsable directories](./internals.md#browsable-directories).
 
 ## Media Item
 
@@ -706,6 +706,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Collection | Group of albums, media items and collections, referenced by ID |
 | Date collision | Non-private single-day albums on one date that their parts do not tell apart |
 | Derived | `<name>-jpg/`: the browsable images as JPEG |
+| Directory to rebuild | Browsable or derived directory a refresh did not finish rebuilding, marked in the album's `.photree/needs-rebuild/` |
 | Explicit collection | Collection created and deleted by the user |
 | Export profile | Named share directory, layouts and link mode in the config file |
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
@@ -714,7 +715,6 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Implicit collection | Collection derived from a contiguous album series run |
-| Incomplete directory | Browsable or derived directory a refresh did not finish rebuilding |
 | Internal ID | UUID v7 form of an ID, stored in the YAML files |
 | Key | Identifier of a media item within its source: image number or filename stem |
 | Light check | Naming rules and date collisions only |

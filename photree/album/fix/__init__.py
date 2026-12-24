@@ -21,8 +21,8 @@ from photree.album.fix.rm_orphan import (
 )
 from photree.album.fix.rm_upstream import (
     RmUpstreamHeicResult,
-    RmUpstreamIncompleteSignalError,
     RmUpstreamMovResult,
+    RmUpstreamRebuildNeededError,
     RmUpstreamRefusedError,
     RmUpstreamResult,
     RmUpstreamSkip,
@@ -47,8 +47,8 @@ __all__ = [
     "RmOrphanPlan",
     "RmOrphanResult",
     "RmUpstreamHeicResult",
-    "RmUpstreamIncompleteSignalError",
     "RmUpstreamMovResult",
+    "RmUpstreamRebuildNeededError",
     "RmUpstreamRefusedError",
     "RmUpstreamResult",
     "RmUpstreamSkip",

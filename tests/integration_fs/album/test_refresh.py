@@ -8,10 +8,10 @@ from photree.album.refresh import (
     refresh_album_derived_data,
     refresh_media_metadata,
 )
-from photree.album.store.incomplete import find_incomplete_marks
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
+from photree.album.store.needs_rebuild import find_dirs_to_rebuild
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.journal import journaling
 from photree.foundation.linking import LinkMode
@@ -389,7 +389,7 @@ def test_undoing_a_refresh_has_the_next_one_rebuild_its_directories(
 
     with journaling(journal):
         _refresh()
-    assert find_incomplete_marks(album) == ()
+    assert find_dirs_to_rebuild(album) == ()
     journal.undo_to(0)
 
-    assert find_incomplete_marks(album) == ("main-img", "main-jpg", "main-vid")
+    assert find_dirs_to_rebuild(album) == ("main-img", "main-jpg", "main-vid")

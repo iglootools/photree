@@ -18,8 +18,8 @@ from photree.album.fix.helpers import require_archive
 from photree.album.formats import IMG_EXTENSIONS
 from photree.album.jpeg import jpeg_name
 from photree.album.store.file_matching import find_files_by_key
-from photree.album.store.incomplete import is_incomplete
 from photree.album.store.media_source import MediaSource
+from photree.album.store.needs_rebuild import needs_rebuild
 from photree.common.filechanges import delete_files
 from photree.common.fs import list_files
 
@@ -65,9 +65,9 @@ class RmUpstreamRefusedError(ValueError):
         )
 
 
-class RmUpstreamIncompleteSignalError(ValueError):
+class RmUpstreamRebuildNeededError(ValueError):
     """
-    A signal directory was left incomplete by a failed or interrupted refresh.
+    A signal directory has to be rebuilt: a refresh failed or was interrupted.
 
     Raised before anything is deleted, whatever ``force`` says: the files
     missing from *directories* were never written, so they are not deletions.
@@ -75,12 +75,12 @@ class RmUpstreamIncompleteSignalError(ValueError):
     """
 
     def __init__(self, media_source: str, directories: tuple[str, ...]) -> None:
-        """Build the error from the media source and its incomplete directories."""
+        """Build the error from the media source and the directories to rebuild."""
         self.media_source = media_source
         self.directories = directories
         super().__init__(
             f"{', '.join(directories)} of media source {media_source!r} "
-            "were left incomplete by a failed or interrupted refresh",
+            "have to be rebuilt: a refresh failed or was interrupted",
         )
 
 
@@ -129,13 +129,13 @@ class RmUpstreamPlan:
     archive_image_keys: frozenset[str]
     archive_video_keys: frozenset[str]
     skipped: tuple[RmUpstreamSkip, ...]
-    incomplete_dirs: tuple[str, ...]
+    dirs_to_rebuild: tuple[str, ...]
 
-    def incomplete(self) -> RmUpstreamIncompleteSignalError | None:
-        """Return the error to raise if a signal dir is incomplete, else None."""
+    def rebuild_needed(self) -> RmUpstreamRebuildNeededError | None:
+        """Return the error to raise if a signal dir has to be rebuilt, else None."""
         return (
-            RmUpstreamIncompleteSignalError(self.ms.name, self.incomplete_dirs)
-            if self.incomplete_dirs
+            RmUpstreamRebuildNeededError(self.ms.name, self.dirs_to_rebuild)
+            if self.dirs_to_rebuild
             else None
         )
 
@@ -289,10 +289,10 @@ def plan_rm_upstream(
         archive_image_keys=_keys_in(album_dir / ms.orig_img_dir, ms),
         archive_video_keys=_keys_in(album_dir / ms.orig_vid_dir, ms),
         skipped=tuple(sig.skip for sig in signals if sig.skip is not None),
-        incomplete_dirs=tuple(
+        dirs_to_rebuild=tuple(
             subdir
             for subdir in (ms.img_dir, ms.jpg_dir, ms.vid_dir)
-            if is_incomplete(album_dir, subdir)
+            if needs_rebuild(album_dir, subdir)
         ),
     )
 
@@ -301,15 +301,15 @@ def check_rm_upstream_plans(plans: list[RmUpstreamPlan], *, force: bool) -> None
     """
     Raise the first refusal among *plans*.
 
-    :class:`RmUpstreamIncompleteSignalError` is raised whatever *force* says,
+    :class:`RmUpstreamRebuildNeededError` is raised whatever *force* says,
     :class:`RmUpstreamRefusedError` only without *force*.
     """
-    incomplete = next(
-        (err for plan in plans if (err := plan.incomplete()) is not None),
+    rebuild_needed = next(
+        (err for plan in plans if (err := plan.rebuild_needed()) is not None),
         None,
     )
-    if incomplete is not None:
-        raise incomplete
+    if rebuild_needed is not None:
+        raise rebuild_needed
     refusal = next((err for plan in plans if (err := plan.refusal()) is not None), None)
     if refusal is not None and not force:
         raise refusal
