@@ -145,7 +145,7 @@ those out first.
 # Import all staged media for a single album
 photree album import -a "2024-06-15 - Summer Vacation"
 
-# Import staged media for all albums under a directory
+# Import staged media for all albums under a directory, at any depth
 photree albums import -d ~/Pictures/albums
 
 # Dry run to preview what would happen

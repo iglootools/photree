@@ -38,7 +38,7 @@ def _count_candidates(albums_dir: Path | None, album_dirs: list[Path] | None) ->
         case (list(), _):
             return len(album_dirs)
         case (None, Path()):
-            return sum(1 for p in albums_dir.iterdir() if p.is_dir())
+            return batch.scan_albums(albums_dir).total
         case _:
             return 0
 
@@ -161,7 +161,7 @@ def import_cmd(
         typer.Option(
             "--dir",
             "-d",
-            help="Parent directory containing album subdirectories.",
+            help="Directory containing albums, at any depth.",
             file_okay=False,
             callback=expand_user_path(exists=True, file_okay=False),
         ),
@@ -208,7 +208,7 @@ def import_cmd(
     """
     Batch import staged media for multiple albums.
 
-    Either scan immediate subdirectories of --dir for a non-empty
+    Either scan --dir, at any depth, for albums with a non-empty
     to-import-{ios,std}-<name> staging entry, or provide explicit album
     directories via --album-dir (repeatable). The two options are mutually
     exclusive. Albums without any staging entry (or with only empty ones)

@@ -21,6 +21,7 @@ from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.metadata_io import InvalidMetadataError, MetadataErrorKind
 from tests.fakes import noop_convert
+from tests.testkit import make_album
 
 SEL_DIR = ios_import_dir("main")
 SEL_CSV = ios_import_csv("main")
@@ -55,6 +56,19 @@ class TestScanAlbums:
         assert len(scan.to_import) == 1
         assert len(scan.no_selection) == 1
         assert len(scan.empty_selection) == 1
+
+    def test_finds_albums_at_any_depth(self, tmp_path: Path) -> None:
+        """A gallery files its albums under the year: the year is no album."""
+        year = tmp_path / "2024"
+        year.mkdir()
+        staged = _setup_album(year, "2024-07-01 - Trip", ["IMG_0001.HEIC"])
+        imported, _ = make_album(year, "2024-07-02 - Done")
+        (tmp_path / "notes" / "drafts").mkdir(parents=True)
+
+        scan = scan_albums(tmp_path)
+
+        assert scan.to_import == (staged,)
+        assert scan.no_selection == (imported, tmp_path / "notes")
 
 
 class TestCategorizeAlbums:

@@ -612,7 +612,7 @@ $ photree albums import-check [OPTIONS]
 
 **Options**:
 
-* `-d, --dir <dir>`: Parent directory containing album subdirectories.
+* `-d, --dir <dir>`: Directory containing albums, at any depth.
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-s, --source <dir>`: Image Capture output directory. Overrides config and default.
 * `--config <path>`: Path to config file.
@@ -622,7 +622,7 @@ $ photree albums import-check [OPTIONS]
 
 Batch import staged media for multiple albums.
 
-Either scan immediate subdirectories of --dir for a non-empty
+Either scan --dir, at any depth, for albums with a non-empty
 to-import-{ios,std}-&lt;name&gt; staging entry, or provide explicit album
 directories via --album-dir (repeatable). The two options are mutually
 exclusive. Albums without any staging entry (or with only empty ones)
@@ -636,7 +636,7 @@ $ photree albums import [OPTIONS]
 
 **Options**:
 
-* `-d, --dir <dir>`: Parent directory containing album subdirectories.
+* `-d, --dir <dir>`: Directory containing albums, at any depth.
 * `-a, --album-dir <list[Path]>`: Album directory to import (repeatable).
 * `-s, --source <dir>`: Image Capture output directory. Overrides config and default.
 * `--config <path>`: Path to config file.

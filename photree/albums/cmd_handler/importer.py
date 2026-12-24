@@ -23,9 +23,9 @@ from photree.album.importer.tasks import (
     has_import_tasks,
 )
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
-from photree.album.store.album_discovery import AlbumSelectionError
+from photree.album.store.album_discovery import AlbumSelectionError, is_album
 from photree.common.exif import ExifTagReader
-from photree.common.fs import list_files
+from photree.common.fs import list_files, matching_subdirectories
 from photree.foundation.linking import LinkMode
 
 
@@ -62,6 +62,11 @@ class AlbumScan:
     no_selection: tuple[Path, ...] = ()
     empty_selection: tuple[Path, ...] = ()
     to_import: tuple[Path, ...] = ()
+
+    @property
+    def total(self) -> int:
+        """Return how many albums were scanned."""
+        return len(self.no_selection) + len(self.empty_selection) + len(self.to_import)
 
 
 @dataclass(frozen=True)
@@ -173,9 +178,23 @@ class BatchResult:
 
 
 def scan_albums(albums_dir: Path) -> AlbumScan:
-    """Sort the immediate subdirectories of *albums_dir* by what they have to import."""
-    subdirs = sorted(p for p in albums_dir.iterdir() if p.is_dir())
-    return categorize_albums(subdirs)
+    """
+    Sort the albums under *albums_dir*, at any depth, by what they have to import.
+
+    An album being filled for the first time has no ``album.yaml`` yet, so a
+    directory with a staging entry counts as one too. An immediate
+    subdirectory holding neither is kept, to be reported as skipped.
+    """
+    albums = matching_subdirectories(
+        albums_dir,
+        lambda d: has_import_tasks(d) or is_album(d),
+    )
+    holds_none = [
+        p
+        for p in albums_dir.iterdir()
+        if p.is_dir() and not any(a.is_relative_to(p) for a in albums)
+    ]
+    return categorize_albums(sorted([*albums, *holds_none]))
 
 
 def _album_has_content(album_dir: Path) -> bool:
@@ -380,7 +399,7 @@ def run_batch_import(
     """
     Import each album, after validating them all.
 
-    Provide exactly one of *albums_dir* (scan immediate subdirectories) or
+    Provide exactly one of *albums_dir* (scan it, see :func:`scan_albums`) or
     *album_dirs* (explicit list of album directories).
 
     Validates ALL albums before importing ANY: first the light check (names
