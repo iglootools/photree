@@ -16,7 +16,7 @@ from photree.album.fix.ios import (
 )
 from photree.album.fix.ios.output import format_fix_ios_result
 from photree.clihelpers.console import err_console
-from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     GALLERY_REFRESH_OPTION,
@@ -93,13 +93,13 @@ def fix_ios_cmd(
 
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
-    galleries = GalleryRefresh(
+    galleries = GalleryRefresh.prepare(
         runtime,
+        [album_dir],
         enabled=gallery_refresh,
         dry_run=dry_run,
-        refresh_albums=True,
+        leaves=AlbumState.STALE,
     )
-    galleries.require_deps([album_dir])
     with exit_on_media_source_conflict(cwd):
         try:
             plan = plan_fix_ios(album_dir, **flags)
@@ -118,7 +118,7 @@ def fix_ios_cmd(
     for line in format_fix_ios_result(result, dry_run=dry_run):
         typer.echo(line)
     if result.changed:
-        galleries.run_or_exit([album_dir])
+        galleries.finish([album_dir])
 
 
 def _report_move_conflict(exc: MiscategorizedMoveConflictError, album: Path) -> None:

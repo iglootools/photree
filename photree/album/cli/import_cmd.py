@@ -178,11 +178,10 @@ def import_cmd(
     elif not dry_run:
         _post_import_exif_check(album_dir, which=which)
     # The media is in the album even when its derived data is incomplete.
-    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [album_dir],
+        failed=problems is not None,
     )
-    if problems is not None:
-        raise typer.Exit(code=1)
 
 
 def _require_valid_name(

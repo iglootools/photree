@@ -110,8 +110,7 @@ def import_cmd(
     )
     # The album is in the gallery even when it failed, so refresh the gallery
     # before exiting.
-    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [result.target_dir],
+        failed=not passed,
     )
-    if not passed:
-        raise typer.Exit(code=1)

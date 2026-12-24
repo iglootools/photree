@@ -7,7 +7,6 @@ import typer
 from photree.album.fix import FixValidationError, validate_fix_flags
 from photree.albums.batchcli.fix import run_batch_fix
 from photree.albums.batchcli.resolution import resolve_gallery_albums
-from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     FORCE_OPTION,
@@ -58,13 +57,6 @@ def fix_cmd(
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     albums, display_base = resolve_gallery_albums(resolved)
 
-    galleries = GalleryRefresh(
-        runtime,
-        enabled=gallery_refresh,
-        dry_run=dry_run,
-        refresh_albums=rm_upstream or rm_orphan,
-    )
-    galleries.require_deps(albums)
     run_batch_fix(
         albums,
         display_base,
@@ -73,6 +65,6 @@ def fix_cmd(
         rm_orphan=rm_orphan,
         dry_run=dry_run,
         force=force,
-        cwd=cwd,
-        gallery_refresh=galleries,
+        refresh_gallery=gallery_refresh,
+        runtime=runtime,
     )

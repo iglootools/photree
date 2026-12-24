@@ -1,11 +1,19 @@
-"""The refresh of a gallery's own derived data, once its albums are refreshed."""
+"""
+The gallery refresh cycle: the albums, then what the gallery derives from them.
 
+``gallery refresh`` runs it on every album, and the commands that change albums
+on those they changed (``photree/cli/gallery_refresh.py``).
+"""
+
+from collections.abc import Sequence
 from pathlib import Path
 
 import typer
 
+from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import StageProgressBar, run_with_spinner
+from photree.clihelpers.runtime import Runtime
 from photree.collection.refresh import (
     STAGE_IMPLICIT_REFRESH,
     STAGE_SCAN_ALBUMS,
@@ -33,24 +41,44 @@ from photree.gallery.cli.refresh_output import (
 )
 
 
-def refresh_gallery_data(
+def run_gallery_refresh(
     gallery_dir: Path,
-    cwd: Path,
+    albums: Sequence[Path] | None,
     *,
+    display_base: Path | None = None,
     dry_run: bool = False,
-    force_full_clustering: bool = False,
+    force_browsable: bool = False,
+    force_jpeg: bool = False,
+    force_exif_cache: bool = False,
+    redetect_faces: bool = False,
+    refresh_face_thumbs: bool = False,
+    runtime: Runtime,
 ) -> None:
     """
-    Refresh the face clusters, the collections and ``browsable/``, in order.
+    Refresh *albums*, the face clusters, the collections and ``browsable/``.
 
-    Exits 1 at the first of them that fails.
+    In that order, each being built from the ones before; exits 1 at the first
+    that fails. ``None`` for *albums* means that they are fresh already.
     """
+    if albums is not None:
+        run_batch_refresh(
+            list(albums),
+            display_base,
+            dry_run=dry_run,
+            force_browsable=force_browsable,
+            force_jpeg=force_jpeg,
+            force_exif_cache=force_exif_cache,
+            redetect_faces=redetect_faces,
+            refresh_face_thumbs=refresh_face_thumbs,
+            runtime=runtime,
+        )
+    cwd = runtime.cwd()
     # Face clustering runs before the collection refresh so cluster data is
     # available to it.
     cluster_faces_if_enabled(
         gallery_dir,
         dry_run=dry_run,
-        force_full=force_full_clustering,
+        force_full=redetect_faces or refresh_face_thumbs,
     )
     _refresh_collections(gallery_dir, cwd, dry_run=dry_run)
     _refresh_browsable(gallery_dir, cwd, dry_run=dry_run)

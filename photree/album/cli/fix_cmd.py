@@ -23,7 +23,7 @@ from photree.album.store.album_id import (
     plan_album_id_assignment,
 )
 from photree.clihelpers.console import err_console
-from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     FORCE_OPTION,
@@ -104,13 +104,13 @@ def fix_cmd(
         raise invalid_fix_error(exc, command="album fix") from exc
 
     runtime = runtime_of(ctx)
-    galleries = GalleryRefresh(
+    galleries = GalleryRefresh.prepare(
         runtime,
+        [album_dir],
         enabled=gallery_refresh,
         dry_run=dry_run,
-        refresh_albums=rm_upstream or rm_orphan,
+        leaves=AlbumState.STALE if rm_upstream or rm_orphan else AlbumState.FRESH,
     )
-    galleries.require_deps([album_dir])
 
     id_changed = (fix_id or new_id) and _fix_album_id(
         album_dir,
@@ -126,7 +126,7 @@ def fix_cmd(
         cwd=runtime.cwd(),
     )
     if id_changed or files_changed:
-        galleries.run_or_exit([album_dir])
+        galleries.finish([album_dir])
 
 
 def _fix_album_id(album_dir: Path, *, new_id: bool, dry_run: bool) -> bool:

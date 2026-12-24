@@ -7,7 +7,11 @@ from pathlib import Path
 import pytest
 import typer
 
-from photree.clihelpers.gallery_refresh import GalleryRefresh, managed_gallery_of
+from photree.clihelpers.gallery_refresh import (
+    AlbumState,
+    GalleryRefresh,
+    managed_gallery_of,
+)
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
 from photree.common.sysdeps import SystemDependency
 from tests.fakes import ALL_DEPS_RUNTIME, fake_runtime
@@ -73,7 +77,7 @@ class TestRun:
             _runtime(port),
             enabled=True,
             dry_run=False,
-            refresh_albums=True,
+            leaves=AlbumState.STALE,
         )
 
         assert not refresh.run([a, b, outside, c])
@@ -128,7 +132,7 @@ class TestRun:
         port = _RecordingRefresh(failing=[gallery.resolve()])
 
         with pytest.raises(typer.Exit) as raised:
-            GalleryRefresh(_runtime(port), enabled=True, dry_run=False).run_or_exit(
+            GalleryRefresh(_runtime(port), enabled=True, dry_run=False).finish(
                 [album],
             )
 
@@ -149,8 +153,7 @@ class TestRun:
             _runtime(_RecordingRefresh()),
             enabled=False,
             dry_run=False,
-            refresh_albums=True,
-            rebuild=True,
+            leaves=AlbumState.REWRITTEN,
         ).run([album])
 
         assert (
@@ -170,24 +173,25 @@ class TestDeps:
             ALL_DEPS_RUNTIME,
             enabled=True,
             dry_run=False,
-            refresh_albums=True,
+            leaves=AlbumState.STALE,
         )
 
         assert set(needed.deps([outside, inside])) == set(SystemDependency)
         assert needed.deps([outside]) == ()
         assert replace(needed, enabled=False).deps([inside]) == ()
         assert replace(needed, dry_run=True).deps([inside]) == ()
-        assert replace(needed, refresh_albums=False).deps([inside]) == ()
+        assert replace(needed, leaves=AlbumState.FRESH).deps([inside]) == ()
 
     def test_missing_program_exits_before_any_change(self, tmp_path: Path) -> None:
         album, _ = make_gallery_album(make_gallery(tmp_path), "2024-07-14 - A")
 
         with pytest.raises(typer.Exit) as raised:
-            GalleryRefresh(
+            GalleryRefresh.prepare(
                 fake_runtime(),
+                [album],
                 enabled=True,
                 dry_run=False,
-                refresh_albums=True,
-            ).require_deps([album])
+                leaves=AlbumState.STALE,
+            )
 
         assert raised.value.exit_code == 1

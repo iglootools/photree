@@ -820,8 +820,9 @@ Before step 1, the markers of directories no media source owns are dropped.
 
 The `album`, `albums` and `gallery` commands that change albums end by
 refreshing the gallery holding them (`photree/clihelpers/gallery_refresh.py`),
-with the last three steps of `gallery refresh`: face clustering, when the
-gallery has `faces-enabled`, collections, and `browsable/`.
+with the cycle `gallery refresh` runs (`run_gallery_refresh`), limited to the
+albums that changed. After the albums come the gallery's own steps: face
+clustering, when the gallery has `faces-enabled`, collections, and `browsable/`.
 
 - **Which gallery**: the one found by walking up from each changed album, when
   the album is under its `albums/`. An album being filled elsewhere in the

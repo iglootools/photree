@@ -70,6 +70,6 @@ def init_cmd(
                     dry_run=dry_run,
                 ),
             )
-    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [album_dir],
     )

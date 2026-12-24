@@ -14,10 +14,10 @@ from photree.album.cli.app import app
 from photree.album.store.album_discovery import find_containing_album
 from photree.album.store.partial_import import require_complete_import
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.gallery_refresh import AlbumState, GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
-from photree.clihelpers.sysdeps import EXIF_DEPS, require_system_deps
+from photree.clihelpers.sysdeps import EXIF_DEPS
 from photree.clihelpers.usage import (
     exactly_one_error,
     invalid_value_error,
@@ -303,16 +303,13 @@ def fix_exif_cmd(
     if not files:
         raise no_files_error()
     albums = _albums_of(Path(f) for f in files)
-    galleries = GalleryRefresh(
+    galleries = GalleryRefresh.prepare(
         runtime,
+        albums,
         enabled=gallery_refresh,
         dry_run=dry_run,
-        refresh_albums=True,
-        rebuild=True,
-    )
-    require_system_deps(
-        dict.fromkeys((*EXIF_DEPS, *galleries.deps(albums))),
-        which=runtime.which,
+        leaves=AlbumState.REWRITTEN,
+        deps=EXIF_DEPS,
     )
     for album_dir in albums:
         require_complete_import(album_dir)
@@ -328,7 +325,7 @@ def fix_exif_cmd(
     for change in changes:
         console.print(_format_change(change, cwd, dry_run=dry_run))
     console.print(_format_summary(len(changes), dry_run=dry_run), markup=False)
-    galleries.run_or_exit(_albums_of(c.path for c in changes))
+    galleries.finish(_albums_of(c.path for c in changes))
 
 
 def _albums_of(files: Iterable[Path]) -> list[Path]:

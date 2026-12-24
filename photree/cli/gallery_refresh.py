@@ -8,11 +8,10 @@ only the root CLI may import every command group.
 import typer
 
 from photree.album.output import format_os_error
-from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.cli.domain_errors import DOMAIN_ERRORS, format_domain_error
 from photree.clihelpers.console import err_console
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
-from photree.gallery.cli.refresh_ops import refresh_gallery_data
+from photree.gallery.cli.refresh_ops import run_gallery_refresh
 
 
 def refresh_changed_gallery(
@@ -29,14 +28,12 @@ def refresh_changed_gallery(
     """
     cwd = runtime.cwd()
     try:
-        if request.albums:
-            run_batch_refresh(
-                list(request.albums),
-                None,
-                force_browsable=request.rebuild,
-                runtime=runtime,
-            )
-        refresh_gallery_data(request.gallery_dir, cwd)
+        run_gallery_refresh(
+            request.gallery_dir,
+            request.albums or None,
+            force_browsable=request.rebuild,
+            runtime=runtime,
+        )
     except typer.Exit as exc:
         return exc.exit_code == 0
     except DOMAIN_ERRORS as exc:
