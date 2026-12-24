@@ -36,6 +36,7 @@ from photree.album.fix.removed_files import (
     removed_files,
 )
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.album.store.partial_import import require_complete_import
 
 __all__ = [
     "FixIosMiscategorizedResult",
@@ -262,8 +263,11 @@ def plan_fix_ios(
     An album without iOS media sources is reported through
     ``no_ios_media_sources`` rather than an empty plan. Raises
     :class:`MiscategorizedMoveConflictError` when a move would overwrite a
-    file, and :class:`FixIosValidationError` for exclusive flags.
+    file, :class:`FixIosValidationError` for exclusive flags, and
+    :class:`~photree.album.store.partial_import.PartialImportError` when the
+    album's last import did not finish.
     """
+    require_complete_import(album_dir)
     media_sources = [ms for ms in discover_media_sources(album_dir) if ms.is_ios]
     if not media_sources:
         return FixIosPlan(no_ios_media_sources=True)

@@ -60,6 +60,7 @@ class AlbumCheckFailureKind(StrEnum):
     STALE_FACE_STATE = "stale-face-state"
     STALE_EXIF_CACHE = "stale-exif-cache"
     INCOMPLETE_DIRS = "incomplete-dirs"
+    PARTIAL_IMPORT = "partial-import"
 
 
 class AlbumCheckWarningKind(StrEnum):
@@ -221,7 +222,13 @@ class AlbumPreflightResult:
             ),
             (
                 AlbumCheckFailureKind.INCOMPLETE_DIRS,
-                self.leftovers_check is not None and not self.leftovers_check.success,
+                self.leftovers_check is not None
+                and bool(self.leftovers_check.incomplete_dirs),
+            ),
+            (
+                AlbumCheckFailureKind.PARTIAL_IMPORT,
+                self.leftovers_check is not None
+                and bool(self.leftovers_check.partial_import),
             ),
         )
 

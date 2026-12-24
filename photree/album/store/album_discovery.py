@@ -36,6 +36,11 @@ def has_media_sources(directory: Path) -> bool:
     return has_any_media_source(directory)
 
 
+def find_containing_album(path: Path) -> Path | None:
+    """Return the innermost album holding *path*, ``None`` when none does."""
+    return next((p for p in path.resolve().parents if is_album(p)), None)
+
+
 def discover_albums(base_dir: Path) -> list[Path]:
     """
     Find the albums under *base_dir*.

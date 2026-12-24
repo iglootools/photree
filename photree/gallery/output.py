@@ -54,6 +54,23 @@ def _structure_block(album: Path, cwd: Path) -> list[str]:
     ]
 
 
+def _partial_import_block(album: Path, cwd: Path) -> list[str]:
+    shown = _shown(album, cwd)
+    return [
+        f"{CROSS} {shown} — its last 'album import' did not finish",
+        indent(
+            f"Run 'photree album import --album-dir \"{shown}\"' to import what is "
+            "still staged, or",
+            2,
+        ),
+        indent(
+            f"'photree album refresh --album-dir \"{shown}\"' to keep what was "
+            "imported.",
+            2,
+        ),
+    ]
+
+
 def _collision_block(date_str: str, names: tuple[str, ...]) -> list[str]:
     return [
         f"{CROSS} date collision on {date_str} (add part numbers to disambiguate):",
@@ -225,6 +242,7 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
     blocks = [
         *(_naming_block(album, issues, cwd) for album, issues in plan.naming_errors),
         *(_structure_block(album, cwd) for album in plan.structure_errors),
+        *(_partial_import_block(album, cwd) for album in plan.partial_imports),
         *(_collision_block(d, names) for d, names in plan.date_collisions),
         *(_duplicate_id_block(dup, cwd) for dup in plan.source_duplicate_ids),
         *(_clobber_block(conflict, cwd) for conflict in plan.clobber_conflicts),

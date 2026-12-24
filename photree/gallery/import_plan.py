@@ -25,6 +25,7 @@ from photree.album.naming import (
 from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.hidden_names import backed_up_album_dir, find_reimport_backups
 from photree.album.store.metadata import load_album_metadata
+from photree.album.store.partial_import import find_partial_import
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
 from photree.gallery.importer import compute_target_dir
@@ -121,6 +122,7 @@ class GalleryImportPlan:
     plans: tuple[AlbumPlan, ...]
     naming_errors: tuple[tuple[Path, tuple[NamingIssue, ...]], ...] = ()
     structure_errors: tuple[Path, ...] = ()
+    partial_imports: tuple[Path, ...] = ()
     date_collisions: tuple[tuple[str, tuple[str, ...]], ...] = ()
     source_duplicate_ids: tuple[SourceDuplicate, ...] = ()
     clobber_conflicts: tuple[ClobberConflict, ...] = ()
@@ -135,6 +137,7 @@ class GalleryImportPlan:
         return bool(
             self.naming_errors
             or self.structure_errors
+            or self.partial_imports
             or self.date_collisions
             or self.source_duplicate_ids
             or self.clobber_conflicts
@@ -301,10 +304,10 @@ def plan_imports(
     Plan the import of *albums* and collect all pre-import validation errors.
 
     The returned :class:`GalleryImportPlan` carries a per-album plan plus
-    any naming, structure, collision, duplicate-ID (in the batch or the
-    gallery), clobber or interrupted-reimport errors, and the files reimports
-    would lose, which are errors unless *force*. The caller must abort (import
-    nothing) when ``has_errors`` is true.
+    any naming, structure, unfinished album import, collision, duplicate-ID
+    (in the batch or the gallery), clobber or interrupted-reimport errors, and
+    the files reimports would lose, which are errors unless *force*. The caller
+    must abort (import nothing) when ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
 
@@ -334,6 +337,7 @@ def plan_imports(
         plans=tuple(plans),
         naming_errors=naming_errors,
         structure_errors=structure_errors,
+        partial_imports=tuple(a for a in albums if find_partial_import(a)),
         date_collisions=date_collisions,
         source_duplicate_ids=source_duplicate_ids,
         clobber_conflicts=tuple(clobber_conflicts),

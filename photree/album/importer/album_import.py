@@ -45,6 +45,7 @@ from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_singl
 from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.album.store.metadata import save_album_metadata
+from photree.album.store.partial_import import mark_partial_import
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files
@@ -529,13 +530,19 @@ def carry_out_album_import(
     Import every task of an album as *plan* says, then refresh its derived data.
 
     Stages: one ``import-ios-<name>`` / ``import-std-<name>`` stage per task,
-    then a final ``refresh-derived`` stage.
+    then a final ``refresh-derived`` stage. The album is marked as partly
+    imported (:mod:`photree.album.store.partial_import`) from before the first
+    copy until the refresh.
 
     Callbacks:
 
     - ``on_stage_start(stage)`` / ``on_stage_end(stage)`` — per-stage hooks.
     """
     _ensure_album_metadata(album_dir, new_id)
+    mark_partial_import(
+        album_dir,
+        tuple(source.task.media_source.archive_dir for source in plan.sources),
+    )
     results = [
         _run_source_stage(
             album_dir,

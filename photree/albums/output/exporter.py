@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from pathlib import Path
 
+from photree.album.output import format_album_error
 from photree.albums.cmd_handler.exporter import ExportFailure
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
@@ -35,7 +36,9 @@ def format_export_failure_reason(failure: ExportFailure, cwd: Path) -> str:
                 f" {relative_path(target, cwd)}; rename one of them"
             )
         case _:
-            return str(failure.cause)
+            return (
+                format_album_error(failure.cause) if failure.cause is not None else ""
+            )
 
 
 def format_batch_export_failures(failed: Sequence[ExportFailure], cwd: Path) -> str:

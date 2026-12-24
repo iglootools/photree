@@ -13,6 +13,7 @@ from photree.album.exif_cache.store import exif_cache_dir
 from photree.album.faces.protocol import FACES_DIR
 from photree.album.importer.archive_copy import find_interrupted_import
 from photree.album.store.incomplete import find_incomplete_marks
+from photree.album.store.partial_import import find_partial_import
 from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.common.fs import find_temp_files
 from photree.foundation.layout import PHOTREE_DIR
@@ -30,6 +31,14 @@ class AlbumLeftoversCheck:
     --rm-upstream`` refuses to trust them until a refresh rebuilds them.
     """
 
+    partial_import: tuple[str, ...] = ()
+    """
+    Archive directories an import that did not finish copies into: errors.
+
+    The operations that delete, move, rewrite or copy the album's media refuse
+    until the import is run again or the album refreshed.
+    """
+
     interrupted_import: str | None = None
     """
     The copies an album import killed while copying left, under
@@ -41,7 +50,7 @@ class AlbumLeftoversCheck:
     @property
     def success(self) -> bool:
         """Return whether no leftover needs fixing."""
-        return not self.incomplete_dirs
+        return not self.incomplete_dirs and not self.partial_import
 
     temp_files: tuple[str, ...] = ()
     """
@@ -80,6 +89,7 @@ def check_album_leftovers(album_dir: Path) -> AlbumLeftoversCheck:
     interrupted_import = find_interrupted_import(album_dir)
     return AlbumLeftoversCheck(
         incomplete_dirs=find_incomplete_marks(album_dir),
+        partial_import=find_partial_import(album_dir),
         interrupted_import=(
             str(interrupted_import.relative_to(album_dir))
             if interrupted_import is not None

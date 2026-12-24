@@ -41,6 +41,7 @@ from photree.album.store.media_metadata import (
 )
 from photree.album.store.media_source import KeyFn, MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.album.store.partial_import import clear_partial_import
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files
 from photree.foundation.linking import LinkMode
@@ -460,7 +461,9 @@ def carry_out_album_refresh(
     The browsable and JPEG steps mark each directory incomplete before
     emptying it, and clear the mark once every file is in place
     (:mod:`photree.album.store.incomplete`); the marks of directories no
-    media source owns any more are dropped first.
+    media source owns any more are dropped first. The mark of an unfinished
+    import (:mod:`photree.album.store.partial_import`) is cleared once the
+    media IDs are in sync: the caches the later steps fill do not depend on it.
     """
     media_sources = discover_media_sources(album_dir)
     by_name = {ms.name: ms for ms in media_sources}
@@ -484,6 +487,7 @@ def carry_out_album_refresh(
     )
     if plan.media_ids:
         refresh_media_metadata(album_dir)
+    clear_partial_import(album_dir)
     refresh_exif_cache(album_dir, exiftool=exiftool, force=plan.force_exif_cache)
     faces = (
         refresh_face_data(

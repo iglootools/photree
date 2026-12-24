@@ -22,6 +22,7 @@ in the [CLI reference](./cli-reference.md).
   - [Copy into a staging area, then rename each file in](#copy-into-a-staging-area-then-rename-each-file-in)
   - [Write a temporary file, then rename it over the original](#write-a-temporary-file-then-rename-it-over-the-original)
   - [Mark a directory incomplete while rebuilding it](#mark-a-directory-incomplete-while-rebuilding-it)
+  - [Mark an import until the album is refreshed](#mark-an-import-until-the-album-is-refreshed)
   - [Move back on failure](#move-back-on-failure)
   - [Rebuild what is derived](#rebuild-what-is-derived)
   - [Which operation uses which](#which-operation-uses-which)
@@ -171,6 +172,29 @@ The browsable directories are the user's to browse and share, so photree keeps
 its own files out of them. A marker inside the directory would also disappear
 with it if the user deleted the directory by hand.
 
+### Mark an import until the album is refreshed
+
+An album import copies its media sources one after the other, then refreshes the
+derived data once. Before the first copy it writes
+`.photree/partial-import.yaml`, listing the archive directories it copies into,
+and the refresh removes the file once the browsable directories and the media
+IDs match the archive again. While it is there:
+
+- `album fix --rm-upstream` and `--rm-orphan`, `fix-ios`, `fix-exif`,
+  `mv-media` (from or into the album), `rm-media`, `export` and
+  `gallery import` refuse the album, even with `--force`, and their batch
+  versions report it as failed.
+- `album check` fails, naming both ways out: `album import`, which imports what
+  is still staged and refreshes, and `album refresh`, which keeps what was
+  imported so far.
+
+#### Why the directory markers are not enough
+
+The import stopped before any refresh started, so no browsable directory is
+marked incomplete. A media source it had already copied is in the archive, gone
+from staging and missing from `<name>-img/`: exactly what a photo the user
+deleted looks like, and `album fix --rm-upstream` would delete the originals.
+
 ### Move back on failure
 
 An operation that moves existing files between albums (`album mv-media`)
@@ -197,7 +221,7 @@ the job.
 |---|---|---|
 | `album import`, `albums import`: copying into the archive | plan first; staging area | Undone on an error or Ctrl-C. Killed, the next import is refused as a collision, and says when the staged files are already in the archive |
 | `album import`: consuming the staging entry | temporary file (the CSV) | Detected: the next import reports the entries left behind as collisions |
-| `album import`: derived data | incomplete marker | Converges: `album check` reports it, `album refresh` rebuilds it |
+| `album import`: a later media source, or derived data | import marker; incomplete marker | Detected and converges: `album check` reports it, what would change or copy the media refuses, and `album import` or `album refresh` finishes it |
 | `gallery import`: a new album | build hidden (`staging/import/<album>`) | Undone; a killed run's copy is deleted by the next import of that album |
 | `gallery import --reimport`, and moving a renamed source | build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back. Killed mid-swap, detected by gallery import, `gallery refresh` and `gallery check` |
 | `album refresh`: browsable and JPEG dirs | incomplete marker | Detected and converges: the next refresh rebuilds the marked dirs |
@@ -276,6 +300,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     media-ids/              one file per media source: item UUID → key
       main.yaml
     incomplete/             markers for browsable dirs being rebuilt
+    partial-import.yaml     present while an import has not finished
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
       faces/main.npz        face data (see Face Detection)

@@ -85,6 +85,8 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "exif cache stale"
         case AlbumCheckFailureKind.INCOMPLETE_DIRS:
             return "incomplete dirs"
+        case AlbumCheckFailureKind.PARTIAL_IMPORT:
+            return "unfinished import"
         case AlbumCheckWarningKind.MISSING_SIDECARS:
             return "missing sidecars"
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
@@ -234,6 +236,26 @@ def format_leftovers_check(
                         ),
                     )
                     if incomplete
+                    else []
+                ),
+                *(
+                    _leftover_lines(
+                        CROSS,
+                        f"unfinished import: {', '.join(check.partial_import)}",
+                        (
+                            (
+                                "fix, fix-exif, fix-ios, mv-media, rm-media, "
+                                "export and gallery import refuse this album until "
+                                "it is finished"
+                            ),
+                            (
+                                f"Run 'photree album import {flag}' to import what "
+                                "is still staged, or 'photree album refresh "
+                                f"{flag}' to keep what was imported."
+                            ),
+                        ),
+                    )
+                    if check.partial_import
                     else []
                 ),
                 *(

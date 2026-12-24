@@ -5,6 +5,7 @@ from photree.album.exif_cache.store import cache_path
 from photree.album.faces.store import state_path
 from photree.album.staging import ios_import_csv
 from photree.album.store.incomplete import mark_incomplete
+from photree.album.store.partial_import import mark_partial_import
 from photree.album.store.protocol import ALBUM_YAML, MEDIA_IDS_DIR
 from photree.common.fs import temp_path
 from photree.foundation.layout import PHOTREE_DIR
@@ -39,6 +40,15 @@ class TestCheckAlbumLeftovers:
         mark_incomplete(album, "gone-jpg")
 
         assert check_album_leftovers(album).incomplete_dirs == ("gone-jpg",)
+
+    def test_unfinished_import_is_an_error(self, tmp_path: Path) -> None:
+        album, _ = make_album(tmp_path, "2024-07-14 - Trip")
+        mark_partial_import(album, ("std-nelu", "ios-main"))
+
+        result = check_album_leftovers(album)
+
+        assert result.partial_import == ("ios-main", "std-nelu")
+        assert not result.success
 
     def test_copies_a_killed_import_left_are_a_warning(self, tmp_path: Path) -> None:
         album, _ = make_album(tmp_path, "2024-07-14 - Trip")
