@@ -9,6 +9,9 @@ import numpy as np
 import pytest
 from typer.testing import Result
 
+from photree.album.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
+from photree.album.exif_cache.store import exif_cache_dir, save_exif_cache
+from photree.album.faces.store import FaceData, faces_dir, save_face_data
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
@@ -285,6 +288,29 @@ class TestMediaSources:
         _split(album, "--max-media", "1")
 
         assert not (tmp_path / "2024-07-15 - 01 - Peak/std-nelu").exists()
+
+    def test_caches_of_a_source_gone_from_the_first_part_go_too(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        """Else the gallery would cluster its faces under both albums."""
+        parent = make_gallery(tmp_path, faces_enabled=False) / "albums/2024"
+        album = make_timed_album(
+            parent / "2024-07-15 - Peak",
+            {
+                "std-main": {"a": "2024-07-15T10:00:00", "b": "2024-07-15T12:00:00"},
+                "std-nelu": {"p": "2024-07-15T13:00:00"},
+            },
+        )
+        for name in ("main", "nelu"):
+            save_face_data(album, name, FaceData.empty())
+            save_exif_cache(album, name, ExifCache(version=EXIF_CACHE_VERSION))
+
+        _split(album, "--max-media", "1")
+
+        first = parent / "2024-07-15 - 01 - Peak"
+        assert file_names(faces_dir(first)) == {"main.npz"}
+        assert file_names(exif_cache_dir(first)) == {"main.yaml"}
 
     def test_unknown_source_is_refused_naming_those_there(self, album: Path) -> None:
         reason = _refused(album, "--media-source", "bob")

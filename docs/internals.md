@@ -1188,7 +1188,9 @@ propagates. Thumbnails of removed images are deleted.
 #### Album face data
 
 Per media source, `.photree/cache/faces/` holds `<name>.npz` (the faces),
-`<name>.yaml` (what was processed) and `<name>-thumbs/`.
+`<name>.yaml` (what was processed) and `<name>-thumbs/`. `album refresh` deletes
+those of a media source the album no longer has, since the gallery clusters
+every `.npz` file it finds.
 
 `.npz` arrays, one row per face:
 
@@ -1385,7 +1387,8 @@ do not collide, and store the album-relative path.
 - **Refresh** re-reads a file that is new or whose mtime changed, prunes files
   that are gone, and rebuilds a cache without the current `version`.
   `--refresh-exif-cache` re-reads everything, replacing a corrupt cache without
-  reading it. The cache of a removed media source is left behind.
+  reading it. It deletes the cache of
+  a media source the album no longer has.
 - **Checks** use the cache only when every media source has a current one, and
   then **trust it without comparing mtimes**: a file edited since the last
   refresh is checked against its old timestamp. Otherwise they read every file

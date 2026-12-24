@@ -1,8 +1,10 @@
 """Locate, load and save an album's EXIF cache files."""
 
+from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.exif_cache.protocol import EXIF_CACHE_DIR, ExifCache
+from photree.common.filechanges import derived_change
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
@@ -44,3 +46,14 @@ def save_exif_cache(album_dir: Path, media_source_name: str, cache: ExifCache) -
     path = cache_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_yaml(path, cache.model_dump(by_alias=True, mode="json"), derived=True)
+
+
+def drop_stale_exif_caches(album_dir: Path, media_sources: Iterable[str]) -> None:
+    """Delete the EXIF cache of every media source but *media_sources*, by name."""
+    keep = frozenset(cache_path(album_dir, name) for name in media_sources)
+    directory = exif_cache_dir(album_dir)
+    stale = [path for path in directory.glob("*.yaml") if path not in keep]
+    if stale:
+        derived_change(directory)
+    for path in stale:
+        path.unlink()
