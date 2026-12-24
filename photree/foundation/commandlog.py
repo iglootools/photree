@@ -16,10 +16,11 @@ import shutil
 import time
 import uuid
 from collections.abc import Callable, Generator, Iterable
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
+from io import FileIO
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -227,23 +228,28 @@ def resolve_scope(
 # ---------------------------------------------------------------------------
 
 
-def _try_lock(path: Path) -> int | None:
-    """Lock the file at *path*, creating it; return its descriptor, or ``None``."""
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o644)
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        os.close(fd)
-        return None
-    except OSError as exc:
-        os.close(fd)
-        raise LockUnavailableError(path.parent, exc) from exc
-    # The holder before deletes the file as it lets go: a lock on a deleted file
-    # excludes nobody.
-    if _inode(path) != os.fstat(fd).st_ino:
-        os.close(fd)
-        return _try_lock(path)
-    return fd
+def _try_lock(path: Path) -> FileIO | None:
+    """Lock the file at *path*, creating it; return it open, or ``None``."""
+    with ExitStack() as opened:
+        file = opened.enter_context(_open_unbuffered(path, os.O_RDWR | os.O_CREAT))
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return None
+        except OSError as exc:
+            raise LockUnavailableError(path.parent, exc) from exc
+        # The holder before deletes the file as it lets go: a lock on a deleted file
+        # excludes nobody.
+        if _inode(path) == os.fstat(file.fileno()).st_ino:
+            opened.pop_all()
+            return file
+    return _try_lock(path)
+
+
+def _open_unbuffered(path: Path, flags: int) -> FileIO:
+    # As a file object, it closes with a `with` block, and Python warns if none does.
+    mode = "r+b" if flags & os.O_RDWR else "rb"
+    return os.fdopen(os.open(path, flags, 0o644), mode, buffering=0)
 
 
 def _inode(path: Path) -> int | None:
@@ -264,22 +270,24 @@ def _locked(home: Path, record: CommandRecord) -> Generator[bool]:
     content = _LockHolder(pid=os.getpid(), command=record).model_dump_json()
     path = _lock_path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd = _try_lock(path)
+    lock = _try_lock(path)
     for _ in range(_LOCK_ATTEMPTS - 1):
-        if fd is None:
+        if lock is None:
             time.sleep(_LOCK_RETRY_SECONDS)
-            fd = _try_lock(path)
-    if fd is None:
+            lock = _try_lock(path)
+    if lock is None:
         yield False
         return
     try:
-        # A killed command left its file, with what it wrote.
-        os.ftruncate(fd, 0)
-        os.write(fd, content.encode())
-        yield True
+        with lock:
+            try:
+                # A killed command left its file, with what it wrote.
+                lock.truncate(0)
+                lock.write(content.encode())
+                yield True
+            finally:
+                path.unlink(missing_ok=True)
     finally:
-        path.unlink(missing_ok=True)
-        os.close(fd)
         _remove_if_empty(path.parent)
 
 
@@ -296,19 +304,18 @@ def _lock_holder(home: Path) -> LoggedCommand | None:
     """Return the command whose process holds *home*'s lock, if any does."""
     path = _lock_path(home)
     try:
-        fd = os.open(path, os.O_RDONLY)
+        opened = _open_unbuffered(path, os.O_RDONLY)
     except FileNotFoundError:
         return None
-    try:
-        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-    except BlockingIOError:
-        return _parse_holder(path, _read_holder(fd)).running
-    except OSError as exc:
-        raise LockUnavailableError(path.parent, exc) from exc
-    else:
-        return None
-    finally:
-        os.close(fd)
+    with opened as file:
+        try:
+            fcntl.flock(file, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return _parse_holder(path, _read_holder(file.fileno())).running
+        except OSError as exc:
+            raise LockUnavailableError(path.parent, exc) from exc
+        else:
+            return None
 
 
 def _read_holder(fd: int) -> bytes:

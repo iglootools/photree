@@ -20,15 +20,16 @@ def filter_native_stderr(
 ) -> Generator[None]:
     """Capture fd 2 for the duration of the block, then re-emit non-noise lines."""
     sys.stderr.flush()
-    saved_fd = os.dup(2)
-    with tempfile.TemporaryFile() as captured:
+    with (
+        os.fdopen(os.dup(2), "wb", buffering=0) as saved,
+        tempfile.TemporaryFile() as captured,
+    ):
         os.dup2(captured.fileno(), 2)
         try:
             yield
         finally:
             sys.stderr.flush()
-            os.dup2(saved_fd, 2)
-            os.close(saved_fd)
+            os.dup2(saved.fileno(), 2)
             captured.seek(0)
             lines = captured.read().decode(errors="replace").splitlines(keepends=True)
             sys.stderr.write("".join(line for line in lines if not is_noise(line)))
