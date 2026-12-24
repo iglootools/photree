@@ -8,8 +8,8 @@ that change.
 ## Area conventions
 
 Read in full every document whose row matches the change, before making it. A
-change often matches several rows: a new command reaches `python.md`, `cli.md`
-and `documentation.md`.
+change often matches several rows: a new command reaches `python.md` and
+`cli.md`.
 
 | Change | Conventions |
 |-------|-------------|
@@ -17,4 +17,3 @@ and `documentation.md`.
 | `photree/cli/`, `photree/clihelpers/`, `photree/*/cli/`, `photree/albums/batchcli/`, any `output.py` or `output/` — and adding a command, or rendering output or an error, anywhere | [cli.md](cli.md) — command hierarchy, options, output formats, rendering, progress, exit codes, system dependencies, CSV, batch architecture, validation levels |
 | `tests/` — and adding a parameter a test needs to control | [testing.md](testing.md) — suites, fakes, factories, patches |
 | Introducing a new concept photree manages, such as collections or a future entity type | [adding-a-concept.md](adding-a-concept.md) — the checklist to run first |
-| Every change, before calling it done | [documentation.md](documentation.md) — which documents each kind of change updates |
