@@ -22,9 +22,11 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from photree.common.exif import exiftool_session, set_exif_date_time
+from photree.common.journal import Journal
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR
 from photree.foundation.linking import LinkMode
+from photree.foundation.staging import is_staged
 
 
 def write_file(path: Path, content: str = "data") -> None:
@@ -259,3 +261,14 @@ def tree_snapshot(root: Path) -> dict[str, str]:
         )
         for path in root.rglob("*")
     }
+
+
+def make_journal(directory: Path) -> Journal:
+    """Return the journal of a command, kept in *directory* with what it undoes."""
+    directory.mkdir()
+    return Journal(
+        directory / "log",
+        {"command": "test"},
+        backup_dir_for=lambda _path: directory / "undo",
+        is_scratch=is_staged,
+    )

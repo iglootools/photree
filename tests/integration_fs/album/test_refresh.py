@@ -8,13 +8,15 @@ from photree.album.refresh import (
     refresh_album_derived_data,
     refresh_media_metadata,
 )
+from photree.album.store.incomplete import find_incomplete_marks
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.common.journal import journaling
 from photree.foundation.linking import LinkMode
 from tests.fakes import FakeExifTool, copy_convert_single
-from tests.testkit import file_names, mark_album, write_file
+from tests.testkit import file_names, make_journal, mark_album, write_file
 
 
 def _setup_ios_album(album_dir: Path) -> None:
@@ -364,3 +366,30 @@ def test_media_ids_use_injected_generator(tmp_path: Path) -> None:
     assert meta is not None
     assert meta.media_sources["main"].images == {"id-image": "0001"}
     assert meta.media_sources["main"].videos == {"id-video": "0002"}
+
+
+def test_undoing_a_refresh_has_the_next_one_rebuild_its_directories(
+    tmp_path: Path,
+) -> None:
+    """The refresh cannot see a JPEG made from an edit that was put back since."""
+
+    def _refresh() -> None:
+        refresh_album_derived_data(
+            album,
+            link_mode=LinkMode.HARDLINK,
+            convert_file=copy_convert_single,
+            exiftool=FakeExifTool({}),
+            force_browsable=True,
+        )
+
+    album = tmp_path / "2024-07-14 - Trip"
+    _setup_ios_album(album)
+    _refresh()
+    journal = make_journal(tmp_path / "journal")
+
+    with journaling(journal):
+        _refresh()
+    assert find_incomplete_marks(album) == ()
+    journal.undo_to(0)
+
+    assert find_incomplete_marks(album) == ("main-img", "main-jpg", "main-vid")

@@ -294,6 +294,10 @@ in place. The next refresh rebuilds a marked directory even when its files pass
 the check, and destructive fixes refuse to trust a marked directory. See
 [Browsable directories](#browsable-directories).
 
+Undoing a command puts back the marker of every directory it rebuilt: the
+archive is as before, the directory is not, and a JPEG made from an edit that
+is gone has the name of the right one.
+
 #### Why the marker lives in `.photree/`
 
 The browsable directories are the user's to browse and share, so photree keeps
