@@ -12,15 +12,17 @@ from pathlib import Path
 from photree.album.faces.protocol import FACES_DIR
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
+from photree.common.replacement import read_whole
 from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.faces.manifest import (
     compute_npz_checksum,
     faiss_index_path,
+    gallery_faces_dir,
     load_checksums,
     load_clusters,
     load_manifest,
 )
-from photree.gallery.faces.protocol import FaceClusteringResult
+from photree.gallery.faces.protocol import AlbumFaceChecksums, FaceClusteringResult
 
 
 @dataclass(frozen=True)
@@ -87,19 +89,45 @@ class FaceClusterCheck:
 
 def check_face_clusters(gallery_dir: Path) -> FaceClusterCheck | None:
     """Validate face cluster consistency, or ``None`` if nothing was clustered."""
-    manifest = load_manifest(gallery_dir)
-    clusters = load_clusters(gallery_dir)
-    if manifest is None or clusters is None:
+    saved = read_whole(gallery_faces_dir(gallery_dir), lambda: _load_saved(gallery_dir))
+    if saved is None:
         return None
-    manifest_size = len(manifest.faces)
+    clusters, manifest_size = saved.clusters, saved.manifest_size
     return FaceClusterCheck(
         clusters=clusters,
         issues=(
             *_index_bounds_issues(clusters, manifest_size),
             *_face_count_issues(clusters, manifest_size),
-            *_index_size_issues(gallery_dir, manifest_size),
-            *_album_checksum_issues(gallery_dir),
+            *_index_size_issues(saved.index_rows, manifest_size),
+            *_album_checksum_issues(gallery_dir, saved.checksums),
         ),
+    )
+
+
+@dataclass(frozen=True)
+class _Saved:
+    """What the check needs of the four files a clustering saves together."""
+
+    clusters: FaceClusteringResult
+    manifest_size: int
+    index_rows: int
+    checksums: AlbumFaceChecksums | None
+
+
+def _load_saved(gallery_dir: Path) -> _Saved | None:
+    """Read the gallery's face files, or ``None`` if nothing was clustered."""
+    from photree.gallery.faces.clustering import load_faiss_index  # noqa: PLC0415 - numpy, kept out of CLI startup
+
+    manifest = load_manifest(gallery_dir)
+    clusters = load_clusters(gallery_dir)
+    if manifest is None or clusters is None:
+        return None
+    index = load_faiss_index(faiss_index_path(gallery_dir))
+    return _Saved(
+        clusters=clusters,
+        manifest_size=len(manifest.faces),
+        index_rows=index.ntotal if index is not None else 0,
+        checksums=load_checksums(gallery_dir),
     )
 
 
@@ -130,17 +158,13 @@ def _face_count_issues(
     )
 
 
-def _index_size_issues(gallery_dir: Path, manifest_size: int) -> list[FaceClusterIssue]:
+def _index_size_issues(index_rows: int, manifest_size: int) -> list[FaceClusterIssue]:
     """
     Report a FAISS index whose row count differs from the manifest size.
 
     Row *i* of the index is face *i* of the manifest, so any difference
     misplaces every face a later refresh assigns.
     """
-    from photree.gallery.faces.clustering import load_faiss_index  # noqa: PLC0415 - numpy, kept out of CLI startup
-
-    index = load_faiss_index(faiss_index_path(gallery_dir))
-    index_rows = index.ntotal if index is not None else 0
     return (
         [FaceIndexSizeMismatch(index_rows=index_rows, manifest_size=manifest_size)]
         if index_rows != manifest_size
@@ -148,9 +172,11 @@ def _index_size_issues(gallery_dir: Path, manifest_size: int) -> list[FaceCluste
     )
 
 
-def _album_checksum_issues(gallery_dir: Path) -> list[FaceClusterIssue]:
+def _album_checksum_issues(
+    gallery_dir: Path,
+    stored: AlbumFaceChecksums | None,
+) -> list[FaceClusterIssue]:
     """Album face data missing from, or changed since, the gallery index."""
-    stored = load_checksums(gallery_dir)
     if stored is None:
         return []
     return [

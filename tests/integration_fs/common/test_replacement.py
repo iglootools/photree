@@ -8,6 +8,7 @@ import pytest
 from photree.common.replacement import (
     ExchangeFn,
     exchange_paths,
+    read_whole,
     replace_dir,
     replaced_file,
 )
@@ -130,3 +131,49 @@ class TestExchangePaths:
         reader.join()
 
         assert seen == []
+
+
+class TestReadWhole:
+    def test_read_across_a_replacement_starts_again(self, tmp_path: Path) -> None:
+        live = tmp_path / "live"
+        live.mkdir()
+        (live / "a").write_text("old")
+        (live / "b").write_text("old")
+        new = tmp_path / "new"
+        new.mkdir()
+        (new / "a").write_text("new")
+        (new / "b").write_text("new")
+
+        def read() -> tuple[str, str]:
+            first = (live / "a").read_text()
+            if new.exists():
+                replace_dir(new, live)
+            return first, (live / "b").read_text()
+
+        assert read_whole(live, read) == ("new", "new")
+
+    def test_failure_caused_by_a_replacement_starts_again(self, tmp_path: Path) -> None:
+        live = _dir(tmp_path / "live", "old")
+        new = _dir(tmp_path / "new", "new")
+
+        def read() -> set[str]:
+            names = _names(live)
+            if new.exists():
+                replace_dir(new, live)
+            for name in names:
+                (live / name).read_text()
+            return names
+
+        assert read_whole(live, read) == {"new"}
+
+    def test_other_failure_is_raised_at_once(self, tmp_path: Path) -> None:
+        calls: list[None] = []
+
+        def read() -> None:
+            calls.append(None)
+            raise ValueError
+
+        with pytest.raises(ValueError):  # noqa: PT011 -- raised bare, just above
+            read_whole(tmp_path, read)
+
+        assert len(calls) == 1

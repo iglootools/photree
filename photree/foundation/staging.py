@@ -44,6 +44,9 @@ class StagingKind(StrEnum):
     BROWSABLE = "browsable"
     """The gallery's ``browsable/`` tree, while a refresh renders it."""
 
+    FACES = "faces"
+    """The gallery's face index, while a refresh saves it."""
+
     RENAMING = "renaming"
     """An album ``rename-from-csv`` renames, under ``<index>/<its name>``."""
 
