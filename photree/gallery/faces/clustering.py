@@ -209,21 +209,12 @@ def _assign_labels(
     """
     Assign each face to an existing cluster or a new singleton.
 
-    Stateful: ``next_cluster_id`` increments for each new singleton, so
-    this cannot be a pure comprehension without accumulating state.
+    The n-th face with no cluster near enough gets the n-th ID from
+    *next_cluster_id*.
     """
-    labels = np.empty(len(similarities), dtype=np.int32)
-    current_id = next_cluster_id
-
-    for i, (sim, nn_idx) in enumerate(zip(similarities, nn_indices, strict=True)):
-        cosine_distance = 1.0 - sim
-        if cosine_distance <= distance_threshold and nn_idx >= 0:
-            labels[i] = existing_labels[nn_idx]
-        else:
-            labels[i] = current_id
-            current_id += 1
-
-    return labels
+    near = (1.0 - similarities <= distance_threshold) & (nn_indices >= 0)
+    singletons = next_cluster_id + np.cumsum(~near) - 1
+    return np.where(near, existing_labels[nn_indices], singletons).astype(np.int32)
 
 
 # ---------------------------------------------------------------------------
@@ -363,8 +354,8 @@ def _match_new_to_old(
     new_labels = sorted(new_medoids)
     queries = np.stack([new_embeddings[new_medoids[label]] for label in new_labels])
     batch = _nearest_candidates(old_index, old_uuids, queries, _MATCH_CANDIDATES)
-    # Documented exception (docs/guidelines/README.md): loop-carried state — the old
-    # UUIDs the earlier matches already used.
+    # A loop, not a fold: a gallery has many clusters, and a fold would copy the
+    # matches at each one.
     matched: dict[int, str] = {}
     used_old_uuids: set[str] = set()
 

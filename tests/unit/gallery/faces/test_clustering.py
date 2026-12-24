@@ -1,3 +1,4 @@
+from functools import reduce
 from pathlib import Path
 from typing import Any, cast
 
@@ -36,22 +37,17 @@ def _make_clustered_embeddings(
     Returns (embeddings, true_labels).
     """
     rng = np.random.default_rng(42)
-    embeddings_list: list[np.ndarray] = []
-    labels_list: list[np.ndarray] = []
 
-    for i, size in enumerate(cluster_sizes):
+    def cluster(size: int) -> np.ndarray:
         centroid = rng.random(dim).astype(np.float32)
         centroid = centroid / np.linalg.norm(centroid)
         noise = rng.normal(0, spread, (size, dim)).astype(np.float32)
-        cluster = centroid + noise
-        norms = np.linalg.norm(cluster, axis=1, keepdims=True)
-        cluster = cluster / norms
-        embeddings_list.append(cluster)
-        labels_list.append(np.full(size, i, dtype=np.int32))
+        points = centroid + noise
+        return points / np.linalg.norm(points, axis=1, keepdims=True)
 
     return (
-        np.concatenate(embeddings_list, axis=0),
-        np.concatenate(labels_list, axis=0),
+        np.concatenate([cluster(size) for size in cluster_sizes], axis=0),
+        np.repeat(np.arange(len(cluster_sizes), dtype=np.int32), cluster_sizes),
     )
 
 
@@ -218,27 +214,27 @@ def _reference_matching(
     old_emb, old_labels, old_ids = old
     new_emb, new_labels = new
     old_medoids = _reference_medoids(old_emb, old_labels)
-    # Documented exception (docs/guidelines/README.md): loop-carried state, the UUIDs
-    # earlier new clusters already took.
-    matched: dict[int, str] = {}
-    for new_label, new_idx in sorted(_reference_medoids(new_emb, new_labels).items()):
+
+    def with_next_match(
+        matched: dict[int, str],
+        new: tuple[int, int],
+    ) -> dict[int, str]:
+        new_label, new_idx = new
         similarities = {
             old_label: float(old_emb[old_idx] @ new_emb[new_idx])
             for old_label, old_idx in old_medoids.items()
         }
-        uuid = next(
-            (
-                old_ids[old_label]
-                for old_label in sorted(similarities, key=lambda o: -similarities[o])
-                if old_label in old_ids
-                and 1.0 - similarities[old_label] <= threshold
-                and old_ids[old_label] not in matched.values()
-            ),
-            None,
-        )
-        if uuid is not None:
-            matched[new_label] = uuid
-    return matched
+        usable = [
+            old_ids[old_label]
+            for old_label in sorted(similarities, key=lambda o: -similarities[o])
+            if old_label in old_ids
+            and 1.0 - similarities[old_label] <= threshold
+            and old_ids[old_label] not in matched.values()
+        ]
+        return {**matched, new_label: usable[0]} if usable else matched
+
+    new_medoids = sorted(_reference_medoids(new_emb, new_labels).items())
+    return reduce(with_next_match, new_medoids, {})
 
 
 class TestComputeMedoids:

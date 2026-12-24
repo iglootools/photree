@@ -649,18 +649,16 @@ def _labels_from_clusters(
     result: FaceClusteringResult,
     manifest: FaceManifest,
 ) -> np.ndarray:
-    """
-    Reconstruct per-face labels from cluster assignments.
-
-    Numpy array mutation is inherent here — cannot be expressed as a
-    single comprehension.
-    """
-    labels = np.full(len(manifest.faces), -1, dtype=np.int32)
-    for i, cluster in enumerate(result.clusters):
-        for idx in cluster.face_indices:
-            if 0 <= idx < len(labels):
-                labels[idx] = i
-    return labels
+    """Return each face's cluster, by position in *result*, or -1 for none."""
+    label_of = {
+        idx: label
+        for label, cluster in enumerate(result.clusters)
+        for idx in cluster.face_indices
+    }
+    return np.array(
+        [label_of.get(idx, -1) for idx in range(len(manifest.faces))],
+        dtype=np.int32,
+    )
 
 
 def _cluster_label_for(cluster: FaceCluster, labels: np.ndarray) -> int | None:
