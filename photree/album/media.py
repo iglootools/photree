@@ -23,6 +23,7 @@ from photree.album.store.media_metadata import (
 )
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.album.store.partial_import import require_complete_import
 from photree.common.fs import delete_files
 
 # Moves one file from its first path to its second, like shutil.move.
@@ -446,8 +447,12 @@ def plan_media_move(
 
     Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when
     either album's media IDs cannot be read: moving without them would let
-    the next refresh mint new IDs.
+    the next refresh mint new IDs, and
+    :class:`~photree.album.store.partial_import.PartialImportError` when
+    either album's last import did not finish.
     """
+    require_complete_import(source_album)
+    require_complete_import(dest_album)
     groups = _resolve_groups(source_album, relative_paths)
     _validate_move(groups, dest_album)
     return MediaMovePlan(
@@ -602,8 +607,11 @@ def plan_media_removal(album_dir: Path, relative_paths: list[str]) -> MediaRemov
     Resolve the files at *relative_paths* and every variant of them, deleting nothing.
 
     Raises :class:`MediaOpError` when a path cannot be mapped to a media
-    source or matches no file.
+    source or matches no file, and
+    :class:`~photree.album.store.partial_import.PartialImportError` when the
+    album's last import did not finish.
     """
+    require_complete_import(album_dir)
     return MediaRemovalPlan(
         album_dir=album_dir,
         files_by_dir=_files_by_dir(resolve_variants(album_dir, relative_paths)),

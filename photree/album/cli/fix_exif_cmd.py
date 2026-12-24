@@ -11,6 +11,8 @@ import typer
 
 from photree.album import exif as album_exif
 from photree.album.cli.app import app
+from photree.album.store.album_discovery import find_containing_album
+from photree.album.store.partial_import import require_complete_import
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.runtime import runtime_of
@@ -298,6 +300,10 @@ def fix_exif_cmd(
     if not files:
         raise no_files_error()
     require_system_deps(EXIF_DEPS, which=runtime.which)
+    for album_dir in sorted(
+        {a for f in files if (a := find_containing_album(Path(f))) is not None},
+    ):
+        require_complete_import(album_dir)
 
     try:
         changes = _plan(operation, [Path(f) for f in files])

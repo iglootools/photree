@@ -20,7 +20,7 @@ from photree.album.importer.output import (
     import_refusal,
 )
 from photree.album.importer.selection import SelectionCsvError
-from photree.album.output import format_album_error
+from photree.album.output import format_album_error, format_os_error
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.albums.cmd_handler.importer import AlbumFailure, ImportSkip, ImportSkipKind
 from photree.albums.output.refresh import format_derived_failures
@@ -66,11 +66,8 @@ def failure_reason(failure: AlbumFailure, cwd: Path) -> str:
             return format_media_source_clash(clash)
         case SelectionCsvError(problem=problem):
             return format_selection_csv_problem(problem, cwd)
-        case OSError(filename=str() | Path() as filename) as error:
-            return (
-                f"{error.strerror or type(error).__name__}: "
-                f"{relative_path(Path(filename), cwd)}"
-            )
+        case OSError() as error:
+            return format_os_error(error, cwd)
         case error:
             return format_album_error(error)
 

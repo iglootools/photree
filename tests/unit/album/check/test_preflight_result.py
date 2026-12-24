@@ -76,6 +76,10 @@ _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
         AlbumCheckFailureKind.INCOMPLETE_DIRS,
         {"leftovers_check": AlbumLeftoversCheck(incomplete_dirs=("main-jpg",))},
     ),
+    (
+        AlbumCheckFailureKind.PARTIAL_IMPORT,
+        {"leftovers_check": AlbumLeftoversCheck(partial_import=("std-nelu",))},
+    ),
 )
 
 

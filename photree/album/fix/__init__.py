@@ -33,6 +33,7 @@ from photree.album.fix.rm_upstream import (
     rm_upstream_paths,
 )
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.album.store.partial_import import require_complete_import
 from photree.foundation.linking import LinkMode
 
 __all__ = [
@@ -188,7 +189,11 @@ def plan_fix(
     *force* lets rm-upstream use empty browsable dirs as deletion signals and
     delete every item of an archive (see :mod:`photree.album.fix.rm_upstream`).
     rm-orphan leaves out the files rm-upstream deletes before it.
+
+    Raises :class:`~photree.album.store.partial_import.PartialImportError` when
+    the album's last import did not finish, *force* or not.
     """
+    require_complete_import(album_dir)
     media_sources = discover_media_sources(album_dir)
     if not media_sources:
         return FixPlan(no_media_sources=True)

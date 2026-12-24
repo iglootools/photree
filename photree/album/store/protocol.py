@@ -8,6 +8,7 @@ ALBUM_YAML = "album.yaml"
 MEDIA_IDS_DIR = "media-ids"
 CACHE_DIR = "cache"
 INCOMPLETE_DIR = "incomplete"
+PARTIAL_IMPORT_YAML = "partial-import.yaml"
 
 
 class AlbumMetadata(PhotreeModel):

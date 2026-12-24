@@ -33,6 +33,7 @@ from photree.album.live_photo import (
 )
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
+from photree.album.store.partial_import import require_complete_import
 from photree.album.store.protocol import CACHE_DIR, INCOMPLETE_DIR
 from photree.dates import parse_month_prefix, parse_year_prefix
 from photree.foundation.layout import PHOTREE_DIR
@@ -416,7 +417,11 @@ def plan_export(
     Files an earlier export left in *target_dir* that this one does not write
     are removed, so media deleted from the album since does not survive in
     the share.
+
+    Raises :class:`~photree.album.store.partial_import.PartialImportError` when
+    the album's last import did not finish: the share would lack its media.
     """
+    require_complete_import(album_dir)
     media_sources = discover_media_sources(album_dir)
     copies = _planned_copies(album_dir, target_dir, media_sources, album_layout)
     rebuilt_dirs = _rebuilt_dirs(target_dir, media_sources, album_layout)

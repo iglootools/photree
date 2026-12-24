@@ -12,6 +12,7 @@ from photree.album.cli.import_preflight import run_import_preflight
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import RunImportFn, album_runtime_of
 from photree.album.faces.detect import FaceAnalyzerFactory
+from photree.album.faces.model import ModelChecksumError, ModelDownloadError
 from photree.album.importer import output as importer_output
 from photree.album.importer.album_import import (
     AlbumImportResult,
@@ -29,7 +30,7 @@ from photree.album.importer.collision import (
 )
 from photree.album.importer.naming_gate import check_import_naming
 from photree.album.importer.selection import SelectionCsvError
-from photree.album.importer.tasks import discover_import_tasks
+from photree.album.importer.tasks import discover_import_tasks, has_import_tasks
 from photree.album.jpeg import convert_single_file, noop_convert_single
 from photree.album.naming import parse_album_name
 from photree.clihelpers.console import console, err_console
@@ -37,7 +38,7 @@ from photree.clihelpers.options import CONFIG_OPTION, DRY_RUN_OPTION, LINK_MODE_
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import StageProgressBar
 from photree.common.exif import ExifTagReader, exiftool_session
-from photree.common.fs import list_files, relative_path
+from photree.common.fs import FileDeletionError, list_files, relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
@@ -281,6 +282,21 @@ def _run_import(
         except SelectionCsvError as exc:
             err_console.print(
                 importer_output.format_selection_csv_problem(exc.problem, cwd),
+                markup=False,
+            )
+            raise typer.Exit(code=1) from exc
+        except FileDeletionError, ModelChecksumError, ModelDownloadError:
+            # OSErrors the entry point words better, naming the files deleted
+            # or how to get the model.
+            raise
+        except OSError as exc:
+            err_console.print(
+                importer_output.import_failure(
+                    exc,
+                    album_dir,
+                    cwd,
+                    staged=has_import_tasks(album_dir),
+                ),
                 markup=False,
             )
             raise typer.Exit(code=1) from exc
