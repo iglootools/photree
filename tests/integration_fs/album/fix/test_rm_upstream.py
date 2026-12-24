@@ -496,23 +496,6 @@ class TestRmUpstreamRebuildNeeded:
         assert not needs_rebuild(tmp_path, "gone-jpg")
 
 
-class TestMarksOfAnOlderVersion:
-    """Regression guard: a mark ignored lets rm-upstream delete originals."""
-
-    def test_refuses_then_a_refresh_clears_it(self, tmp_path: Path) -> None:
-        write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
-        _refresh(tmp_path, convert_file=copy_convert_single)
-        (tmp_path / "main-jpg/IMG_0002.jpg").unlink()
-        write_files(tmp_path / PHOTREE_DIR / "incomplete", ["main-jpg"])
-
-        with pytest.raises(RmUpstreamRebuildNeededError):
-            run_fix(tmp_path, rm_upstream_flag=True)
-        _refresh(tmp_path, convert_file=copy_convert_single)
-
-        assert not needs_rebuild(tmp_path, "main-jpg")
-        assert (tmp_path / "main-jpg/IMG_0002.jpg").is_file()
-
-
 class TestRmUpstreamStd:
     def test_removes_upstream_when_jpeg_deleted(self, tmp_path: Path) -> None:
         write_files(tmp_path / "std-nelu/orig-img", ["sunset.heic"])

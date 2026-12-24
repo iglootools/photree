@@ -314,9 +314,6 @@ The marker outlives [the command log](#the-command-log), which is gone once a
 command ends: a refresh that could not convert every photo is over, and its
 `main-jpg/` still has gaps. See [Browsable directories](#browsable-directories).
 
-Up to photree 0.14 the directory was `incomplete/`. Markers left there still
-count, and a refresh removes them.
-
 Undoing a command puts back the marker of every directory it rebuilt: the
 archive is as before, the directory is not, and a JPEG made from an edit that
 is gone has the name of the right one.

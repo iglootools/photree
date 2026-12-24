@@ -8,8 +8,6 @@ ALBUM_YAML = "album.yaml"
 MEDIA_IDS_DIR = "media-ids"
 CACHE_DIR = "cache"
 NEEDS_REBUILD_DIR = "needs-rebuild"
-OLD_NEEDS_REBUILD_DIR = "incomplete"
-"""What :data:`NEEDS_REBUILD_DIR` was called up to photree 0.14."""
 
 
 class AlbumMetadata(PhotreeModel):
