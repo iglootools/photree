@@ -167,7 +167,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 
 | Layer | Packages | Contents |
 |---|---|---|
-| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs; `common/output/`: the symbols, indentation and escaping every output module shares |
+| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement; `common/output/`: the symbols, indentation and escaping every output module shares |
 | Foundation | `foundation/` | The types every other package builds on: `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), config error rendering |

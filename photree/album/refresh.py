@@ -11,6 +11,7 @@ from photree.album.check.browsable import (
 )
 from photree.album.check.jpeg import check_jpeg_dir
 from photree.album.check.media_metadata import check_media_metadata
+from photree.album.derived_dir import drop_leftover_builds, rebuilt_dir
 from photree.album.exif_cache.refresh import refresh_exif_cache
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.faces.failures import FaceFailure
@@ -458,8 +459,9 @@ def carry_out_album_refresh(
     """
     Carry out *plan*'s steps in order, returning the plan and its failures.
 
-    The browsable and JPEG steps mark each directory incomplete before
-    emptying it, and clear the mark once every file is in place
+    The browsable and JPEG steps build each directory out of sight and swap it
+    in (:mod:`photree.album.derived_dir`). They mark it incomplete beforehand,
+    and clear the mark once every file is in place
     (:mod:`photree.album.store.incomplete`); the marks of directories no
     media source owns any more are dropped first. The mark of an unfinished
     import (:mod:`photree.album.store.partial_import`) is cleared once the
@@ -467,6 +469,7 @@ def carry_out_album_refresh(
     """
     media_sources = discover_media_sources(album_dir)
     by_name = {ms.name: ms for ms in media_sources}
+    drop_leftover_builds(album_dir)
     drop_stale_marks(
         album_dir,
         (d for ms in media_sources for d in (ms.img_dir, ms.vid_dir, ms.jpg_dir)),
@@ -514,24 +517,27 @@ def _rebuild_browsable_img(
 ) -> None:
     """Rebuild ``{name}-img/``, plus Live Photo companion videos for iOS."""
     mark_incomplete(album_dir, ms.img_dir)
-    refresh_browsable_dir(
-        album_dir / ms.orig_img_dir,
-        album_dir / ms.edit_img_dir,
-        album_dir / ms.img_dir,
-        media_extensions=ms.img_extensions,
-        key_fn=ms.key_fn,
-        link_mode=link_mode,
-    )
-    if ms.is_ios:
-        augment_browsable_img_with_live_photo_videos(
+    with rebuilt_dir(album_dir, ms.img_dir) as img_dir:
+        refresh_browsable_dir(
             album_dir / ms.orig_img_dir,
             album_dir / ms.edit_img_dir,
-            album_dir / ms.img_dir,
-            img_extensions=ms.img_extensions,
-            vid_extensions=ms.vid_extensions,
+            img_dir,
+            media_extensions=ms.img_extensions,
             key_fn=ms.key_fn,
             link_mode=link_mode,
+            link_dir=album_dir / ms.img_dir,
         )
+        if ms.is_ios:
+            augment_browsable_img_with_live_photo_videos(
+                album_dir / ms.orig_img_dir,
+                album_dir / ms.edit_img_dir,
+                img_dir,
+                img_extensions=ms.img_extensions,
+                vid_extensions=ms.vid_extensions,
+                key_fn=ms.key_fn,
+                link_mode=link_mode,
+                link_dir=album_dir / ms.img_dir,
+            )
     mark_complete(album_dir, ms.img_dir)
 
 
@@ -542,14 +548,16 @@ def _rebuild_browsable_vid(
 ) -> None:
     """Rebuild ``{name}-vid/``."""
     mark_incomplete(album_dir, ms.vid_dir)
-    refresh_browsable_dir(
-        album_dir / ms.orig_vid_dir,
-        album_dir / ms.edit_vid_dir,
-        album_dir / ms.vid_dir,
-        media_extensions=ms.vid_extensions,
-        key_fn=ms.key_fn,
-        link_mode=link_mode,
-    )
+    with rebuilt_dir(album_dir, ms.vid_dir) as vid_dir:
+        refresh_browsable_dir(
+            album_dir / ms.orig_vid_dir,
+            album_dir / ms.edit_vid_dir,
+            vid_dir,
+            media_extensions=ms.vid_extensions,
+            key_fn=ms.key_fn,
+            link_mode=link_mode,
+            link_dir=album_dir / ms.vid_dir,
+        )
     mark_complete(album_dir, ms.vid_dir)
 
 
@@ -641,12 +649,13 @@ def _rebuild_jpeg_dir(
     deleted.
     """
     mark_incomplete(album_dir, ms.jpg_dir)
-    result = refresh_jpeg_dir(
-        album_dir / ms.img_dir,
-        album_dir / ms.jpg_dir,
-        convert_file=convert_file,
-        max_workers=max_workers,
-    )
+    with rebuilt_dir(album_dir, ms.jpg_dir) as jpg_dir:
+        result = refresh_jpeg_dir(
+            album_dir / ms.img_dir,
+            jpg_dir,
+            convert_file=convert_file,
+            max_workers=max_workers,
+        )
     if result.success:
         mark_complete(album_dir, ms.jpg_dir)
     return result.failed

@@ -39,6 +39,7 @@ from photree.dates import parse_month_prefix, parse_year_prefix
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
+from photree.foundation.staging import STAGING_DIR
 
 type _IgnoreFn = Callable[[str, list[str]], set[str]]
 
@@ -183,7 +184,11 @@ def _metadata_copies(album_dir: Path, target_dir: Path) -> list[_Copy]:
     return _tree_copies(
         album_dir / PHOTREE_DIR,
         target_dir / PHOTREE_DIR,
-        ignore=lambda _directory, _contents: {CACHE_DIR, INCOMPLETE_DIR},
+        ignore=lambda _directory, _contents: {
+            CACHE_DIR,
+            INCOMPLETE_DIR,
+            STAGING_DIR,
+        },
     )
 
 

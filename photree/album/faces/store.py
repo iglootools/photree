@@ -13,6 +13,7 @@ from photree.album.faces.protocol import (
     THUMBS_DIR_SUFFIX,
     FaceProcessingState,
 )
+from photree.common.replacement import replaced_file
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
@@ -194,15 +195,16 @@ def save_face_data(album_dir: Path, media_source_name: str, data: FaceData) -> N
 
     path = data_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(
-        path,
-        keys=data.keys.astype(np.str_),
-        face_indices=data.face_indices,
-        det_scores=data.det_scores,
-        bboxes=data.bboxes,
-        landmarks=data.landmarks,
-        embeddings=data.embeddings,
-    )
+    with replaced_file(path) as f:
+        np.savez_compressed(
+            f,
+            keys=data.keys.astype(np.str_),
+            face_indices=data.face_indices,
+            det_scores=data.det_scores,
+            bboxes=data.bboxes,
+            landmarks=data.landmarks,
+            embeddings=data.embeddings,
+        )
 
 
 def load_face_state(

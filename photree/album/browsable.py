@@ -68,9 +68,19 @@ class CrossDeviceHardlinkError(OSError):
         super().__init__(f"cannot hardlink across filesystems: {src} → {dst}")
 
 
-def place_file(src: Path, dst: Path, link_mode: LinkMode) -> None:
+def place_file(
+    src: Path,
+    dst: Path,
+    link_mode: LinkMode,
+    *,
+    link_dir: Path | None = None,
+) -> None:
     """
     Create *dst* from *src* as a copy, hardlink or relative symlink.
+
+    A symlink is relative to *link_dir*, the directory it is read from once in
+    place, by default *dst*'s own: a directory built elsewhere and then moved
+    would otherwise hold broken links.
 
     Raises :class:`CrossDeviceHardlinkError` when a hardlink is asked for
     across filesystems; other OS errors propagate unchanged.
@@ -86,7 +96,7 @@ def place_file(src: Path, dst: Path, link_mode: LinkMode) -> None:
                     raise CrossDeviceHardlinkError(src, dst) from exc
                 raise
         case LinkMode.SYMLINK:
-            rel_src = os.path.relpath(src, dst.parent)
+            rel_src = os.path.relpath(src, link_dir or dst.parent)
             Path(dst).symlink_to(rel_src)
 
 
@@ -105,6 +115,7 @@ def refresh_browsable_dir(
     media_extensions: frozenset[str],
     key_fn: KeyFn,
     link_mode: LinkMode = LinkMode.HARDLINK,
+    link_dir: Path | None = None,
     on_file_start: Callable[[str], None] | None = None,
     on_file_end: FileEnd | None = None,
 ) -> RefreshBrowsableDirResult:
@@ -112,7 +123,8 @@ def refresh_browsable_dir(
     Rebuild the browsable directory from the archive.
 
     The directory is cleared even when the archive is empty or missing, so files of
-    deleted media do not survive the refresh.
+    deleted media do not survive the refresh. *link_dir* is where the directory
+    ends up when it is built elsewhere (see :func:`place_file`).
     """
     files_to_copy = compute_browsable_files(
         orig_dir,
@@ -127,7 +139,12 @@ def refresh_browsable_dir(
         if on_file_start:
             on_file_start(filename)
 
-        place_file(source_dir / filename, browsable_dir / filename, link_mode)
+        place_file(
+            source_dir / filename,
+            browsable_dir / filename,
+            link_mode,
+            link_dir=link_dir,
+        )
 
         if on_file_end:
             on_file_end(filename, success=True)

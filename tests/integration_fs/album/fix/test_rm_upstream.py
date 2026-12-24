@@ -414,7 +414,7 @@ class TestRmUpstreamIncompleteSignal:
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
         with pytest.raises(_InterruptedError):
             _refresh(tmp_path, convert_file=_interrupt_after_the_first)
-        assert list_files(tmp_path / "main-jpg") == ["IMG_0001.jpg"]
+        assert list_files(tmp_path / "main-jpg") == []
 
         with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:
             run_fix(tmp_path, rm_upstream_flag=True)
@@ -426,13 +426,13 @@ class TestRmUpstreamIncompleteSignal:
         self,
         tmp_path: Path,
     ) -> None:
-        """A browsable dir refresh could not empty stays marked."""
+        """A browsable dir refresh could not rebuild stays marked."""
         write_files(tmp_path / "ios-main/orig-img", _THREE_HEICS)
         _refresh(tmp_path, convert_file=copy_convert_single)
-        (tmp_path / "main-img/not-a-file").mkdir()
+        (tmp_path / PHOTREE_DIR / "staging").touch()
 
-        # unlink() on a directory: IsADirectoryError on Linux, EPERM on macOS.
-        with pytest.raises((IsADirectoryError, PermissionError)):
+        # The staging area cannot be created: a file is in its place.
+        with pytest.raises((FileExistsError, NotADirectoryError)):
             _refresh(tmp_path, convert_file=copy_convert_single, force_browsable=True)
 
         with pytest.raises(RmUpstreamIncompleteSignalError) as exc_info:

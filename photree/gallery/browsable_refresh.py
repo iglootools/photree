@@ -8,11 +8,13 @@ and grouping (by-year, all-time, by-chapter).
 Called by ``gallery refresh`` after album and collection refresh.
 """
 
+import errno
 import os
 import shutil
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum
+from functools import partial
 from itertools import groupby
 from operator import attrgetter, itemgetter
 from pathlib import Path
@@ -28,8 +30,10 @@ from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
 from photree.common.batch import run_until_failure
+from photree.common.replacement import replace_dir
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
+from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 
 
 class BrowsableRefreshErrorKind(StrEnum):
@@ -390,10 +394,10 @@ class _Link:
     link: Path
 
 
-def _make_relative_symlink(target: Path, link: Path) -> None:
-    """Create a relative symlink from *link* pointing to *target*."""
+def _make_relative_symlink(target: Path, link: Path, *, link_dir: Path) -> None:
+    """Create a symlink at *link* to *target*, relative to *link_dir*."""
     link.parent.mkdir(parents=True, exist_ok=True)
-    rel_target = os.path.relpath(target, link.parent)
+    rel_target = os.path.relpath(target, link_dir)
     Path(link).symlink_to(rel_target)
 
 
@@ -706,10 +710,10 @@ def carry_out_browsable(plan: BrowsablePlan) -> BrowsableRefreshResult:
     """
     Replace the browsable directory with the links of *plan*.
 
-    A write that fails stops here, reported as a ``FILESYSTEM_ERROR`` with
-    the links created so far.
+    A write that fails is reported as a ``FILESYSTEM_ERROR``, and leaves the
+    previous tree in place.
     """
-    created, write_error = _write_links(plan.browsable_dir, plan.links)
+    created, write_error = _write_links(plan)
     return replace(
         plan.result(),
         symlinks_created=created,
@@ -734,34 +738,65 @@ def refresh_browsable(gallery_dir: Path) -> BrowsableRefreshResult:
 
 
 def _write_links(
-    browsable_dir: Path,
-    links: tuple[_Link, ...],
+    plan: BrowsablePlan,
 ) -> tuple[int, BrowsableRefreshError | None]:
     """
-    Replace *browsable_dir* with *links*, stopping at the first write that fails.
+    Replace the browsable directory with the links of *plan*, all or none.
 
-    Returns how many links were created and the failure, if any: the tree is
-    then partial, and the next refresh rebuilds it whole.
+    The tree is built in the gallery's staging area, then swapped in, so
+    whoever is browsing the old one never finds it half written. Returns how
+    many links are in place and the failure, if any: the old tree then stays.
     """
+    gallery_dir = plan.browsable_dir.parent
+    staging = staging_dir(gallery_dir, StagingKind.BROWSABLE)
+    tree = staging / plan.browsable_dir.name
     try:
-        if browsable_dir.exists():
-            shutil.rmtree(browsable_dir)
+        if staging.is_dir():
+            shutil.rmtree(staging)
+        _, failure = run_until_failure(
+            partial(_create_link, plan.browsable_dir, tree),
+            plan.links,
+        )
+        if failure is not None:
+            return 0, _write_failed(plan.browsable_dir, failure)
+        _put_in_place(tree, plan.browsable_dir)
     except OSError as exc:
-        return 0, _write_failed(browsable_dir, exc)
-    created, failure = run_until_failure(_create_link, links)
-    return (
-        created,
-        _write_failed(browsable_dir, failure) if failure is not None else None,
+        return 0, _write_failed(plan.browsable_dir, exc)
+    finally:
+        shutil.rmtree(staging, ignore_errors=True)
+        prune_staging_dir(gallery_dir, StagingKind.BROWSABLE)
+    return len(plan.links), None
+
+
+def _put_in_place(tree: Path, browsable_dir: Path) -> None:
+    if browsable_dir.is_symlink():
+        # Deleting what it points to is not photree's call.
+        raise NotADirectoryError(
+            errno.ENOTDIR,
+            os.strerror(errno.ENOTDIR),
+            str(browsable_dir),
+        )
+    if tree.is_dir():
+        replace_dir(tree, browsable_dir)
+    elif browsable_dir.is_dir():
+        shutil.rmtree(browsable_dir)
+
+
+def _create_link(browsable_dir: Path, tree: Path, planned: _Link) -> None:
+    """Create *planned* in *tree*, reading as it will from *browsable_dir*."""
+    _make_relative_symlink(
+        planned.target,
+        tree / planned.link.relative_to(browsable_dir),
+        link_dir=planned.link.parent,
     )
-
-
-def _create_link(planned: _Link) -> None:
-    _make_relative_symlink(planned.target, planned.link)
 
 
 def _write_failed(browsable_dir: Path, exc: OSError) -> BrowsableRefreshError:
     return BrowsableRefreshError(
         BrowsableRefreshErrorKind.FILESYSTEM_ERROR,
-        Path(exc.filename) if exc.filename is not None else browsable_dir,
+        # A rename's error names the staged tree as well as its destination.
+        Path(exc.filename)
+        if exc.filename is not None and exc.filename2 is None
+        else browsable_dir,
         cause=exc,
     )
