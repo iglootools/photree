@@ -157,12 +157,12 @@ Batch operations across multiple albums under a directory.
 ## Interrupted Commands
 
 - One command changes a gallery or an album at a time: a second one is refused,
-  naming the first. Commands that only read are never refused, except those that
-  would copy a half-changed album.
+  naming the first and its process. Commands that only read are never refused,
+  except those that would copy a half-changed album.
 - A command that fails, or that you stop with Ctrl-C, puts back what it was
   changing. In a batch, only the album that failed is put back.
 - A command that was killed (a crash, a power cut) can be finished with
-  `photree command resume` or undone with `photree command rollback`
+  `photree command-log resume` or undone with `photree command-log rollback`
 
 ## Collections
 

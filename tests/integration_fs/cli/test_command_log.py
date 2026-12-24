@@ -5,6 +5,7 @@ A command is killed for real: it runs in a process of its own, which exits
 without cleaning up at a chosen point, as ``kill -9`` or a power cut would.
 """
 
+import os
 import subprocess
 import sys
 from collections.abc import Callable, Iterator
@@ -18,7 +19,7 @@ from typer.testing import Result
 from photree.album.id import format_album_external_id
 from photree.album.store.metadata import load_album_metadata
 from photree.cli import app
-from photree.cli.command import find_spec
+from photree.cli.command_log import find_spec
 from photree.clihelpers.commands import CommandSpec
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.commandlog import find_command, log_path
@@ -108,7 +109,7 @@ class TestInterruptedCommand:
 
             assert result.exit_code == 1
             assert "did not finish: 'photree album mv-media'" in _output(result)
-            assert "'photree command resume --dir" in _output(result)
+            assert "'photree command-log resume --dir" in _output(result)
 
     def test_reading_goes_on(self, killed_move: tuple[Path, Path]) -> None:
         for command in ("show", "stats", "list-media"):
@@ -152,11 +153,32 @@ class TestInterruptedCommand:
         assert not (gallery / "albums").exists()
 
     def test_show_describes_it(self, killed_move: tuple[Path, Path]) -> None:
-        result = invoke_cli(["command", "show", "-d", str(killed_move[1])])
+        result = invoke_cli(["command-log", "show", "-d", str(killed_move[1])])
 
         assert "Command: photree album mv-media" in result.output
         assert "State: unfinished" in result.output
         assert f"files: {_MOVED}" in result.output
+
+    def test_stuck_command_names_the_process_to_stop(self, tmp_path: Path) -> None:
+        blocked: list[Result] = []
+
+        def _run_another(*_: object) -> bool:
+            blocked.append(invoke_cli(["album", "refresh", "-a", str(album)]))
+            return True
+
+        gallery = make_gallery(tmp_path / "g", faces_enabled=False)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        invoke_cli(
+            ["album", "rm-media", "-a", str(album), _MOVED],
+            runtime=replace(
+                fake_runtime(*SystemDependency),
+                refresh_gallery=_run_another,
+            ),
+        )
+
+        [result] = blocked
+        assert result.exit_code == 1
+        assert f"'kill {os.getpid()}'" in _output(result)
 
 
 class TestRollback:
@@ -164,17 +186,17 @@ class TestRollback:
         before = [tree_snapshot(a) for a in albums]
         _kill(_mv_args(albums), step="Moved", count=2)
 
-        planned = invoke_cli(["command", "rollback", "-n", "-d", str(albums[0])])
+        planned = invoke_cli(["command-log", "rollback", "-n", "-d", str(albums[0])])
         assert "Would undo" in planned.output
         assert find_command(albums[0]) is not None
-        result = invoke_cli(["command", "rollback", "-d", str(albums[0])])
+        result = invoke_cli(["command-log", "rollback", "-d", str(albums[0])])
 
         assert result.exit_code == 0, result.output
         assert [tree_snapshot(a) for a in albums] == before
         assert find_command(albums[1]) is None
 
     def test_nothing_to_roll_back_is_an_error(self, tmp_path: Path) -> None:
-        result = invoke_cli(["command", "rollback", "-d", str(tmp_path)])
+        result = invoke_cli(["command-log", "rollback", "-d", str(tmp_path)])
 
         assert result.exit_code == 1
         assert "No unfinished command" in result.output
@@ -184,7 +206,7 @@ class TestResume:
     @pytest.mark.parametrize(
         "again",
         [
-            lambda albums: ["command", "resume", "-d", str(albums[1])],
+            lambda albums: ["command-log", "resume", "-d", str(albums[1])],
             _mv_args,
         ],
         ids=["resume", "same-command-typed-again"],
@@ -218,7 +240,7 @@ class TestResume:
         new_id = load_album_metadata(first)
         old_id = load_album_metadata(second)
 
-        result = invoke_cli(["command", "resume", "-d", str(gallery)])
+        result = invoke_cli(["command-log", "resume", "-d", str(gallery)])
 
         assert result.exit_code == 0, result.output
         assert load_album_metadata(first) == new_id
@@ -229,13 +251,43 @@ class TestDiscard:
     def test_needs_unsafe(self, killed_move: tuple[Path, Path]) -> None:
         source = str(killed_move[0])
 
-        refused = invoke_cli(["command", "discard", "-d", source])
-        accepted = invoke_cli(["command", "discard", "--unsafe", "-d", source])
+        refused = invoke_cli(["command-log", "discard", "-d", source])
+        accepted = invoke_cli(["command-log", "discard", "--unsafe", "-d", source])
 
         assert refused.exit_code == 2
         assert accepted.exit_code == 0, accepted.output
         assert find_command(killed_move[0]) is None
         assert ".photree/discarded-commands/" in accepted.output
+
+    def test_undo_that_fails_suggests_it(
+        self,
+        killed_move: tuple[Path, Path],
+    ) -> None:
+        source = killed_move[0]
+        # Something else took the place of the file that was moved.
+        moved = source / "ios-main/orig-img/IMG_0001.AAE"
+        assert not moved.exists()
+        write_file(moved, "another")
+
+        result = invoke_cli(["command-log", "rollback", "-d", str(source)])
+
+        assert result.exit_code == 1
+        assert "'photree command-log discard --unsafe --dir" in _output(result)
+        assert moved.read_text() == "another"
+
+    def test_works_on_a_log_that_cannot_be_read(
+        self,
+        killed_move: tuple[Path, Path],
+    ) -> None:
+        source, dest = killed_move
+        log_path(source).write_text("damaged\n", encoding="utf-8")
+
+        refused = invoke_cli(["album", "refresh", "-a", str(source)])
+        discarded = invoke_cli(["command-log", "discard", "--unsafe", "-d", str(dest)])
+
+        assert "photree command-log discard --unsafe --dir" in _output(refused)
+        assert discarded.exit_code == 0, discarded.output
+        assert find_command(source) is None
 
 
 class TestSetAside:
@@ -271,7 +323,8 @@ class TestSetAside:
 
         assert result.exit_code == 1
         assert str(hidden) in result.output
-        assert "Move each one back" in result.output
+        place = "collections" if kind.startswith("moving") else "albums"
+        assert f"Move it to {gallery / place / '2024' / album.name}" in result.output
         assert tree_snapshot(gallery) == before
 
     def test_album_outside_a_gallery_is_looked_for_beside_it(
@@ -287,6 +340,18 @@ class TestSetAside:
         assert result.exit_code == 1
         assert str(hidden) in result.output
 
+    def test_a_copy_of_an_album_that_is_there_is_not_to_be_moved(
+        self,
+        gallery: Path,
+    ) -> None:
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        (gallery / ".photree/staging/replaced" / album.name).mkdir(parents=True)
+
+        result = invoke_cli(["gallery", "refresh", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert f"{album} exists too" in result.output
+
     def test_discard_names_it(self, tmp_path: Path) -> None:
         album, album_id = make_album(tmp_path, "2024-07-14 - Trip")
         csv_file = tmp_path / "rename.csv"
@@ -298,7 +363,7 @@ class TestSetAside:
         # The second move, out of the staging area, is recorded but not made.
         _kill(rename, step="Moved", count=2)
 
-        result = invoke_cli(["command", "discard", "--unsafe", "-d", str(tmp_path)])
+        result = invoke_cli(["command-log", "discard", "--unsafe", "-d", str(tmp_path)])
 
         assert result.exit_code == 0, result.output
         assert str(tmp_path / ".photree/staging/renaming/0" / album.name) in (
@@ -391,7 +456,7 @@ class TestSpecs:
             path
             for path, command in _commands()
             if any(p.name == "dry_run" for p in command.params) and path not in logged
-        ] == ["command rollback"]
+        ] == ["command-log rollback"]
 
     def test_parameters_survive_the_log(self, tmp_path: Path) -> None:
         spec = dict(_specs())["gallery import-all"]

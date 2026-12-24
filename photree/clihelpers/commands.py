@@ -214,7 +214,7 @@ def exit_when_held(cwd: Path) -> Generator[None]:
     except UnreadableLogError as exc:
         _exit(format_unreadable_log(exc, cwd), exc)
     except SetAsideError as exc:
-        _exit(format_set_aside(exc.paths, cwd), exc)
+        _exit(format_set_aside(exc.found, cwd), exc)
     except LockUnavailableError as exc:
         _exit(format_lock_unavailable(exc, cwd), exc)
 

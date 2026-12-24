@@ -14,6 +14,7 @@ from photree.foundation.commandlog import (
     CommandState,
     NoCommandError,
     UnreadableLogError,
+    discard_unreadable,
     find_command,
     find_command_around,
     hold_log,
@@ -203,6 +204,21 @@ class TestDiscard:
         assert not (album / "a.txt").exists()
         assert [p.read_text() for p in kept.rglob("a.txt")] == ["data"]
         assert (kept / "command.jsonl").is_file()
+
+
+class TestDiscardUnreadable:
+    def test_keeps_the_log_and_what_was_deleted(self, tmp_path: Path) -> None:
+        album = _album(tmp_path)
+        _leave_unfinished(_record(album), album / "a.txt")
+        log_path(album).write_text("damaged\n", encoding="utf-8")
+        with pytest.raises(UnreadableLogError) as excinfo:
+            find_command(album)
+
+        kept = discard_unreadable(excinfo.value)
+
+        assert find_command(album) is None
+        assert (kept / "command.jsonl").read_text() == "damaged\n"
+        assert [p.read_text() for p in kept.rglob("a.txt")] == ["data"]
 
 
 class TestFind:

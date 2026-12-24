@@ -15,11 +15,14 @@ filesystem of ``albums/`` and ``collections/``: with either on a volume of its
 own, the operation's first rename fails (``EXDEV``) before anything has moved.
 """
 
+from dataclasses import dataclass
 from enum import StrEnum
 from itertools import pairwise
 from pathlib import Path
 
-from photree.foundation.layout import PHOTREE_DIR
+from photree.dates import DatePrefixError, parse_year_prefix
+from photree.foundation.gallery_metadata import GALLERY_YAML
+from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, PHOTREE_DIR
 
 STAGING_DIR = "staging"
 
@@ -110,7 +113,15 @@ def staged_nested_dirs(root: Path, kind: StagingKind) -> tuple[Path, ...]:
     )
 
 
-def find_set_aside(root: Path) -> tuple[Path, ...]:
+@dataclass(frozen=True)
+class SetAside:
+    """An album or a collection hidden at *path*, whose place is *home*."""
+
+    path: Path
+    home: Path
+
+
+def find_set_aside(root: Path) -> tuple[SetAside, ...]:
     """
     Return the albums and collections in *root*'s staging area, moved there.
 
@@ -118,11 +129,34 @@ def find_set_aside(root: Path) -> tuple[Path, ...]:
     none: what is here was left by a discarded command, or by a version of
     photree older than the command log.
     """
-    return (
+    in_gallery = (root / PHOTREE_DIR / GALLERY_YAML).is_file()
+    albums = (
         *staged_dirs(root, StagingKind.REPLACED),
-        *staged_nested_dirs(root, StagingKind.MOVING),
         *staged_nested_dirs(root, StagingKind.RENAMING),
     )
+    return (
+        *(
+            SetAside(
+                path,
+                _under_year(root / ALBUMS_DIR, path.name)
+                if in_gallery
+                else root / path.name,
+            )
+            for path in albums
+        ),
+        *(
+            SetAside(path, _under_year(root / COLLECTIONS_DIR, path.name))
+            for path in staged_nested_dirs(root, StagingKind.MOVING)
+        ),
+    )
+
+
+def _under_year(parent: Path, name: str) -> Path:
+    """Return where photree puts *name* in *parent*: under its start year."""
+    try:
+        return parent / parse_year_prefix(name) / name
+    except DatePrefixError:
+        return parent / name
 
 
 def _is_empty_dir(directory: Path) -> bool:

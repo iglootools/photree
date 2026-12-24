@@ -35,6 +35,7 @@ from photree.foundation.gallery_metadata import find_gallery_dir
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import (
     REBUILDABLE,
+    SetAside,
     StagingKind,
     find_set_aside,
     is_staged,
@@ -96,6 +97,19 @@ class LoggedCommand:
 
     record: CommandRecord
     state: CommandState
+    pid: int | None = None
+    """The process running it, ``None`` for an unfinished command."""
+
+
+class _LockHolder(BaseModel):
+    """What the lock file says of the process that holds the lock."""
+
+    pid: int
+    command: CommandRecord
+
+    @property
+    def running(self) -> LoggedCommand:
+        return LoggedCommand(self.command, CommandState.RUNNING, self.pid)
 
 
 @dataclass(frozen=True)
@@ -123,10 +137,10 @@ class CommandHeldError(ValueError):
 class SetAsideError(ValueError):
     """Albums or collections are hidden in the staging area of what is changed."""
 
-    def __init__(self, paths: tuple[Path, ...]) -> None:
-        """Build the error from where each one is."""
-        self.paths = paths
-        super().__init__(f"Moved aside and not put back: {len(paths)}")
+    def __init__(self, found: tuple[SetAside, ...]) -> None:
+        """Build the error from what was found."""
+        self.found = found
+        super().__init__(f"Moved aside and not put back: {len(found)}")
 
 
 class LockUnavailableError(OSError):
@@ -143,8 +157,11 @@ class UnreadableLogError(ValueError):
     """A log exists but this version of photree cannot read it."""
 
     def __init__(self, path: Path) -> None:
-        """Build the error from the log's path."""
+        """Build the error from the file that cannot be read."""
         self.path = path
+        self.home = path.parent.parent
+        self.running = path.name == LOCK_FILE
+        """Whether the command is running, by a version that writes locks otherwise."""
         super().__init__(f"Unreadable command log: {path}")
 
 
@@ -236,13 +253,14 @@ def _inode(path: Path) -> int | None:
 
 
 @contextmanager
-def _locked(home: Path, content: str) -> Generator[bool]:
+def _locked(home: Path, record: CommandRecord) -> Generator[bool]:
     """
     Hold *home*'s lock while the block runs; yield whether it could be taken.
 
-    The kernel lets go of it with the process, however that ends. *content* says
-    who holds it.
+    The kernel lets go of it with the process, however that ends. The file says
+    that this process holds it, for *record*.
     """
+    content = _LockHolder(pid=os.getpid(), command=record).model_dump_json()
     path = _lock_path(home)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = _try_lock(path)
@@ -271,7 +289,7 @@ def _remove_if_empty(directory: Path) -> None:
             raise
 
 
-def _lock_holder(home: Path) -> CommandRecord | None:
+def _lock_holder(home: Path) -> LoggedCommand | None:
     """Return the command whose process holds *home*'s lock, if any does."""
     path = _lock_path(home)
     try:
@@ -281,7 +299,7 @@ def _lock_holder(home: Path) -> CommandRecord | None:
     try:
         fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
     except BlockingIOError:
-        return _parse_record(path, _read_holder(fd))
+        return _parse_holder(path, _read_holder(fd)).running
     except OSError as exc:
         raise LockUnavailableError(path.parent, exc) from exc
     else:
@@ -299,9 +317,9 @@ def _read_holder(fd: int) -> bytes:
     return b""
 
 
-def _parse_record(path: Path, content: bytes | str) -> CommandRecord:
+def _parse_holder(path: Path, content: bytes) -> _LockHolder:
     try:
-        return CommandRecord.model_validate_json(content)
+        return _LockHolder.model_validate_json(content)
     except ValidationError as exc:
         raise UnreadableLogError(path) from exc
 
@@ -325,7 +343,7 @@ def _load_log(home: Path) -> tuple[CommandRecord, tuple[Entry, ...]] | None:
 def _find_at_home(home: Path) -> LoggedCommand | None:
     holder = _lock_holder(home)
     if holder is not None:
-        return LoggedCommand(holder, CommandState.RUNNING)
+        return holder
     logged = _load_log(home)
     return (
         LoggedCommand(logged[0], CommandState.UNFINISHED)
@@ -406,7 +424,7 @@ def require_no_command(directories: Iterable[Path]) -> None:
             raise CommandHeldError(found)
 
 
-def find_all_set_aside(scope: CommandScope) -> tuple[Path, ...]:
+def find_all_set_aside(scope: CommandScope) -> tuple[SetAside, ...]:
     """
     Return the albums and collections left in the staging areas *scope* covers.
 
@@ -417,7 +435,7 @@ def find_all_set_aside(scope: CommandScope) -> tuple[Path, ...]:
         *scope.roots,
         *(root.parent for root in scope.roots),
     }
-    return tuple(path for d in sorted(directories) for path in find_set_aside(d))
+    return tuple(hidden for d in sorted(directories) for hidden in find_set_aside(d))
 
 
 def require_nothing_set_aside(scope: CommandScope) -> None:
@@ -427,9 +445,9 @@ def require_nothing_set_aside(scope: CommandScope) -> None:
     Discovery skips it, so a command would take it as deleted: a refresh would
     drop it from its collections, an import would give it a new ID.
     """
-    paths = find_all_set_aside(scope)
-    if paths:
-        raise SetAsideError(paths)
+    found = find_all_set_aside(scope)
+    if found:
+        raise SetAsideError(found)
 
 
 # ---------------------------------------------------------------------------
@@ -476,7 +494,7 @@ def _claim(root: Path, record: CommandRecord) -> None:
     The lock is held only for as long as that takes: a batch can change more
     albums than a process may hold files open.
     """
-    with _locked(root, record.model_dump_json()) as locked:
+    with _locked(root, record) as locked:
         # Not find_command: this process now holds the lock it looks at.
         held = (
             _unfinished_at(root) or _find_elsewhere(root)
@@ -527,20 +545,41 @@ class HeldLog:
         The log, and what the command deleted or replaced, are kept under
         ``.photree/discarded-commands/``: they may be the only copy.
         """
-        kept = tuple(
-            root / PHOTREE_DIR / DISCARDED_DIR / self.record.id
-            for root in self._all_roots
-        )
-        for root, directory in zip(self._all_roots, kept, strict=True):
-            undo_dir = staging_dir(root, StagingKind.UNDO)
-            if undo_dir.is_dir():
-                directory.mkdir(parents=True, exist_ok=True)
-                undo_dir.rename(directory / undo_dir.name)
-                prune_staging_dir(root, StagingKind.UNDO)
-        home_dir = kept[0]
-        home_dir.mkdir(parents=True, exist_ok=True)
-        self.journal.path.replace(home_dir / LOG_FILE)
-        return tuple(d for d in kept if d.is_dir())
+        kept = tuple(_keep_undo_files(root, self.record.id) for root in self._all_roots)
+        self.journal.path.replace(kept[0] / LOG_FILE)
+        return tuple(d for d in kept if _remove_unless_used(d))
+
+
+def _keep_undo_files(root: Path, command_id: str) -> Path:
+    """Move what a command deleted or replaced in *root* out of the next one's way."""
+    directory = root / PHOTREE_DIR / DISCARDED_DIR / command_id
+    directory.mkdir(parents=True, exist_ok=True)
+    undo_dir = staging_dir(root, StagingKind.UNDO)
+    if undo_dir.is_dir():
+        undo_dir.rename(directory / undo_dir.name)
+        prune_staging_dir(root, StagingKind.UNDO)
+    return directory
+
+
+def _remove_unless_used(directory: Path) -> bool:
+    """Remove *directory* when it is empty; return whether it stays."""
+    if next(directory.iterdir(), None) is not None:
+        return True
+    directory.rmdir()
+    _remove_if_empty(directory.parent)
+    return False
+
+
+def discard_unreadable(error: UnreadableLogError) -> Path:
+    """
+    Put aside the file that raised *error*; return where it went.
+
+    With it goes what the command deleted or replaced beside it. What it changed
+    elsewhere is unknown.
+    """
+    kept = _keep_undo_files(error.home, new_command_id())
+    error.path.replace(kept / error.path.name)
+    return kept
 
 
 def _purge(root: Path) -> None:
@@ -566,11 +605,11 @@ def hold_log(record: CommandRecord) -> Generator[HeldLog]:
     if unfinished is not None and unfinished.record.is_same_request(record):
         # Its pointers, in the other roots, carry its ID.
         record = record.model_copy(update={"id": unfinished.record.id})
-    with _locked(record.home, record.model_dump_json()) as locked:
+    with _locked(record.home, record) as locked:
         if not locked:
             holder = _lock_holder(record.home)
             raise CommandHeldError(
-                LoggedCommand(holder or record, CommandState.RUNNING),
+                holder or LoggedCommand(record, CommandState.RUNNING),
             )
         elsewhere = _find_elsewhere(record.home)
         if elsewhere is not None and elsewhere.record.id != record.id:

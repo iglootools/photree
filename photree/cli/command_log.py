@@ -1,5 +1,5 @@
 """
-The ``photree command`` group: finish or undo a command that was interrupted.
+The ``photree command-log`` group: finish or undo a command that was interrupted.
 
 It lives here because resuming runs the command of any group, which only the
 root CLI knows. The mechanism is described in docs/internals.md, "The command
@@ -17,10 +17,12 @@ from pydantic import ValidationError
 
 from photree.clihelpers.command_output import (
     format_discarded,
+    format_discarded_unreadable,
     format_logged_command,
     format_no_command,
     format_not_resumable,
     format_rollback,
+    format_unreadable_log,
 )
 from photree.clihelpers.commands import (
     SPEC_ATTRIBUTE,
@@ -40,20 +42,22 @@ from photree.foundation.commandlog import (
     CommandScope,
     HeldLog,
     NoCommandError,
+    UnreadableLogError,
+    discard_unreadable,
     find_all_set_aside,
     find_command_around,
     hold_unfinished,
 )
 
 app = typer.Typer(
-    name="command",
+    name="command-log",
     help="Finish or undo a command that was interrupted.",
     no_args_is_help=True,
 )
 
 _DISCARD_NEEDS_UNSAFE = (
-    "This leaves the change half done. Run 'photree command resume' or "
-    "'photree command rollback' instead, or pass --unsafe."
+    "This leaves the change half done. Run 'photree command-log resume' or "
+    "'photree command-log rollback' instead, or pass --unsafe."
 )
 
 _DIR_OPTION = Annotated[
@@ -140,12 +144,21 @@ def discard_cmd(
     """
     Forget the interrupted command, leaving what it changed as it is.
 
-    For when it can be neither resumed nor rolled back. The log, and the files
-    the command deleted or replaced, are kept under .photree/.
+    For when it can be neither resumed nor rolled back, or its log cannot be
+    read. The log, and the files the command deleted or replaced, are kept under
+    .photree/.
     """
     if not unsafe:
         raise usage_error(_DISCARD_NEEDS_UNSAFE, markup=False)
     cwd = runtime_of(ctx).cwd()
+    try:
+        find_command_around(directory or cwd)
+    except UnreadableLogError as exc:
+        if exc.running:
+            err_console.print(format_unreadable_log(exc, cwd), markup=False)
+            raise typer.Exit(code=1) from exc
+        typer.echo(format_discarded_unreadable(discard_unreadable(exc), cwd))
+        return
     with _unfinished(directory or cwd, cwd) as held:
         kept = held.discard()
         record = held.record
