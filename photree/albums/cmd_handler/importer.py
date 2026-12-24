@@ -385,6 +385,7 @@ def run_batch_import(
     image_capture_dir: Path,
     link_mode_for: Callable[[Path], LinkMode] = lambda _: LinkMode.HARDLINK,
     faces_enabled_for: Callable[[Path], bool] = lambda _: True,
+    gallery_of: Callable[[Path], Path | None] = lambda _: None,
     dry_run: bool = False,
     on_importing: Callable[[str], None] | None = None,
     on_imported: Callable[[str], None] | None = None,
@@ -424,14 +425,15 @@ def run_batch_import(
     since the albums may live in different galleries; an album whose link mode
     cannot be resolved fails, and the batch carries on. *faces_enabled_for*
     says, the same way, whether an album detects faces with
-    *analyzer_factory* (its gallery's ``faces-enabled``).
+    *analyzer_factory* (its gallery's ``faces-enabled``). *gallery_of* gives the
+    gallery an album is in, whose albums its date must not collide with.
     """
     scan = _scan(albums_dir, album_dirs)
     if not dry_run:
         _clear_interrupted_imports(scan)
     _report_skips(scan, on_skipped)
 
-    naming_check = check_import_naming(scan.to_import)
+    naming_check = check_import_naming(scan.to_import, gallery_of=gallery_of)
     if not naming_check.success:
         return BatchResult(scan=scan, naming_check=naming_check)
 

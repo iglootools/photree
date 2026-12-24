@@ -574,13 +574,13 @@ browsable directories inside the share: see [Export](#export).
 1. **Validate everything.** Every staging entry of every album is
    [validated before anything is copied](#plan-then-validate-then-write): the
    album name (light check, with collisions against the other albums being
-   imported and the album's sibling directories, in
-   `album/importer/naming_gate.py`), the media source name (one staged for one
-   type while the album holds the other type's archive under that name, or
-   staged for both types), the archive collisions (an incoming iOS image number
-   already in the archive's original or edit dirs, an incoming std stem already
-   there, ignoring case), and the per-type rules below. Any problem refuses the
-   whole import.
+   imported, the album's sibling directories and, inside a gallery, every album
+   of the gallery, in `album/importer/naming_gate.py`), the media source name
+   (one staged for one type while the album holds the other type's archive under
+   that name, or staged for both types), the archive collisions (an incoming iOS
+   image number already in the archive's original or edit dirs, an incoming std
+   stem already there, ignoring case), and the per-type rules below. Any problem
+   refuses the whole import.
 2. **Copy each entry into its archive**, [through a staging
    area](#copy-into-a-staging-area-then-rename-each-file-in): all of the entry's
    files arrive, or none.

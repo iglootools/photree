@@ -42,6 +42,7 @@ from photree.common.fs import FileDeletionError, list_files, relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
+    find_gallery_dir,
     resolve_faces_enabled,
     resolve_gallery_metadata,
     resolve_link_mode,
@@ -171,7 +172,7 @@ def _require_valid_name(
     problem while the album is being filled rather than when it reaches the
     gallery.
     """
-    check = check_import_naming([album_dir])
+    check = check_import_naming([album_dir], gallery_of=find_gallery_dir)
     if check.success:
         return
     typer.echo("\nName Check:")

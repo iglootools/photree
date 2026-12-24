@@ -50,3 +50,35 @@ class TestCheckImportNaming:
         _existing_album(tmp_path, "2024-07-01 - Lunch")
         album = _staged_album(tmp_path, "2024-07-02 - Hike")
         assert check_import_naming([album]).success
+
+    def test_collision_with_an_album_filed_elsewhere_in_the_gallery(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        _existing_album(tmp_path / "albums/2024", "2024-07-01 - Dinner")
+        album = _staged_album(tmp_path / "albums/misc", "2024-07-01 - Hike")
+
+        check = check_import_naming([album], gallery_of=lambda _: tmp_path)
+
+        assert check.date_collisions == (
+            ("2024-07-01", ("2024-07-01 - Hike", "2024-07-01 - Dinner")),
+        )
+
+    def test_album_already_in_the_gallery_does_not_collide_with_itself(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album = _existing_album(tmp_path / "albums/2024", "2024-07-01 - Dinner")
+
+        assert check_import_naming([album], gallery_of=lambda _: tmp_path).success
+
+    def test_albums_of_different_galleries_do_not_collide(self, tmp_path: Path) -> None:
+        first = _staged_album(tmp_path / "a/albums/2024", "2024-07-01 - Dinner")
+        second = _staged_album(tmp_path / "b/albums/2024", "2024-07-01 - Hike")
+
+        check = check_import_naming(
+            [first, second],
+            gallery_of=lambda album: album.parents[2],
+        )
+
+        assert check.success
