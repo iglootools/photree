@@ -191,7 +191,7 @@ escapes its labels differently.
 ### Render errors and output with photree's helpers
 
 photree's helpers for
-[general.md › Return data from the core, and render it at the edge](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#return-data-from-the-core-and-render-it-at-the-edge)
+[general.md › Return data from the core, and render it in the external interface](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#return-data-from-the-core-and-render-it-in-the-external-interface)
 and
 [python.md › Print through Rich, escaping interpolated text exactly once](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#print-through-rich-escaping-interpolated-text-exactly-once):
 
@@ -281,7 +281,7 @@ galleries.
 ### Split a batch operation into command, wrapper and handler
 
 photree's form of
-[cli.md › Report progress from the core through callbacks](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#report-progress-from-the-core-through-callbacks-and-draw-it-at-the-edge),
+[cli.md › Report progress from the core through callbacks](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#report-progress-from-the-core-through-callbacks-and-draw-it-in-the-cli),
 in three layers:
 
 1. **CLI command** (`albums/cli/*_cmd.py`, `gallery/cli/*_cmd.py`) — argument
