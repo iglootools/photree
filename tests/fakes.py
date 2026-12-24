@@ -17,6 +17,7 @@ from photree.album.importer import album_import
 from photree.album.jpeg import jpeg_name
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.cli import app
+from photree.cli.gallery_refresh import refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.common.sysdeps import SystemDependency, WhichFn
 
@@ -51,6 +52,7 @@ def fake_runtime(*present: SystemDependency, cpu_count: int = 2) -> Runtime:
         user_config_dir=lambda app: str(FAKE_HOME / "user-config" / app),
         site_config_dir=lambda app: str(FAKE_HOME / "site-config" / app),
         cpu_count=lambda: cpu_count,
+        refresh_gallery=refresh_changed_gallery,
     )
 
 

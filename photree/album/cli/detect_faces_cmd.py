@@ -17,7 +17,8 @@ from photree.album.faces.refresh import (
     refresh_face_data,
 )
 from photree.clihelpers.console import err_console
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.sysdeps import FACE_DETECTION_DEPS, require_system_deps
 from photree.common.output.formatting import format_dry_run, indent
@@ -38,6 +39,7 @@ def detect_faces_cmd(
     ] = Path(),
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     redetect: Annotated[
         bool,
         typer.Option(
@@ -97,6 +99,11 @@ def detect_faces_cmd(
         err_console.print("\nFailed images:")
         for line in format_face_failures(result.failures):
             err_console.print(indent(line), markup=False)
+    # The faces found are new to the gallery even when some images failed.
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+        [album_dir],
+    )
+    if result.failures:
         raise typer.Exit(code=1)
 
 

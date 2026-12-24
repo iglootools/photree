@@ -23,9 +23,11 @@ from photree.album.store.album_id import (
     plan_album_id_assignment,
 )
 from photree.clihelpers.console import err_console
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     FORCE_OPTION,
+    GALLERY_REFRESH_OPTION,
     RM_ORPHAN_OPTION,
     RM_UPSTREAM_OPTION,
 )
@@ -68,6 +70,7 @@ def fix_cmd(
     rm_orphan: RM_ORPHAN_OPTION = False,
     force: FORCE_OPTION = False,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Fix album issues. Works on all media source types (iOS + std).
@@ -86,6 +89,9 @@ def fix_cmd(
 
     --rm-orphan: Deletes edited and main files whose key has no
     corresponding original file in orig-img/ or orig-vid/.
+
+    An album in a gallery that lost files is then refreshed, and its gallery
+    is refreshed after any fix.
     """
     try:
         album_fixes.validate_fix_flags(
@@ -97,21 +103,34 @@ def fix_cmd(
     except FixValidationError as exc:
         raise invalid_fix_error(exc, command="album fix") from exc
 
-    if fix_id or new_id:
-        _fix_album_id(album_dir, new_id=new_id, dry_run=dry_run)
+    runtime = runtime_of(ctx)
+    galleries = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+        refresh_albums=rm_upstream or rm_orphan,
+    )
+    galleries.require_deps([album_dir])
 
-    if rm_upstream or rm_orphan:
-        _run_archive_fixes(
-            album_dir,
-            rm_upstream=rm_upstream,
-            rm_orphan=rm_orphan,
-            force=force,
-            dry_run=dry_run,
-            cwd=runtime_of(ctx).cwd(),
-        )
+    id_changed = (fix_id or new_id) and _fix_album_id(
+        album_dir,
+        new_id=new_id,
+        dry_run=dry_run,
+    )
+    files_changed = (rm_upstream or rm_orphan) and _run_archive_fixes(
+        album_dir,
+        rm_upstream=rm_upstream,
+        rm_orphan=rm_orphan,
+        force=force,
+        dry_run=dry_run,
+        cwd=runtime.cwd(),
+    )
+    if id_changed or files_changed:
+        galleries.run_or_exit([album_dir])
 
 
-def _fix_album_id(album_dir: Path, *, new_id: bool, dry_run: bool) -> None:
+def _fix_album_id(album_dir: Path, *, new_id: bool, dry_run: bool) -> bool:
+    """Give the album its ID; return whether one was written, or would be."""
     # A corrupt album.yaml raises InvalidMetadataError here (reported by the
     # CLI entry point) instead of being treated as missing.
     result = (
@@ -128,6 +147,7 @@ def _fix_album_id(album_dir: Path, *, new_id: bool, dry_run: bool) -> None:
             typer.echo(f"Generated album ID: {format_album_external_id(album_id)}")
         case _:
             typer.echo(format_dry_run("Would generate album ID.", dry_run=True))
+    return result.action is not AlbumIdAction.KEEP
 
 
 def _run_archive_fixes(
@@ -138,7 +158,8 @@ def _run_archive_fixes(
     force: bool,
     dry_run: bool,
     cwd: Path,
-) -> None:
+) -> bool:
+    """Run the file fixes; return whether any file was removed, or would be."""
     with exit_on_media_source_conflict(cwd):
         try:
             plan = album_fixes.plan_fix(
@@ -180,6 +201,7 @@ def _run_archive_fixes(
 
     for line in format_fix_result(result, dry_run=dry_run):
         typer.echo(line)
+    return result.changed
 
 
 def _print_incomplete_signal(

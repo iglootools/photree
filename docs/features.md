@@ -39,6 +39,9 @@ organized album directory.
 - Batch import across multiple albums (`albums import`)
 - Import new edits over photos already imported, keeping their media IDs
   (`album import --replace`)
+- Import straight into an album of a gallery, in several runs: every `album` and
+  `albums` command that changes an album refreshes the gallery holding it
+  (`--no-gallery-refresh` to skip it)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
 - System dependencies (`sips`, `exiftool`) are probed before a batch starts, so
   a missing binary aborts the whole run up front rather than failing album by
@@ -197,9 +200,9 @@ Detect faces in album photos and cluster them by identity across the gallery.
 - **Gallery config**: `faces-enabled` (default: true) and
   `face-cluster-threshold` (default: 0.45, validated to 0.0–1.0; 0.0 is a valid,
   maximally strict value) in `gallery.yaml`
-- **Gallery import integration**: `gallery import` and `gallery import-all`
-  automatically run face detection per album and gallery-wide clustering when
-  `faces-enabled: true`
+- **Import integration**: `gallery import` and `gallery import-all`, and
+  `album import` and `albums import` into an album of the gallery, run face
+  detection per album and gallery-wide clustering when `faces-enabled: true`
 - **Faces off per gallery**: `faces-enabled: false` keeps face detection, and
   the model download, out of every refresh and import of the gallery's albums
   (`album`, `albums` and `gallery refresh`, and the `import` commands), and

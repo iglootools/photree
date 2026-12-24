@@ -1,7 +1,7 @@
 """The ``photree album fix-exif`` command."""
 
 import shlex
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
@@ -14,7 +14,8 @@ from photree.album.cli.app import app
 from photree.album.store.album_discovery import find_containing_album
 from photree.album.store.partial_import import require_complete_import
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import EXIF_DEPS, require_system_deps
 from photree.clihelpers.usage import (
@@ -269,6 +270,7 @@ def fix_exif_cmd(
         ),
     ] = None,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     files: Annotated[
         list[str],
         typer.Argument(
@@ -292,17 +294,27 @@ def fix_exif_cmd(
     --shift-time shifts all date tags by N hours.
 
     Each changed file is listed with its date before and after;
-    --dry-run lists them without writing.
+    --dry-run lists them without writing. An album in a gallery is then
+    refreshed, and its gallery with it.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     operation = _select_operation(set_date, set_date_time, shift_date, shift_time)
     if not files:
         raise no_files_error()
-    require_system_deps(EXIF_DEPS, which=runtime.which)
-    for album_dir in sorted(
-        {a for f in files if (a := find_containing_album(Path(f))) is not None},
-    ):
+    albums = _albums_of(Path(f) for f in files)
+    galleries = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+        refresh_albums=True,
+        rebuild=True,
+    )
+    require_system_deps(
+        dict.fromkeys((*EXIF_DEPS, *galleries.deps(albums))),
+        which=runtime.which,
+    )
+    for album_dir in albums:
         require_complete_import(album_dir)
 
     try:
@@ -311,23 +323,31 @@ def fix_exif_cmd(
         _report_exiftool_error(exc, cwd)
         raise typer.Exit(code=1) from exc
     if not dry_run:
-        _write_or_exit(operation, changes, cwd)
+        _write_or_exit(operation, changes, cwd, galleries)
 
     for change in changes:
         console.print(_format_change(change, cwd, dry_run=dry_run))
     console.print(_format_summary(len(changes), dry_run=dry_run), markup=False)
+    galleries.run_or_exit(_albums_of(c.path for c in changes))
+
+
+def _albums_of(files: Iterable[Path]) -> list[Path]:
+    """Return the albums holding *files*, each once; a file may be in none."""
+    return sorted({a for f in files if (a := find_containing_album(f)) is not None})
 
 
 def _write_or_exit(
     operation: _Operation,
     changes: tuple[ExifDateChange, ...],
     cwd: Path,
+    galleries: GalleryRefresh,
 ) -> None:
     """
     Write *changes*, or report the files written and those that failed, and exit 1.
 
     Each file is written with its own absolute values, so a file is reported
-    as fixed only once exiftool said it was.
+    as fixed only once exiftool said it was. The albums of the files written
+    changed, so their galleries are refreshed before exiting.
     """
     try:
         common_exif.write_exif_date_changes(changes)
@@ -338,4 +358,5 @@ def _write_or_exit(
             console.print(_format_change(change, cwd, dry_run=False))
         _report_exiftool_error(exc, cwd)
         err_console.print(_format_retry(operation, exc.paths, len(written), cwd))
+        galleries.run(_albums_of(c.path for c in written))
         raise typer.Exit(code=1) from exc

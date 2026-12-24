@@ -30,11 +30,12 @@ class BatchInitResult:
     """
     Result of batch init.
 
-    ``initialized`` counts the albums given an ID (or that would be, in a dry
-    run), ``skipped`` those that already had one, and ``failures`` the rest.
+    ``initialized`` holds the albums given an ID (or that would be, in a dry
+    run), ``skipped`` counts those that already had one, and ``failures`` the
+    rest.
     """
 
-    initialized: int
+    initialized: tuple[Path, ...]
     skipped: int = 0
     failures: tuple[BatchFailure, ...] = ()
 
@@ -127,7 +128,9 @@ def batch_init(
     failures = failures_of(outcomes)
     skipped = sum(1 for o in outcomes if o.value is not None)
     return BatchInitResult(
-        initialized=len(albums) - len(failures) - skipped,
+        initialized=tuple(
+            o.album_dir for o in outcomes if o.failure is None and o.value is None
+        ),
         skipped=skipped,
         failures=failures,
     )

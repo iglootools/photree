@@ -23,6 +23,24 @@ from photree.config.loader import ConfigDirFn
 
 
 @dataclass(frozen=True)
+class GalleryRefreshRequest:
+    """
+    A gallery to refresh after albums of it changed.
+
+    *albums* are refreshed first; with *rebuild*, their browsable and JPEG
+    directories are rebuilt whole.
+    """
+
+    gallery_dir: Path
+    albums: tuple[Path, ...] = ()
+    rebuild: bool = False
+
+
+type RefreshGalleryFn = Callable[[Runtime, GalleryRefreshRequest], bool]
+"""Refreshes a gallery, reporting any failure; returns whether it succeeded."""
+
+
+@dataclass(frozen=True)
 class Runtime:
     """The ports of a command."""
 
@@ -43,6 +61,10 @@ class Runtime:
     """The platform site config directory of an app."""
     cpu_count: Callable[[], int | None] = os.cpu_count
     """How many workers a parallel step may start."""
+    refresh_gallery: RefreshGalleryFn | None = None
+    """Refreshes the gallery an album command changed. ``gallery/`` sits above
+    this package, so ``photree.cli`` fills it in; without it, the command tells
+    the user to refresh the gallery (``clihelpers/gallery_refresh.py``)."""
 
     def load_config(self, config_path: Path | None) -> PhotreeConfig:
         """Load the config file, searched for in this runtime's environment."""

@@ -6,7 +6,8 @@ from photree.albums.batchcli.init import run_batch_init
 from photree.albums.batchcli.resolution import resolve_init_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
-from photree.clihelpers.options import DRY_RUN_OPTION
+from photree.clihelpers.gallery_refresh import GalleryRefresh
+from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 
 
@@ -17,6 +18,7 @@ def init_cmd(
     album_dirs: ALBUM_DIR_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Initialize album metadata (.photree/album.yaml) for multiple albums.
@@ -27,4 +29,14 @@ def init_cmd(
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     albums, display_base = resolve_init_batch_albums(base_dir, album_dirs, cwd=cwd)
-    run_batch_init(albums, display_base, dry_run=dry_run, cwd=cwd)
+    run_batch_init(
+        albums,
+        display_base,
+        dry_run=dry_run,
+        cwd=cwd,
+        gallery_refresh=GalleryRefresh(
+            runtime,
+            enabled=gallery_refresh,
+            dry_run=dry_run,
+        ),
+    )

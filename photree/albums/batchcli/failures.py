@@ -18,9 +18,10 @@ import typer
 from photree.albums.cmd_handler import BatchFailure
 from photree.albums.output.step import format_step_error, format_step_error_labels
 from photree.clihelpers.console import err_console
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.common.fs import relative_path
-from photree.common.output.formatting import indent, markup_escape
+from photree.common.output.formatting import format_flags, indent, markup_escape
 
 
 def batch_failures_report(failures: Iterable[BatchFailure], base: Path) -> str:
@@ -135,6 +136,34 @@ def exit_with_failures(
                 extra_flags=extra_flags,
             ),
         )
+        raise typer.Exit(code=1)
+
+
+def finish_batch(
+    failures: Sequence[BatchFailure],
+    command: str,
+    base: Path,
+    *,
+    extra_flags: str,
+    changed: Sequence[Path],
+    gallery_refresh: GalleryRefresh | None,
+) -> None:
+    """
+    Refresh the galleries of the *changed* albums, report *failures*, exit 1 on any.
+
+    The galleries are refreshed even when some albums failed: the others did
+    change. *gallery_refresh* is ``None`` for the ``gallery`` commands, which
+    see to their own gallery.
+    """
+    refreshed = gallery_refresh is None or gallery_refresh.run(changed)
+    skipped = gallery_refresh is not None and not gallery_refresh.enabled
+    exit_with_failures(
+        failures,
+        command,
+        base,
+        extra_flags=extra_flags + format_flags([("--no-gallery-refresh", skipped)]),
+    )
+    if not refreshed:
         raise typer.Exit(code=1)
 
 

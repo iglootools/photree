@@ -7,9 +7,11 @@ import typer
 
 from photree.album.cli.runtime import album_runtime_of
 from photree.clihelpers.console import err_console
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     GALLERY_DIR_OPTION,
+    GALLERY_REFRESH_OPTION,
     LINK_MODE_OPTION,
     REIMPORT_FORCE_OPTION,
     REIMPORT_OPTION,
@@ -27,7 +29,6 @@ from photree.foundation.gallery_metadata import (
 )
 from photree.foundation.linking import LinkMode
 from photree.gallery.cli.app import app
-from photree.gallery.cli.face_ops import cluster_faces_if_enabled
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     print_skipped,
@@ -72,6 +73,7 @@ def import_all_cmd(
     link_mode: LINK_MODE_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
     force: REIMPORT_FORCE_OPTION = False,
 ) -> None:
@@ -82,7 +84,8 @@ def import_all_cmd(
     album directories via --album-dir (repeatable). Copies each album to
     <gallery>/albums/YYYY/<album-name>/, generates missing IDs, refreshes
     JPEGs, and runs gallery-wide checks. Already-imported albums are skipped
-    unless --reimport is given.
+    unless --reimport is given. The gallery (face clusters, collections,
+    browsable/) is refreshed once at the end.
     """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
@@ -134,14 +137,18 @@ def import_all_cmd(
             "\n" + format_leftover_backups(result.leftover_backups, cwd),
         )
     # Albums whose derived data is incomplete failed, and are not checked
-    # again, but they are in the gallery: their faces are clustered.
+    # again, but they are in the gallery, which is refreshed with them.
     check_failed = (
         _post_import_check(to_import, result, cwd, link_mode=resolved_lm, which=which)
         if not dry_run and result.imported
         else []
     )
-    if not dry_run and result.placed:
-        cluster_faces_if_enabled(resolved_gallery)
+    placed = set(result.placed)
+    refreshed = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+    ).run([plan.target for plan in to_import if plan.source in placed])
 
     typer.echo(
         format_dry_run(
@@ -155,7 +162,7 @@ def import_all_cmd(
             dry_run=dry_run,
         ),
     )
-    if import_all_failed(result, check_failed):
+    if import_all_failed(result, check_failed) or not refreshed:
         raise typer.Exit(code=1)
 
 

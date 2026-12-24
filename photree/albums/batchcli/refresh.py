@@ -7,11 +7,12 @@ import typer
 
 from photree.albums.batchcli.failures import (
     announce_albums,
-    exit_with_failures,
+    finish_batch,
     on_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.refresh import batch_refresh
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import Runtime
 from photree.common.output.formatting import format_dry_run, format_flags
@@ -53,6 +54,7 @@ def run_batch_refresh(
     refresh_face_thumbs: bool = False,
     faces_enabled_for: Callable[[Path], bool] = resolve_faces_enabled,
     runtime: Runtime,
+    gallery_refresh: GalleryRefresh | None = None,
 ) -> None:
     """
     Shared implementation for albums refresh / gallery refresh.
@@ -102,7 +104,7 @@ def run_batch_refresh(
             dry_run=dry_run,
         ),
     )
-    exit_with_failures(
+    finish_batch(
         result.failures,
         "refresh",
         cwd,
@@ -116,4 +118,6 @@ def run_batch_refresh(
                 dry_run=dry_run,
             ),
         ),
+        changed=albums,
+        gallery_refresh=gallery_refresh,
     )

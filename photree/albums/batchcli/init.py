@@ -6,11 +6,12 @@ import typer
 
 from photree.albums.batchcli.failures import (
     exit_if_no_albums,
-    exit_with_failures,
+    finish_batch,
     on_step_end,
 )
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler.init import batch_init
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.common.output.formatting import format_dry_run, format_flags
 
@@ -21,6 +22,7 @@ def run_batch_init(
     *,
     dry_run: bool = False,
     cwd: Path,
+    gallery_refresh: GalleryRefresh | None = None,
 ) -> None:
     """
     Initialize the metadata of *albums*, print a summary, exit 1 on any failure.
@@ -50,9 +52,9 @@ def run_batch_init(
     typer.echo(
         format_dry_run(
             (
-                f"\n{result.initialized} album(s) would be initialized"
+                f"\n{len(result.initialized)} album(s) would be initialized"
                 if dry_run
-                else f"\nDone. {result.initialized} album(s) initialized"
+                else f"\nDone. {len(result.initialized)} album(s) initialized"
             )
             + (
                 f", {result.skipped} already initialized (skipped)"
@@ -63,9 +65,11 @@ def run_batch_init(
             dry_run=dry_run,
         ),
     )
-    exit_with_failures(
+    finish_batch(
         result.failures,
         "init",
         cwd,
         extra_flags=format_flags([("--dry-run", dry_run)]),
+        changed=result.initialized,
+        gallery_refresh=gallery_refresh,
     )

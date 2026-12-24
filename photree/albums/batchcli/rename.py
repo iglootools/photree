@@ -22,6 +22,7 @@ from photree.albums.renamer import (
     StrandedRenameError,
 )
 from photree.clihelpers.console import err_console
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.common.output.fs import format_os_error
@@ -177,6 +178,7 @@ def run_batch_rename_from_csv(
     staging_roots: Iterable[Path] = (),
     dry_run: bool = False,
     cwd: Path,
+    gallery_refresh: GalleryRefresh | None = None,
 ) -> None:
     """
     Shared implementation for gallery rename-from-csv / albums rename-from-csv.
@@ -239,3 +241,9 @@ def run_batch_rename_from_csv(
         )
     else:
         typer.echo(f"Renamed {result.renamed} album(s).")
+
+    if gallery_refresh is not None:
+        # Each album kept its parent directory, hence its gallery.
+        gallery_refresh.run_or_exit(
+            [a.album_path.with_name(a.new_name) for a in result.actions],
+        )

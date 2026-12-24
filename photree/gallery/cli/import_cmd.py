@@ -6,9 +6,11 @@ from typing import Annotated
 import typer
 
 from photree.album.cli.runtime import album_runtime_of
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
     GALLERY_DIR_OPTION,
+    GALLERY_REFRESH_OPTION,
     LINK_MODE_OPTION,
     REIMPORT_FORCE_OPTION,
     REIMPORT_OPTION,
@@ -21,7 +23,6 @@ from photree.foundation.gallery_metadata import (
     resolve_link_mode,
 )
 from photree.gallery.cli.app import app
-from photree.gallery.cli.face_ops import cluster_faces_if_enabled
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     post_import_check,
@@ -50,10 +51,16 @@ def import_cmd(
     link_mode: LINK_MODE_OPTION = None,
     *,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
     force: REIMPORT_FORCE_OPTION = False,
 ) -> None:
-    """Import an existing album directory into the gallery."""
+    """
+    Import an existing album directory into the gallery, then refresh the gallery.
+
+    The refresh covers what the gallery derives from its albums: face
+    clusters, collections and browsable/.
+    """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
@@ -101,9 +108,10 @@ def import_cmd(
             which=which,
         )
     )
-    # The album is in the gallery even when it failed, so cluster its faces
+    # The album is in the gallery even when it failed, so refresh the gallery
     # before exiting.
-    if not dry_run:
-        cluster_faces_if_enabled(resolved_gallery)
+    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).run_or_exit(
+        [result.target_dir],
+    )
     if not passed:
         raise typer.Exit(code=1)

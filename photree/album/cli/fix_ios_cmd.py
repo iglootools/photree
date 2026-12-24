@@ -16,8 +16,10 @@ from photree.album.fix.ios import (
 )
 from photree.album.fix.ios.output import format_fix_ios_result
 from photree.clihelpers.console import err_console
+from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
+    GALLERY_REFRESH_OPTION,
     MV_MISCATEGORIZED_OPTION,
     PREFER_HIGHER_QUALITY_OPTION,
     RM_MISCATEGORIZED_OPTION,
@@ -50,6 +52,7 @@ def fix_ios_cmd(
     rm_miscategorized_safe: RM_MISCATEGORIZED_SAFE_OPTION = False,
     mv_miscategorized: MV_MISCATEGORIZED_OPTION = False,
     dry_run: DRY_RUN_OPTION = False,
+    gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Fix iOS-specific album issues. At least one fix flag must be specified.
@@ -73,6 +76,8 @@ def fix_ios_cmd(
 
     --mv-miscategorized: Moves files to the correct directory instead of
     deleting them (e.g. edited files from orig-img/ to edit-img/).
+
+    An album in a gallery is refreshed after a fix, and its gallery with it.
     """
     flags = {
         "rm_orphan_sidecar": rm_orphan_sidecar,
@@ -86,7 +91,15 @@ def fix_ios_cmd(
     except FixIosValidationError as exc:
         raise invalid_fix_error(exc, command="album fix-ios") from exc
 
-    cwd = runtime_of(ctx).cwd()
+    runtime = runtime_of(ctx)
+    cwd = runtime.cwd()
+    galleries = GalleryRefresh(
+        runtime,
+        enabled=gallery_refresh,
+        dry_run=dry_run,
+        refresh_albums=True,
+    )
+    galleries.require_deps([album_dir])
     with exit_on_media_source_conflict(cwd):
         try:
             plan = plan_fix_ios(album_dir, **flags)
@@ -104,6 +117,8 @@ def fix_ios_cmd(
 
     for line in format_fix_ios_result(result, dry_run=dry_run):
         typer.echo(line)
+    if result.changed:
+        galleries.run_or_exit([album_dir])
 
 
 def _report_move_conflict(exc: MiscategorizedMoveConflictError, album: Path) -> None:

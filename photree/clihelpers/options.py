@@ -209,6 +209,18 @@ DRY_RUN_OPTION = Annotated[
     ),
 ]
 
+GALLERY_REFRESH_OPTION = Annotated[
+    bool,
+    typer.Option(
+        "--gallery-refresh/--no-gallery-refresh",
+        help=(
+            "Refresh the gallery holding the changed albums afterwards "
+            "(default: enabled). Disable it for a series of edits, then run "
+            "'photree gallery refresh'."
+        ),
+    ),
+]
+
 REIMPORT_OPTION = Annotated[
     bool,
     typer.Option(

@@ -38,6 +38,7 @@ in the [CLI reference](./cli-reference.md).
   - [Album import](#album-import)
   - [Gallery import](#gallery-import)
   - [Album refresh](#album-refresh)
+  - [Refreshing the gallery after an album command](#refreshing-the-gallery-after-an-album-command)
   - [Collection refresh](#collection-refresh)
   - [Refreshing the `browsable/` tree](#refreshing-the-browsable-tree)
   - [Face detection](#face-detection)
@@ -718,8 +719,9 @@ filled outside the gallery into `albums/YYYY/<album>/`.
    (`.photree/staging/import/<album>`); with `--reimport`, an imported one is
    [swapped](#swap-with-the-old-copy-moved-aside). Derived data is refreshed in
    the hidden copy, before the rename.
-4. **Check** each placed album with the full check, then cluster faces when the
-   gallery has `faces-enabled`.
+4. **Check** each placed album with the full check, then
+   [refresh the gallery](#refreshing-the-gallery-after-an-album-command), once
+   for the batch.
 
 An album whose placement fails is reported and the batch carries on; the
 command exits 1. So does an album whose derived data partly failed (a JPEG
@@ -814,9 +816,35 @@ Before step 1, the markers of directories no media source owns are dropped.
 - **A failed JPEG conversion or face detection** fails the album: the command
   reports it and exits 1. The image is retried on the next refresh.
 
+### Refreshing the gallery after an album command
+
+The `album`, `albums` and `gallery import` commands that change albums end by
+refreshing the gallery holding them (`photree/clihelpers/gallery_refresh.py`),
+with the last three steps of `gallery refresh`: face clustering, when the
+gallery has `faces-enabled`, collections, and `browsable/`.
+
+- **Which gallery**: the one found by walking up from each changed album, when
+  the album is under its `albums/`. An album being filled elsewhere in the
+  gallery's directory is not part of it yet. A batch refreshes each gallery
+  once, even when some of its albums failed.
+- **The changed albums first**: a command that changes media without refreshing
+  the album (`fix --rm-upstream`, `fix --rm-orphan`, `fix-ios`, `fix-exif`,
+  `mv-media`, `rm-media`) has the album refreshed before the gallery, and
+  needs `sips` and `exiftool` for it. The gallery's other albums are not
+  refreshed. A new ID, a rename or a face detection leaves the album's derived
+  data alone, so its files are not touched.
+- **`fix-exif` rebuilds** the browsable and JPEG directories of the album: it
+  rewrites the originals in place, and the JPEG check compares names only.
+- **Nothing changed, nothing refreshed**: a fix that finds nothing to fix, and a
+  dry run, which says what it would refresh.
+- **A failed refresh** exits 1 and says that the album changes were made. The
+  gallery's checks (date collisions, leftovers, duplicate IDs) can stop it for
+  a reason unrelated to the command.
+- **`--no-gallery-refresh`** skips it all and prints the command to run later.
+
 ### Collection refresh
 
-`gallery refresh` refreshes collection membership after the album refresh and
+A gallery refresh updates collection membership after the album refresh and
 face clustering, in four phases (`photree/collection/refresh/`, one module per
 phase). Each phase works on the previous one's result in memory, so a dry run
 predicts the real run.
@@ -944,7 +972,7 @@ Fills each smart collection with strategy `date-range` or `chapter`
 
 ### Refreshing the `browsable/` tree
 
-The last step of `gallery refresh`
+The last step of a gallery refresh
 [rebuilds `browsable/`](#rebuild-what-is-derived) from scratch:
 
 1. **Read and plan everything.** The step stops before deleting anything on: an
@@ -1063,7 +1091,8 @@ detects every image of the source again.
 ### Face clustering
 
 Clustering groups the faces of every album of the gallery by person. It runs in
-`gallery refresh` after the album refresh, after `gallery import`, and in
+`gallery refresh` after the album refresh,
+[after an album command](#refreshing-the-gallery-after-an-album-command), and in
 `gallery cluster-faces`, in `.photree/faces/`:
 
 | File | Holds |
@@ -1396,7 +1425,8 @@ agree on what is installed.
 | `album detect-faces`, `albums detect-faces` | `sips` |
 | `album check`, `albums check`, `gallery check` | `sips`; `exiftool` too with `--refresh-exif-cache` |
 | `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
-| `album fix-exif` | `exiftool` |
+| `album fix-exif` | `exiftool`; `sips` too for an album in a gallery |
+| `album mv-media`, `album rm-media`, `album` and `albums` `fix --rm-*` and `fix-ios` | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
 | `check system` | reports both, exits 1 if either is missing |
 
 The check commands need `exiftool` only to refresh the cache: EXIF date matching

@@ -158,6 +158,16 @@ class FixIosMiscategorizedResult:
     mov_from_orig: int
     mov_from_rendered: int
 
+    @property
+    def total(self) -> int:
+        """Return the number of files moved or removed."""
+        return (
+            self.heic_from_orig
+            + self.heic_from_rendered
+            + self.mov_from_orig
+            + self.mov_from_rendered
+        )
+
 
 @dataclass(frozen=True)
 class FixIosResult:
@@ -176,6 +186,18 @@ class FixIosResult:
     ) = None
     miscategorized_result: FixIosMiscategorizedResult | None = None
     no_ios_media_sources: bool = False
+
+    @property
+    def changed(self) -> bool:
+        """Return whether any file was moved or removed."""
+        misplaced = self.miscategorized_result
+        return (misplaced is not None and misplaced.total > 0) or any(
+            files
+            for _, files in (
+                *(self.rm_orphan_sidecar_removed_by_dir or ()),
+                *(self.prefer_higher_quality_removed_by_dir or ()),
+            )
+        )
 
 
 def _miscategorized_counts(
