@@ -240,8 +240,13 @@ It is then compared with its gallery copy, file by file:
 - **Same content**: it is skipped with a warning, and the other albums are
   imported. A run that only skips still exits 0.
 - **Another content**, in the source or in the gallery: nothing is imported, and
-  the files that differ are listed. Use `--reimport` for that album, or leave it
-  out.
+  the files that differ are listed. Use `--reimport` for that album, or
+  `--skip-imported` to import only the albums the gallery does not have.
+
+```bash
+# Import the new albums; leave the others as they are, without comparing them
+photree gallery import-all -d ~/Pictures/incoming-albums --skip-imported
+```
 
 **Re-importing after the source changed.** Use `--reimport` to replace an
 already-imported album's media with the current source while preserving its

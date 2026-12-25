@@ -63,11 +63,13 @@ def plan_imports_or_exit(
     *,
     reimport: bool,
     force: bool,
+    compare_imported: bool = True,
 ) -> GalleryImportPlan:
     """
     Plan a gallery import; exit 1 if any album fails pre-import validation.
 
-    So does an album already imported whose content changed, without *reimport*.
+    So does an album already imported whose content changed, without *reimport*,
+    unless *compare_imported* is false.
     A reimport that would lose files of the gallery fails it, unless *force*:
     those files are then listed as a warning. *force* without *reimport* is a
     usage error.
@@ -83,6 +85,7 @@ def plan_imports_or_exit(
             gallery_dir,
             reimport=reimport,
             force=force,
+            compare_imported=compare_imported,
         ),
     )
     if plan.has_errors:
@@ -93,11 +96,16 @@ def plan_imports_or_exit(
     return plan
 
 
-def print_skipped(plans: list[AlbumPlan], cwd: Path) -> None:
+def print_skipped(
+    plans: list[AlbumPlan],
+    cwd: Path,
+    *,
+    compared: bool = True,
+) -> None:
     """Print the albums skipped as already imported and a blank line, if any."""
     if not plans:
         return
-    console.print(format_skipped(plans, cwd))
+    console.print(format_skipped(plans, cwd, compared=compared))
     typer.echo("")
 
 
