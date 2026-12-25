@@ -1576,7 +1576,9 @@ path that matches no file, and treat a Live Photo's video as part of its image.
 
 The album is renamed to the first of the new ones, and the photos of the others
 move out of it with all their variants and media IDs. A file with no original
-stays in the first. A part number or a name that another album has is refused.
+stays in the first. Each new album gets a copy of the files in
+`.photree/curated/`: what a person wrote about the whole holds for each part. A
+part number or a name that another album has is refused.
 
 ### Merging albums
 

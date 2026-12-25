@@ -35,6 +35,7 @@ from photree.album.regroup.rules import (
     require_free_target,
     sibling_album_dir,
 )
+from photree.album.store.curated import read_curated_files, write_curated_files
 from photree.album.store.file_matching import dedup_media_dict
 from photree.album.store.media_metadata import (
     MediaMetadata,
@@ -517,8 +518,9 @@ def carry_out_album_split(plan: AlbumSplitPlan, *, staging_root: Path) -> None:
     if first.album_dir != plan.album_dir:
         make_dirs(first.album_dir.parent)
         rename_path(plan.album_dir, first.album_dir)
+    curated_files = read_curated_files(first.album_dir)
     for part in others:
-        _create_album(part, staging_root)
+        _create_album(part, curated_files, staging_root)
         for subdir, files in part.files:
             move_files(first.album_dir / subdir, part.album_dir / subdir, list(files))
     if first.media_ids is not None:
@@ -550,9 +552,16 @@ def _emptied_dirs(first: SplitPart, others: Sequence[SplitPart]) -> list[str]:
     )
 
 
-def _create_album(part: SplitPart, staging_root: Path) -> None:
+def _create_album(
+    part: SplitPart,
+    curated_files: Mapping[Path, bytes],
+    staging_root: Path,
+) -> None:
     """
     Make the directory of *part*, with its metadata and no media yet.
+
+    It gets the *curated_files* of the split album: what a person wrote about
+    the whole holds for each part, until they narrow it.
 
     Made in the staging area and moved into place, so that undoing the command
     moves it away whole, with whatever a refresh has derived in it since.
@@ -561,6 +570,7 @@ def _create_album(part: SplitPart, staging_root: Path) -> None:
     save_album_metadata(staged, AlbumMetadata(id=part.album_id))
     if part.media_ids is not None:
         save_media_metadata(staged, part.media_ids)
+    write_curated_files(staged, curated_files)
     for subdir in part.to_rebuild:
         mark_for_rebuild(staged, subdir)
     make_dirs(part.album_dir.parent)

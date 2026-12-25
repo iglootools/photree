@@ -16,9 +16,11 @@ from photree.album.faces.store import FaceData, faces_dir, save_face_data
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
+from photree.album.store.protocol import CURATED_DIR
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMembers
 from photree.common.exif import set_exif_date_time
+from photree.foundation.layout import PHOTREE_DIR
 from tests.fakes import (
     WRITTEN_TIMESTAMPS_RUNTIME,
     RecordingAlbumsRefresh,
@@ -458,6 +460,20 @@ class TestFilesAndIds:
         assert images[0] | images[1] == media.media_sources["main"].images
         assert load_album_metadata(parts[0]) == album_id
         assert load_album_metadata(parts[1]) not in (None, album_id)
+
+    @pytest.mark.parametrize("name", ["location.yaml", "later/notes.txt"])
+    def test_each_part_gets_the_curated_files(self, tmp_path: Path, name: str) -> None:
+        album = make_timed_album(tmp_path / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
+        curated = Path(PHOTREE_DIR) / CURATED_DIR / name
+        write_file(album / curated, "# by hand\n")
+
+        _split(album, "--max-media", "2")
+
+        parts = [tmp_path / f"2024-07-14 - 0{n} - Lake" for n in (1, 2)]
+        assert [(p / curated).read_text(encoding="utf-8") for p in parts] == [
+            "# by hand\n",
+            "# by hand\n",
+        ]
 
     def test_manual_collection_lists_the_new_albums(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
