@@ -1,12 +1,14 @@
 """Copy a recording into a GPS track, creating the track when it is new."""
 
+import os
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
 from photree.common.filechanges import creating, make_dirs, rename_path
-from photree.common.fs import list_files, temp_path
+from photree.common.fs import temp_path
+from photree.common.unicode import nfc
 from photree.gps_track.id import generate_gps_id
 from photree.gps_track.naming import check_gps_track_naming
 from photree.gps_track.recordings import plan_gps_track_init, with_recordings
@@ -52,7 +54,7 @@ def plan_recording_import(
     source: str,
 ) -> RecordingImportPlan:
     """
-    Decide how *file* joins *gps_track_dir*, named after its *source*.
+    Decide how *file*, recorded by *source*, joins *gps_track_dir* under its name.
 
     Raises :class:`InvalidGpsTrackNameError`, :class:`RecordingExistsError`, or
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` when the
@@ -61,24 +63,19 @@ def plan_recording_import(
     issues = check_gps_track_naming(gps_track_dir.resolve().name)
     if issues:
         raise InvalidGpsTrackNameError(gps_track_dir, issues)
-    name = f"{source}{file.suffix.lower()}"
     metadata = load_gps_track_metadata(gps_track_dir) or plan_gps_track_init(
         gps_track_dir,
     )
-    taken = {
-        *list_files(gps_track_dir),
-        *(r.file for r in metadata.recordings.values()),
-    }
-    if name in taken:
-        raise RecordingExistsError(gps_track_dir / name)
-    recording = GpsRecording(
-        file=name,
-        original_name=file.name if file.name != name else None,
-    )
+    target = gps_track_dir / file.name
+    listed = {nfc(r.file) for r in metadata.recordings.values()}
+    # On disk too: a case-insensitive filesystem finds a name in another case.
+    if nfc(file.name) in listed or os.path.lexists(target):
+        raise RecordingExistsError(target)
+    recording = GpsRecording(file=file.name, source=source)
     recording_id = generate_gps_id()
     return RecordingImportPlan(
         file,
-        gps_track_dir / name,
+        target,
         recording_id,
         with_recordings(metadata, [recording], new_id=lambda: recording_id),
     )

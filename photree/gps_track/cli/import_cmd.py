@@ -11,10 +11,10 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.clihelpers.usage import usage_error
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.gps_track.cli.app import app
+from photree.gps_track.cli.options import SOURCE_OPTION
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
@@ -26,7 +26,6 @@ from photree.gps_track.importer import (
     carry_out_recording_import,
     plan_recording_import,
 )
-from photree.gps_track.naming import is_source_name
 
 
 def _changes_import(params: Params, cwd: Path) -> Changes:
@@ -66,8 +65,8 @@ def _plan_or_exit(
     except RecordingExistsError as exc:
         err_console.print(
             f"Recording already exists: {relative_path(exc.path, cwd)}\n"
-            "Use another --source, such as "
-            f'"{source}-2", for a second recording of the same outing.',
+            "If it is another recording of the same outing, rename the file before "
+            "importing it.",
             markup=False,
         )
         raise typer.Exit(code=1) from exc
@@ -95,26 +94,17 @@ def import_cmd(
             callback=expand_user_path(file_okay=False),
         ),
     ],
-    source: Annotated[
-        str,
-        typer.Option(
-            "--source",
-            help="Device or app the recording is from, such as oregon-550.",
-        ),
-    ],
+    source: Annotated[str, SOURCE_OPTION],
     *,
     dry_run: DRY_RUN_OPTION = False,
 ) -> None:
     """
-    Copy a recording into a GPS track, named after its source.
+    Copy a recording into a GPS track, under its own name.
 
-    The copy keeps the file's format and content, and the name it had is kept in
-    .photree/gps-track.yaml. The file given is left where it is.
+    Its source is kept in .photree/gps-track.yaml. The file given is left where
+    it is, unchanged.
     """
     cwd = runtime_of(ctx).cwd()
-    if not is_source_name(source):
-        message = f'--source "{source}" is not a kebab-case name, such as oregon-550.'
-        raise usage_error(message, markup=False)
     plan = _plan_or_exit(file, gps_track_dir, source, cwd)
     target = relative_path(plan.target, cwd)
     if dry_run:

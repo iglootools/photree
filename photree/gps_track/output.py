@@ -111,7 +111,12 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
     files = markup_escape(", ".join(refresh.files))
     match refresh.status:
         case RefreshStatus.UPDATED:
-            return f"{CHECK} {path}: ID given to {files}"
+            sourced = markup_escape(", ".join(refresh.sourced))
+            changes = [
+                *([f"ID given to {files}"] if files else []),
+                *([f"source given to {sourced}"] if sourced else []),
+            ]
+            return f"{CHECK} {path}: {'; '.join(changes)}"
         case RefreshStatus.UNCHANGED:
             return f"{CHECK} {path}"
         case RefreshStatus.NOT_INITIALIZED:

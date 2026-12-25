@@ -4,7 +4,6 @@ from photree.album.naming import NamingIssueCode
 from photree.gps_track.naming import (
     ParsedGpsTrackName,
     check_gps_track_naming,
-    is_source_name,
     parse_gps_track_name,
 )
 
@@ -43,11 +42,3 @@ class TestCheckGpsTrackNaming:
     )
     def test_reports_a_bad_name(self, name: str, code: NamingIssueCode) -> None:
         assert [i.code for i in check_gps_track_naming(name)] == [code]
-
-
-@pytest.mark.parametrize(
-    ("text", "valid"),
-    [("oregon-550", True), ("strava", True), ("Oregon 550", False), ("a/b", False)],
-)
-def test_source_name_is_a_slug(text: str, *, valid: bool) -> None:
-    assert is_source_name(text) is valid

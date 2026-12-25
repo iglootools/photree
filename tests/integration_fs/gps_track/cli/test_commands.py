@@ -32,7 +32,7 @@ def _import(file: Path, track: Path, *extra: str, exit_code: int = 0) -> str:
 
 
 class TestImport:
-    def test_creates_the_track_and_keeps_the_original_name(
+    def test_creates_the_track_and_keeps_the_file_name(
         self,
         tmp_path: Path,
     ) -> None:
@@ -46,15 +46,12 @@ class TestImport:
         metadata = load_gps_track_metadata(track)
         assert metadata is not None
         [(recording_id, recording)] = metadata.recordings.items()
-        assert (recording.file, recording.original_name) == (
-            "oregon-550.gpx",
-            "Track_LAKE.GPX",
-        )
-        assert (track / "oregon-550.gpx").read_text(encoding="utf-8") == "recorded"
+        assert (recording.file, recording.source) == ("Track_LAKE.GPX", "oregon-550")
+        assert (track / "Track_LAKE.GPX").read_text(encoding="utf-8") == "recorded"
         assert file.exists()
         assert format_gps_track_external_id(metadata.id) in output
         assert format_gps_recording_external_id(recording_id) in output
-        assert "imported from Track_LAKE.GPX" in _run("gps-track", "show", "-t", track)
+        assert "Track_LAKE.GPX (oregon-550)" in _run("gps-track", "show", "-t", track)
 
     def test_adds_a_second_recording_and_keeps_the_ids(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14", files=["strava.fit"])
@@ -70,7 +67,7 @@ class TestImport:
         assert len(after.recordings) == 2
 
     def test_never_replaces_a_recording(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["a.gpx"])
         file = tmp_path / "a.gpx"
         write_file(file, "other")
         before = tree_snapshot(track)
@@ -114,7 +111,8 @@ class TestSingle:
         assert "already" in _run("gps-track", "init", "-t", track, exit_code=1)
         write_file(track / "strava.fit")
         assert "has no ID" in _run("gps-track", "check", "-t", track, exit_code=1)
-        assert "ID given to strava.fit" in _run("gps-track", "refresh", "-t", track)
+        output = _run("gps-track", "refresh", "-t", track, "--source", "strava")
+        assert "ID given to strava.fit" in output
         _run("gps-track", "check", "-t", track)
 
 

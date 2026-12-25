@@ -427,8 +427,9 @@ photree gps-track import ~/Downloads/Track_ROCKIES.gpx --source oregon-550 \
   -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
 ```
 
-It prints the ID of the track and of the recording. Import another recording of
-the same outing into the same directory, with its own `--source`.
+It keeps the file's name, and prints the ID of the track and of the recording.
+Import another recording of the same outing into the same directory, with its
+own `--source`.
 
 You can also create the directories by hand. Then give them their IDs, and check
 them:
@@ -437,6 +438,9 @@ them:
 photree gps-tracks init
 photree gps-tracks check
 ```
+
+`photree gps-track refresh -t <directory> --source <name>` then records where
+the files of a track are from.
 
 To say that an album shows an outing, write the ID in the `recorded` list of the
 album's `.photree/curated/activities.yaml`:
