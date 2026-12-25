@@ -7,7 +7,7 @@ output formatting, exit codes) are handled by the caller.
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.fix.ios.miscategorized import (
@@ -59,8 +59,8 @@ __all__ = [
 class FixIosValidationErrorKind(StrEnum):
     """Why the requested iOS fix options are invalid."""
 
-    MUTUALLY_EXCLUSIVE = "mutually-exclusive"
-    NO_FIX_SPECIFIED = "no-fix-specified"
+    MUTUALLY_EXCLUSIVE = auto()
+    NO_FIX_SPECIFIED = auto()
 
 
 _MISCATEGORIZED_FLAGS = (

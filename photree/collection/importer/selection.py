@@ -16,7 +16,7 @@ entries. For media files, EXIF dates are read to populate the date hint.
 import csv
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.exif import read_exif_timestamps_by_file
@@ -42,10 +42,10 @@ class SelectionEntry:
 class SelectionErrorKind(StrEnum):
     """Why a selection row could not be used."""
 
-    INVALID_DATE = "invalid-date"
-    MISSING_ENTRY_COLUMN = "missing-entry-column"
-    NOT_UTF8 = "not-utf8"
-    MALFORMED_CSV = "malformed-csv"
+    INVALID_DATE = auto()
+    MISSING_ENTRY_COLUMN = auto()
+    NOT_UTF8 = auto()
+    MALFORMED_CSV = auto()
 
 
 @dataclass(frozen=True)

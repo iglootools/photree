@@ -75,6 +75,7 @@ graph TD
     collections --> collection
     collections --> common
     collections --> foundation
+    config --> common
     config --> foundation
     demo --> album
     demo --> albums

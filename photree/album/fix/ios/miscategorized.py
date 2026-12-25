@@ -1,7 +1,7 @@
 """The fix for iOS files in the wrong archive directory (orig vs edit)."""
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.fix.helpers import require_ios
@@ -14,9 +14,9 @@ from photree.common.filechanges import delete_files, move_files
 class MiscategorizedAction(StrEnum):
     """What to do with a file found in the wrong archive directory."""
 
-    RM = "rm"  # delete it
-    RM_SAFE = "rm-safe"  # delete it only if it already exists in the right dir
-    MV = "mv"  # move it to the right dir
+    RM = auto()  # delete it
+    RM_SAFE = auto()  # delete it only if it already exists in the right dir
+    MV = auto()  # move it to the right dir
 
 
 class MiscategorizedMoveConflictError(FileExistsError):

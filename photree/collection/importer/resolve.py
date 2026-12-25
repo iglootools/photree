@@ -15,7 +15,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from enum import StrEnum
+from enum import StrEnum, auto
 from itertools import groupby
 from operator import itemgetter
 from pathlib import Path
@@ -65,9 +65,9 @@ class ResolvedMembers:
 class ResolutionErrorKind(StrEnum):
     """Why a selection entry could not be resolved."""
 
-    NOT_FOUND = "not-found"
-    AMBIGUOUS = "ambiguous"
-    DUPLICATE = "duplicate"
+    NOT_FOUND = auto()
+    AMBIGUOUS = auto()
+    DUPLICATE = auto()
 
 
 @dataclass(frozen=True)

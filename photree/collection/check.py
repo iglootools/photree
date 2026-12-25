@@ -16,7 +16,7 @@ Validates:
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import date
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import NamingIssue, ParsedAlbumName, parse_album_name
@@ -48,26 +48,24 @@ from photree.foundation.metadata_io import InvalidMetadataError
 class CollectionIssueCode(StrEnum):
     """Kind of a collection check issue (a StrEnum, so it compares to str)."""
 
-    NAMING = "naming"
-    NO_METADATA = "no-metadata"
-    INVALID_METADATA = "invalid-metadata"
-    INVALID_COLLECTION_CONFIG = "invalid-collection-config"
-    MISSING_ALBUM = "missing-album"
-    MISSING_COLLECTION = "missing-collection"
-    MISSING_IMAGE = "missing-image"
-    MISSING_VIDEO = "missing-video"
-    DATE_NOT_COVERED = "date-not-covered"
-    SMART_HAS_IMAGES = "smart-has-images"
-    SMART_HAS_VIDEOS = "smart-has-videos"
-    CHAPTER_DATE_OVERLAP = "chapter-date-overlap"
-    MEMBERSHIP_CYCLE = "membership-cycle"
-    PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM = "private-smart-has-non-private-album"
-    PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION = (
-        "private-smart-has-non-private-collection"
-    )
-    NON_PRIVATE_HAS_PRIVATE_ALBUM = "non-private-has-private-album"
-    NON_PRIVATE_HAS_PRIVATE_COLLECTION = "non-private-has-private-collection"
-    NON_PRIVATE_HAS_PRIVATE_MEDIA = "non-private-has-private-media"
+    NAMING = auto()
+    NO_METADATA = auto()
+    INVALID_METADATA = auto()
+    INVALID_COLLECTION_CONFIG = auto()
+    MISSING_ALBUM = auto()
+    MISSING_COLLECTION = auto()
+    MISSING_IMAGE = auto()
+    MISSING_VIDEO = auto()
+    DATE_NOT_COVERED = auto()
+    SMART_HAS_IMAGES = auto()
+    SMART_HAS_VIDEOS = auto()
+    CHAPTER_DATE_OVERLAP = auto()
+    MEMBERSHIP_CYCLE = auto()
+    PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM = auto()
+    PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION = auto()
+    NON_PRIVATE_HAS_PRIVATE_ALBUM = auto()
+    NON_PRIVATE_HAS_PRIVATE_COLLECTION = auto()
+    NON_PRIVATE_HAS_PRIVATE_MEDIA = auto()
 
 
 @dataclass(frozen=True)

@@ -10,7 +10,7 @@ deletions back to the archive.
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album import browsable as browsable_module
@@ -27,15 +27,15 @@ from photree.common.fs import list_files
 class MediaKind(StrEnum):
     """Which half of an archive, images or videos, a refusal is about."""
 
-    IMAGES = "images"
-    VIDEOS = "videos"
+    IMAGES = auto()
+    VIDEOS = auto()
 
 
 class SignalSkipReason(StrEnum):
     """Why a browsable directory was not used as a deletion signal."""
 
-    MISSING = "missing"  # the directory does not exist
-    NO_EXPECTED_FILES = "no-expected-files"  # exists, but holds none it should
+    MISSING = auto()  # the directory does not exist
+    NO_EXPECTED_FILES = auto()  # exists, but holds none it should
 
 
 @dataclass(frozen=True)

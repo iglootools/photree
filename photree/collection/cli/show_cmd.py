@@ -13,6 +13,7 @@ from photree.collection.naming import ParsedCollectionName, parse_collection_nam
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import COLLECTION_YAML, CollectionMetadata
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import indent
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -28,7 +29,7 @@ def format_collection_details(
         f"id: {format_collection_external_id(metadata.id)}",
         f"members: {metadata.members}",
         f"lifecycle: {metadata.lifecycle}",
-        f"strategy: {metadata.strategy}",
+        f"strategy: {kebab(metadata.strategy)}",
         *([f"date: {parsed.date}"] if parsed.date is not None else []),
         f"title: {parsed.title}",
         *([f"location: {parsed.location}"] if parsed.location is not None else []),

@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.collection.importer.member_rules import (
@@ -34,15 +34,16 @@ from photree.collection.store.protocol import (
 )
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, remove_empty_dir
+from photree.common.kebab import kebab
 
 
 class CollectionImportErrorKind(StrEnum):
     """Why a collection cannot be imported into at all."""
 
-    NO_METADATA = "no-metadata"
-    IMPLICIT_COLLECTION = "implicit-collection"
-    SMART_COLLECTION = "smart-collection"
-    NO_SELECTION = "no-selection"
+    NO_METADATA = auto()
+    IMPLICIT_COLLECTION = auto()
+    SMART_COLLECTION = auto()
+    NO_SELECTION = auto()
 
 
 class CollectionImportError(Exception):
@@ -58,7 +59,7 @@ class CollectionImportError(Exception):
         """Build the error from why the import is refused and the collection's path."""
         self.kind = kind
         self.collection_dir = collection_dir
-        super().__init__(f"{kind}: {collection_dir}")
+        super().__init__(f"{kebab(kind)}: {collection_dir}")
 
 
 @dataclass(frozen=True)

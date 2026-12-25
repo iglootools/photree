@@ -10,7 +10,7 @@ one.
 
 from collections.abc import Callable
 from contextlib import nullcontext
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 from typing import cast
 
@@ -18,6 +18,7 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from photree.common.filechanges import derived_change, replacing
+from photree.common.kebab import kebab
 from photree.common.replacement import replaced_file
 
 # libyaml's safe loader and dumper when PyYAML was built with it (its
@@ -30,15 +31,15 @@ _SAFE_DUMPER = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
 class MetadataErrorKind(StrEnum):
     """Why a metadata file that exists cannot be used."""
 
-    UNREADABLE = "unreadable"  # the OS refused to read it: *detail* is its message
-    NOT_UTF8 = "not-utf8"  # *detail* is the decoder's message
-    NOT_YAML = "not-yaml"  # *detail* is the YAML parser's message
-    NOT_MAPPING = "not-mapping"  # parsed, but to *found*, not a mapping
-    INVALID_CONTENT = "invalid-content"  # *detail* is pydantic's validation report
-    MISSING = "missing"  # resolution found it, the read did not
-    DISAPPEARED = "disappeared"  # listed, then gone before it was read
-    UNREADABLE_FACE_DATA = "unreadable-face-data"  # *detail* is numpy's or zip's
-    LEGACY_FACE_DATA = "legacy-face-data"  # written in a format no longer read
+    UNREADABLE = auto()  # the OS refused to read it: *detail* is its message
+    NOT_UTF8 = auto()  # *detail* is the decoder's message
+    NOT_YAML = auto()  # *detail* is the YAML parser's message
+    NOT_MAPPING = auto()  # parsed, but to *found*, not a mapping
+    INVALID_CONTENT = auto()  # *detail* is pydantic's validation report
+    MISSING = auto()  # resolution found it, the read did not
+    DISAPPEARED = auto()  # listed, then gone before it was read
+    UNREADABLE_FACE_DATA = auto()  # *detail* is numpy's or zip's
+    LEGACY_FACE_DATA = auto()  # written in a format no longer read
 
 
 class InvalidMetadataError(ValueError):
@@ -70,7 +71,7 @@ class InvalidMetadataError(ValueError):
         self.found = found
         self.derived = derived
         super().__init__(
-            f"Invalid metadata in {path}: {kind}"
+            f"Invalid metadata in {path}: {kebab(kind)}"
             + (f" ({detail})" if detail is not None else ""),
         )
 

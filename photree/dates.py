@@ -20,7 +20,7 @@ import calendar
 import re
 from collections.abc import Sequence
 from datetime import date, datetime, timedelta
-from enum import StrEnum
+from enum import StrEnum, auto
 
 _SINGLE_DATE = r"\d{4}(?:-\d{2}(?:-\d{2})?)?"
 
@@ -56,9 +56,9 @@ class InvalidDateError(ValueError):
 class DatePrefixKind(StrEnum):
     """Which date prefix a name was expected to start with."""
 
-    YEAR = "year"
+    YEAR = auto()
     """``YYYY`` (any date precision)."""
-    MONTH = "month"
+    MONTH = auto()
     """``YYYY-MM`` (month or day precision, or a range starting with one)."""
 
 

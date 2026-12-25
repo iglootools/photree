@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.formats import (
@@ -64,10 +64,10 @@ IMG_PREFIX_THRESHOLD = 0.5  # at least 50% of files must start with IMG_
 class SelectionStatus(StrEnum):
     """Whether an album has import tasks, and whether any has something to import."""
 
-    OK = "ok"
-    NOT_FOUND = "not-found"
-    EMPTY = "empty"
-    UNREADABLE = "unreadable"
+    OK = auto()
+    NOT_FOUND = auto()
+    EMPTY = auto()
+    UNREADABLE = auto()
 
 
 @dataclass(frozen=True)

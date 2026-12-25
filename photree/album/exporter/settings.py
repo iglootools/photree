@@ -2,9 +2,10 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.common.kebab import kebab
 from photree.config import PhotreeConfig, load_config
 from photree.foundation.layout import SHARE_SENTINEL
 from photree.foundation.linking import LinkMode
@@ -14,10 +15,10 @@ from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayo
 class ExportSettingsErrorKind(StrEnum):
     """Why export settings are invalid, one kind per error message."""
 
-    UNKNOWN_PROFILE = "unknown-profile"
-    NO_SHARE_DIR = "no-share-dir"
-    ALBUMS_LAYOUT_NEEDS_ALL = "albums-layout-needs-all"
-    MISSING_SENTINEL = "missing-sentinel"
+    UNKNOWN_PROFILE = auto()
+    NO_SHARE_DIR = auto()
+    ALBUMS_LAYOUT_NEEDS_ALL = auto()
+    MISSING_SENTINEL = auto()
 
 
 def is_usage_error(kind: ExportSettingsErrorKind) -> bool:
@@ -49,7 +50,7 @@ class ExportSettingsError(ValueError):
         share_dir: Path | None = None,
     ) -> None:
         """Build the error from its *kind* and the fields that kind reports."""
-        super().__init__(f"invalid export settings: {kind}")
+        super().__init__(f"invalid export settings: {kebab(kind)}")
         self.kind = kind
         self.profile = profile
         self.available_profiles = available_profiles

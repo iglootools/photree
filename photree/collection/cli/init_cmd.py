@@ -6,6 +6,7 @@ from typing import Annotated
 import typer
 
 from photree.album.output import format_naming_issue
+from photree.clihelpers.choices import kebab_choice
 from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -31,6 +32,7 @@ from photree.collection.store.protocol import (
     is_valid_collection_config,
 )
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -61,6 +63,7 @@ def init_cmd(
         CollectionStrategy | None,
         typer.Option(
             "--strategy",
+            **kebab_choice(CollectionStrategy),
             help=(
                 "Rule for member selection: import, "
                 "date-range, album-series, or chapter. "
@@ -138,7 +141,7 @@ def init_cmd(
     typer.echo(
         indent(
             f"members: {members}\nlifecycle: {lifecycle}\n"
-            f"strategy: {resolved_strategy}",
+            f"strategy: {kebab(resolved_strategy)}",
         ),
     )
     GalleryRefresh(

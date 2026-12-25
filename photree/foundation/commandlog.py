@@ -19,7 +19,7 @@ from collections.abc import Callable, Generator, Iterable
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
+from enum import StrEnum, auto
 from io import FileIO
 from pathlib import Path
 
@@ -87,8 +87,8 @@ class CommandRecord(BaseModel):
 class CommandState(StrEnum):
     """Whether the command a log holds is still going."""
 
-    RUNNING = "running"
-    UNFINISHED = "unfinished"
+    RUNNING = auto()
+    UNFINISHED = auto()
     """Its process died, or its changes could not be undone."""
 
 

@@ -10,7 +10,7 @@ directory (:func:`categorize_size_stats`).
 
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.formats import (
@@ -125,10 +125,10 @@ def _format_stats(
 
 
 class _Category(StrEnum):
-    IMAGE = "image"
-    VIDEO = "video"
-    SIDECAR = "sidecar"
-    OTHER = "other"
+    IMAGE = auto()
+    VIDEO = auto()
+    SIDECAR = auto()
+    OTHER = auto()
 
 
 def _classify_ext(ext: str) -> _Category:

@@ -2,7 +2,7 @@
 
 from collections import Counter
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.store.file_matching import scan_media_keys
@@ -16,8 +16,8 @@ from photree.album.store.media_source import MediaSource
 class MediaType(StrEnum):
     """Whether a media file is an image or a video."""
 
-    IMAGE = "image"
-    VIDEO = "video"
+    IMAGE = auto()
+    VIDEO = auto()
 
 
 @dataclass(frozen=True)

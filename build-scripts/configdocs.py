@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, Annotated
 import typer
 from rich.console import Console
 
+from photree.common.kebab import kebab
 from photree.config.protocol import ExporterProfile, ImporterConfig, toml_key
 
 if TYPE_CHECKING:
@@ -97,7 +98,7 @@ def _format_default(field: dataclasses.Field[object]) -> str:
         case dataclasses.MISSING:
             return "—"
         case StrEnum() as value:
-            return f"`{value.value}`"
+            return f"`{kebab(value)}`"
         case None:
             return "—"
         case value:
@@ -107,7 +108,7 @@ def _format_default(field: dataclasses.Field[object]) -> str:
 def _format_description(field: dataclasses.Field[object], annotation: object) -> str:
     description = str(field.metadata["description"])
     allowed = (
-        [" Allowed values: " + ", ".join(f"`{e.value}`" for e in annotation) + "."]
+        [" Allowed values: " + ", ".join(f"`{kebab(e)}`" for e in annotation) + "."]
         if _is_enum(annotation)
         else []
     )

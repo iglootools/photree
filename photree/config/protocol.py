@@ -10,7 +10,7 @@ classes).
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field, fields
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 from types import MappingProxyType
 from typing import TYPE_CHECKING, override
@@ -26,13 +26,13 @@ if TYPE_CHECKING:
 class ConfigErrorKind(StrEnum):
     """What is wrong with the configuration."""
 
-    FILE_NOT_FOUND = "file-not-found"
-    UNREADABLE_FILE = "unreadable-file"
-    INVALID_TOML = "invalid-toml"
-    MISSING_KEY = "missing-key"
-    UNKNOWN_KEY = "unknown-key"
-    INVALID_TYPE = "invalid-type"
-    INVALID_VALUE = "invalid-value"
+    FILE_NOT_FOUND = auto()
+    UNREADABLE_FILE = auto()
+    INVALID_TOML = auto()
+    MISSING_KEY = auto()
+    UNKNOWN_KEY = auto()
+    INVALID_TYPE = auto()
+    INVALID_VALUE = auto()
 
 
 class ConfigError(Exception):

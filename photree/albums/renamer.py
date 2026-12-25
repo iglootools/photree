@@ -5,7 +5,7 @@ import unicodedata
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_external_id
@@ -20,6 +20,7 @@ from photree.album.store.hidden_names import (
     rename_staging_dir,
 )
 from photree.common.filechanges import make_dirs, rename_path
+from photree.common.kebab import kebab
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
@@ -40,15 +41,15 @@ class RenameAction:
 class RenamePlanErrorKind(StrEnum):
     """Why a CSV row cannot be turned into a rename."""
 
-    EMPTY_ID = "empty-id"
-    INVALID_ID = "invalid-id"
-    ID_NOT_FOUND = "id-not-found"
-    UNPARSEABLE_NAME = "unparseable-name"
-    EMPTY_TITLE = "empty-title"
-    DUPLICATE_ID = "duplicate-id"
-    PATH_SEPARATOR = "path-separator"
-    AMBIGUOUS_NAME = "ambiguous-name"
-    INVALID_FIELD = "invalid-field"
+    EMPTY_ID = auto()
+    INVALID_ID = auto()
+    ID_NOT_FOUND = auto()
+    UNPARSEABLE_NAME = auto()
+    EMPTY_TITLE = auto()
+    DUPLICATE_ID = auto()
+    PATH_SEPARATOR = auto()
+    AMBIGUOUS_NAME = auto()
+    INVALID_FIELD = auto()
 
 
 @dataclass(frozen=True)
@@ -92,8 +93,8 @@ class RenameCsvColumnsError(ValueError):
 class RenameCsvFormatErrorKind(StrEnum):
     """Why a rename CSV cannot be read as CSV at all."""
 
-    NOT_UTF8 = "not-utf8"
-    MALFORMED = "malformed"
+    NOT_UTF8 = auto()
+    MALFORMED = auto()
 
 
 class RenameCsvFormatError(ValueError):
@@ -115,7 +116,7 @@ class RenameCsvFormatError(ValueError):
         self.kind = kind
         self.line = line
         self.cause = cause
-        super().__init__(f"Unreadable rename CSV: {kind}")
+        super().__init__(f"Unreadable rename CSV: {kebab(kind)}")
 
 
 def validate_rename_csv_columns(fieldnames: Sequence[str] | None) -> None:
@@ -342,8 +343,8 @@ def check_rename_collisions(actions: tuple[RenameAction, ...]) -> None:
 class RenamePhase(StrEnum):
     """Where a rename run failed."""
 
-    STAGE = "stage"  # moving an album aside to its staging name
-    FINALIZE = "finalize"  # moving a staged album to its new name
+    STAGE = auto()  # moving an album aside to its staging name
+    FINALIZE = auto()  # moving a staged album to its new name
 
 
 @dataclass(frozen=True)

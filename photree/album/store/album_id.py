@@ -7,7 +7,7 @@ share it, so a dry run reports the same decision a real run carries out.
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.id import generate_album_id
@@ -18,11 +18,11 @@ from photree.album.store.protocol import AlbumMetadata
 class AlbumIdAction(StrEnum):
     """What giving an album its ID does."""
 
-    KEEP = "keep"
+    KEEP = auto()
     """The album has an ID, and keeps it."""
-    CREATE = "create"
+    CREATE = auto()
     """The album has no ID, and gets one."""
-    REPLACE = "replace"
+    REPLACE = auto()
     """The album has an ID, and gets a new one."""
 
 

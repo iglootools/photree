@@ -1,7 +1,7 @@
 """Integrity checks specific to iOS media sources."""
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import Path
 
@@ -45,13 +45,13 @@ class DuplicateNumber:
 class MiscategorizedKind(StrEnum):
     """The ways a file can sit in the wrong iOS archive directory."""
 
-    EDITED_IN_ORIG = "edited-in-orig"  # IMG_E* media in orig-*/
-    EDITED_SIDECAR_IN_ORIG = "edited-sidecar-in-orig"  # IMG_O* in orig-*/
-    ORIGINAL_IN_EDIT = "original-in-edit"  # IMG_XXXX media in edit-*/
-    ORIGINAL_SIDECAR_IN_EDIT = "original-sidecar-in-edit"  # IMG_XXXX.AAE in edit-*/
+    EDITED_IN_ORIG = auto()  # IMG_E* media in orig-*/
+    EDITED_SIDECAR_IN_ORIG = auto()  # IMG_O* in orig-*/
+    ORIGINAL_IN_EDIT = auto()  # IMG_XXXX media in edit-*/
+    ORIGINAL_SIDECAR_IN_EDIT = auto()  # IMG_XXXX.AAE in edit-*/
     # A video in orig-img/ with no image of its number: no Live Photo companion
     # but a standalone video, which belongs in orig-vid/.
-    VIDEO_IN_IMG = "video-in-img"
+    VIDEO_IN_IMG = auto()
 
     @property
     def is_fixable(self) -> bool:

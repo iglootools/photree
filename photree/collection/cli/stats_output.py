@@ -10,6 +10,7 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionStrategy,
 )
+from photree.common.kebab import kebab
 from photree.common.output.formatting import indent, markup_escape
 
 _TABLE_BOX = None  # borderless
@@ -24,7 +25,7 @@ def _combination_label(
     lifecycle: CollectionLifecycle,
     strategy: CollectionStrategy,
 ) -> str:
-    return f"{members.value} / {lifecycle.value} / {strategy.value}"
+    return f"{members.value} / {lifecycle.value} / {kebab(strategy)}"
 
 
 def format_collections_overview(stats: GalleryCollectionStats) -> Panel:
@@ -65,7 +66,7 @@ def format_collections_table(stats: GalleryCollectionStats) -> Table:
         table.add_row(
             markup_escape(col.name),
             col.members.value,
-            col.strategy.value,
+            kebab(col.strategy),
             _format_count(col.album_count),
             _format_count(col.collection_count),
             _format_count(col.image_count),

@@ -9,12 +9,13 @@ entries are merged and deduplicated by image number.
 import csv
 import os
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.store.media_source import ios_img_number
 from photree.common.filechanges import replacing
 from photree.common.fs import list_files, temp_path
+from photree.common.kebab import kebab
 from photree.foundation.layout import PHOTREE_DIR
 
 
@@ -34,8 +35,8 @@ class SelectionSources:
 class SelectionCsvErrorKind(StrEnum):
     """Why a selection CSV that exists cannot be read."""
 
-    NOT_UTF8 = "not-utf8"
-    MALFORMED = "malformed"
+    NOT_UTF8 = auto()
+    MALFORMED = auto()
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ class SelectionCsvError(ValueError):
     def __init__(self, problem: SelectionCsvProblem) -> None:
         """Build the error from the *problem* found in the CSV."""
         self.problem = problem
-        super().__init__(f"{problem.csv_path}: {problem.kind}")
+        super().__init__(f"{problem.csv_path}: {kebab(problem.kind)}")
 
 
 def read_selection_csv(csv_path: Path) -> list[str]:

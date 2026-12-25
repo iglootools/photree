@@ -9,7 +9,7 @@ along, so collections that reference them still resolve.
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from functools import partial
 from pathlib import Path
 
@@ -29,6 +29,7 @@ from photree.common.filechanges import (
     make_dirs,
     remove_empty_dir,
 )
+from photree.common.kebab import kebab
 
 # Moves one file from its first path to its second, like filechanges.move_file.
 type MoveFileFn = Callable[[Path, Path], object]
@@ -52,12 +53,12 @@ class MediaOpResult:
 class MediaOpErrorKind(StrEnum):
     """Why a move/remove request was refused before touching any file."""
 
-    NO_MEDIA_SOURCES = "no-media-sources"
-    PATH_WITHOUT_DIRECTORY = "path-without-directory"
-    UNKNOWN_DIRECTORY = "unknown-directory"
-    MOVE_CONFLICT = "move-conflict"
-    MEDIA_SOURCE_TYPE_MISMATCH = "media-source-type-mismatch"
-    NO_MATCHING_FILE = "no-matching-file"
+    NO_MEDIA_SOURCES = auto()
+    PATH_WITHOUT_DIRECTORY = auto()
+    UNKNOWN_DIRECTORY = auto()
+    MOVE_CONFLICT = auto()
+    MEDIA_SOURCE_TYPE_MISMATCH = auto()
+    NO_MATCHING_FILE = auto()
 
 
 class MediaOpError(ValueError):
@@ -87,7 +88,7 @@ class MediaOpError(ValueError):
         self.subdir = subdir
         self.conflicts = conflicts
         self.media_sources = media_sources
-        super().__init__(f"{kind}: {album_dir.name}")
+        super().__init__(f"{kebab(kind)}: {album_dir.name}")
 
 
 def _build_dir_to_media_source(

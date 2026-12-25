@@ -9,7 +9,7 @@ for the album layout.
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from itertools import groupby
 from pathlib import Path
 
@@ -45,8 +45,8 @@ from photree.common.fs import file_ext, list_files
 class MediaType(StrEnum):
     """Whether an iOS file is an image or a video, from its extension."""
 
-    IMAGE = "image"
-    VIDEO = "video"
+    IMAGE = auto()
+    VIDEO = auto()
 
 
 def _is_img(filename: str) -> bool:
@@ -134,19 +134,19 @@ class ImportPlan:
 class ValidationErrorKind(StrEnum):
     """Why a selection entry cannot be imported."""
 
-    NO_MATCHING_ORIGINAL = "no-matching-original"
-    MULTIPLE_ORIGINALS = "multiple-originals"
-    MULTIPLE_RENDERED = "multiple-rendered"
-    ORPHAN_RENDERED_SIDECAR = "orphan-rendered-sidecar"
-    MULTIPLE_LIVE_PHOTO_COMPANIONS = "multiple-live-photo-companions"
-    MULTIPLE_RENDERED_LIVE_PHOTO_COMPANIONS = "multiple-rendered-live-photo-companions"
+    NO_MATCHING_ORIGINAL = auto()
+    MULTIPLE_ORIGINALS = auto()
+    MULTIPLE_RENDERED = auto()
+    ORPHAN_RENDERED_SIDECAR = auto()
+    MULTIPLE_LIVE_PHOTO_COMPANIONS = auto()
+    MULTIPLE_RENDERED_LIVE_PHOTO_COMPANIONS = auto()
 
 
 class ValidationWarningKind(StrEnum):
     """Which optional AAE sidecar a selection entry's files lack."""
 
-    MISSING_ORIGINAL_SIDECAR = "missing-original-sidecar"
-    MISSING_RENDERED_SIDECAR = "missing-rendered-sidecar"
+    MISSING_ORIGINAL_SIDECAR = auto()
+    MISSING_RENDERED_SIDECAR = auto()
 
 
 @dataclass(frozen=True)

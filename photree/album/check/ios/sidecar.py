@@ -1,7 +1,7 @@
 """Check the AAE sidecars of an iOS archive's original and edited dirs."""
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.formats import IOS_SIDECAR_EXTENSIONS
@@ -14,13 +14,13 @@ class SidecarIssueKind(StrEnum):
     """The kinds of AAE sidecar problem."""
 
     # An original HEIC without its IMG_XXXX.AAE (informational).
-    MISSING_SIDECAR = "missing-sidecar"
+    MISSING_SIDECAR = auto()
     # An edited file without its IMG_OXXXX.AAE (informational).
-    MISSING_EDIT_SIDECAR = "missing-edit-sidecar"
+    MISSING_EDIT_SIDECAR = auto()
     # An AAE in orig with no original media of that number (error).
-    ORPHAN_SIDECAR = "orphan-sidecar"
+    ORPHAN_SIDECAR = auto()
     # An IMG_O*.AAE in edit with no edited media of that number (error).
-    ORPHAN_EDIT_SIDECAR = "orphan-edit-sidecar"
+    ORPHAN_EDIT_SIDECAR = auto()
 
 
 @dataclass(frozen=True)

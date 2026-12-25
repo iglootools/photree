@@ -13,7 +13,7 @@ fallback for an ID-less source — when its target directory already exists.
 
 import itertools
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import (
@@ -33,13 +33,13 @@ from photree.gallery.reimport_loss import ReimportLoss, find_reimport_loss
 class ImportAction(StrEnum):
     """What to do with a source album during import."""
 
-    NEW = "new"
+    NEW = auto()
     """Not in the gallery — copy it in normally."""
 
-    REIMPORT = "reimport"
+    REIMPORT = auto()
     """Already imported and ``--reimport`` given — replace its media."""
 
-    SKIP = "skip"
+    SKIP = auto()
     """Already imported, no ``--reimport`` — leave it untouched."""
 
 

@@ -20,7 +20,7 @@ matching lives in :mod:`.check.exif_date`.
 
 import re
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from itertools import groupby
 
 from photree.dates import DATE_PREFIX_RE, is_day_precision, is_valid_date
@@ -83,29 +83,29 @@ class ParsedAlbumName:
 class NamingIssueCode(StrEnum):
     """The kinds of problem an album or collection name check reports."""
 
-    NAME_TOO_LONG = "name-too-long"
-    INVALID_DATE_FORMAT = "invalid-date-format"
-    INVALID_DATE = "invalid-date"
-    UNPARSEABLE = "unparseable"
-    INVALID_TAG_FORMAT = "invalid-tag-format"
-    INVALID_TAG = "invalid-tag"
-    PART_REQUIRES_DAY_DATE = "part-requires-day-date"
-    MALFORMED_PART = "malformed-part"
-    NON_CANONICAL_SPACING = "non-canonical-spacing"
-    MALFORMED_SEPARATOR = "malformed-separator"
-    RESERVED_AT_SIGN = "reserved-at-sign"
-    EMPTY_TITLE = "empty-title"
-    MULTIPLE_TAG_GROUPS = "multiple-tag-groups"
-    SERIES_ENDS_WITH_TAG_GROUP = "series-ends-with-tag-group"
-    SEPARATOR_IN_FIELD = "separator-in-field"
+    NAME_TOO_LONG = auto()
+    INVALID_DATE_FORMAT = auto()
+    INVALID_DATE = auto()
+    UNPARSEABLE = auto()
+    INVALID_TAG_FORMAT = auto()
+    INVALID_TAG = auto()
+    PART_REQUIRES_DAY_DATE = auto()
+    MALFORMED_PART = auto()
+    NON_CANONICAL_SPACING = auto()
+    MALFORMED_SEPARATOR = auto()
+    RESERVED_AT_SIGN = auto()
+    EMPTY_TITLE = auto()
+    MULTIPLE_TAG_GROUPS = auto()
+    SERIES_ENDS_WITH_TAG_GROUP = auto()
+    SEPARATOR_IN_FIELD = auto()
 
 
 class NameField(StrEnum):
     """The free-text fields of a name, which a naming issue may point at."""
 
-    SERIES = "series"
-    TITLE = "title"
-    LOCATION = "location"
+    SERIES = auto()
+    TITLE = auto()
+    LOCATION = auto()
 
 
 @dataclass(frozen=True)

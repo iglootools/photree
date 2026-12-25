@@ -1,6 +1,6 @@
 """The ``photree albums import-check`` command."""
 
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 from typing import Annotated
 
@@ -26,8 +26,8 @@ from photree.common.output.formatting import indent
 class NotReadyReason(StrEnum):
     """Why an album cannot be imported yet."""
 
-    NO_STAGING = "no-staging"
-    EMPTY_STAGING = "empty-staging"
+    NO_STAGING = auto()
+    EMPTY_STAGING = auto()
 
 
 # Why an album is not ready: its staging, or a selection CSV it cannot read.

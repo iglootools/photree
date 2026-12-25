@@ -12,7 +12,7 @@ writing one.
 
 from dataclasses import dataclass
 from datetime import datetime
-from enum import StrEnum
+from enum import StrEnum, auto
 
 from photree.collection.importer.resolve import GalleryIndex, ResolvedEntry
 from photree.collection.membership import closes_cycle
@@ -22,8 +22,8 @@ from photree.collection.store.protocol import MemberType
 class MemberRuleErrorKind(StrEnum):
     """Which collection invariant a resolved member would break."""
 
-    PRIVATE_MEMBER = "private-member"
-    MEMBERSHIP_CYCLE = "membership-cycle"
+    PRIVATE_MEMBER = auto()
+    MEMBERSHIP_CYCLE = auto()
 
 
 @dataclass(frozen=True)

@@ -7,7 +7,7 @@ work with both iOS and std media sources.
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.fix.helpers import MissingArchiveError
@@ -65,7 +65,7 @@ __all__ = [
 class FixValidationErrorKind(StrEnum):
     """Why the requested fix options are invalid."""
 
-    NO_FIX_SPECIFIED = "no-fix-specified"
+    NO_FIX_SPECIFIED = auto()
 
 
 class FixValidationError(ValueError):

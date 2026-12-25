@@ -24,6 +24,7 @@ from photree.collection.store.protocol import (
     MemberType,
 )
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.output import format_metadata_problem
 
@@ -58,7 +59,7 @@ def format_invalid_collection_config(
     """Return the message for a members/lifecycle/strategy combination not allowed."""
     return (
         f"invalid combination: members={members.value}, "
-        f"lifecycle={lifecycle.value}, strategy={strategy.value}. "
+        f"lifecycle={lifecycle.value}, strategy={kebab(strategy)}. "
         "See 'photree collection init --help' for valid combinations."
     )
 

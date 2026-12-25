@@ -21,6 +21,7 @@ from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import indent
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.gallery.cli.app import app
@@ -106,7 +107,7 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
         parsed.location or "",
         "private" if parsed.private else "",
         *(
-            [meta.members.value, meta.lifecycle.value, meta.strategy.value]
+            [meta.members.value, meta.lifecycle.value, kebab(meta.strategy)]
             if meta is not None
             else ["", "", ""]
         ),
@@ -131,7 +132,7 @@ def _metadata_lines(meta: CollectionMetadata | None) -> list[str]:
             f"id: {format_collection_external_id(meta.id)}",
             f"members: {meta.members}",
             f"lifecycle: {meta.lifecycle}",
-            f"strategy: {meta.strategy}",
+            f"strategy: {kebab(meta.strategy)}",
         ]
         if meta is not None
         else ["id: (missing)"]

@@ -16,7 +16,7 @@ import urllib.request
 import zipfile
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 
@@ -66,8 +66,8 @@ class ModelChecksumError(OSError):
 class ModelDownloadFailureKind(StrEnum):
     """How the download of the model archive failed."""
 
-    TIMED_OUT = "timed-out"  # no data for DOWNLOAD_TIMEOUT_SECONDS
-    UNREACHABLE = "unreachable"  # refused, reset, DNS, or an HTTP error status
+    TIMED_OUT = auto()  # no data for DOWNLOAD_TIMEOUT_SECONDS
+    UNREACHABLE = auto()  # refused, reset, DNS, or an HTTP error status
 
 
 class ModelDownloadError(OSError):
