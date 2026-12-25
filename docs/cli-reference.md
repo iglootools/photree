@@ -1405,8 +1405,8 @@ album directories via --album-dir (repeatable). Copies each album to
 &lt;gallery&gt;/albums/YYYY/&lt;album-name&gt;/, generates missing IDs, refreshes
 JPEGs, and runs gallery-wide checks. An already-imported album is skipped when
 its content is the same as in the gallery; when it is not, nothing is
-imported unless --reimport is given. The gallery (face clusters, collections,
-browsable/) is refreshed once at the end.
+imported unless --reimport or --skip-imported is given. The gallery (face
+clusters, collections, browsable/) is refreshed once at the end.
 
 **Usage**:
 
@@ -1424,6 +1424,7 @@ $ photree gallery import-all [OPTIONS]
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
 * `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
+* `--skip-imported`: Skip every already-imported album without comparing it with the gallery, even when its content changed.
 * `--help`: Show this message and exit.
 
 ### `photree gallery import`

@@ -88,6 +88,16 @@ def import_all_cmd(
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
     force: REIMPORT_FORCE_OPTION = False,
+    skip_imported: Annotated[
+        bool,
+        typer.Option(
+            "--skip-imported",
+            help=(
+                "Skip every already-imported album without comparing it with the "
+                "gallery, even when its content changed."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """
     Batch import album directories into the gallery.
@@ -97,14 +107,16 @@ def import_all_cmd(
     <gallery>/albums/YYYY/<album-name>/, generates missing IDs, refreshes
     JPEGs, and runs gallery-wide checks. An already-imported album is skipped when
     its content is the same as in the gallery; when it is not, nothing is
-    imported unless --reimport is given. The gallery (face clusters, collections,
-    browsable/) is refreshed once at the end.
+    imported unless --reimport or --skip-imported is given. The gallery (face
+    clusters, collections, browsable/) is refreshed once at the end.
     """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
     if base_dir is not None and album_dirs is not None:
         raise mutually_exclusive_error(("--dir", "--album-dir"))
+    if reimport and skip_imported:
+        raise mutually_exclusive_error(("--reimport", "--skip-imported"))
 
     require_system_deps(import_deps(), which=which)
 
@@ -120,8 +132,9 @@ def import_all_cmd(
         cwd,
         reimport=reimport,
         force=force,
+        compare_imported=not skip_imported,
     )
-    print_skipped(import_plan.skipped, cwd)
+    print_skipped(import_plan.skipped, cwd, compared=not skip_imported)
 
     to_import = [p for p in import_plan.to_import if not is_item_done(str(p.target))]
     if not to_import and not resumed_items():

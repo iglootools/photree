@@ -882,8 +882,9 @@ the browsable and JPEG directories and hidden files. When they hold the same
 files, it is skipped with a warning, and a run whose only non-imports are skips
 exits 0. When they do not, the whole run is refused, dry runs included, and the
 files are listed: skipping would leave the user believing that the gallery has
-what the source holds. `--reimport` on a new album is a
-normal import.
+what the source holds. `import-all --skip-imported` skips imported albums
+without reading them, and says that it did not compare them. `--reimport` on a
+new album is a normal import.
 
 #### Reimport
 

@@ -48,7 +48,8 @@ class ImportAction(StrEnum):
     """
     Already imported, no ``--reimport`` — leave it untouched.
 
-    An error when the gallery copy differs from the source.
+    An error when the gallery copy differs from the source, unless the run was
+    asked not to compare them.
     """
 
 
@@ -268,6 +269,7 @@ def plan_imports(
     *,
     reimport: bool,
     force: bool = False,
+    compare_imported: bool = True,
 ) -> GalleryImportPlan:
     """
     Plan the import of *albums* and collect all pre-import validation errors.
@@ -276,7 +278,8 @@ def plan_imports(
     any naming, structure, collision, duplicate-ID (in the batch or the
     gallery) or clobber errors, the albums to skip that differ from their
     gallery copy, and the files reimports would lose, which are errors unless
-    *force*. The caller must abort (import nothing) when
+    *force*. Without *compare_imported*, the albums to skip are not read, so
+    none is an error. The caller must abort (import nothing) when
     ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
@@ -325,7 +328,8 @@ def plan_imports(
         imported_differences=tuple(
             difference
             for p in plans
-            if p.action is ImportAction.SKIP
+            if compare_imported
+            and p.action is ImportAction.SKIP
             and p.existing is not None
             and (difference := find_imported_difference(p.source, p.existing))
             is not None

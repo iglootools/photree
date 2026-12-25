@@ -151,8 +151,9 @@ def _imported_difference_block(difference: ImportedDifference, cwd: Path) -> lis
         ),
         indent(
             f"Run 'photree gallery import --reimport --album-dir \"{source}\"' to "
-            "replace the gallery album with the source, or leave the source out "
-            "of the import.",
+            "replace the gallery album with the source. To import only the albums "
+            "that are not in the gallery yet, run 'photree gallery import-all' "
+            "with --skip-imported.",
             2,
         ),
     ]
@@ -203,11 +204,12 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
     return "\n".join(line for block in blocks for line in block)
 
 
-def format_skipped(plans: list[AlbumPlan], cwd: Path) -> str:
-    """Format the already-imported albums that were skipped."""
+def format_skipped(plans: list[AlbumPlan], cwd: Path, *, compared: bool) -> str:
+    """Format the skipped albums, and whether they were *compared* with the source."""
+    content = "with the same content" if compared else "content not compared"
     return "\n".join(
         [
-            "Skipped (already imported, with the same content):",
+            f"Skipped (already imported, {content}):",
             *(
                 f"{WARNING} {_shown(plan.existing or plan.target, cwd)}"
                 for plan in plans

@@ -230,6 +230,39 @@ class TestSkip:
         assert "photree gallery import --reimport" in result.output
         assert not (album / "ios-main/orig-img/IMG_0002.HEIC").exists()
 
+    def test_skip_imported_imports_the_others(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name, album_id = "2024-07-14 - Hiking", generate_album_id()
+        album = _place_gallery_album(gallery, name, album_id=album_id)
+        source = _make_source(tmp_path / "src", name, album_id=album_id)
+        write_file(source / "ios-main/orig-img/IMG_0002.HEIC", "new")
+        _make_source(tmp_path / "src", "2024-07-15 - Lake")
+
+        result = invoke_cli(
+            [
+                *("gallery", "import-all", "-d", str(tmp_path / "src")),
+                *("-g", str(gallery), "--skip-imported"),
+            ],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "content not compared" in result.output
+        assert not (album / "ios-main/orig-img/IMG_0002.HEIC").exists()
+        assert (gallery / "albums/2024/2024-07-15 - Lake").is_dir()
+
+    def test_skip_imported_excludes_reimport(self, tmp_path: Path) -> None:
+        source = _make_source(tmp_path / "src", "2024-07-14 - Hiking")
+
+        result = invoke_cli(
+            [
+                *("gallery", "import-all", "-a", str(source)),
+                *("-g", str(make_gallery(tmp_path)), "--reimport", "--skip-imported"),
+            ],
+        )
+
+        assert result.exit_code == 2
+
     @pytest.mark.parametrize("changed", [False, True])
     def test_batch_goes_on_only_past_an_unchanged_album(
         self,
