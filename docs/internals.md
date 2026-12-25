@@ -1445,8 +1445,9 @@ share layout ([domain.md — Exporting](./domain.md#exporting)). An export mirro
 the album: running it again brings the share up to date.
 
 1. **Plan every copy**: the files the album layout exports, plus `.photree/`
-   without `cache/`, `needs-rebuild/` and dotfiles. A directory under `--dir`
-   that holds no album is exported whole, whatever the layout.
+   without `cache/`, `needs-rebuild/`, `curated/` and dotfiles. `curated/` can
+   tell what a share should not, such as where a friend lives. A directory under
+   `--dir` that holds no album is exported whole, whatever the layout.
 2. **Find stale files**: those in the album's target directory that this export
    would not write (media deleted since, a layout no longer exported).
 3. **Remove the stale files**, then empty directories.
