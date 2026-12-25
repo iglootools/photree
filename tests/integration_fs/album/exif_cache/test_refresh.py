@@ -15,7 +15,9 @@ from photree.album.exif_cache.refresh import (
     refresh_exif_cache,
 )
 from photree.album.exif_cache.store import cache_path, load_exif_cache, save_exif_cache
+from photree.album.exif_cache.summary import load_capture_summary
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
+from photree.common.exif import POSITION_TAGS
 from photree.common.sysdeps import MissingSystemDependencyError
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import fake_which
@@ -23,13 +25,29 @@ from tests.testkit import write_file
 
 
 class _FakeExifTool:
-    """Stands in for ExifToolHelper: one fixed timestamp per file."""
+    """Stands in for ExifToolHelper: one fixed timestamp and position per file."""
 
-    def __init__(self, timestamp: str) -> None:
+    def __init__(
+        self,
+        timestamp: str,
+        position: tuple[float, float] | None = None,
+    ) -> None:
         self.timestamp = timestamp
+        self.position = position
 
     def get_tags(self, files: list[str], tags: list[str]) -> list[dict[str, object]]:  # noqa: ARG002 - ExifTagReader's signature
-        return [{"EXIF:DateTimeOriginal": self.timestamp} for _ in files]
+        position = (
+            dict(zip(POSITION_TAGS, self.position, strict=True))
+            if self.position is not None
+            else {}
+        )
+        return [{"EXIF:DateTimeOriginal": self.timestamp, **position} for _ in files]
+
+
+def _cached_positions(album: Path) -> set[tuple[float | None, float | None]]:
+    cache = load_exif_cache(album, "main")
+    assert cache is not None
+    return {(e.latitude, e.longitude) for e in cache.files.values()}
 
 
 def _album_with_same_stem_photo_and_video(album: Path) -> None:
@@ -137,6 +155,32 @@ class TestExifCachePaths:
         assert datetime(2024, 7, 14, 23, 30) in {ts for _, ts in cached}
         assert check is not None
         assert check.mismatches == ()
+
+
+class TestExifCachePositions:
+    def test_refresh_caches_each_file_position(self, tmp_path: Path) -> None:
+        _album_with_same_stem_photo_and_video(tmp_path)
+
+        refresh_exif_cache(
+            tmp_path,
+            exiftool=_FakeExifTool("2024:07:14 10:00:00", (51.3, -116.2)),
+        )
+
+        assert _cached_positions(tmp_path) == {(51.3, -116.2)}
+
+    def test_cache_written_before_positions_is_rebuilt(self, tmp_path: Path) -> None:
+        _album_with_same_stem_photo_and_video(tmp_path)
+        exiftool = _FakeExifTool("2024:07:14 10:00:00", (51.3, -116.2))
+        refresh_exif_cache(tmp_path, exiftool=_FakeExifTool("2024:07:14 10:00:00"))
+        cache = load_exif_cache(tmp_path, "main")
+        assert cache is not None
+        save_exif_cache(tmp_path, "main", ExifCache(version=2, files=cache.files))
+        assert load_capture_summary(tmp_path) is None
+
+        refresh_exif_cache(tmp_path, exiftool=exiftool)
+
+        assert _cached_positions(tmp_path) == {(51.3, -116.2)}
+        assert load_capture_summary(tmp_path) is not None
 
 
 class TestCorruptExifCache:

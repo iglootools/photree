@@ -11,10 +11,13 @@ import pytest
 
 from photree.album.exif import TIMESTAMP_TAGS
 from photree.common.exif import (
+    POSITION_TAGS,
     ExifToolError,
+    GpsPosition,
     build_exiftool_invocation,
     classify_failed_writes,
     exiftool_session,
+    extract_position,
     extract_timestamp,
     parse_timestamp,
     plan_exif_shift,
@@ -439,3 +442,26 @@ class TestBuildExiftoolInvocation:
         invocation = build_exiftool_invocation([], [Path("-AllDates=x.jpg")])
 
         assert invocation.stdin == f"#[CSTR]{tmp_path / '-AllDates=x.jpg'}\n"
+
+
+class TestExtractPosition:
+    def test_signed_position_is_read(self) -> None:
+        metadata = dict(zip(POSITION_TAGS, (-41.8, 172.8), strict=True))
+
+        assert extract_position(metadata) == GpsPosition(-41.8, 172.8)
+
+    @pytest.mark.parametrize(
+        "metadata",
+        [
+            {},
+            {POSITION_TAGS[0]: 51.3},
+            dict(zip(POSITION_TAGS, ("", ""), strict=True)),
+            dict(zip(POSITION_TAGS, (0, 0), strict=True)),
+            dict(zip(POSITION_TAGS, (51.3, 400.0), strict=True)),
+        ],
+    )
+    def test_missing_or_unusable_position_is_none(
+        self,
+        metadata: dict[str, object],
+    ) -> None:
+        assert extract_position(metadata) is None

@@ -5,22 +5,22 @@ from pydantic import Field
 from photree.foundation.model import PhotreeModel
 
 EXIF_CACHE_DIR = "cache/exif"
-"""Subdirectory under ``.photree/`` for EXIF timestamp cache."""
+"""Subdirectory under ``.photree/`` for the EXIF cache."""
 
-EXIF_CACHE_VERSION = 2
+EXIF_CACHE_VERSION = 3
 """Current cache layout version.
 
 Version 1 keyed entries by bare filename stem across ``{name}-jpg/`` and
 ``{name}-vid/`` and stored bare filenames, so ``clip.jpg`` and ``clip.mp4``
 collided and videos were reported under the JPEG directory. Version 2 keys
-entries by ``{subdir}/{stem}`` and stores the album-relative path. Older
-caches are not migrated: they are treated as absent and rebuilt by the next
-refresh.
+entries by ``{subdir}/{stem}`` and stores the album-relative path. Version 3
+adds the GPS position. Older caches are not migrated: they are treated as
+absent and rebuilt by the next refresh.
 """
 
 
 class ExifCacheEntry(PhotreeModel):
-    """The cached EXIF timestamp of one browsable file, with its mtime when read."""
+    """The cached EXIF data of one browsable file, with its mtime when read."""
 
     mtime: float = Field(description="File modification time at cache time.")
     file_name: str = Field(
@@ -32,11 +32,19 @@ class ExifCacheEntry(PhotreeModel):
     timestamp: str | None = Field(
         description="ISO-format EXIF timestamp, or None if no timestamp found.",
     )
+    latitude: float | None = Field(
+        default=None,
+        description="GPS latitude in decimal degrees, or None if not located.",
+    )
+    longitude: float | None = Field(
+        default=None,
+        description="GPS longitude in decimal degrees, or None if not located.",
+    )
 
 
 class ExifCache(PhotreeModel):
     """
-    Per-media-source EXIF timestamp cache in ``.photree/cache/exif/{name}.yaml``.
+    Per-media-source EXIF cache in ``.photree/cache/exif/{name}.yaml``.
 
     ``files`` is keyed by ``{subdir}/{stem}`` (e.g. ``main-jpg/IMG_0410``).
     """

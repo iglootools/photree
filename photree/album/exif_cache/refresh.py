@@ -4,7 +4,6 @@ import shutil
 from collections.abc import Mapping
 from contextlib import nullcontext
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 from photree.album.exif import TIMESTAMP_TAGS
@@ -17,8 +16,10 @@ from photree.album.exif_cache.store import load_exif_cache, save_exif_cache
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.exif import (
+    POSITION_TAGS,
     ExifTagReader,
     exiftool_session,
+    extract_position,
     extract_timestamp,
     get_metadata,
 )
@@ -250,33 +251,29 @@ def _read_exif_for_keys(
     which: WhichFn,
 ) -> dict[str, ExifCacheEntry]:
     files = [album_dir / current_files[key] for key in keys]
-
-    timestamps = _batch_read_timestamps(files, exiftool=exiftool, which=which)
-
-    return {
-        key: ExifCacheEntry(
-            mtime=(album_dir / current_files[key]).stat().st_mtime,
-            file_name=current_files[key],
-            timestamp=ts.isoformat() if ts is not None else None,
-        )
-        for key, ts in zip(keys, timestamps, strict=True)
-    }
-
-
-def _batch_read_timestamps(
-    files: list[Path],
-    *,
-    exiftool: ExifTagReader | None,
-    which: WhichFn,
-) -> list[datetime | None]:
-    """Read EXIF timestamps for files, returning None for unreadable ones."""
-    if not files:
-        return []
-
-    metadata_list = get_metadata(
+    metadata = get_metadata(
         files,
-        TIMESTAMP_TAGS,
+        [*TIMESTAMP_TAGS, *POSITION_TAGS],
         exiftool=exiftool,
         which=which,
     )
-    return [extract_timestamp(m, TIMESTAMP_TAGS) for m in metadata_list]
+    return {
+        key: _build_entry(current_files[key], file.stat().st_mtime, file_metadata)
+        for key, file, file_metadata in zip(keys, files, metadata, strict=True)
+    }
+
+
+def _build_entry(
+    rel_path: str,
+    mtime: float,
+    metadata: Mapping[str, object],
+) -> ExifCacheEntry:
+    timestamp = extract_timestamp(metadata, TIMESTAMP_TAGS)
+    position = extract_position(metadata)
+    return ExifCacheEntry(
+        mtime=mtime,
+        file_name=rel_path,
+        timestamp=timestamp.isoformat() if timestamp is not None else None,
+        latitude=position.latitude if position is not None else None,
+        longitude=position.longitude if position is not None else None,
+    )
