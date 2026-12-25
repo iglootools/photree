@@ -33,6 +33,7 @@ from photree.album.store.media_source import (
     std_media_source,
 )
 from photree.album.store.media_sources_discovery import has_media_source_archive
+from photree.common.kebab import kebab
 
 
 class ArchiveCollisionErrorKind(StrEnum):
@@ -72,7 +73,8 @@ class ImportCollisionError(ValueError):
         self.keys = collision.keys
         super().__init__(
             f"import would conflict with {len(collision.keys)} existing key(s) "
-            f"in media source '{collision.media_source.name}' ({collision.kind})",
+            f"in media source '{collision.media_source.name}'"
+            f" ({kebab(collision.kind)})",
         )
 
 
@@ -140,7 +142,7 @@ class MediaSourceClashError(ValueError):
         self.clash = clash
         super().__init__(
             f"media source '{clash.media_source.name}' would have both an iOS "
-            f"and a std archive ({clash.kind})",
+            f"and a std archive ({kebab(clash.kind)})",
         )
 
 

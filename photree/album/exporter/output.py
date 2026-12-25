@@ -10,6 +10,7 @@ from photree.album.exporter.settings import (
 )
 from photree.album.output import format_os_error
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import SHARE_SENTINEL
 from photree.foundation.linking import LinkMode
@@ -40,7 +41,7 @@ def format_export_settings_error(
                 " for the export options."
             )
         case ExportSettingsErrorKind.ALBUMS_LAYOUT_NEEDS_ALL:
-            layout = exc.album_layout.value if exc.album_layout is not None else "?"
+            layout = kebab(exc.album_layout) if exc.album_layout is not None else "?"
             return (
                 'The "albums" share layout requires --album-layout=all, '
                 f"but got --album-layout={layout}.\n"
@@ -124,9 +125,9 @@ def format_export_failure(
                     "--share-dir",
                     str(relative_path(settings.share_dir, cwd)),
                     "--share-layout",
-                    settings.share_layout.value,
+                    kebab(settings.share_layout),
                     "--album-layout",
-                    settings.album_layout.value,
+                    kebab(settings.album_layout),
                     "--link-mode",
                     LinkMode.COPY.value,
                 ],

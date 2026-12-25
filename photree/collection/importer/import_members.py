@@ -34,6 +34,7 @@ from photree.collection.store.protocol import (
 )
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, remove_empty_dir
+from photree.common.kebab import kebab
 
 
 class CollectionImportErrorKind(StrEnum):
@@ -58,7 +59,7 @@ class CollectionImportError(Exception):
         """Build the error from why the import is refused and the collection's path."""
         self.kind = kind
         self.collection_dir = collection_dir
-        super().__init__(f"{kind}: {collection_dir}")
+        super().__init__(f"{kebab(kind)}: {collection_dir}")
 
 
 @dataclass(frozen=True)

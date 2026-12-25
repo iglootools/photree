@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
+from photree.common.kebab import kebab
 from photree.config import PhotreeConfig, load_config
 from photree.foundation.layout import SHARE_SENTINEL
 from photree.foundation.linking import LinkMode
@@ -49,7 +50,7 @@ class ExportSettingsError(ValueError):
         share_dir: Path | None = None,
     ) -> None:
         """Build the error from its *kind* and the fields that kind reports."""
-        super().__init__(f"invalid export settings: {kind}")
+        super().__init__(f"invalid export settings: {kebab(kind)}")
         self.kind = kind
         self.profile = profile
         self.available_profiles = available_profiles

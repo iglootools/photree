@@ -32,6 +32,7 @@ from photree.clihelpers.options import (
 )
 from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import markup_escape
 from photree.config import ConfigError, PhotreeConfig
 from photree.dates import DatePrefixError
@@ -169,7 +170,7 @@ def _target_dir_or_exit(
         )
     except DatePrefixError as exc:
         err_console.print(
-            f"Cannot place album under the '{settings.share_layout}' share"
+            f"Cannot place album under the '{kebab(settings.share_layout)}' share"
             f" layout: {markup_escape(exc)}.",
         )
         album_display = markup_escape(relative_path(album_dir, cwd))

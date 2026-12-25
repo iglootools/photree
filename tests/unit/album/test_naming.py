@@ -352,17 +352,17 @@ class TestCheckAlbumNaming:
     def test_legacy_date_format_day_range(self) -> None:
         issues = check_album_naming("2024-06-15-17 - Weekend")
         codes = [i.code for i in issues]
-        assert "invalid-date-format" in codes
+        assert NamingIssueCode.INVALID_DATE_FORMAT in codes
 
     def test_invalid_tag(self) -> None:
         issues = check_album_naming("2024-06-15 - Beach Day [hiking]")
         codes = [i.code for i in issues]
-        assert "invalid-tag" in codes
+        assert NamingIssueCode.INVALID_TAG in codes
 
     def test_invalid_tag_format_not_kebab(self) -> None:
         issues = check_album_naming("2024-06-15 - Beach Day [My Tag]")
         codes = [i.code for i in issues]
-        assert "invalid-tag-format" in codes
+        assert NamingIssueCode.INVALID_TAG_FORMAT in codes
 
     def test_non_canonical_spacing(self) -> None:
         # This would parse but reconstruct differently if there were
@@ -370,22 +370,22 @@ class TestCheckAlbumNaming:
         # by the parse/reconstruct roundtrip
         issues = check_album_naming("2024-06-15 - Trip - Sub - Title")
         codes = [i.code for i in issues]
-        assert "non-canonical-spacing" in codes
+        assert NamingIssueCode.NON_CANONICAL_SPACING in codes
 
     def test_separator_missing_space_after_part(self) -> None:
         # Parses as title "01- Hike" with no part number.
         codes = [i.code for i in check_album_naming("2024-06-15 - 01- Hike")]
-        assert codes == ["malformed-separator"]
+        assert codes == [NamingIssueCode.MALFORMED_SEPARATOR]
 
     def test_separator_missing_space_before_title(self) -> None:
         codes = [i.code for i in check_album_naming("2024-06-15 - 01 -Hike")]
-        assert codes == ["malformed-separator"]
+        assert codes == [NamingIssueCode.MALFORMED_SEPARATOR]
 
     def test_separator_missing_space_after_series(self) -> None:
         # Parses as title "Rockies- Hike" with no series.
         issues = check_album_naming("2024-06-15 - 01 - Rockies- Hike")
         assert [(i.code, i.text) for i in issues] == [
-            ("malformed-separator", "Rockies- Hike"),
+            (NamingIssueCode.MALFORMED_SEPARATOR, "Rockies- Hike"),
         ]
 
     def test_arrow_is_fine(self) -> None:
@@ -410,7 +410,7 @@ class TestCheckAlbumNaming:
         name = f"2024-06-15 - {long_title}"
         issues = check_album_naming(name)
         codes = [i.code for i in issues]
-        assert "name-too-long" in codes
+        assert NamingIssueCode.NAME_TOO_LONG in codes
 
     def test_valid_with_location(self) -> None:
         assert check_album_naming("2024-06-15 - Beach Day @ Malibu, CA") == ()
@@ -430,7 +430,7 @@ class TestCheckAlbumNaming:
         assert len(name.encode("utf-8")) == 255
         issues = check_album_naming(name)
         codes = [i.code for i in issues]
-        assert "name-too-long" not in codes
+        assert NamingIssueCode.NAME_TOO_LONG not in codes
 
     def test_part_with_day_date_is_valid(self) -> None:
         assert check_album_naming("2024-06-15 - 01 - Morning Walk") == ()
@@ -438,27 +438,27 @@ class TestCheckAlbumNaming:
     def test_part_with_year_date_is_invalid(self) -> None:
         issues = check_album_naming("2024 - 01 - Year Album")
         codes = [i.code for i in issues]
-        assert "part-requires-day-date" in codes
+        assert NamingIssueCode.PART_REQUIRES_DAY_DATE in codes
 
     def test_part_with_month_date_is_invalid(self) -> None:
         issues = check_album_naming("2024-06 - 01 - Summer")
         codes = [i.code for i in issues]
-        assert "part-requires-day-date" in codes
+        assert NamingIssueCode.PART_REQUIRES_DAY_DATE in codes
 
     def test_part_with_day_range_is_invalid(self) -> None:
         issues = check_album_naming("2024-06-15--2024-06-20 - 01 - Road Trip")
         codes = [i.code for i in issues]
-        assert "part-requires-day-date" in codes
+        assert NamingIssueCode.PART_REQUIRES_DAY_DATE in codes
 
     def test_part_with_year_range_is_invalid(self) -> None:
         issues = check_album_naming("2023--2024 - 01 - Two Years")
         codes = [i.code for i in issues]
-        assert "part-requires-day-date" in codes
+        assert NamingIssueCode.PART_REQUIRES_DAY_DATE in codes
 
     def test_part_with_mixed_range_is_invalid(self) -> None:
         issues = check_album_naming("2024-06--2024-08-15 - 01 - Summer Trip")
         codes = [i.code for i in issues]
-        assert "part-requires-day-date" in codes
+        assert NamingIssueCode.PART_REQUIRES_DAY_DATE in codes
 
 
 class TestCheckBatchDateCollisions:

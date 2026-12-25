@@ -14,6 +14,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.common.kebab import kebab
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import invoke_cli
 
@@ -106,7 +107,7 @@ class TestCollectionInit:
         result = invoke_cli(["collection", "init", "-d", str(col), *options])
 
         assert result.exit_code == 0, result.output
-        assert f"strategy: {strategy}" in result.output
+        assert f"strategy: {kebab(strategy)}" in result.output
         metadata = load_collection_metadata(col)
         assert metadata is not None
         assert metadata.strategy == strategy

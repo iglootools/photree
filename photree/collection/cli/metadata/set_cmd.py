@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.choices import kebab_choice
 from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION
@@ -27,6 +28,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -100,7 +102,7 @@ def _format_changes(
     A value inferred from ``--lifecycle`` rather than given says so.
     """
     return [
-        f"{field}: {old.value} -> {new.value}"
+        f"{field}: {kebab(old)} -> {kebab(new)}"
         + (" (inferred from --lifecycle)" if field in inferred else "")
         for field, old, new in (
             ("members", current.members, updated.members),
@@ -140,6 +142,7 @@ def set_cmd(
         CollectionStrategy | None,
         typer.Option(
             "--strategy",
+            **kebab_choice(CollectionStrategy),
             help=(
                 "Rule for member selection: import, "
                 "date-range, album-series, or chapter."

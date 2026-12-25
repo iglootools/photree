@@ -57,7 +57,7 @@ class TestCheckMemberExistence:
         lookup = build_gallery_lookup(gallery)
         result = check_collection(col_dir, lookup)
         assert not result.success
-        assert any(i.code == "missing-album" for i in result.issues)
+        assert any(i.code == CollectionIssueCode.MISSING_ALBUM for i in result.issues)
 
     def test_missing_image_member(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -70,7 +70,7 @@ class TestCheckMemberExistence:
         lookup = build_gallery_lookup(gallery)
         result = check_collection(col_dir, lookup)
         assert not result.success
-        assert any(i.code == "missing-image" for i in result.issues)
+        assert any(i.code == CollectionIssueCode.MISSING_IMAGE for i in result.issues)
 
     def test_valid_image_member(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -101,7 +101,9 @@ class TestCheckMemberExistence:
         lookup = build_gallery_lookup(gallery)
         result = check_collection(col_dir, lookup)
         assert not result.success
-        assert any(i.code == "missing-collection" for i in result.issues)
+        assert any(
+            i.code == CollectionIssueCode.MISSING_COLLECTION for i in result.issues
+        )
 
 
 class TestCheckDateCoverage:
@@ -130,7 +132,9 @@ class TestCheckDateCoverage:
         lookup = build_gallery_lookup(gallery)
         result = check_collection(col_dir, lookup)
         assert not result.success
-        assert any(i.code == "date-not-covered" for i in result.issues)
+        assert any(
+            i.code == CollectionIssueCode.DATE_NOT_COVERED for i in result.issues
+        )
 
     def test_dateless_collection_skips_date_check(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -182,7 +186,10 @@ class TestCheckCollectionConfig:
         lookup = build_gallery_lookup(gallery)
         result = check_collection(col_dir, lookup)
         assert not result.success
-        assert any(i.code == "invalid-collection-config" for i in result.issues)
+        assert any(
+            i.code == CollectionIssueCode.INVALID_COLLECTION_CONFIG
+            for i in result.issues
+        )
 
 
 class TestCheckEmpty:
@@ -221,7 +228,9 @@ class TestCheckChapterOverlap:
 
         result = check_collection(montreal, build_gallery_lookup(gallery))
 
-        assert [i.code for i in result.issues] == ["chapter-date-overlap"]
+        assert [i.code for i in result.issues] == [
+            CollectionIssueCode.CHAPTER_DATE_OVERLAP,
+        ]
 
     def test_non_overlapping_chapters_pass(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -240,7 +249,9 @@ class TestCheckChapterOverlap:
 
         result = check_collection(paris, build_gallery_lookup(gallery))
 
-        assert [i.code for i in result.issues] == ["chapter-date-overlap"]
+        assert [i.code for i in result.issues] == [
+            CollectionIssueCode.CHAPTER_DATE_OVERLAP,
+        ]
 
     def test_adjacent_chapters_pass(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -288,8 +299,8 @@ class TestCheckPrivateSmart:
         result = check_collection(col_dir, build_gallery_lookup(gallery))
 
         assert [(i.code, i.member_id) for i in result.issues] == [
-            ("private-smart-has-non-private-album", album_id),
-            ("private-smart-has-non-private-collection", sub_id),
+            (CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM, album_id),
+            (CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION, sub_id),
         ]
 
     def test_private_members_pass(self, tmp_path: Path) -> None:
@@ -319,7 +330,7 @@ class TestCheckInvalidMetadata:
 
         result = check_collection(col_dir, build_gallery_lookup(gallery))
 
-        assert [i.code for i in result.issues] == ["invalid-metadata"]
+        assert [i.code for i in result.issues] == [CollectionIssueCode.INVALID_METADATA]
 
 
 class TestCheckUnreadableAlbum:
@@ -393,10 +404,10 @@ class TestCheckMembershipCycle:
 
         assert [
             (i.code, i.member_id) for i in check_collection(a_dir, lookup).issues
-        ] == [("membership-cycle", b_id)]
+        ] == [(CollectionIssueCode.MEMBERSHIP_CYCLE, b_id)]
         assert [
             (i.code, i.member_id) for i in check_collection(b_dir, lookup).issues
-        ] == [("membership-cycle", a_id)]
+        ] == [(CollectionIssueCode.MEMBERSHIP_CYCLE, a_id)]
 
     def test_self_membership_reported(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -405,7 +416,7 @@ class TestCheckMembershipCycle:
 
         result = check_collection(col_dir, build_gallery_lookup(gallery))
 
-        assert [i.code for i in result.issues] == ["membership-cycle"]
+        assert [i.code for i in result.issues] == [CollectionIssueCode.MEMBERSHIP_CYCLE]
 
     def test_longer_cycle_reported_only_on_its_members(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

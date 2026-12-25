@@ -18,6 +18,7 @@ import yaml
 from pydantic import BaseModel, ValidationError
 
 from photree.common.filechanges import derived_change, replacing
+from photree.common.kebab import kebab
 from photree.common.replacement import replaced_file
 
 # libyaml's safe loader and dumper when PyYAML was built with it (its
@@ -70,7 +71,7 @@ class InvalidMetadataError(ValueError):
         self.found = found
         self.derived = derived
         super().__init__(
-            f"Invalid metadata in {path}: {kind}"
+            f"Invalid metadata in {path}: {kebab(kind)}"
             + (f" ({detail})" if detail is not None else ""),
         )
 

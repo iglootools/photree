@@ -1,10 +1,11 @@
 """The schema of a collection's ``.photree/collection.yaml`` and its enums."""
 
 from enum import StrEnum
+from typing import Annotated
 
 from pydantic import Field
 
-from photree.foundation.model import PhotreeModel
+from photree.foundation.model import KebabValue, PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
 
@@ -109,7 +110,7 @@ class CollectionMetadata(PhotreeModel):
     id: str = Field(description="UUID v7 identifying the collection.")
     members: CollectionMembers = Field(description="How members are selected.")
     lifecycle: CollectionLifecycle = Field(description="How the collection is managed.")
-    strategy: CollectionStrategy = Field(
+    strategy: Annotated[CollectionStrategy, KebabValue()] = Field(
         default=CollectionStrategy.IMPORT,
         description="Rule for member selection.",
     )

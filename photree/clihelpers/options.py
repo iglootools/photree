@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from photree.clihelpers.choices import kebab_choice
 from photree.clihelpers.paths import expand_user_path
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
@@ -279,6 +280,7 @@ SHARE_LAYOUT_OPTION = Annotated[
     ShareDirectoryLayout | None,
     typer.Option(
         "--share-layout",
+        **kebab_choice(ShareDirectoryLayout),
         help="Share layout: flat (default), albums (by year), or by-month (by month).",
     ),
 ]
@@ -287,6 +289,7 @@ ALBUM_LAYOUT_OPTION = Annotated[
     AlbumShareLayout | None,
     typer.Option(
         "--album-layout",
+        **kebab_choice(AlbumShareLayout),
         help=(
             "Export layout: browsable-jpg (default), browsable, all, or "
             "archive (originals + edits + .photree metadata only)."

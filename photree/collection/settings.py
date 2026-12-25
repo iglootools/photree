@@ -24,6 +24,7 @@ from photree.collection.store.protocol import (
     default_strategy,
     is_valid_collection_config,
 )
+from photree.common.kebab import kebab
 
 
 @dataclass(frozen=True)
@@ -121,7 +122,7 @@ class CollectionSettingsError(ValueError):
         self.plan = plan
         self.dropped_images = dropped_images
         self.dropped_videos = dropped_videos
-        super().__init__(f"{collection_dir}: {kind}")
+        super().__init__(f"{collection_dir}: {kebab(kind)}")
 
 
 @dataclass(frozen=True)

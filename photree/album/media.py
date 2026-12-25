@@ -29,6 +29,7 @@ from photree.common.filechanges import (
     make_dirs,
     remove_empty_dir,
 )
+from photree.common.kebab import kebab
 
 # Moves one file from its first path to its second, like filechanges.move_file.
 type MoveFileFn = Callable[[Path, Path], object]
@@ -87,7 +88,7 @@ class MediaOpError(ValueError):
         self.subdir = subdir
         self.conflicts = conflicts
         self.media_sources = media_sources
-        super().__init__(f"{kind}: {album_dir.name}")
+        super().__init__(f"{kebab(kind)}: {album_dir.name}")
 
 
 def _build_dir_to_media_source(

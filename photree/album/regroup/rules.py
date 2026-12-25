@@ -13,6 +13,7 @@ from photree.album.naming import (
 )
 from photree.album.store.album_discovery import discover_peer_albums, is_album
 from photree.album.store.metadata import load_album_metadata
+from photree.common.kebab import kebab
 from photree.dates import is_day_precision, parse_year_prefix
 
 
@@ -68,7 +69,7 @@ class RegroupError(ValueError):
         self.path = path
         self.names = names
         self.issues = issues
-        super().__init__(f"{kind}: {path}")
+        super().__init__(f"{kebab(kind)}: {path}")
 
 
 @dataclass(frozen=True)

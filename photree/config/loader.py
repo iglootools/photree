@@ -26,6 +26,7 @@ from typing import TYPE_CHECKING, cast
 
 from platformdirs import site_config_dir, user_config_dir
 
+from photree.common.kebab import from_kebab, kebab
 from photree.config.protocol import (
     ConfigError,
     ConfigErrorKind,
@@ -192,14 +193,14 @@ def _enum[E: StrEnum](
     """Parse optional key *key* into *enum_cls*, raising ConfigError if invalid."""
     value = _optional_str(raw, key, field=key, profile=profile)
     try:
-        return enum_cls(value) if value is not None else default
+        return from_kebab(enum_cls, value) if value is not None else default
     except ValueError:
         raise ConfigError(
             ConfigErrorKind.INVALID_VALUE,
             field=key,
             value=value,
             profile=profile,
-            expected=", ".join(f'"{e.value}"' for e in enum_cls),
+            expected=", ".join(f'"{kebab(e)}"' for e in enum_cls),
         ) from None
 
 

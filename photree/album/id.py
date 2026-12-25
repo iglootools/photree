@@ -4,6 +4,7 @@ import uuid as _uuid
 from enum import StrEnum
 
 from photree.common.base58 import base58_decode, base58_encode
+from photree.common.kebab import kebab
 
 ALBUM_ID_PREFIX = "album"
 IMAGE_ID_PREFIX = "image"
@@ -45,7 +46,8 @@ class InvalidExternalIdError(ValueError):
     ) -> None:
         """Build the error from the ID given, the prefix expected and the kind."""
         super().__init__(
-            f"Invalid external ID '{value}' ({kind}), expected '{expected_prefix}_...'",
+            f"Invalid external ID '{value}' ({kebab(kind)}),"
+            f" expected '{expected_prefix}_...'",
         )
         self.value = value
         self.expected_prefix = expected_prefix

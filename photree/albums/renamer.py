@@ -20,6 +20,7 @@ from photree.album.store.hidden_names import (
     rename_staging_dir,
 )
 from photree.common.filechanges import make_dirs, rename_path
+from photree.common.kebab import kebab
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
@@ -115,7 +116,7 @@ class RenameCsvFormatError(ValueError):
         self.kind = kind
         self.line = line
         self.cause = cause
-        super().__init__(f"Unreadable rename CSV: {kind}")
+        super().__init__(f"Unreadable rename CSV: {kebab(kind)}")
 
 
 def validate_rename_csv_columns(fieldnames: Sequence[str] | None) -> None:
