@@ -308,6 +308,31 @@ class TestRefusals:
 
         assert name in _refused(tmp_path, first, second)
 
+    def test_curated_file_the_first_album_holds_too_is_no_reason(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        first = _album(tmp_path, "2024-07-14 - A", "a")
+        second = _album(tmp_path, "2024-07-15 - B", "b")
+        for album in (first, second):
+            write_file(album / PHOTREE_DIR / CURATED_DIR / "location.yaml", "same")
+
+        _merge(first, second)
+
+    def test_curated_file_with_another_content_is_a_reason(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        first = _album(tmp_path, "2024-07-14 - A", "a")
+        second = _album(tmp_path, "2024-07-15 - B", "b")
+        for album in (first, second):
+            write_file(
+                album / PHOTREE_DIR / CURATED_DIR / "location.yaml",
+                album.name,
+            )
+
+        assert "location.yaml" in _refused(tmp_path, first, second)
+
     def test_what_finder_leaves_in_the_curated_directory_is_no_reason(
         self,
         tmp_path: Path,
