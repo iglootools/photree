@@ -1274,6 +1274,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `rename-from-csv`: Rename albums from a CSV file (from...
 * `show`: Display gallery metadata.
 * `stats`: Show disk usage and content statistics...
+* `curated`: The files you wrote about albums...
 * `metadata`: Gallery metadata management.
 
 ### `photree gallery check`
@@ -1641,6 +1642,75 @@ $ photree gallery stats [OPTIONS]
 **Options**:
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--help`: Show this message and exit.
+
+### `photree gallery curated`
+
+The files you wrote about albums (.photree/curated/): copy them out and in.
+
+**Usage**:
+
+```console
+$ photree gallery curated [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `export`: Copy every album&#x27;s curated files to a new...
+* `import`: Copy curated files into the gallery, from...
+
+#### `photree gallery curated export`
+
+Copy every album&#x27;s curated files to a new directory, to edit or back them up.
+
+The directory is laid out as the gallery is, with the .photree/curated/ and
+the .photree/album.yaml of each album that has curated files, and no photos.
+&#x27;photree gallery curated import&#x27; copies the files back.
+
+**Usage**:
+
+```console
+$ photree gallery curated export [OPTIONS] {copy_dir}
+```
+
+**Arguments**:
+
+* `copy_dir <dir>`: Directory to write, which must not exist or be empty.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+#### `photree gallery curated import`
+
+Copy curated files into the gallery, from a directory written by export.
+
+Each album is found by the ID in its .photree/album.yaml, whatever its name.
+An unknown ID, or a file the gallery has in another version, stops the run
+before anything is written; --overwrite replaces those files. A curated file
+that only the gallery has is kept.
+
+**Usage**:
+
+```console
+$ photree gallery curated import [OPTIONS] {copy_dir}
+```
+
+**Arguments**:
+
+* `copy_dir <dir>`: Directory that &#x27;photree gallery curated export&#x27; wrote.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--overwrite`: Replace the curated files the gallery has in another version.
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree gallery metadata`

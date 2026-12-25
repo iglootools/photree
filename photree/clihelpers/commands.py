@@ -357,6 +357,11 @@ def reads_param(*names: str) -> ChangesFn:
     )
 
 
+def reads_gallery(params: Params, cwd: Path) -> Changes:
+    """Return the changes of a ``gallery`` command that only reads the gallery."""
+    return Changes((), reads=changes_gallery(params, cwd).targets)
+
+
 def reads_batch(params: Params, cwd: Path) -> Changes:
     """
     Return the changes of an export of a batch, or of a gallery.

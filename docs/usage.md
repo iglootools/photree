@@ -14,6 +14,7 @@
   - [Check Albums](#check-albums)
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
+  - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
   - [One Command at a Time](#one-command-at-a-time)
   - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
   - [Collections](#collections)
@@ -391,6 +392,30 @@ rules on dates, parts and IDs.
 Both commands then refresh the albums, and the gallery when they are in one.
 `--no-gallery-refresh` skips it all, and prints the commands to run later.
 
+### Edit and Back Up Curated Files
+
+The files you write about an album, such as `location.yaml`, are in its
+`.photree/curated/`. To back them up, or to edit many of them at once, copy them
+all to a new directory, then back:
+
+```bash
+# Copy every album's curated files, with no photos
+photree gallery curated export ~/curated
+
+# Edit them, see what would change, then apply it
+photree gallery curated import ~/curated --overwrite -n
+photree gallery curated import ~/curated --overwrite
+```
+
+The directory is laid out as the gallery is. Each album in it keeps its
+`.photree/album.yaml`, whose ID finds the album again even when it was renamed
+in between. To add curated files to an album that has none, copy its
+`album.yaml` beside them.
+
+Without `--overwrite`, a file the gallery has in another version stops the
+import before anything is written: it may have been edited in the gallery since
+the export. Importing never deletes a curated file.
+
 ### One Command at a Time
 
 photree lets one command change a gallery at a time, or an album when it is
@@ -576,7 +601,8 @@ photree gallery export -p mega --dry-run
   destinations without hardlink/symlink support (e.g. MEGA).
 
 No layout exports `.photree/curated/`, the files you wrote about an album. An
-export used as a backup does not hold them: back the gallery itself up too.
+export used as a backup does not hold them: back them up with
+[`gallery curated export`](#edit-and-back-up-curated-files).
 
 **Share directory layouts:**
 

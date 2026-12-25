@@ -2,7 +2,7 @@
 
 import typer
 
-from photree.gallery.cli import metadata
+from photree.gallery.cli import curated, metadata
 
 app = typer.Typer(
     name="gallery",
@@ -10,4 +10,5 @@ app = typer.Typer(
     no_args_is_help=True,
 )
 
+app.add_typer(curated.app)
 app.add_typer(metadata.app)

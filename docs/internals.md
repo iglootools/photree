@@ -375,6 +375,8 @@ the job.
 | `album fix-exif` | command log (a copy of each file); one exiftool run, absolute per-file values | Undone when killed or interrupted. When exiftool fails on some files, the others stay written, and the command to run again on the failed ones is printed |
 | `rename-from-csv` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
+| `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
+| `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |
 | Face model download | temporary file (`.part`); build hidden; marker last | Converges: the next run downloads or extracts again |
 
