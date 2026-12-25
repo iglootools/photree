@@ -530,22 +530,22 @@ left empty and unmarked.
 <gps-track>/
   .photree/
     gps-track.yaml          the track's ID, and one per recording
-  Track_ROCKIES.gpx         recordings, under their own names
-  morning_hike.fit
+  oregon-550/               recordings, by source
+    Track_ROCKIES.gpx
+  strava/
+    morning_hike.fit
   to-import-strava/         recordings to import, from the source "strava" (input)
 ```
 
 ```yaml
 id: 0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2b
 recordings:
-  0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c:
-    file: Track_ROCKIES.gpx
-    source: oregon-550
+  0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c: oregon-550/Track_ROCKIES.gpx
 ```
 
-Every visible file of the directory is a recording: photree reads none of them,
-so it needs no list of formats. `source` is absent until `gps-track import` or
-`gps-track refresh` is given one.
+Every visible file of a source directory is a recording: photree reads none of
+them, so it needs no list of formats. The check reports a file anywhere else in
+the track.
 
 A refresh gives an ID to the files that have none. It leaves alone a track that
 lists a file no longer there, since a new file may be that one, renamed: a new

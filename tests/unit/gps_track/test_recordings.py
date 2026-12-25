@@ -22,13 +22,13 @@ class TestInit:
         track, metadata = make_gps_track(
             tmp_path,
             "2024-07-14 - Lake",
-            files=["oregon-550.gpx", "strava.fit"],
+            files=["oregon-550/lake.gpx", "strava/lake.fit"],
         )
 
         assert load_gps_track_metadata(track) == metadata
-        assert [r.file for r in metadata.recordings.values()] == [
-            "oregon-550.gpx",
-            "strava.fit",
+        assert list(metadata.recordings.values()) == [
+            "oregon-550/lake.gpx",
+            "strava/lake.fit",
         ]
         assert len({metadata.id, *metadata.recordings}) == 3
 
@@ -51,38 +51,23 @@ class TestInit:
 class TestRefresh:
     def test_adds_new_files_and_keeps_the_ids(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        write_file(track / "strava.fit")
+        write_file(track / "strava/lake.fit")
 
         result = refresh_gps_track(track)
 
         after = load_gps_track_metadata(track)
         assert after is not None
-        assert (result.status, result.files) == (RefreshStatus.UPDATED, ("strava.fit",))
+        assert (result.status, result.files) == (
+            RefreshStatus.UPDATED,
+            ("strava/lake.fit",),
+        )
         assert after.id == before.id
         assert before.recordings.items() <= after.recordings.items()
         assert refresh_gps_track(track).status is RefreshStatus.UNCHANGED
 
-    def test_source_goes_to_the_files_without_one(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["a.gpx"])
-        write_file(track / "b.gpx")
-
-        first = refresh_gps_track(track, source="oregon-550")
-        write_file(track / "c.fit")
-        second = refresh_gps_track(track, source="strava")
-
-        metadata = load_gps_track_metadata(track)
-        assert metadata is not None
-        assert (first.files, first.sourced) == (("b.gpx",), ("a.gpx",))
-        assert (second.files, second.sourced) == (("c.fit",), ())
-        assert {r.file: r.source for r in metadata.recordings.values()} == {
-            "a.gpx": "oregon-550",
-            "b.gpx": "oregon-550",
-            "c.fit": "strava",
-        }
-
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        write_file(track / "strava.fit")
+        write_file(track / "strava/lake.fit")
 
         result = refresh_gps_track(track, dry_run=True)
 
@@ -91,12 +76,12 @@ class TestRefresh:
 
     def test_renamed_file_gets_no_new_id(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        rename_path(track / "oregon-550.gpx", track / "etrex.gpx")
+        rename_path(track / "oregon-550/lake.gpx", track / "oregon-550/hill.gpx")
 
         result = refresh_gps_track(track)
 
         assert result.status is RefreshStatus.MISSING_FILES
-        assert result.files == ("oregon-550.gpx",)
+        assert result.files == ("oregon-550/lake.gpx",)
         assert load_gps_track_metadata(track) == before
 
     def test_lost_metadata_is_not_made_up(self, tmp_path: Path) -> None:

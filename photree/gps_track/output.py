@@ -63,6 +63,10 @@ def format_gps_track_issue(issue: GpsTrackIssue, cwd: Path) -> str:
             return f"{issue.text} is gone, but {_METADATA_FILE} lists it"
         case GpsTrackIssueKind.UNREGISTERED_FILE:
             return f"{issue.text} has no ID"
+        case GpsTrackIssueKind.MISPLACED_FILE:
+            return f"{issue.text} is not in a source directory"
+        case GpsTrackIssueKind.SOURCE_NAME:
+            return f"{issue.text}/ is not named after a source, such as oregon-550"
         case GpsTrackIssueKind.DATE_COLLISION:
             return f"same day as {others}, with no part number to tell them apart"
         case GpsTrackIssueKind.DUPLICATE_ID:
@@ -92,11 +96,19 @@ _SUGGESTIONS = {
         "Run 'photree gps-tracks init' to give an ID to the tracks that have none."
     ),
     GpsTrackIssueKind.MISSING_FILE: (
-        "Restore the missing file. If you renamed it, write its new name in "
+        "Restore the missing file. If you moved or renamed it, write its new path in "
         f"{_METADATA_FILE}, which keeps its ID."
     ),
     GpsTrackIssueKind.UNREGISTERED_FILE: (
         "Run 'photree gps-tracks refresh' to give an ID to the new files."
+    ),
+    GpsTrackIssueKind.MISPLACED_FILE: (
+        "Move the file into a directory named after the device or app it is from, "
+        "such as oregon-550/, then run 'photree gps-tracks refresh'."
+    ),
+    GpsTrackIssueKind.SOURCE_NAME: (
+        "Rename the directory to a kebab-case name, and its recordings' paths in "
+        f"{_METADATA_FILE} with it."
     ),
     GpsTrackIssueKind.DATE_COLLISION: (
         'Number the tracks of one day: "YYYY-MM-DD - 01 - Title", '
@@ -120,12 +132,7 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
     files = markup_escape(", ".join(refresh.files))
     match refresh.status:
         case RefreshStatus.UPDATED:
-            sourced = markup_escape(", ".join(refresh.sourced))
-            changes = [
-                *([f"ID given to {files}"] if files else []),
-                *([f"source given to {sourced}"] if sourced else []),
-            ]
-            return f"{CHECK} {path}: {'; '.join(changes)}"
+            return f"{CHECK} {path}: ID given to {files}"
         case RefreshStatus.UNCHANGED:
             return f"{CHECK} {path}"
         case RefreshStatus.NOT_INITIALIZED:
@@ -188,14 +195,12 @@ def format_recording_import_problem(problem: RecordingImportProblem, cwd: Path) 
         case RecordingImportErrorKind.NOT_A_RECORDING:
             return f"{path}: not a visible file, so it would be left out"
         case RecordingImportErrorKind.EXISTS:
-            return f"{path}: the track has a file of that name; rename this one"
-        case RecordingImportErrorKind.SAME_NAME:
-            return f"{path}: another staged file has that name; rename one"
+            return f"{path}: the source has a file of that name; rename this one"
 
 
 def format_recording_import(plan: RecordingImportPlan, cwd: Path) -> str:
     """Return the track an import fills, its ID, and each recording with its own."""
-    ids = {r.file: i for i, r in plan.metadata.recordings.items()}
+    ids = {file: i for i, file in plan.metadata.recordings.items()}
     return "\n".join(
         [
             (
@@ -204,8 +209,8 @@ def format_recording_import(plan: RecordingImportPlan, cwd: Path) -> str:
             ),
             *(
                 indent(
-                    f"{r.target.name}, from {r.source} "
-                    f"({format_gps_recording_external_id(ids[r.target.name])})",
+                    f"{r.relative_file} "
+                    f"({format_gps_recording_external_id(ids[r.relative_file])})",
                 )
                 for r in plan.recordings
             ),
@@ -218,6 +223,6 @@ def format_planned_import(plan: RecordingImportPlan, cwd: Path) -> str:
     return "\n".join(
         [
             str(relative_path(plan.gps_track_dir, cwd)),
-            *(indent(f"{r.target.name}, from {r.source}") for r in plan.recordings),
+            *(indent(r.relative_file) for r in plan.recordings),
         ],
     )

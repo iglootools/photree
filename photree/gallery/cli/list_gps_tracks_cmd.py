@@ -32,8 +32,8 @@ _CSV_HEADER = [
     "part",
     "title",
     "recording_id",
-    "file",
     "source",
+    "file",
 ]
 
 
@@ -81,10 +81,9 @@ def _csv_rows(gps_track_dir: Path, cwd: Path) -> list[list[str]]:
         [
             *track,
             format_gps_recording_external_id(recording_id),
-            recording.file,
-            recording.source or "",
+            *file.split("/", 1),
         ]
-        for recording_id, recording in recordings.items()
+        for recording_id, file in recordings.items()
     ] or [[*track, "", "", ""]]
 
 
@@ -96,8 +95,8 @@ def _text_lines(gps_track_dir: Path, cwd: Path) -> list[str]:
             [
                 indent(f"id: {format_gps_track_external_id(metadata.id)}"),
                 *(
-                    indent(f"{r.file}: {format_gps_recording_external_id(i)}")
-                    for i, r in metadata.recordings.items()
+                    indent(f"{file}: {format_gps_recording_external_id(i)}")
+                    for i, file in metadata.recordings.items()
                 ),
             ]
             if metadata is not None

@@ -62,10 +62,10 @@ def import_cmd(
     dry_run: DRY_RUN_OPTION = False,
 ) -> None:
     """
-    Import recordings into a GPS track, under their own names.
+    Import recordings into a GPS track's source directories.
 
     Without a file, it imports what the track's to-import-<source>/ directories
-    hold, such as to-import-oregon-550/, and removes them. A file given with
+    hold: to-import-oregon-550/ goes to oregon-550/. A file given with
     --source is copied instead, and left where it is.
     """
     cwd = runtime_of(ctx).cwd()

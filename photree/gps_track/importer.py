@@ -2,15 +2,14 @@
 Import recordings into a GPS track, creating its metadata when it is new.
 
 They are a file given by the user, which is copied, or the files of the track's
-``to-import-<source>/`` directories, which are moved out of them, as an album's
-import does with its own.
+``to-import-<source>/`` directories, which are moved, as an album's import does.
+Either way they end up in the track's ``<source>/``.
 """
 
 import os
 import re
 import shutil
-from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
@@ -29,7 +28,6 @@ from photree.gps_track.store.metadata import (
 )
 from photree.gps_track.store.protocol import (
     SOURCE_NAME_PATTERN,
-    GpsRecording,
     GpsTrackMetadata,
 )
 
@@ -46,9 +44,7 @@ class RecordingImportErrorKind(StrEnum):
     NOT_A_RECORDING = auto()
     """A directory is staged, or the file is hidden: it would be left out."""
     EXISTS = auto()
-    """The track already has, or lists, a file of that name."""
-    SAME_NAME = auto()
-    """Two staged files have that name."""
+    """The source already has, or the track lists, a file of that name."""
 
 
 @dataclass(frozen=True)
@@ -69,11 +65,15 @@ class RecordingImportRefusal:
 
 @dataclass(frozen=True)
 class ImportedRecording:
-    """The *file* to bring to *target*, and the device or app it is from."""
+    """A *file* to import, and the device or app it is from."""
 
     file: Path
-    target: Path
     source: str
+
+    @property
+    def relative_file(self) -> str:
+        """Return where the file goes in the track, as its metadata lists it."""
+        return f"{self.source}/{self.file.name}"
 
 
 @dataclass(frozen=True)
@@ -119,32 +119,21 @@ def _plan(
     metadata = load_gps_track_metadata(gps_track_dir) or plan_gps_track_init(
         gps_track_dir,
     )
-    listed = {nfc(r.file) for r in metadata.recordings.values()}
-    # Without case: some filesystems find a name in another case.
-    names = Counter(nfc(r.file.name).casefold() for r in recordings)
-    kinds: list[tuple[RecordingImportErrorKind, Callable[[ImportedRecording], bool]]]
-    kinds = [
-        (
-            RecordingImportErrorKind.NOT_A_RECORDING,
-            lambda r: r.file.name.startswith("."),
-        ),
-        (
-            RecordingImportErrorKind.EXISTS,
-            lambda r: nfc(r.file.name) in listed or os.path.lexists(r.target),
-        ),
-        (
-            RecordingImportErrorKind.SAME_NAME,
-            lambda r: names[nfc(r.file.name).casefold()] > 1,
-        ),
-    ]
+    listed = {nfc(file) for file in metadata.recordings.values()}
     found = (
         *_naming_problems(gps_track_dir),
         *problems,
         *(
-            RecordingImportProblem(kind, r.file)
+            RecordingImportProblem(RecordingImportErrorKind.NOT_A_RECORDING, r.file)
             for r in recordings
-            for kind, applies in kinds
-            if applies(r)
+            if r.file.name.startswith(".")
+        ),
+        *(
+            RecordingImportProblem(RecordingImportErrorKind.EXISTS, r.file)
+            for r in recordings
+            # On disk too: some filesystems find a name in another case.
+            if nfc(r.relative_file) in listed
+            or os.path.lexists(gps_track_dir / r.relative_file)
         ),
     )
     if found:
@@ -154,7 +143,7 @@ def _plan(
         tuple(recordings),
         with_recordings(
             metadata,
-            [GpsRecording(file=r.file.name, source=r.source) for r in recordings],
+            [r.relative_file for r in recordings],
         ),
         staging_dirs,
     )
@@ -171,7 +160,7 @@ def plan_file_import(
     Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when the
     track's metadata is unusable.
     """
-    recording = ImportedRecording(file, gps_track_dir / file.name, source)
+    recording = ImportedRecording(file, source)
     return _plan(gps_track_dir, [recording], [])
 
 
@@ -210,11 +199,7 @@ def plan_staged_import(
     """
     staging_dirs = find_staging_dirs(gps_track_dir)
     recordings = [
-        ImportedRecording(
-            file,
-            gps_track_dir / file.name,
-            staging_dir.name.removeprefix(TO_IMPORT_PREFIX),
-        )
+        ImportedRecording(file, staging_dir.name.removeprefix(TO_IMPORT_PREFIX))
         for staging_dir in staging_dirs
         for file in sorted(staging_dir.iterdir())
         if file.is_file() and not file.name.startswith(".")
@@ -234,21 +219,22 @@ def plan_staged_import(
     )
 
 
-def _copy(recording: ImportedRecording) -> None:
-    copy = temp_path(recording.target)
+def _copy(file: Path, target: Path) -> None:
+    copy = temp_path(target)
     with creating(copy):
-        shutil.copy2(recording.file, copy)
-    rename_path(copy, recording.target)
+        shutil.copy2(file, copy)
+    rename_path(copy, target)
 
 
 def carry_out_recording_import(plan: RecordingImportPlan) -> None:
     """Bring each file in, then write the metadata that gives it its ID."""
-    make_dirs(plan.gps_track_dir)
     for recording in plan.recordings:
+        target = plan.gps_track_dir / recording.relative_file
+        make_dirs(target.parent)
         if plan.staging_dirs:
-            move_file(recording.file, recording.target)
+            move_file(recording.file, target)
         else:
-            _copy(recording)
+            _copy(recording.file, target)
     save_gps_track_metadata(plan.gps_track_dir, plan.metadata)
     for staging_dir in plan.staging_dirs:
         remove_dir_if_only_hidden_files(staging_dir)
