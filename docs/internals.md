@@ -1373,23 +1373,27 @@ Timestamps come from the first tag present and parsable, in this order:
 Timestamps are compared as naive wall-clock times: an offset (on
 `CreationDate`) is parsed and dropped, so photos and videos compare alike.
 
-#### EXIF timestamp cache
+#### EXIF cache
 
 Reading every file with exiftool is the slowest part of a check, so refresh
-caches the timestamps, per media source, in
+caches the timestamps and GPS positions, per media source, in
 `.photree/cache/exif/<name>.yaml`:
 
 ```yaml
-version: 2
+version: 3
 files:
   main-jpg/IMG_0410:
     mtime: 1721008370.5
     file-name: main-jpg/IMG_0410.jpg
     timestamp: "2024-07-14T14:32:50"
+    latitude: 51.31813           # decimal degrees
+    longitude: -116.15549
   main-vid/IMG_0115:
     mtime: 1721010622.3
     file-name: main-vid/IMG_0115.MOV
     timestamp: null              # no timestamp found
+    latitude: null               # not located
+    longitude: null
 ```
 
 Entries are keyed by browsable directory and stem, so `clip.jpg` and `clip.mp4`
@@ -1406,6 +1410,9 @@ do not collide, and store the album-relative path.
   with exiftool. Either way, the date match runs only when exiftool is
   installed. `check --refresh-exif-cache` first refreshes the cache,
   comparing mtimes, which revalidates it.
+- **`list-albums` and `albums list`** sum up a current cache: first and last
+  capture time, median position, and the distance to the farthest located file.
+  Without one, they leave those values out and say so on standard error.
 - **A cache directory without a file for some media source** fails the check:
   the cache is stale.
 - A cache file that exists but cannot be read is an error, never read as absent.

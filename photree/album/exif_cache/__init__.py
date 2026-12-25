@@ -1,1 +1,1 @@
-"""The per-media-source cache of EXIF timestamps under ``.photree/``."""
+"""The per-media-source EXIF cache under ``.photree/``: times and positions."""

@@ -79,10 +79,10 @@ Enforce and validate a structured naming convention for album directories.
 - Cross-album date collision detection (warns when unrelated albums share the
   same date)
 - EXIF timestamp validation: checks that media file timestamps match the album
-  date. Timestamps are cached in `.photree/cache/exif/` during `album refresh`
-  to speed up subsequent checks. Use `--refresh-exif-cache` to force a cache
-  rebuild. `check` commands skip this step gracefully when exiftool is absent;
-  import and refresh require it.
+  date. Timestamps and GPS positions are cached in `.photree/cache/exif/` during
+  `album refresh` to speed up subsequent checks. Use `--refresh-exif-cache` to
+  force a cache rebuild. `check` commands skip this step gracefully when
+  exiftool is absent; import and refresh require it.
 
 ## Album Integrity Checks
 
@@ -154,8 +154,9 @@ accepts in one album.
 Batch operations across multiple albums under a directory.
 
 - **`gallery list-albums`**: List all discovered albums with parsed metadata
-  (date, title, series, location, media sources); supports human and CSV output
-  formats
+  (date, title, series, location, media sources) and, from the EXIF cache, when
+  and where its media were captured (first and last capture time, median GPS
+  position); supports human and CSV output formats
 - **`gallery check`**: Check all albums (integrity, naming conventions, EXIF
   timestamps, cross-album date collisions), collections and face clusters, and
   report what an interrupted run left behind

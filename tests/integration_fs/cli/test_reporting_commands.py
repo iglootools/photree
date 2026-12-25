@@ -6,6 +6,12 @@ from pathlib import Path
 import pytest
 from typer.testing import Result
 
+from photree.album.exif_cache.protocol import (
+    EXIF_CACHE_VERSION,
+    ExifCache,
+    ExifCacheEntry,
+)
+from photree.album.exif_cache.store import save_exif_cache
 from photree.album.id import format_album_external_id, generate_album_id
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.metadata import save_album_metadata
@@ -148,6 +154,37 @@ def _invoke(*args: str) -> Result:
     return result
 
 
+def _save_captures(album: Path, version: int) -> None:
+    """Write *album*'s EXIF cache in layout *version*, holding one located photo."""
+    save_exif_cache(
+        album,
+        "main",
+        ExifCache(
+            version=version,
+            files={
+                "main-jpg/DSC_0001": ExifCacheEntry(
+                    mtime=0.0,
+                    file_name="main-jpg/DSC_0001.jpg",
+                    timestamp="2024-06-15T10:00:00",
+                    latitude=51.31813,
+                    longitude=-116.15549,
+                ),
+            },
+        ),
+    )
+
+
+def _list_albums_csv(gallery: _Gallery) -> Result:
+    return _invoke(
+        "gallery",
+        "list-albums",
+        "--output",
+        "csv",
+        "--gallery-dir",
+        str(gallery.root),
+    )
+
+
 class TestGalleryReports:
     def test_show_prints_the_gallery_settings(self, gallery: _Gallery) -> None:
         result = _invoke("gallery", "show", "--gallery-dir", str(gallery.root))
@@ -175,6 +212,44 @@ class TestGalleryReports:
         assert "Found 1 album(s)." in result.output
         assert "albums/2024/2024-06-15 - Hiking" in result.output
         assert f"id: {format_album_external_id(gallery.album_id)}" in result.output
+
+    def test_list_albums_csv_says_when_and_where_media_were_captured(
+        self,
+        gallery: _Gallery,
+    ) -> None:
+        _save_captures(gallery.album, EXIF_CACHE_VERSION)
+
+        result = _list_albums_csv(gallery)
+
+        [row] = csv.DictReader(io.StringIO(result.stdout))
+        assert row["file_count"] == "1"
+        assert row["first_capture"] == row["last_capture"] == "2024-06-15T10:00:00"
+        assert row["located_count"] == "1"
+        assert (row["latitude"], row["longitude"]) == ("51.31813", "-116.15549")
+        assert row["spread_km"] == "0.0"
+        assert "EXIF cache" not in result.stderr
+
+    def test_list_albums_csv_leaves_captures_out_without_a_current_cache(
+        self,
+        gallery: _Gallery,
+    ) -> None:
+        _save_captures(gallery.album, EXIF_CACHE_VERSION - 1)
+
+        result = _list_albums_csv(gallery)
+
+        [row] = csv.DictReader(io.StringIO(result.stdout))
+        assert row["title"] == "Hiking"
+        assert row["file_count"] == row["latitude"] == ""
+        assert "1 album(s) have no up-to-date EXIF cache" in result.stderr
+        assert "photree albums refresh --dir" in result.stderr
+
+    def test_list_albums_prints_captures(self, gallery: _Gallery) -> None:
+        _save_captures(gallery.album, EXIF_CACHE_VERSION)
+
+        result = _invoke("gallery", "list-albums", "--gallery-dir", str(gallery.root))
+
+        assert "captured: 2024-06-15 10:00 to 2024-06-15 10:00" in result.output
+        assert "position: 51.31813, -116.15549" in result.output
 
     def test_list_media_prints_each_media_id(self, gallery: _Gallery) -> None:
         result = _invoke("gallery", "list-media", "--gallery-dir", str(gallery.root))

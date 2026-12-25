@@ -28,6 +28,16 @@ _EXIF_DATE_TZ_FORMAT = "%Y:%m:%d %H:%M:%S%z"
 _WALL_CLOCK_LENGTH = len("YYYY:MM:DD HH:MM:SS")
 
 
+# exiftool signs these by hemisphere, which the plain EXIF tags leave to a second tag,
+# and fills them for photos and QuickTime videos alike.
+_LATITUDE_TAG = "Composite:GPSLatitude"
+_LONGITUDE_TAG = "Composite:GPSLongitude"
+POSITION_TAGS = [_LATITUDE_TAG, _LONGITUDE_TAG]
+"""The tags :func:`extract_position` reads."""
+_MAX_LATITUDE = 90
+_MAX_LONGITUDE = 180
+
+
 class ExifTagReader(Protocol):
     """Reads EXIF tags from files: a running ``ExifToolHelper``, or a test fake."""
 
@@ -112,6 +122,34 @@ def extract_timestamp(
                 if ts is not None:
                     return ts
     return None
+
+
+@dataclass(frozen=True)
+class GpsPosition:
+    """A position in decimal degrees, negative south of the equator and west."""
+
+    latitude: float
+    longitude: float
+
+
+def extract_position(metadata: Mapping[str, object]) -> GpsPosition | None:
+    """
+    Extract the GPS position from a single file's metadata dict.
+
+    Returns ``None`` when there is none, when it is out of range, or when it is
+    exactly 0, 0, which a camera writes when it had no fix.
+    """
+    latitude = metadata.get(_LATITUDE_TAG)
+    longitude = metadata.get(_LONGITUDE_TAG)
+    return (
+        GpsPosition(latitude=float(latitude), longitude=float(longitude))
+        if isinstance(latitude, int | float)
+        and isinstance(longitude, int | float)
+        and abs(latitude) <= _MAX_LATITUDE
+        and abs(longitude) <= _MAX_LONGITUDE
+        and (latitude, longitude) != (0, 0)
+        else None
+    )
 
 
 def get_metadata(
