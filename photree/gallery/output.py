@@ -29,7 +29,7 @@ from photree.gallery.import_plan import (
     SourceDuplicate,
 )
 from photree.gallery.importer import TargetExistsError
-from photree.gallery.reimport_loss import ReimportLoss
+from photree.gallery.reimport_loss import ImportedDifference, ReimportLoss
 
 
 def _shown(path: Path, cwd: Path) -> str:
@@ -117,18 +117,44 @@ def _clobber_block(conflict: ClobberConflict, cwd: Path) -> list[str]:
     ]
 
 
-def _loss_lines(loss: ReimportLoss) -> list[str]:
+def _file_lines(*groups: tuple[str, tuple[Path, ...]]) -> list[str]:
+    """List each non-empty group of files under its label and count."""
     return [
         indent(line, 2)
-        for label, files in (
-            ("deleted (not in the source)", loss.deleted),
-            ("replaced (different in the source)", loss.replaced),
-        )
+        for label, files in groups
         if files
         for line in (
             f"{label}: {len(files)} file(s)",
             *(indent(markup_escape(f)) for f in files),
         )
+    ]
+
+
+def _loss_lines(loss: ReimportLoss) -> list[str]:
+    return _file_lines(
+        ("deleted (not in the source)", loss.deleted),
+        ("replaced (different in the source)", loss.replaced),
+    )
+
+
+def _imported_difference_block(difference: ImportedDifference, cwd: Path) -> list[str]:
+    source = _shown(difference.source, cwd)
+    return [
+        (
+            f"{CROSS} {source} — already imported, but it differs from "
+            f"{_shown(difference.existing, cwd)}:"
+        ),
+        *_file_lines(
+            ("only in the source", difference.only_in_source),
+            ("only in the gallery", difference.only_in_gallery),
+            ("different content", difference.changed),
+        ),
+        indent(
+            f"Run 'photree gallery import --reimport --album-dir \"{source}\"' to "
+            "replace the gallery album with the source, or leave the source out "
+            "of the import.",
+            2,
+        ),
     ]
 
 
@@ -172,6 +198,7 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
         *(_clobber_block(conflict, cwd) for conflict in plan.clobber_conflicts),
         *(_gallery_duplicate_block(dup, cwd) for dup in plan.gallery_duplicate_ids),
         *(_refused_loss_block(loss, cwd) for loss in plan.refused_losses),
+        *(_imported_difference_block(d, cwd) for d in plan.imported_differences),
     ]
     return "\n".join(line for block in blocks for line in block)
 
@@ -180,7 +207,7 @@ def format_skipped(plans: list[AlbumPlan], cwd: Path) -> str:
     """Format the already-imported albums that were skipped."""
     return "\n".join(
         [
-            "Skipped (already imported — use --reimport to replace):",
+            "Skipped (already imported, with the same content):",
             *(
                 f"{WARNING} {_shown(plan.existing or plan.target, cwd)}"
                 for plan in plans

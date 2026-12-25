@@ -27,7 +27,12 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
 from photree.gallery.importer import compute_target_dir
-from photree.gallery.reimport_loss import ReimportLoss, find_reimport_loss
+from photree.gallery.reimport_loss import (
+    ImportedDifference,
+    ReimportLoss,
+    find_imported_difference,
+    find_reimport_loss,
+)
 
 
 class ImportAction(StrEnum):
@@ -40,7 +45,11 @@ class ImportAction(StrEnum):
     """Already imported and ``--reimport`` given — replace its media."""
 
     SKIP = auto()
-    """Already imported, no ``--reimport`` — leave it untouched."""
+    """
+    Already imported, no ``--reimport`` — leave it untouched.
+
+    An error when the gallery copy differs from the source.
+    """
 
 
 @dataclass(frozen=True)
@@ -99,7 +108,8 @@ class GalleryImportPlan:
     The planned outcome of importing a batch of albums into a gallery.
 
     *reimport_losses* are the files reimports would lose, which refuse the
-    batch unless *force*.
+    batch unless *force*. *imported_differences* are the albums to skip whose
+    gallery copy is not what the source holds, which refuse it too.
     """
 
     plans: tuple[AlbumPlan, ...]
@@ -110,6 +120,7 @@ class GalleryImportPlan:
     clobber_conflicts: tuple[ClobberConflict, ...] = ()
     gallery_duplicate_ids: tuple[GalleryDuplicate, ...] = ()
     reimport_losses: tuple[ReimportLoss, ...] = ()
+    imported_differences: tuple[ImportedDifference, ...] = ()
     force: bool = False
 
     @property
@@ -122,7 +133,8 @@ class GalleryImportPlan:
             or self.source_duplicate_ids
             or self.clobber_conflicts
             or self.gallery_duplicate_ids
-            or self.refused_losses,
+            or self.refused_losses
+            or self.imported_differences,
         )
 
     @property
@@ -262,8 +274,9 @@ def plan_imports(
 
     The returned :class:`GalleryImportPlan` carries a per-album plan plus
     any naming, structure, collision, duplicate-ID (in the batch or the
-    gallery) or clobber errors, and the files reimports would lose, which are
-    errors unless *force*. The caller must abort (import nothing) when
+    gallery) or clobber errors, the albums to skip that differ from their
+    gallery copy, and the files reimports would lose, which are errors unless
+    *force*. The caller must abort (import nothing) when
     ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
@@ -308,6 +321,14 @@ def plan_imports(
             if p.action is ImportAction.REIMPORT
             and p.existing is not None
             and (loss := find_reimport_loss(p.source, p.existing)) is not None
+        ),
+        imported_differences=tuple(
+            difference
+            for p in plans
+            if p.action is ImportAction.SKIP
+            and p.existing is not None
+            and (difference := find_imported_difference(p.source, p.existing))
+            is not None
         ),
         force=force,
     )

@@ -231,12 +231,17 @@ The gallery directory is resolved in this order:
 (naming, cross-album date collisions, and the presence of a media source).
 If any album fails, nothing is imported.
 
-**Already imported albums are skipped.** An album is "already imported" when
-its ID is already in the gallery (the normal case — `album import` and
-`album init` assign an ID that import preserves), or, as a fallback for an
-ID-less source, when its target directory name already exists. Skipped albums
-print a warning pointing at `--reimport`; a run whose only non-imports are
-skips still exits 0.
+**Already imported albums are skipped, if nothing changed.** An album is
+"already imported" when its ID is already in the gallery (the normal case —
+`album import` and `album init` assign an ID that import preserves), or, as a
+fallback for an ID-less source, when its target directory name already exists.
+It is then compared with its gallery copy, file by file:
+
+- **Same content**: it is skipped with a warning, and the other albums are
+  imported. A run that only skips still exits 0.
+- **Another content**, in the source or in the gallery: nothing is imported, and
+  the files that differ are listed. Use `--reimport` for that album, or leave it
+  out.
 
 **Re-importing after the source changed.** Use `--reimport` to replace an
 already-imported album's media with the current source while preserving its

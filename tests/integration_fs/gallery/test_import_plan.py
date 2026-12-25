@@ -46,9 +46,8 @@ class TestPlanImportsActions:
     def test_skip_when_target_exists(self, tmp_path: Path) -> None:
         gallery = tmp_path / "gallery"
         source = _make_source(tmp_path / "src", "2024-07-14 - Hiking")
-        # Physically create the target directory.
         target = gallery / "albums" / "2024" / "2024-07-14 - Hiking"
-        target.mkdir(parents=True)
+        _make_source(target.parent, target.name)
 
         result = plan_imports([source], _empty_index(), gallery, reimport=False)
 
@@ -74,7 +73,7 @@ class TestPlanImportsActions:
             "2024-07-14 - Hiking",
             album_id=album_id,
         )
-        existing = gallery / "albums" / "2024" / "2024-07-14 - Hiking"
+        existing = _make_source(gallery / "albums/2024", "2024-07-14 - Hiking")
         index = AlbumIndex(id_to_path={album_id: existing}, duplicates={})
 
         result = plan_imports([source], index, gallery, reimport=False)

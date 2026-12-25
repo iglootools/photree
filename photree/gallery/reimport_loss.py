@@ -1,10 +1,11 @@
 """
-What a reimport would destroy in the gallery copy it replaces.
+How a source album differs from its gallery copy, and what a reimport destroys.
 
-A reimport replaces every file of the gallery album with the source's, so
-whatever was added or changed in the gallery since the first import is gone
-afterwards. The importer refuses such a reimport unless forced; see
-docs/internals.md, Reimport.
+An album already imported is skipped only when the two hold the same files. A
+reimport replaces every file of the gallery album with the source's, so whatever
+was added or changed in the gallery since the first import is gone afterwards:
+the importer refuses it unless forced. See docs/internals.md, Already imported?
+and Reimport.
 """
 
 import filecmp
@@ -29,6 +30,22 @@ class ReimportLoss:
     replaced: tuple[Path, ...]
 
 
+@dataclass(frozen=True)
+class ImportedDifference:
+    """
+    The files that differ between *source* and *existing*, its gallery copy.
+
+    Album-relative, sorted: those only one of the two has, and those both have
+    with another content.
+    """
+
+    source: Path
+    existing: Path
+    only_in_source: tuple[Path, ...]
+    only_in_gallery: tuple[Path, ...]
+    changed: tuple[Path, ...]
+
+
 def _kept_files(album_dir: Path) -> list[Path]:
     """
     Return the album's files that no refresh can rebuild, relative to it.
@@ -49,6 +66,30 @@ def _kept_files(album_dir: Path) -> list[Path]:
 
 def _has_same_content(a: Path, b: Path) -> bool:
     return a.samefile(b) or filecmp.cmp(a, b, shallow=False)
+
+
+def find_imported_difference(source: Path, existing: Path) -> ImportedDifference | None:
+    """
+    Return how *source* differs from its gallery copy *existing*, if it does.
+
+    Compares the files a refresh cannot rebuild, as :func:`find_reimport_loss`
+    does, and also reports those the gallery copy lacks.
+    """
+    loss = find_reimport_loss(source, existing)
+    only_in_source = tuple(
+        f for f in _kept_files(source) if not (existing / f).is_file()
+    )
+    return (
+        ImportedDifference(
+            source,
+            existing,
+            only_in_source=only_in_source,
+            only_in_gallery=loss.deleted if loss is not None else (),
+            changed=loss.replaced if loss is not None else (),
+        )
+        if only_in_source or loss is not None
+        else None
+    )
 
 
 def find_reimport_loss(source: Path, existing: Path) -> ReimportLoss | None:
