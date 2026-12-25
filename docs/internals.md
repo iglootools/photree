@@ -379,7 +379,7 @@ the job.
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |
-| `gps-track import` | command log; plan first; temporary file | Undone |
+| `gps-track import`, `gps-tracks import` | command log; plan first; temporary file | Undone, track by track |
 | `gps-track refresh`, `gps-tracks refresh`, `gallery refresh`: GPS tracks | temporary file, per track | Converges: the IDs given are kept, the next refresh finishes |
 | Face model download | temporary file (`.part`); build hidden; marker last | Converges: the next run downloads or extracts again |
 
@@ -532,6 +532,7 @@ left empty and unmarked.
     gps-track.yaml          the track's ID, and one per recording
   Track_ROCKIES.gpx         recordings, under their own names
   morning_hike.fit
+  to-import-strava/         recordings to import, from the source "strava" (input)
 ```
 
 ```yaml

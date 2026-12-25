@@ -66,7 +66,7 @@ asks:
 | `show` | Display metadata | album, collection, gallery, gps-track |
 | `check` | Validate integrity | album, albums, collection, collections, gallery, gps-track, gps-tracks |
 | `refresh` | Update derived metadata | album, albums, gallery, gps-track, gps-tracks |
-| `import` | Import content | album, albums, collection, collections, gallery, gps-track |
+| `import` | Import content | album, albums, collection, collections, gallery, gps-track, gps-tracks |
 | `fix` | Repair issues | album, albums, gallery |
 | `list` / `list-*` | List items with optional CSV | albums, gallery |
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |

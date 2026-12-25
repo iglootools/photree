@@ -4,6 +4,7 @@
 # The redundant `x as x` alias tells ruff and ty the import is intentional.
 from photree.gps_tracks.cli import (
     check_cmd as check_cmd,
+    import_cmd as import_cmd,
     init_cmd as init_cmd,
     refresh_cmd as refresh_cmd,
 )

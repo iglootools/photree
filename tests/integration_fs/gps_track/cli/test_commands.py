@@ -72,7 +72,7 @@ class TestImport:
         write_file(file, "other")
         before = tree_snapshot(track)
 
-        assert "already exists" in _import(file, track, exit_code=1)
+        assert "has a file of that name" in _import(file, track, exit_code=1)
         assert tree_snapshot(track) == before
 
     def test_refuses_a_bad_name_and_a_bad_source(self, tmp_path: Path) -> None:
@@ -94,8 +94,89 @@ class TestImport:
 
         output = _import(file, tmp_path / "2024-07-14", "--dry-run")
 
-        assert output.startswith("[dry-run] Would create")
+        assert output.startswith("[dry-run] Would import into")
         assert not (tmp_path / "2024-07-14").exists()
+
+
+class TestStagedImport:
+    def test_moves_the_files_and_takes_the_source_from_the_directory(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        track = tmp_path / "2024-07-14 - Lake"
+        write_file(track / "to-import-oregon-550/Track_LAKE.gpx", "recorded")
+        write_file(track / "to-import-oregon-550/.DS_Store")
+        write_file(track / "to-import-strava/morning.fit")
+
+        planned = _run("gps-track", "import", "-t", track, "-n")
+        assert "Track_LAKE.gpx, from oregon-550" in planned
+        assert (track / "to-import-strava/morning.fit").exists()
+        _run("gps-track", "import", "-t", track)
+
+        metadata = load_gps_track_metadata(track)
+        assert metadata is not None
+        assert {r.file: r.source for r in metadata.recordings.values()} == {
+            "Track_LAKE.gpx": "oregon-550",
+            "morning.fit": "strava",
+        }
+        assert (track / "Track_LAKE.gpx").read_text(encoding="utf-8") == "recorded"
+        assert {p.name for p in track.iterdir()} == {
+            ".photree",
+            "Track_LAKE.gpx",
+            "morning.fit",
+        }
+
+    def test_refuses_what_it_would_leave_out(self, tmp_path: Path) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["a.gpx"])
+        write_file(track / "to-import-watch/a.gpx", "other")
+        write_file(track / "to-import-watch/sub/b.gpx")
+        write_file(track / "to-import-Phone 2/c.gpx")
+        write_file(track / "to-import-strava/c.gpx")
+        (track / "to-import-empty").mkdir()
+        before = tree_snapshot(track)
+
+        output = _run("gps-track", "import", "-t", track, exit_code=1)
+
+        for text in (
+            "to-import-watch/a.gpx: the track has a file of that name",
+            "to-import-watch/sub: not a visible file",
+            "kebab-case source",
+            "to-import-strava/c.gpx: another staged file",
+            "to-import-empty: nothing to import",
+        ):
+            assert text in output.replace("\n", " ")
+        assert tree_snapshot(track) == before
+
+    def test_nothing_staged_is_an_error(self, tmp_path: Path) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+
+        _run("gps-track", "import", "-t", track, exit_code=1)
+
+    def test_file_and_source_go_together(self, tmp_path: Path) -> None:
+        file = tmp_path / "a.gpx"
+        write_file(file)
+
+        _run("gps-track", "import", file, "-t", tmp_path, exit_code=2)
+        _run("gps-track", "import", "--source", "strava", exit_code=2)
+
+    def test_gallery_import_checks_every_track_first(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        tracks = gallery / "gps-tracks/2024"
+        write_file(tracks / "2024-07-14/to-import-strava/a.fit")
+        write_file(tracks / "2024-07-15/to-import-strava/sub/b.fit")
+        run = ("gps-tracks", "import", "-g", gallery)
+
+        _run(*run, exit_code=1)
+        assert not (tracks / "2024-07-14/a.fit").exists()
+        (tracks / "2024-07-15/to-import-strava/sub/b.fit").rename(
+            tracks / "2024-07-15/to-import-strava/b.fit",
+        )
+        (tracks / "2024-07-15/to-import-strava/sub").rmdir()
+
+        assert "Would import 2 recording(s)" in _run(*run, "-n")
+        assert "Imported 2 recording(s) into 2 GPS track(s)" in _run(*run)
+        _run("gps-tracks", "check", "-g", gallery)
+        assert "Imported 0" in _run(*run)
 
 
 class TestSingle:
