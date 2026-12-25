@@ -33,6 +33,7 @@ from photree.album.store.media_metadata import (
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
+from photree.album.store.protocol import CURATED_LOCATION_YAML
 from photree.common.filechanges import delete_path, make_dirs, move_files, rename_path
 from photree.common.fs import file_ext, list_files
 from photree.dates import compute_covering_date, is_day_precision
@@ -221,9 +222,12 @@ def _extras(contents: _Contents) -> list[str]:
             elif relative in subdirs or relative in parents:
                 yield from walk(entry)
 
-    # What a discarded command kept may be the only copy of a photo.
-    discarded = Path(PHOTREE_DIR) / DISCARDED_DIR
-    return [*walk(root), *([str(discarded)] if (root / discarded).exists() else [])]
+    # What a discarded command kept may be the only copy of a photo, and nothing
+    # can rebuild a location a person wrote.
+    irreplaceable = [
+        Path(PHOTREE_DIR) / name for name in (DISCARDED_DIR, CURATED_LOCATION_YAML)
+    ]
+    return [*walk(root), *(str(p) for p in irreplaceable if (root / p).exists())]
 
 
 def _identities(contents: _Contents) -> Iterator[tuple[tuple[object, ...], str]]:
