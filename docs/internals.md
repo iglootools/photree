@@ -1588,8 +1588,8 @@ album is merged because of where it is. It refuses, before any change:
   iOS numbers start over after 9999, so the same number may be another photo;
 - **a file that belongs to no media source** in an album it would delete, but
   for those macOS writes (`.DS_Store`, `._*`);
-- **a file in the `.photree/curated/`** of an album it would delete, since
-  nothing can rebuild it. The first album keeps its own;
+- **a file in the `.photree/curated/`** of an album it would delete, unless the
+  first album holds the same one: nothing can rebuild it;
 - **private albums with public ones**, albums of different galleries, and a
   media source that is iOS in one and std in another.
 

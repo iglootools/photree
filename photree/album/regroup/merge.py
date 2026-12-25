@@ -7,7 +7,7 @@ them all. The others are deleted once their files and media IDs have moved.
 :func:`plan_album_merge` decides, :func:`carry_out_album_merge` moves the files.
 """
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
@@ -25,7 +25,7 @@ from photree.album.regroup.rules import (
     require_valid_name,
     sibling_album_dir,
 )
-from photree.album.store.curated import find_curated_files
+from photree.album.store.curated import read_curated_files
 from photree.album.store.media_metadata import (
     MediaMetadata,
     load_media_metadata,
@@ -183,6 +183,7 @@ def _require_same(
 def _require_mergeable(contents: Sequence[_Contents]) -> None:
     """Raise when merging would lose files, overwrite some or mix two archives."""
     first = contents[0].path
+    curated_files = read_curated_files(first)
     types = {(ms.name, ms.media_source_type) for c in contents for ms in c.sources}
     names = [name for name, _ in types]
     problems = (
@@ -192,7 +193,11 @@ def _require_mergeable(contents: Sequence[_Contents]) -> None:
         ),
         (
             RegroupErrorKind.EXTRA_FILES,
-            [f"{c.path.name}/{extra}" for c in contents[1:] for extra in _extras(c)],
+            [
+                f"{c.path.name}/{extra}"
+                for c in contents[1:]
+                for extra in _extras(c, curated_files)
+            ],
         ),
         (RegroupErrorKind.MEDIA_CONFLICT, _find_conflicts(contents)),
     )
@@ -201,8 +206,13 @@ def _require_mergeable(contents: Sequence[_Contents]) -> None:
             raise RegroupError(kind, first, names=tuple(found))
 
 
-def _extras(contents: _Contents) -> list[str]:
-    """Return what the album holds that a merge does not move, relative to it."""
+def _extras(contents: _Contents, curated_files: Mapping[Path, bytes]) -> list[str]:
+    """
+    Return what the album holds that a merge would lose, relative to it.
+
+    A curated file is lost unless *curated_files*, those of the album that
+    stays, hold the same one, as they do after a split.
+    """
     root = contents.path
     subdirs = {subdir for ms in contents.sources for subdir in ms.all_subdirs}
     parents = {ms.archive_dir for ms in contents.sources}
@@ -222,7 +232,11 @@ def _extras(contents: _Contents) -> list[str]:
     return [
         *walk(root),
         *([str(discarded)] if (root / discarded).exists() else []),
-        *map(str, find_curated_files(root)),
+        *(
+            str(path)
+            for path, content in read_curated_files(root).items()
+            if curated_files.get(path) != content
+        ),
     ]
 
 
