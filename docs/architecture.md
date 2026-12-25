@@ -39,6 +39,8 @@ graph TD
     demo["demo/"]
     foundation["foundation/"]
     gallery["gallery/"]
+    gps_track["gps_track/"]
+    gps_tracks["gps_tracks/"]
 
     album --> clihelpers
     album --> common
@@ -63,6 +65,8 @@ graph TD
     cli --> demo
     cli --> foundation
     cli --> gallery
+    cli --> gps_track
+    cli --> gps_tracks
     clihelpers --> common
     clihelpers --> config
     clihelpers --> foundation
@@ -89,6 +93,15 @@ graph TD
     gallery --> collection
     gallery --> common
     gallery --> foundation
+    gallery --> gps_track
+    gallery --> gps_tracks
+    gps_track --> album
+    gps_track --> clihelpers
+    gps_track --> common
+    gps_track --> foundation
+    gps_tracks --> clihelpers
+    gps_tracks --> common
+    gps_tracks --> gps_track
 ```
 <!-- END MODULE OVERVIEW -->
 <!-- rumdl-enable -->
@@ -101,8 +114,8 @@ it, and packages on the same line (`|`) do not import each other:
 ```text
 cli
 gallery | demo | check
-albums | collections
-collection
+albums | collections | gps_tracks
+collection | gps_track
 album
 clihelpers
 config
@@ -183,7 +196,8 @@ Where each concern lives, ordered by the layers above, from the base up:
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |
 | Album | `album/` | Everything about a single album, described below |
 | Collection | `collection/` | Everything about a single collection, described below |
-| Batch | `albums/`, `collections/` | Operations over a set of albums or collections, no gallery needed |
+| GPS track | `gps_track/` | Everything about a single GPS track, described below |
+| Batch | `albums/`, `collections/`, `gps_tracks/` | Operations over a set of albums, collections or GPS tracks |
 | Gallery & tools | `gallery/`, `demo/`, `check/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo`. `check/`: `photree check system` |
 | Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); the collections a split or merge updates (`collections_update.py`); `photree command-log`, which resumes or undoes an interrupted command of any group (`command_log.py`) |
 
@@ -217,6 +231,9 @@ side; output modules live next to the logic they render (`output.py` or
   `title_sync`, `implicit` / `implicit_match` / `series`, `smart`),
   orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
+- **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
+  `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
+  `importer.py` (`gps-track import`), `check.py`.
 - **`albums/`** — `cmd_handler/` holds the pure batch logic, one module per
   operation, including the batch import (`importer.py`) and export
   (`exporter.py`) that `albums import`, `albums export` and `gallery export`
@@ -230,10 +247,13 @@ side; output modules live next to the logic they render (`output.py` or
   normalize names.
 - **`collections/`** — `cmd_handler/` holds the pure batch logic
   (`collections import`); `cli/` the `collections` commands, which render it.
+- **`gps_tracks/`** — `cmd_handler.py` initializes and refreshes every GPS track
+  of a gallery; `cli/` the `gps-tracks` commands.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
   (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
   metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
-  suggesting better ones), `faces/` (clustering), `index.py`, `stats.py`.
+  suggesting better ones), `faces/` (clustering), `gps_links.py` (the links from
+  albums to GPS tracks), `index.py`, `stats.py`.
   `gallery refresh` delegates collection membership to
   `collection.refresh_collections`.

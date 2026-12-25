@@ -62,11 +62,11 @@ asks:
 
 | Operation | Purpose | Available at |
 |-----------|---------|-------------|
-| `init` | Create metadata | album, collection, gallery |
-| `show` | Display metadata | album, collection, gallery |
-| `check` | Validate integrity | album, albums, collection, collections, gallery |
-| `refresh` | Update derived metadata | album, albums, gallery |
-| `import` | Import content | album, albums, collection, collections, gallery |
+| `init` | Create metadata | album, collection, gallery, gps-track, gps-tracks |
+| `show` | Display metadata | album, collection, gallery, gps-track |
+| `check` | Validate integrity | album, albums, collection, collections, gallery, gps-track, gps-tracks |
+| `refresh` | Update derived metadata | album, albums, gallery, gps-track, gps-tracks |
+| `import` | Import content | album, albums, collection, collections, gallery, gps-track |
 | `fix` | Repair issues | album, albums, gallery |
 | `list` / `list-*` | List items with optional CSV | albums, gallery |
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |
@@ -131,13 +131,13 @@ place.
 
 Overrides
 [cli.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
-which asks every command that prints a result for `-o/--output json`: no
-photree command offers JSON. The listing commands (`albums list` and
-`list-media`, `album list-media`, `gallery list-albums`, `list-media` and
-`list-collections`) take `-o/--output` with `human` and `csv` only. `album`,
+which asks every command that prints a result for `-o/--output json`: no photree
+command offers JSON. The listing commands (`albums list` and `list-media`,
+`album list-media`, `gallery list-albums`, `list-media`, `list-collections` and
+`list-gps-tracks`) take `-o/--output` with `human` and `csv` only. `album`,
 `albums` and `gallery stats`, `album`, `collection` and `gallery show`, the
-`check` commands, `check system` and `import-check` have no format selection
-and print for a human only.
+`check` commands, `check system` and `import-check` have no format selection and
+print for a human only.
 
 **Why:** photree's results are albums and media on disk, which a script reads
 directly, and a listing it needs to process comes as CSV. A JSON format is a

@@ -41,6 +41,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Members Fall Within the Collection's Date](#members-fall-within-the-collections-date)
   - [Private Tag Virality](#private-tag-virality)
   - [No Membership Cycles](#no-membership-cycles)
+- [GPS Track](#gps-track)
 - [Derived Views](#derived-views)
   - [Browsable Tree](#browsable-tree)
   - [Faces](#faces)
@@ -81,9 +82,11 @@ graph LR
     ms["Media source<br/><i>one person or device</i>"]
     item["Media item<br/><i>image or video</i>"]
     col["Collection<br/><i>a grouping</i>"]
+    gps["GPS track<br/><i>one outing</i>"]
 
     gallery -- "albums/" --> album
     gallery -- "collections/" --> col
+    gallery -- "gps-tracks/" --> gps
     album -- "1..n" --> ms
     ms -- "0..n" --> item
     col -. "by ID" .-> album
@@ -100,6 +103,8 @@ graph LR
   exist as several files, its **variants**.
 - A **collection** groups albums, media items and other collections without
   moving or copying them: it lists their IDs.
+- A **GPS track** holds the recordings of one outing. See
+  [GPS Track](#gps-track).
 
 ## An Album's Life
 
@@ -126,12 +131,13 @@ graph LR
 
 ## Gallery
 
-A gallery is a directory marked by `.photree/gallery.yaml`, with two managed
+A gallery is a directory marked by `.photree/gallery.yaml`, with three managed
 subtrees:
 
 - `albums/YYYY/<album-name>/`: albums, under the year of their date.
 - `collections/YYYY/<collection-name>/`: dated collections, under their start
   year; dateless collections directly under `collections/`.
+- `gps-tracks/YYYY/<gps-track-name>/`: GPS tracks, under the year they started.
 
 Content placed elsewhere in the gallery is not managed by photree. Gallery-wide
 settings (the link mode, face detection) live in `gallery.yaml`.
@@ -146,7 +152,7 @@ Most operations come in three scopes:
 |-------|-------------|
 | `album <op>` | one album directory |
 | `albums <op>` | a set of album directories, scanned or listed; no gallery needed |
-| `gallery <op>` | every album and collection in a gallery |
+| `gallery <op>` | every album, collection and GPS track in a gallery |
 
 ### Interrupted Operations
 
@@ -360,8 +366,8 @@ When a day's albums are numbered:
 
 ## Identity
 
-Albums, collections, images and videos have IDs, so references survive
-renames. Each ID has two forms:
+Albums, collections, images, videos and GPS tracks have IDs, so references
+survive renames. Each ID has two forms:
 
 - **Internal**: a UUID v7, stored in the YAML files
   (`0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1`). Time-ordered by creation.
@@ -376,6 +382,8 @@ renames. Each ID has two forms:
 | Collection | `collection` | `0192d4e2-1a2b-7c3d-8e4f-5a6b7c8d9e0f` | `collection_CGfDMEPKu7aNPmmP2G8JJ` |
 | Image | `image` | `0192d4e3-2b3c-7d4e-9f50-6b7c8d9e0f1a` | `image_CGfDSPG1kqJnKy1yi8JA5` |
 | Video | `video` | `0192d4e3-2b3c-7d4e-9f50-6b7c8d9e0f1b` | `video_CGfDSPG1kqJnKy1yi8JA6` |
+| GPS track | `gps-track` | `0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2b` | `gps-track_CGfDXY8hcYzXeZjaxPrrn` |
+| GPS recording | `gps-recording` | `0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c` | `gps-recording_CGfDXY8hcYzXeZjaxPrro` |
 
 The rules IDs follow:
 
@@ -674,6 +682,29 @@ would make it infinite.
   would list it back.
 - **The check** reports a manual list that closes one.
 
+## GPS Track
+
+A GPS track is a directory for one outing, such as a hike, holding every
+recording of it: the file of a GPS receiver, and perhaps the same hike exported
+from an app, in another format. A gallery keeps them beside its albums, since an
+outing may have several albums, or none.
+
+- **Its name** is `YYYY-MM-DD[ - PART][ - Title]`. The date is the day the
+  outing started, however long it lasted. The part number (`01`, `02`) tells
+  apart the outings of one day, which must all have one.
+- **Each recording is named after its source**, the device or app it is from:
+  `oregon-550.gpx`, `strava.fit`. A second one from the same source takes a
+  suffix (`oregon-550-2.gpx`). The files of a track are meant to record the same
+  outing; a different one gets a track of its own.
+- **The track and each recording have an ID.** A curated file can then say
+  which outing an album shows, or which recording a figure comes from. In an
+  album's `.photree/curated/activities.yaml`, the `gps-track` of an entry of the
+  `recorded` list holds such an ID, and `gallery check` reports one that leads
+  nowhere.
+- **photree reads no recording.** It keeps the files as they are, whatever their
+  format, and does not compare their dates to the album's.
+- **No export includes them**: they show where a person lives and goes.
+
 ## Derived Views
 
 ### Browsable Tree
@@ -788,7 +819,8 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Export profile | Named share directory, layouts and link mode in the config file |
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
 | Full check | The light check plus structure, metadata, integrity, dates and leftovers |
-| Gallery | Root directory holding `albums/` and `collections/`, marked by `gallery.yaml` |
+| Gallery | Root directory holding `albums/`, `collections/` and `gps-tracks/`, marked by `gallery.yaml` |
+| GPS track | Directory of the recordings of one outing; named `YYYY-MM-DD - Title` |
 | Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Implicit collection | Collection derived from a contiguous album series run |
@@ -803,6 +835,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
 | Private | `[private]` tag; keeps content in private albums and collections |
+| Recording | One file of a GPS track, named after the device or app it is from |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
 | Selection | List of filenames picking iOS items from the Image Capture folder |
 | Series | Album name field grouping contiguous albums into an implicit collection |

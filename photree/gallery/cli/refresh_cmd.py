@@ -1,17 +1,23 @@
 """The ``photree gallery refresh`` command."""
 
+from pathlib import Path
 from typing import Annotated
 
 import typer
 
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged
+from photree.clihelpers.console import console
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
+from photree.common.output.formatting import format_dry_run
 from photree.gallery.cli.app import app
 from photree.gallery.cli.refresh_ops import run_gallery_refresh
+from photree.gps_track.output import format_gps_refresh_report
+from photree.gps_track.recordings import RefreshStatus
+from photree.gps_tracks.cmd_handler import refresh_gps_tracks
 
 
 @app.command("refresh")
@@ -60,7 +66,11 @@ def refresh_cmd(
         ),
     ] = False,
 ) -> None:
-    """Refresh all derived data, face clusters, and collections for the gallery."""
+    """
+    Refresh all derived data, face clusters, and collections for the gallery.
+
+    The files added to its GPS tracks get an ID too.
+    """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
@@ -80,3 +90,15 @@ def refresh_cmd(
         refresh_face_thumbs=refresh_face_thumbs,
         runtime=runtime,
     )
+    _refresh_gps_tracks(resolved, cwd, dry_run=dry_run)
+
+
+def _refresh_gps_tracks(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None:
+    """Give an ID to the new recordings; exit 1 when some metadata is unusable."""
+    refreshes = refresh_gps_tracks(gallery_dir, dry_run=dry_run)
+    if not refreshes:
+        return
+    typer.echo(format_dry_run("\nGPS tracks:", dry_run=dry_run))
+    console.print(format_gps_refresh_report(refreshes, cwd))
+    if any(r.status is RefreshStatus.INVALID_METADATA for r in refreshes):
+        raise typer.Exit(code=1)

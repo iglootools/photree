@@ -13,6 +13,7 @@
 - [Gallery Commands](#gallery-commands)
 - [Interrupted Commands](#interrupted-commands)
 - [Collections](#collections)
+- [GPS Tracks](#gps-tracks)
 - [Face Detection and Clustering](#face-detection-and-clustering)
 - [Album and Gallery Statistics](#album-and-gallery-statistics)
 - [Export to Shared Directories](#export-to-shared-directories)
@@ -161,8 +162,8 @@ Batch operations across multiple albums under a directory.
   and where its media were captured (first and last capture time, median GPS
   position); supports human and CSV output formats
 - **`gallery check`**: Check all albums (integrity, naming conventions, EXIF
-  timestamps, cross-album date collisions), collections and face clusters, and
-  report what an interrupted run left behind
+  timestamps, cross-album date collisions), collections, GPS tracks and face
+  clusters, and report what an interrupted run left behind
 - **`gallery fix`**: Apply fixes to all albums; `--normalize-names` renames the
   albums and collections whose name is not normalized
 - **`gallery list-name-suggestions`**: List the names worth a look, such as a
@@ -212,6 +213,23 @@ content beyond the flat album structure.
 - CLI commands: `collection init`, `collection show`, `collection check`,
   `collection import`, `collection metadata set`. `init` and `import` refresh
   the gallery afterwards
+
+## GPS Tracks
+
+Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
+
+- One directory per outing, holding every recording of it, in any format, each
+  named after the device or app it is from
+- An ID for each track and each recording, so an album's
+  `.photree/curated/activities.yaml` can link to them
+- **`gps-track import`**: Copy a recording into a track, keeping the name it had
+- **`gps-track init`**, **`gps-tracks init`**: Give an ID to tracks made by hand
+- **`gps-track refresh`**, **`gps-tracks refresh`**: Give an ID to the files
+  added since; `gallery refresh` does it too
+- **`gps-track check`**, **`gps-tracks check`**: Check names, files and IDs;
+  `gallery check` also checks the links from the albums
+- **`gps-track show`**, **`gallery list-gps-tracks`**: Show the IDs, as text or
+  CSV
 
 ## Face Detection and Clustering
 

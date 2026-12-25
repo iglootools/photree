@@ -234,8 +234,8 @@ type = "layers"
 layers = [
   "photree.cli",
   "photree.gallery | photree.demo | photree.check",
-  "photree.albums | photree.collections",
-  "photree.collection",
+  "photree.albums | photree.collections | photree.gps_tracks",
+  "photree.collection | photree.gps_track",
   "photree.album",
   # Sits below album because album/cli uses it; the contracts below keep it out of the
   # domain modules of every package above it.

@@ -13,6 +13,8 @@ from photree.collection import cli as collection
 from photree.collections import cli as collections
 from photree.demo.cli import cmd as demo
 from photree.gallery import cli as gallery
+from photree.gps_track import cli as gps_track
+from photree.gps_tracks import cli as gps_tracks
 
 
 def _version_callback(*, value: bool) -> None:
@@ -52,3 +54,5 @@ app.add_typer(command_log.app)
 app.add_typer(collections.app)
 app.add_typer(demo.app)
 app.add_typer(gallery.app)
+app.add_typer(gps_track.app)
+app.add_typer(gps_tracks.app)
