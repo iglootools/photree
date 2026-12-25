@@ -1051,7 +1051,8 @@ Creates, updates, renames and deletes the implicit collections that album series
 imply.
 
 1. **Group albums into runs.** Albums sorted by directory name; each contiguous
-   run sharing a series is one group, so a series that reappears later forms a
+   run sharing a series is one group (accents compare the same in either Unicode
+   form), so a series that reappears later forms a
    second group. Private albums are then left out, since an implicit
    collection's name carries no `[private]` tag; an all-private run makes no
    collection. The date range comes from the public albums.

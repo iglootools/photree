@@ -24,6 +24,7 @@ from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.store.protocol import CollectionLifecycle
 from photree.common.filechanges import rename_path
 from photree.common.journal import undone_on_failure
+from photree.common.unicode import nfc
 
 
 @dataclass(frozen=True)
@@ -58,7 +59,7 @@ def _synced_title(
       its title.
     """
     match album.parsed.series, converted_title:
-        case str() as series, _ if series in explicit_titles:
+        case str() as series, _ if nfc(series) in explicit_titles:
             return replace(album.parsed, series=None)
         case None, str() as title:
             return replace(album.parsed, series=title)
@@ -69,7 +70,7 @@ def _synced_title(
 def _explicit_titles_by_album(
     existing: tuple[ExistingCollection, ...],
 ) -> dict[str, frozenset[str]]:
-    """Map each album ID to the titles of the explicit collections holding it."""
+    """Map each album ID to the NFC titles of the explicit collections holding it."""
     explicit = [
         col
         for col in existing
@@ -77,7 +78,7 @@ def _explicit_titles_by_album(
     ]
     return {
         album_id: frozenset(
-            _title(col) for col in explicit if album_id in col.metadata.albums
+            nfc(_title(col)) for col in explicit if album_id in col.metadata.albums
         )
         for album_id in {a for col in explicit for a in col.metadata.albums}
     }
@@ -95,12 +96,14 @@ def _restoring_collections(
     them stripped. Phase 3 writes the series into every member's name, so once
     one member carries it, a member without it was taken out by the user.
     """
-    series_by_id = {album.album_id: album.parsed.series for album in albums}
+    series_by_id = {album.album_id: nfc(album.parsed.series or "") for album in albums}
     return tuple(
         col
         for col in existing
         if col.metadata.lifecycle == CollectionLifecycle.IMPLICIT
-        and not any(series_by_id.get(a) == _title(col) for a in col.metadata.albums)
+        and not any(
+            series_by_id.get(a) == nfc(_title(col)) for a in col.metadata.albums
+        )
     )
 
 

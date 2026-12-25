@@ -13,11 +13,16 @@ from photree.collection.naming import parse_collection_name
 from photree.collection.refresh.scan import ExistingCollection
 from photree.collection.refresh.series import SeriesTarget
 from photree.collection.store.protocol import CollectionLifecycle
+from photree.common.unicode import nfc
 
 
 @dataclass(frozen=True)
 class ImplicitIndex:
-    """Lookup structures for matching series groups to existing implicit collections."""
+    """
+    Lookup structures for matching series groups to existing implicit collections.
+
+    Titles are keyed by their :func:`~photree.common.unicode.nfc` form.
+    """
 
     implicit: tuple[ExistingCollection, ...]
     by_name: Mapping[str, ExistingCollection]
@@ -31,7 +36,7 @@ class ImplicitIndex:
             for col in existing
             if col.metadata.lifecycle == CollectionLifecycle.IMPLICIT
         )
-        titled = [(parse_collection_name(col.name).title, col) for col in implicit]
+        titled = [(nfc(parse_collection_name(col.name).title), col) for col in implicit]
         return ImplicitIndex(
             implicit=implicit,
             by_name={col.name: col for col in implicit},
@@ -104,7 +109,7 @@ def _match_existing(
             else None
         )
         or _find_by_title_overlap(
-            index.by_title.get(target.series_title, ()),
+            index.by_title.get(nfc(target.series_title), ()),
             active_ids,
             target.album_ids,
         )
@@ -140,13 +145,13 @@ def _with_next_match(
     index: ImplicitIndex,
 ) -> tuple[GroupMatch, ...]:
     """Return *matches* with *target*'s added, claiming nothing they claimed."""
-    claimed_names = {m.target.collection_name for m in matches}
+    claimed_names = {nfc(m.target.collection_name) for m in matches}
     claimed_ids = frozenset(
         m.existing.metadata.id for m in matches if m.existing is not None
     )
     return (
         *matches,
         GroupMatch(target, None, conflict=True)
-        if target.collection_name in claimed_names
+        if nfc(target.collection_name) in claimed_names
         else GroupMatch(target, _match_existing(target, index, claimed_ids)),
     )

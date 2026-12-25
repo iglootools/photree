@@ -6,6 +6,7 @@ from itertools import groupby
 
 from photree.collection.naming import parse_collection_name, reconstruct_collection_name
 from photree.collection.refresh.scan import AlbumInfo
+from photree.common.unicode import nfc
 from photree.dates import date_range
 
 
@@ -43,6 +44,11 @@ class _SeriesGroup:
     albums: tuple[AlbumInfo, ...]
 
 
+def _series_key(album: AlbumInfo) -> str | None:
+    series = album.parsed.series
+    return nfc(series) if series is not None else None
+
+
 def _group_contiguous_series(albums: Iterable[AlbumInfo]) -> list[_SeriesGroup]:
     """
     Group albums into contiguous runs of the same series.
@@ -50,13 +56,15 @@ def _group_contiguous_series(albums: Iterable[AlbumInfo]) -> list[_SeriesGroup]:
     Albums are sorted by name (chronological, since names start with dates).
     A series interrupted by albums without that series (or with a different
     series) produces separate groups. The same series title appearing in
-    non-contiguous positions results in multiple groups.
+    non-contiguous positions results in multiple groups. A series is the same
+    whatever Unicode form its accents take; the group has the first album's.
     """
     by_name = sorted(albums, key=lambda a: a.path.name)
     return [
-        _SeriesGroup(series_title=series, albums=tuple(run))
-        for series, run in groupby(by_name, key=lambda a: a.parsed.series)
-        if series is not None
+        _SeriesGroup(series_title=run[0].parsed.series, albums=run)
+        for _, albums_of_run in groupby(by_name, key=_series_key)
+        for run in [tuple(albums_of_run)]
+        if run[0].parsed.series is not None
     ]
 
 
