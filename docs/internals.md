@@ -869,7 +869,9 @@ keeps it, so a source and its gallery copy share their ID:
 
 1. **By ID**: the source's ID is in the gallery. This also follows a renamed
    source: on reimport, the gallery album moves to the new name, unless another
-   album holds it.
+   album holds it. A name that differs only in case, or in how an accent is
+   encoded, is the album's own directory on macOS, and is taken over the same
+   way.
 2. **By target name**, for a source without an ID (an album assembled by hand):
    `albums/YYYY/<name>/` exists. Any directory counts, even one that is not an
    album.
