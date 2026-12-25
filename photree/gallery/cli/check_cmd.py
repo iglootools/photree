@@ -31,6 +31,7 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.unicode import nfc
 from photree.foundation.gallery_metadata import resolve_name_rules
+from photree.foundation.output import format_metadata_problem
 from photree.gallery.cli.app import app
 from photree.gallery.cli.check_output import format_temp_files
 from photree.gallery.faces.check import (
@@ -42,9 +43,17 @@ from photree.gallery.faces.check import (
     FaceIndexSizeMismatch,
     check_face_clusters,
 )
+from photree.gallery.gps_links import GpsLinkIssue, check_gps_links
 from photree.gallery.leftovers import find_gallery_temp_files
 from photree.gallery.name_suggestions import suggest_names
 from photree.gallery.names import plan_gallery_names
+from photree.gps_track.check import check_gps_tracks
+from photree.gps_track.output import (
+    format_gps_track_result,
+    format_gps_track_suggestions,
+    format_unfiled_file,
+)
+from photree.gps_track.store.discovery import discover_gps_tracks, find_unfiled_files
 
 
 @app.command("check")
@@ -74,11 +83,11 @@ def check_cmd(
     ] = False,
 ) -> None:
     """
-    Check all albums and collections in the gallery.
+    Check all albums, collections and GPS tracks in the gallery.
 
-    Every phase (albums, what an interrupted write left, collections, face
-    clusters) runs even when an earlier one fails, so one invocation reports
-    every problem; the exit code is 1 if any phase failed.
+    Every phase (albums, what an interrupted write left, collections, GPS
+    tracks, face clusters) runs even when an earlier one fails, so one
+    invocation reports every problem; the exit code is 1 if any phase failed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -103,6 +112,7 @@ def check_cmd(
         albums_ok,
         _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
+        _check_gps_tracks(resolved, albums, cwd),
         _check_faces(resolved, cwd),
     ]
     if check_naming:
@@ -211,6 +221,35 @@ def _check_collections(gallery_dir: Path, cwd: Path) -> bool:
             markup=False,
         )
     return not failed
+
+
+def _check_gps_tracks(gallery_dir: Path, albums: list[Path], cwd: Path) -> bool:
+    """Check the GPS tracks and the links to them. Returns whether all passed."""
+    results = check_gps_tracks(discover_gps_tracks(gallery_dir))
+    unfiled = find_unfiled_files(gallery_dir)
+    links = check_gps_links(albums, {i for r in results for i in r.external_ids})
+    lines = [
+        *(format_gps_track_result(r, cwd) for r in results),
+        *(format_unfiled_file(f, cwd) for f in unfiled),
+        *(f"{CROSS} {markup_escape(format_gps_link_issue(i, cwd))}" for i in links),
+    ]
+    if lines:
+        typer.echo("\nGPS tracks:")
+        console.print("\n".join(lines))
+    suggestions = format_gps_track_suggestions(i for r in results for i in r.issues)
+    if suggestions:
+        err_console.print("\n".join(["", *suggestions]), markup=False)
+    return all(r.success for r in results) and not unfiled and not links
+
+
+def format_gps_link_issue(issue: GpsLinkIssue, cwd: Path) -> str:
+    """Describe a broken link to a GPS track in plain text."""
+    path = relative_path(issue.path, cwd)
+    return (
+        f"{path}: {format_metadata_problem(issue.error)}"
+        if issue.error is not None
+        else f"{path}: links to {issue.link}, which no GPS track has"
+    )
 
 
 def _check_faces(gallery_dir: Path, cwd: Path) -> bool:

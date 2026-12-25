@@ -24,9 +24,11 @@ from photree.collection.store.protocol import (
 from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.common.journal import Journal
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
-from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR
+from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
+from photree.gps_track.recordings import init_gps_track
+from photree.gps_track.store.protocol import GpsTrackMetadata
 
 
 def write_file(path: Path, content: str = "data") -> None:
@@ -266,6 +268,17 @@ def make_gallery_collection(
 ) -> tuple[Path, str]:
     """:func:`make_collection` in the gallery's ``collections/<year>/``."""
     return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
+
+
+def make_gps_track(
+    gallery: Path,
+    name: str,
+    *,
+    files: Sequence[str] = ("oregon-550.gpx",),
+) -> tuple[Path, GpsTrackMetadata]:
+    """Create an initialized GPS track in the gallery's ``gps-tracks/<year>/``."""
+    gps_track_dir = write_files(gallery / GPS_TRACKS_DIR / name[:4] / name, list(files))
+    return gps_track_dir, init_gps_track(gps_track_dir)
 
 
 def tree_snapshot(root: Path) -> dict[str, str]:

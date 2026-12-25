@@ -15,6 +15,7 @@
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
   - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
+  - [Keep GPS Tracks](#keep-gps-tracks)
   - [One Command at a Time](#one-command-at-a-time)
   - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
   - [Collections](#collections)
@@ -415,6 +416,38 @@ in between. To add curated files to an album that has none, copy its
 Without `--overwrite`, a file the gallery has in another version stops the
 import before anything is written: it may have been edited in the gallery since
 the export. Importing never deletes a curated file.
+
+### Keep GPS Tracks
+
+Import a recording into the track of its outing, named after the day the outing
+started. `--source` is the device or app the file is from:
+
+```bash
+photree gps-track import ~/Downloads/Track_ROCKIES.gpx --source oregon-550 \
+  -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
+```
+
+It prints the ID of the track and of the recording. Import another recording of
+the same outing into the same directory, with its own `--source`.
+
+You can also create the directories by hand. Then give them their IDs, and check
+them:
+
+```bash
+photree gps-tracks init
+photree gps-tracks check
+```
+
+To say that an album shows an outing, write the ID in the `recorded` list of the
+album's `.photree/curated/activities.yaml`:
+
+```yaml
+recorded:
+  - gps-track: gps-track_CGfDXY8hcYzXeZjaxPrrn
+```
+
+`photree gallery check` reports a link that leads to no track. See
+[domain.md — GPS Track](./domain.md#gps-track) for the naming rules.
 
 ### One Command at a Time
 

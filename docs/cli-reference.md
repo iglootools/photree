@@ -25,6 +25,8 @@ $ photree [OPTIONS] COMMAND [ARGS]...
 * `collections`: Batch operations on multiple collections.
 * `demo`: Demo commands for development.
 * `gallery`: Operations on a gallery: import, refresh,...
+* `gps-track`: GPS track management commands.
+* `gps-tracks`: Batch operations on the GPS tracks of a...
 
 ## `photree album`
 
@@ -1258,7 +1260,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
-* `check`: Check all albums and collections in the...
+* `check`: Check all albums, collections and GPS...
 * `cluster-faces`: Run face detection and clustering on all...
 * `export`: Batch export the gallery&#x27;s albums to a...
 * `fix`: Fix all albums in the gallery, then...
@@ -1268,6 +1270,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `init`: Initialize gallery metadata...
 * `list-albums`: List all albums in the gallery.
 * `list-collections`: List all collections in the gallery.
+* `list-gps-tracks`: List all GPS tracks in the gallery, and...
 * `list-media`: List all media items across all albums in...
 * `list-name-suggestions`: List the album names worth a look, and...
 * `refresh`: Refresh all derived data, face clusters,...
@@ -1279,11 +1282,11 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 
 ### `photree gallery check`
 
-Check all albums and collections in the gallery.
+Check all albums, collections and GPS tracks in the gallery.
 
-Every phase (albums, what an interrupted write left, collections, face
-clusters) runs even when an earlier one fails, so one invocation reports
-every problem; the exit code is 1 if any phase failed.
+Every phase (albums, what an interrupted write left, collections, GPS
+tracks, face clusters) runs even when an earlier one fails, so one
+invocation reports every problem; the exit code is 1 if any phase failed.
 
 **Usage**:
 
@@ -1519,6 +1522,23 @@ $ photree gallery list-collections [OPTIONS]
 * `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
+### `photree gallery list-gps-tracks`
+
+List all GPS tracks in the gallery, and their recordings (one CSV row each).
+
+**Usage**:
+
+```console
+$ photree gallery list-gps-tracks [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
 ### `photree gallery list-media`
 
 List all media items across all albums in the gallery.
@@ -1564,6 +1584,8 @@ $ photree gallery list-name-suggestions [OPTIONS]
 ### `photree gallery refresh`
 
 Refresh all derived data, face clusters, and collections for the gallery.
+
+The files added to its GPS tracks get an ID too.
 
 **Usage**:
 
@@ -1752,5 +1774,180 @@ $ photree gallery metadata set [OPTIONS]
 * `--face-cluster-threshold <float>`: Cosine distance threshold for face clustering (0.0-1.0).
 * `--name-replacement FROM=TO`: Words to replace in album and collection names, such as &#x27;National Park=NP&#x27; (repeatable). An empty TO removes the replacement.
 * `--location-replacement FROM=TO`: A place to replace in locations, one whole element between commas, such as &#x27;Alberta=AB&#x27; (repeatable). An empty TO removes the replacement.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+## `photree gps-track`
+
+GPS track management commands.
+
+**Usage**:
+
+```console
+$ photree gps-track [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `check`: Check a GPS track: its name, its metadata...
+* `import`: Copy a recording into a GPS track, named...
+* `init`: Give a GPS track and each of its files an...
+* `refresh`: Give an ID to the files added to a GPS track.
+* `show`: Display a GPS track&#x27;s ID, its parsed name...
+
+### `photree gps-track check`
+
+Check a GPS track: its name, its metadata and its files.
+
+**Usage**:
+
+```console
+$ photree gps-track check [OPTIONS]
+```
+
+**Options**:
+
+* `-t, --gps-track-dir <dir>`: GPS track directory.  [default: .]
+* `--help`: Show this message and exit.
+
+### `photree gps-track import`
+
+Copy a recording into a GPS track, named after its source.
+
+The copy keeps the file&#x27;s format and content, and the name it had is kept in
+.photree/gps-track.yaml. The file given is left where it is.
+
+**Usage**:
+
+```console
+$ photree gps-track import [OPTIONS] {file}
+```
+
+**Arguments**:
+
+* `file <file>`: Recording to copy, in any format.  [required]
+
+**Options**:
+
+* `-t, --gps-track-dir <dir>`: GPS track directory, created if missing.  [required]
+* `--source <str>`: Device or app the recording is from, such as oregon-550.  [required]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gps-track init`
+
+Give a GPS track and each of its files an ID (.photree/gps-track.yaml).
+
+**Usage**:
+
+```console
+$ photree gps-track init [OPTIONS]
+```
+
+**Options**:
+
+* `-t, --gps-track-dir <dir>`: GPS track directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gps-track refresh`
+
+Give an ID to the files added to a GPS track.
+
+**Usage**:
+
+```console
+$ photree gps-track refresh [OPTIONS]
+```
+
+**Options**:
+
+* `-t, --gps-track-dir <dir>`: GPS track directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gps-track show`
+
+Display a GPS track&#x27;s ID, its parsed name and its recordings.
+
+**Usage**:
+
+```console
+$ photree gps-track show [OPTIONS]
+```
+
+**Options**:
+
+* `-t, --gps-track-dir <dir>`: GPS track directory.  [default: .]
+* `--help`: Show this message and exit.
+
+## `photree gps-tracks`
+
+Batch operations on the GPS tracks of a gallery.
+
+**Usage**:
+
+```console
+$ photree gps-tracks [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `check`: Check all GPS tracks in the gallery.
+* `init`: Give an ID to the gallery&#x27;s GPS tracks...
+* `refresh`: Give an ID to the files added to the...
+
+### `photree gps-tracks check`
+
+Check all GPS tracks in the gallery.
+
+**Usage**:
+
+```console
+$ photree gps-tracks check [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--help`: Show this message and exit.
+
+### `photree gps-tracks init`
+
+Give an ID to the gallery&#x27;s GPS tracks that have none, and to their files.
+
+**Usage**:
+
+```console
+$ photree gps-tracks init [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gps-tracks refresh`
+
+Give an ID to the files added to the gallery&#x27;s GPS tracks.
+
+**Usage**:
+
+```console
+$ photree gps-tracks refresh [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.

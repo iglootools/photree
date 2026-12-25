@@ -1,0 +1,37 @@
+"""Find the GPS tracks of a gallery, and the files outside any."""
+
+from pathlib import Path
+
+from photree.common.fs import (
+    list_files,
+    matching_subdirectories,
+    partition_subdirectories,
+)
+from photree.foundation.layout import GPS_TRACKS_DIR
+from photree.gps_track.naming import parse_gps_track_name
+from photree.gps_track.store.metadata import gps_track_metadata_path
+
+
+def is_gps_track(directory: Path) -> bool:
+    """
+    Check if a directory below ``gps-tracks/`` is a GPS track.
+
+    Its name is enough, so that one created by hand is found before it has
+    metadata, and its metadata is enough, so that a bad name is reported.
+    """
+    return (
+        gps_track_metadata_path(directory).is_file()
+        or parse_gps_track_name(directory.name) is not None
+    )
+
+
+def discover_gps_tracks(gallery_dir: Path) -> list[Path]:
+    """Return the GPS track directories of the gallery, at any depth."""
+    return matching_subdirectories(gallery_dir / GPS_TRACKS_DIR, is_gps_track)
+
+
+def find_unfiled_files(gallery_dir: Path) -> tuple[Path, ...]:
+    """Return the files under ``gps-tracks/`` that are in no GPS track."""
+    base_dir = gallery_dir / GPS_TRACKS_DIR
+    _, others = partition_subdirectories(base_dir, is_gps_track)
+    return tuple(d / name for d in (base_dir, *others) for name in list_files(d))

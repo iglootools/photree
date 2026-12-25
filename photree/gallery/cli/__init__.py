@@ -13,6 +13,7 @@ from photree.gallery.cli import (
     init_cmd as init_cmd,
     list_albums_cmd as list_albums_cmd,
     list_collections_cmd as list_collections_cmd,
+    list_gps_tracks_cmd as list_gps_tracks_cmd,
     list_media_cmd as list_media_cmd,
     list_name_suggestions_cmd as list_name_suggestions_cmd,
     refresh_cmd as refresh_cmd,
