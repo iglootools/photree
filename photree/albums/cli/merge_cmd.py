@@ -8,7 +8,6 @@ import typer
 from photree.album.regroup.merge import carry_out_album_merge, plan_album_merge
 from photree.album.regroup.output import (
     format_merge,
-    format_refresh_suggestions,
     format_regroup_error,
     format_updated_collections,
 )
@@ -59,6 +58,9 @@ def merge_cmd(
     Media keep their IDs, and in a gallery the manual collections listing a merged
     album list the first instead. Albums holding the same photo, or files that
     belong to no media source, are refused.
+
+    The merged album is then refreshed, in a gallery or not, unless
+    --no-gallery-refresh is given.
     """
     if album_dirs is None or len(album_dirs) < _MIN_ALBUMS:
         raise too_few_albums_error()
@@ -71,6 +73,7 @@ def merge_cmd(
         enabled=gallery_refresh,
         dry_run=dry_run,
         leaves=AlbumState.STALE,
+        outside_gallery=True,
     )
     try:
         plan = plan_album_merge(albums, gallery_of=managed_gallery_of)
@@ -104,6 +107,4 @@ def merge_cmd(
                 dry_run=dry_run,
             ),
         )
-    if gallery_dir is None and not dry_run:
-        typer.echo(format_refresh_suggestions([plan.target], cwd))
     galleries.finish([plan.album_dir if dry_run else plan.target])

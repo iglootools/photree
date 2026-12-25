@@ -20,7 +20,7 @@ from photree.album import cli as album_cli
 from photree.albums import cli as albums_cli
 from photree.cli import main
 from photree.cli.collections_update import plan_collections_update
-from photree.cli.gallery_refresh import refresh_changed_gallery
+from photree.cli.gallery_refresh import refresh_changed_albums, refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.collection import cli as collection_cli
 from photree.collections import cli as collections_cli
@@ -103,6 +103,7 @@ class TestMain:
         main(run=lambda *, obj: given.append(obj))
 
         assert [r.refresh_gallery for r in given] == [refresh_changed_gallery]
+        assert [r.refresh_albums for r in given] == [refresh_changed_albums]
         assert [r.plan_collections_update for r in given] == [plan_collections_update]
 
 

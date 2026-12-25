@@ -41,6 +41,11 @@ type RefreshGalleryFn = Callable[[Runtime, GalleryRefreshRequest], bool]
 """Refreshes a gallery, reporting any failure; returns whether it succeeded."""
 
 
+type RefreshAlbumsFn = Callable[[Runtime, tuple[Path, ...]], bool]
+"""Refreshes albums no gallery manages, reporting any failure; returns whether
+every one succeeded."""
+
+
 @dataclass(frozen=True)
 class CollectionsUpdate:
     """
@@ -88,6 +93,9 @@ class Runtime:
     """Refreshes the gallery an album command changed. ``gallery/`` sits above
     this package, so ``photree.cli`` fills it in; without it, the command tells
     the user to refresh the gallery (``clihelpers/gallery_refresh.py``)."""
+    refresh_albums: RefreshAlbumsFn | None = None
+    """Refreshes the albums a command changed outside any gallery. ``albums/``
+    sits above this package, so ``photree.cli`` fills it in too."""
 
     plan_collections_update: PlanCollectionsUpdateFn = lambda _gallery, _ids: (
         CollectionsUpdate()

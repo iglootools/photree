@@ -473,6 +473,9 @@ ranges of the one that is.
 The first album keeps the ID, and media keep theirs. In a gallery, the
 manual collections listing the album list the new ones too.
 
+The new albums are then refreshed, in a gallery or not, unless
+--no-gallery-refresh is given.
+
 **Usage**:
 
 ```console
@@ -781,6 +784,9 @@ only while the day has other albums.
 Media keep their IDs, and in a gallery the manual collections listing a merged
 album list the first instead. Albums holding the same photo, or files that
 belong to no media source, are refused.
+
+The merged album is then refreshed, in a gallery or not, unless
+--no-gallery-refresh is given.
 
 **Usage**:
 

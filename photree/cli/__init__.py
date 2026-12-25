@@ -6,7 +6,7 @@ from collections.abc import Callable
 from photree.cli.app import app
 from photree.cli.collections_update import plan_collections_update
 from photree.cli.domain_errors import DOMAIN_ERRORS, format_domain_error
-from photree.cli.gallery_refresh import refresh_changed_gallery
+from photree.cli.gallery_refresh import refresh_changed_albums, refresh_changed_gallery
 from photree.clihelpers.config_errors import format_config_error
 from photree.clihelpers.console import err_console
 from photree.clihelpers.runtime import Runtime
@@ -30,6 +30,7 @@ def main(*, run: Callable[..., object] = app, runtime: Runtime | None = None) ->
         if runtime is not None
         else Runtime(
             refresh_gallery=refresh_changed_gallery,
+            refresh_albums=refresh_changed_albums,
             plan_collections_update=plan_collections_update,
         )
     )

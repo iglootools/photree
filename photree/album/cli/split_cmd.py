@@ -9,7 +9,6 @@ from photree.album.cli.app import app
 from photree.album.cli.runtime import album_runtime_of
 from photree.album.regroup.output import (
     format_nothing_to_split,
-    format_refresh_suggestions,
     format_regroup_error,
     format_split,
     format_split_warnings,
@@ -101,6 +100,9 @@ def split_cmd(
 
     The first album keeps the ID, and media keep theirs. In a gallery, the
     manual collections listing the album list the new ones too.
+
+    The new albums are then refreshed, in a gallery or not, unless
+    --no-gallery-refresh is given.
     """
     if all_media_sources and media_source is not None:
         raise mutually_exclusive_error(
@@ -116,6 +118,7 @@ def split_cmd(
         enabled=gallery_refresh,
         dry_run=dry_run,
         leaves=AlbumState.STALE,
+        outside_gallery=True,
         deps=EXIF_DEPS,
     )
     gallery_dir = managed_gallery_of(album_dir)
@@ -166,8 +169,6 @@ def split_cmd(
     )
     for warning in format_split_warnings(plan, max_media, cwd, extra_flags=flags):
         err_console.print(f"{WARNING} {markup_escape(warning)}")
-    if gallery_dir is None and not dry_run:
-        typer.echo(format_refresh_suggestions([p.album_dir for p in plan.parts], cwd))
     galleries.finish([album_dir] if dry_run else [p.album_dir for p in plan.parts])
 
 

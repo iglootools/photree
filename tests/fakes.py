@@ -2,7 +2,7 @@
 
 import shutil
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -21,7 +21,7 @@ from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.album.regroup.split import ReadTimestampsFn
 from photree.cli import app
 from photree.cli.collections_update import plan_collections_update
-from photree.cli.gallery_refresh import refresh_changed_gallery
+from photree.cli.gallery_refresh import refresh_changed_albums, refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.common.sysdeps import SystemDependency, WhichFn
 
@@ -57,6 +57,7 @@ def fake_runtime(*present: SystemDependency, cpu_count: int = 2) -> Runtime:
         site_config_dir=lambda app: str(FAKE_HOME / "site-config" / app),
         cpu_count=lambda: cpu_count,
         refresh_gallery=refresh_changed_gallery,
+        refresh_albums=refresh_changed_albums,
         plan_collections_update=plan_collections_update,
     )
 
@@ -198,6 +199,23 @@ WRITTEN_TIMESTAMPS_RUNTIME = fake_album_runtime(
     read_timestamps=read_written_timestamps,
 )
 """Every dependency installed, and :func:`read_written_timestamps` for EXIF."""
+
+
+@dataclass(frozen=True)
+class RecordingAlbumsRefresh:
+    """
+    A ``refresh_albums`` port that records the albums and refreshes nothing.
+
+    The real one detects faces, which the fake photos of a test have not.
+    """
+
+    succeeds: bool = True
+    refreshed: list[tuple[Path, ...]] = field(default_factory=list)
+
+    def __call__(self, _runtime: Runtime, albums: tuple[Path, ...]) -> bool:
+        """Record *albums*, and return what the test asked for."""
+        self.refreshed.append(albums)
+        return self.succeeds
 
 
 class FakeExifTool:

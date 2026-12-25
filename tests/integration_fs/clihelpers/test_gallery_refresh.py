@@ -189,6 +189,8 @@ class TestDeps:
 
         assert set(needed.deps([outside, inside])) == set(SystemDependency)
         assert needed.deps([outside]) == ()
+        everywhere = replace(needed, outside_gallery=True)
+        assert set(everywhere.deps([outside])) == set(SystemDependency)
         assert replace(needed, enabled=False).deps([inside]) == ()
         assert replace(needed, dry_run=True).deps([inside]) == ()
         assert replace(needed, leaves=AlbumState.FRESH).deps([inside]) == ()
