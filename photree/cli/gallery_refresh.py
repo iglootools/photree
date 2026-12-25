@@ -1,13 +1,18 @@
 """
-The gallery refresh an album command ends with: ``Runtime.refresh_gallery``.
+The refreshes an album command ends with, as ports of ``Runtime``.
 
-It lives here because the commands that need it sit below ``gallery/``, and
-only the root CLI may import every command group.
+``refresh_gallery`` is for the gallery holding the albums, ``refresh_albums`` for
+albums outside any. They live here because the commands that need them sit below
+``gallery/`` and ``albums/``, and only the root CLI may import every command group.
 """
+
+from collections.abc import Callable
+from pathlib import Path
 
 import typer
 
 from photree.album.output import format_os_error
+from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.cli.domain_errors import DOMAIN_ERRORS, format_domain_error
 from photree.clihelpers.console import err_console
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
@@ -26,14 +31,33 @@ def refresh_changed_gallery(
     command that changed the albums has its own outcome still to report, and an
     unrelated problem of the gallery must not hide it.
     """
-    cwd = runtime.cwd()
-    try:
-        run_gallery_refresh(
+    return _succeeds(
+        lambda: run_gallery_refresh(
             request.gallery_dir,
             request.albums or None,
             force_browsable=request.rebuild,
             runtime=runtime,
-        )
+        ),
+        runtime.cwd(),
+    )
+
+
+def refresh_changed_albums(runtime: Runtime, albums: tuple[Path, ...]) -> bool:
+    """
+    Refresh *albums*, which no gallery manages.
+
+    Failures are reported and returned as :func:`refresh_changed_gallery` does.
+    """
+    return _succeeds(
+        lambda: run_batch_refresh(list(albums), None, runtime=runtime),
+        runtime.cwd(),
+    )
+
+
+def _succeeds(refresh: Callable[[], None], cwd: Path) -> bool:
+    """Run *refresh*, reporting its failure; return whether it succeeded."""
+    try:
+        refresh()
     except typer.Exit as exc:
         return exc.exit_code == 0
     except DOMAIN_ERRORS as exc:

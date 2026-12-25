@@ -341,8 +341,8 @@ same photo, or a file photree does not manage in an album to delete. See
 [domain.md — Splitting and Merging](./domain.md#splitting-and-merging) for the
 rules on dates, parts and IDs.
 
-In a gallery, both commands then refresh the albums and the gallery. Outside
-one, they print the `photree album refresh` commands to run.
+Both commands then refresh the albums, and the gallery when they are in one.
+`--no-gallery-refresh` skips it all, and prints the commands to run later.
 
 ### One Command at a Time
 

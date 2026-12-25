@@ -4,11 +4,12 @@ The gallery refresh that follows an album command.
 ``album`` and ``albums`` commands work on any album directory. When the albums
 they change are in a gallery, the gallery's own derived data (face clusters,
 collections, ``browsable/``) goes stale with them, so each of these commands
-ends by refreshing it, as the ``gallery import`` commands do.
+ends by refreshing it, as the ``gallery import`` commands do. A command that
+creates albums, such as ``album split``, also refreshes those outside a gallery.
 
-The refresh itself belongs to ``gallery/``, which sits above the callers: it is
-reached through the runtime's ``refresh_gallery`` port, which ``photree.cli``
-fills in.
+The refreshes themselves belong to ``gallery/`` and ``albums/``, which sit above
+the callers: they are reached through the runtime's ``refresh_gallery`` and
+``refresh_albums`` ports, which ``photree.cli`` fills in.
 """
 
 from collections.abc import Iterable, Sequence
@@ -23,7 +24,7 @@ from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime
 from photree.clihelpers.sysdeps import refresh_deps, require_system_deps
 from photree.common.fs import relative_path
 from photree.common.journal import resumed_items
-from photree.common.output.formatting import format_dry_run
+from photree.common.output.formatting import format_dry_run, indent
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.gallery_metadata import find_gallery_dir
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR
@@ -92,6 +93,8 @@ class GalleryRefresh:
     enabled: bool
     dry_run: bool
     leaves: AlbumState = AlbumState.FRESH
+    outside_gallery: bool = False
+    """Whether the changed albums no gallery manages are refreshed too."""
 
     @classmethod
     def prepare(
@@ -102,15 +105,22 @@ class GalleryRefresh:
         enabled: bool,
         dry_run: bool,
         leaves: AlbumState,
+        outside_gallery: bool = False,
         deps: tuple[SystemDependency, ...] = (),
     ) -> GalleryRefresh:
         """
         Return the refresh for a command about to change *albums*.
 
         Exits 1 when a program is missing: one of *deps*, the command's own, or
-        one that refreshing an album of a gallery runs.
+        one that refreshing an album runs.
         """
-        refresh = cls(runtime, enabled=enabled, dry_run=dry_run, leaves=leaves)
+        refresh = cls(
+            runtime,
+            enabled=enabled,
+            dry_run=dry_run,
+            leaves=leaves,
+            outside_gallery=outside_gallery,
+        )
         if needed := tuple(dict.fromkeys((*deps, *refresh.deps(albums)))):
             require_system_deps(needed, which=runtime.which)
         return refresh
@@ -119,8 +129,8 @@ class GalleryRefresh:
         """
         Return the external programs the refresh needs once *albums* changed.
 
-        Only refreshing an album runs external programs; outside a gallery
-        nothing is refreshed, so nothing is required.
+        Only refreshing an album runs external programs, and an album outside a
+        gallery is refreshed only with :attr:`outside_gallery`.
         """
         return (
             refresh_deps()
@@ -128,7 +138,10 @@ class GalleryRefresh:
                 self.enabled
                 and self.leaves is not AlbumState.FRESH
                 and not self.dry_run
-                and any(managed_gallery_of(a) is not None for a in albums)
+                and any(
+                    self.outside_gallery or managed_gallery_of(a) is not None
+                    for a in albums
+                )
             )
             else ()
         )
@@ -137,19 +150,25 @@ class GalleryRefresh:
         """
         Refresh each gallery that manages an item of *changed*, once.
 
+        With :attr:`outside_gallery`, the items no gallery manages follow.
+
         Returns whether every refresh succeeded. A failure is reported here,
         apart from the outcome of the command, whose changes are already made.
         What an interrupted run had changed, when this one resumes it, was never
         refreshed, so it is too.
         """
         resumed = (Path(item) for item in sorted(resumed_items()))
+        items = tuple(dict.fromkeys((*changed, *resumed)))
+        unmanaged = (
+            tuple(item for item in items if managed_gallery_of(item) is None)
+            if self.outside_gallery
+            else ()
+        )
         # Run them all before looking: a failed gallery must not stop the next.
         outcomes = [
             self._refresh(gallery_dir, albums)
-            for gallery_dir, albums in _by_gallery(
-                dict.fromkeys((*changed, *resumed)),
-            ).items()
-        ]
+            for gallery_dir, albums in _by_gallery(items).items()
+        ] + ([self._refresh_unmanaged(unmanaged)] if unmanaged else [])
         return all(outcomes)
 
     def finish(self, changed: Sequence[Path], *, failed: bool = False) -> None:
@@ -189,6 +208,37 @@ class GalleryRefresh:
             err_console.print(
                 "\nThe changes above were made: only the gallery refresh "
                 f"failed. Fix the problem above, then run {by_hand}.",
+                markup=False,
+            )
+        return refreshed
+
+    def _refresh_unmanaged(self, albums: tuple[Path, ...]) -> bool:
+        refresh = self.runtime.refresh_albums
+        if not self.enabled or refresh is None:
+            if not self.dry_run:
+                cwd = self.runtime.cwd()
+                commands = "\n".join(
+                    indent(
+                        "photree album refresh --album-dir "
+                        f'"{relative_path(album, cwd)}"',
+                    )
+                    for album in albums
+                )
+                typer.echo(f"\nAlbums not refreshed. When done, run:\n{commands}")
+            return True
+        if self.dry_run:
+            typer.echo(
+                format_dry_run("\nWould refresh the changed albums.", dry_run=True),
+            )
+            return True
+
+        typer.echo("")
+        refreshed = refresh(self.runtime, albums)
+        if not refreshed:
+            err_console.print(
+                "\nThe changes above were made: only the refresh of the albums "
+                "failed. Fix the problem above, then run 'photree album refresh' "
+                "on each album that failed.",
                 markup=False,
             )
         return refreshed

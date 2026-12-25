@@ -2,6 +2,7 @@
 
 import shutil
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 import cv2
@@ -20,6 +21,7 @@ from photree.collection.store.protocol import CollectionMembers
 from photree.common.exif import set_exif_date_time
 from tests.fakes import (
     WRITTEN_TIMESTAMPS_RUNTIME,
+    RecordingAlbumsRefresh,
     invoke_cli,
     real_exiftool_runtime,
 )
@@ -42,10 +44,17 @@ _ONE_DAY = {
 """Four photos, taken in another order than their names'."""
 
 
-def _invoke(album: Path, *args: str) -> Result:
+def _invoke(
+    album: Path,
+    *args: str,
+    refresh: RecordingAlbumsRefresh | None = None,
+) -> Result:
     return invoke_cli(
         ["album", "split", "-a", str(album), *args],
-        runtime=WRITTEN_TIMESTAMPS_RUNTIME,
+        runtime=replace(
+            WRITTEN_TIMESTAMPS_RUNTIME,
+            refresh_albums=refresh or RecordingAlbumsRefresh(),
+        ),
     )
 
 
@@ -135,7 +144,10 @@ class TestAlbumOfOneDay:
 
         result = invoke_cli(
             ["album", "split", "--max-media", "2"],
-            runtime=WRITTEN_TIMESTAMPS_RUNTIME,
+            runtime=replace(
+                WRITTEN_TIMESTAMPS_RUNTIME,
+                refresh_albums=RecordingAlbumsRefresh(),
+            ),
         )
 
         assert result.exit_code == 0, result.output
@@ -227,21 +239,77 @@ class TestAlbumOfSeveralDays:
         assert {p.name for p in shown} == {"2024-12-31 - Eve", "2025-01-01 - Eve"}
 
 
-class TestRefreshSuggestion:
-    def test_outside_a_gallery_names_the_refresh_of_each_album(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        album = make_timed_album(tmp_path / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
+class TestRefresh:
+    @pytest.fixture
+    def album(self, tmp_path: Path) -> Path:
+        return make_timed_album(tmp_path / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
 
-        assert "photree album refresh" not in _split(album, "--max-media", "2", "-n")
-        assert _split(album, "--max-media", "2").count("photree album refresh") == 2
+    def test_outside_a_gallery_each_new_album_is_refreshed(self, album: Path) -> None:
+        refresh = RecordingAlbumsRefresh()
 
-    def test_in_a_gallery_there_is_none(self, tmp_path: Path) -> None:
+        result = _invoke(album, "--max-media", "2", refresh=refresh)
+
+        assert result.exit_code == 0, result.output
+        parts = [album.parent / f"2024-07-14 - 0{n} - Lake" for n in (1, 2)]
+        assert refresh.refreshed == [tuple(p.resolve() for p in parts)]
+
+    def test_dry_run_refreshes_nothing(self, album: Path) -> None:
+        refresh = RecordingAlbumsRefresh()
+
+        result = _invoke(album, "--max-media", "2", "-n", refresh=refresh)
+
+        assert "Would refresh the changed albums" in result.output
+        assert refresh.refreshed == []
+
+    def test_skipped_it_names_the_refresh_of_each_album(self, album: Path) -> None:
+        refresh = RecordingAlbumsRefresh()
+
+        result = _invoke(
+            album,
+            "--max-media",
+            "2",
+            "--no-gallery-refresh",
+            refresh=refresh,
+        )
+
+        assert result.exit_code == 0, result.output
+        assert result.output.count("photree album refresh") == 2
+        assert refresh.refreshed == []
+
+    def test_failed_refresh_exits_1_and_keeps_the_split(self, album: Path) -> None:
+        refresh = RecordingAlbumsRefresh(succeeds=False)
+
+        result = _invoke(album, "--max-media", "2", refresh=refresh)
+
+        assert result.exit_code == 1
+        assert "The changes above were made" in " ".join(result.output.split())
+        assert len(list(album.parent.glob("2024-07-14 - 0* - Lake"))) == 2
+
+    def test_real_refresh_outside_albums(self, tmp_path: Path) -> None:
+        """In the gallery's directory but not its ``albums/``, faces being off."""
+        inbox = make_gallery(tmp_path, faces_enabled=False) / "inbox"
+        album = make_timed_album(inbox / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
+
+        result = invoke_cli(
+            ["album", "split", "-a", str(album), "--max-media", "2"],
+            runtime=WRITTEN_TIMESTAMPS_RUNTIME,
+        )
+
+        assert result.exit_code == 0, result.output
+        images = [
+            media.media_sources["main"].images
+            for part in sorted(inbox.glob("2024-07-14 - *"))
+            if (media := load_media_metadata(part)) is not None
+        ]
+        assert [set(i.values()) for i in images] == [{"b", "c"}, {"a", "d"}]
+
+    def test_in_a_gallery_the_gallery_refresh_covers_them(self, tmp_path: Path) -> None:
         parent = make_gallery(tmp_path, faces_enabled=False) / "albums/2024"
         album = make_timed_album(parent / "2024-07-14 - Lake", {"std-main": _ONE_DAY})
+        refresh = RecordingAlbumsRefresh()
 
-        assert "photree album refresh" not in _split(album, "--max-media", "2")
+        assert _invoke(album, "--max-media", "2", refresh=refresh).exit_code == 0
+        assert refresh.refreshed == []
 
 
 class TestMediaSources:
@@ -499,7 +567,10 @@ def test_split_reads_real_exif_dates(tmp_path: Path) -> None:
 
     result = invoke_cli(
         ["album", "split", "-a", str(album), "--max-media", "2"],
-        runtime=real_exiftool_runtime(),
+        runtime=replace(
+            real_exiftool_runtime(),
+            refresh_albums=RecordingAlbumsRefresh(),
+        ),
     )
 
     assert result.exit_code == 0, result.output

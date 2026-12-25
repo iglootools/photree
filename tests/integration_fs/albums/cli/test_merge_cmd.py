@@ -1,5 +1,6 @@
 """The ``albums merge`` command, end to end."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,12 @@ from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
 from photree.collection.store.metadata import load_collection_metadata
-from tests.fakes import WRITTEN_TIMESTAMPS_RUNTIME, invoke_cli
+from tests.fakes import (
+    ALL_DEPS_RUNTIME,
+    WRITTEN_TIMESTAMPS_RUNTIME,
+    RecordingAlbumsRefresh,
+    invoke_cli,
+)
 from tests.testkit import (
     file_names,
     make_gallery,
@@ -20,9 +26,19 @@ from tests.testkit import (
 )
 
 
-def _invoke(*albums: Path, flags: tuple[str, ...] = ()) -> Result:
+def _invoke(
+    *albums: Path,
+    flags: tuple[str, ...] = (),
+    refresh: RecordingAlbumsRefresh | None = None,
+) -> Result:
     dirs = [arg for album in albums for arg in ("-a", str(album))]
-    return invoke_cli(["albums", "merge", *dirs, *flags])
+    return invoke_cli(
+        ["albums", "merge", *dirs, *flags],
+        runtime=replace(
+            ALL_DEPS_RUNTIME,
+            refresh_albums=refresh or RecordingAlbumsRefresh(),
+        ),
+    )
 
 
 def _merge(*albums: Path, flags: tuple[str, ...] = ()) -> str:
@@ -116,12 +132,20 @@ class TestMerge:
         assert "[dry-run] Would merge 2 albums into" in output
         assert tree_snapshot(tmp_path) == before
 
-    def test_outside_a_gallery_names_the_refresh_to_run(self, tmp_path: Path) -> None:
+    def test_outside_a_gallery_the_merged_album_is_refreshed(
+        self,
+        tmp_path: Path,
+    ) -> None:
         first = _album(tmp_path, "2024-07-14 - A", "a")
         second = _album(tmp_path, "2024-07-15 - B", "b")
 
-        assert "photree album refresh" not in _merge(first, second, flags=("-n",))
-        assert _merge(first, second).count("photree album refresh") == 1
+        refresh = RecordingAlbumsRefresh()
+
+        result = _invoke(first, second, refresh=refresh)
+
+        assert result.exit_code == 0, result.output
+        merged = tmp_path / "2024-07-14--2024-07-15 - A"
+        assert refresh.refreshed == [(merged.resolve(),)]
 
     def test_media_keep_their_ids(self, tmp_path: Path) -> None:
         parent = make_gallery(tmp_path, faces_enabled=False) / "albums/2024"

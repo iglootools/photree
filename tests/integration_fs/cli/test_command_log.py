@@ -24,7 +24,12 @@ from photree.cli.command_log import find_spec
 from photree.clihelpers.commands import CommandSpec
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.commandlog import find_command, log_path
-from tests.fakes import WRITTEN_TIMESTAMPS_RUNTIME, fake_runtime, invoke_cli
+from tests.fakes import (
+    WRITTEN_TIMESTAMPS_RUNTIME,
+    RecordingAlbumsRefresh,
+    fake_runtime,
+    invoke_cli,
+)
 from tests.testkit import (
     add_consistent_ios_album,
     make_album,
@@ -301,7 +306,10 @@ class TestRegroupedAlbums:
     def _command_log(self, action: str, parent: Path) -> None:
         result = invoke_cli(
             ["command-log", action, "-d", str(parent)],
-            runtime=WRITTEN_TIMESTAMPS_RUNTIME,
+            runtime=replace(
+                WRITTEN_TIMESTAMPS_RUNTIME,
+                refresh_albums=RecordingAlbumsRefresh(),
+            ),
         )
         assert result.exit_code == 0, result.output
 

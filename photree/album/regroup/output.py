@@ -180,20 +180,6 @@ def format_merge(plan: AlbumMergePlan, cwd: Path, *, dry_run: bool) -> str:
     )
 
 
-def format_refresh_suggestions(album_dirs: Sequence[Path], cwd: Path) -> str:
-    """Return the refresh to run on each of *album_dirs*, which no gallery manages."""
-    return "\n".join(
-        [
-            "",
-            "Not in a gallery, so not refreshed. When done, run:",
-            *(
-                indent(f'photree album refresh --album-dir "{relative_path(d, cwd)}"')
-                for d in album_dirs
-            ),
-        ],
-    )
-
-
 def format_updated_collections(
     collections: Sequence[Path],
     cwd: Path,

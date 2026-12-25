@@ -981,6 +981,9 @@ come the gallery's own steps: face clustering, when the gallery has
 - **Not after `gallery cluster-faces`**, which changes no album: the refresh
   would cluster again at the threshold of `gallery.yaml`, undoing `--threshold`.
   Nor after `gallery metadata set`: its settings apply at the next refresh.
+- **Albums outside a gallery** are refreshed after `split` and `merge` only,
+  which leave albums whose EXIF cache no longer matches their dates and photos.
+  There is then no gallery step.
 - **A failed refresh** exits 1 and says that the command's changes were made.
   The gallery's checks (date collisions, leftovers, duplicate IDs) can stop it
   for a reason unrelated to the command.
@@ -1614,8 +1617,8 @@ agree on what is installed.
 | `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
 | `album fix-exif` | `exiftool`; `sips` too for an album in a gallery |
 | `album mv-media`, `album rm-media`; `fix --rm-*` and `fix-ios` at every scope | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
-| `album split` | `exiftool`; `sips` too for an album in a gallery, not with `--no-gallery-refresh` |
-| `albums merge` | `sips`, `exiftool` for albums in a gallery, not with `--no-gallery-refresh` |
+| `album split` | `exiftool`; `sips` too, not with `--no-gallery-refresh` |
+| `albums merge` | `sips`, `exiftool`, not with `--no-gallery-refresh` |
 | `check system` | reports both, exits 1 if either is missing |
 
 The check commands need `exiftool` only to refresh the cache: EXIF date matching
