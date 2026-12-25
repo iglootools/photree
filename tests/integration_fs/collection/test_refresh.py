@@ -1,5 +1,6 @@
 import os
 import shutil
+import unicodedata
 from pathlib import Path
 
 import pytest
@@ -192,6 +193,45 @@ class TestImplicitCollectionDetection:
         meta = load_collection_metadata(trip_cols[0])
         assert meta is not None
         assert len(meta.albums) == 3
+
+    def test_series_in_two_unicode_forms_stays_one_collection(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        composed, decomposed = (
+            unicodedata.normalize(form, "Camaná") for form in ("NFC", "NFD")
+        )
+        make_gallery_album(gallery, f"2024-07-14 - {decomposed} - Day 1")
+        assert refresh_collections(gallery).success
+        [before] = discover_collections(gallery)
+        collection_id = _load_metadata(before).id
+        make_gallery_album(gallery, f"2024-07-15 - {composed} - Day 2")
+
+        result = refresh_collections(gallery)
+
+        assert result.success
+        assert result.created == ()
+        [after] = discover_collections(gallery)
+        assert _load_metadata(after).id == collection_id
+        assert len(_load_metadata(after).albums) == 2
+
+    def test_same_date_runs_in_two_unicode_forms_conflict(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        composed, decomposed = (
+            unicodedata.normalize(form, "Camaná") for form in ("NFC", "NFD")
+        )
+        make_gallery_album(gallery, f"2024-07-14 - 01 - {composed} - A")
+        make_gallery_album(gallery, "2024-07-14 - 02 - Beach - B")
+        make_gallery_album(gallery, f"2024-07-14 - 03 - {decomposed} - C")
+
+        result = refresh_collections(gallery)
+
+        assert not result.success
+        assert result.created == ()
 
     def test_no_series_no_collection(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -590,6 +630,26 @@ class TestAlbumTitleSync:
         assert result.album_renames == (
             ("2024-07-14 - 01 - Trip - Hiking", "2024-07-14 - 01 - Hiking"),
         )
+
+    def test_removes_series_stored_in_another_unicode_form(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        composed, decomposed = (
+            unicodedata.normalize(form, "Camaná") for form in ("NFC", "NFD")
+        )
+        _, album_id = make_gallery_album(gallery, f"2024-07-14 - {decomposed} - Day 1")
+        make_gallery_collection(
+            gallery,
+            f"2024-07-14 - {composed}",
+            albums=[album_id],
+        )
+
+        result = refresh_collections(gallery)
+
+        assert result.success
+        assert (gallery / "albums" / "2024" / "2024-07-14 - Day 1").is_dir()
 
     def test_keeps_series_of_albums_outside_explicit_collection(
         self,

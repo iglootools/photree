@@ -1,7 +1,6 @@
 """Planning, checking and executing album renames from an edited CSV."""
 
 import csv
-import unicodedata
 from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -21,6 +20,7 @@ from photree.album.store.hidden_names import (
 )
 from photree.common.filechanges import make_dirs, rename_path
 from photree.common.kebab import kebab
+from photree.common.unicode import nfc
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
@@ -132,10 +132,6 @@ def validate_rename_csv_columns(fieldnames: Sequence[str] | None) -> None:
         raise RenameCsvColumnsError(missing)
 
 
-def _nfc(s: str) -> str:
-    return unicodedata.normalize("NFC", s)
-
-
 def _has_mutable_changes(
     parsed: ParsedAlbumName,
     series: str | None,
@@ -143,9 +139,9 @@ def _has_mutable_changes(
     location: str | None,
 ) -> bool:
     return (
-        _nfc(parsed.series or "") != _nfc(series or "")
-        or _nfc(parsed.title) != _nfc(title)
-        or _nfc(parsed.location or "") != _nfc(location or "")
+        nfc(parsed.series or "") != nfc(series or "")
+        or nfc(parsed.title) != nfc(title)
+        or nfc(parsed.location or "") != nfc(location or "")
     )
 
 
