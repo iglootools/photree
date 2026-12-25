@@ -1,8 +1,8 @@
 """
 Give IDs to the files of a GPS track.
 
-Every visible file of the directory is a recording, whatever its format:
-photree reads none of them.
+Every visible file of its source directories is a recording, whatever its
+format: photree reads none of them.
 """
 
 from collections.abc import Callable, Sequence
@@ -10,15 +10,15 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.common.fs import list_files
 from photree.common.unicode import nfc
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.gps_track.id import generate_gps_id
+from photree.gps_track.store.discovery import list_recordings
 from photree.gps_track.store.metadata import (
     load_gps_track_metadata,
     save_gps_track_metadata,
 )
-from photree.gps_track.store.protocol import GpsRecording, GpsTrackMetadata
+from photree.gps_track.store.protocol import GpsTrackMetadata
 
 
 class RefreshStatus(StrEnum):
@@ -41,14 +41,12 @@ class GpsTrackRefresh:
     """
     What a refresh does to the GPS track at *gps_track_dir*.
 
-    *files* are those given an ID, or gone for MISSING_FILES, and *sourced* the
-    files already listed that are given a source.
+    *files* are those given an ID, or gone for MISSING_FILES.
     """
 
     gps_track_dir: Path
     status: RefreshStatus
     files: tuple[str, ...] = ()
-    sourced: tuple[str, ...] = ()
     metadata: GpsTrackMetadata | None = None
     error: InvalidMetadataError | None = None
 
@@ -70,7 +68,7 @@ def find_missing_files(
     """Return the files *metadata* lists that are not among *files*."""
     present = {nfc(name) for name in files}
     return tuple(
-        r.file for r in metadata.recordings.values() if nfc(r.file) not in present
+        file for file in metadata.recordings.values() if nfc(file) not in present
     )
 
 
@@ -79,22 +77,22 @@ def find_unregistered_files(
     files: Sequence[str],
 ) -> tuple[str, ...]:
     """Return those of *files* that *metadata* gives no ID."""
-    listed = {nfc(r.file) for r in metadata.recordings.values()}
+    listed = {nfc(file) for file in metadata.recordings.values()}
     return tuple(name for name in files if nfc(name) not in listed)
 
 
 def with_recordings(
     metadata: GpsTrackMetadata,
-    recordings: Sequence[GpsRecording],
+    files: Sequence[str],
     *,
     new_id: Callable[[], str] = generate_gps_id,
 ) -> GpsTrackMetadata:
-    """Return *metadata* with *recordings* added, each with a new ID."""
+    """Return *metadata* with *files* added, each with a new ID."""
     return metadata.model_copy(
         update={
             "recordings": {
                 **metadata.recordings,
-                **{new_id(): recording for recording in recordings},
+                **{new_id(): file for file in files},
             },
         },
     )
@@ -117,7 +115,7 @@ def plan_gps_track_init(
         raise GpsTrackAlreadyInitializedError(gps_track_dir, existing.id)
     return with_recordings(
         GpsTrackMetadata(id=new_id()),
-        [GpsRecording(file=name) for name in list_files(gps_track_dir)],
+        list_recordings(gps_track_dir),
         new_id=new_id,
     )
 
@@ -129,32 +127,12 @@ def init_gps_track(gps_track_dir: Path) -> GpsTrackMetadata:
     return metadata
 
 
-def with_source(metadata: GpsTrackMetadata, source: str) -> GpsTrackMetadata:
-    """Return *metadata* with *source* on each recording that has none."""
-    return metadata.model_copy(
-        update={
-            "recordings": {
-                recording_id: recording
-                if recording.source is not None
-                else recording.model_copy(update={"source": source})
-                for recording_id, recording in metadata.recordings.items()
-            },
-        },
-    )
-
-
 def plan_gps_track_refresh(
     gps_track_dir: Path,
     *,
-    source: str | None = None,
     new_id: Callable[[], str] = generate_gps_id,
 ) -> GpsTrackRefresh:
-    """
-    Decide which files of *gps_track_dir* get an ID, writing nothing.
-
-    *source*, when given, is recorded for them, and for the files listed without
-    one.
-    """
+    """Decide which files of *gps_track_dir* get an ID, writing nothing."""
     try:
         metadata = load_gps_track_metadata(gps_track_dir)
     except InvalidMetadataError as exc:
@@ -165,40 +143,28 @@ def plan_gps_track_refresh(
         )
     if metadata is None:
         return GpsTrackRefresh(gps_track_dir, RefreshStatus.NOT_INITIALIZED)
-    files = list_files(gps_track_dir)
+    files = list_recordings(gps_track_dir)
     missing = find_missing_files(metadata, files)
     if missing:
         return GpsTrackRefresh(gps_track_dir, RefreshStatus.MISSING_FILES, missing)
     added = find_unregistered_files(metadata, files)
-    sourced = tuple(
-        r.file
-        for r in metadata.recordings.values()
-        if source is not None and r.source is None
-    )
-    if not added and not sourced:
+    if not added:
         return GpsTrackRefresh(gps_track_dir, RefreshStatus.UNCHANGED)
-    updated = with_recordings(
-        metadata,
-        [GpsRecording(file=name) for name in added],
-        new_id=new_id,
-    )
     return GpsTrackRefresh(
         gps_track_dir,
         RefreshStatus.UPDATED,
         added,
-        sourced,
-        with_source(updated, source) if source is not None else updated,
+        with_recordings(metadata, added, new_id=new_id),
     )
 
 
 def refresh_gps_track(
     gps_track_dir: Path,
     *,
-    source: str | None = None,
     dry_run: bool = False,
 ) -> GpsTrackRefresh:
     """Carry out :func:`plan_gps_track_refresh`, unless *dry_run*."""
-    plan = plan_gps_track_refresh(gps_track_dir, source=source)
+    plan = plan_gps_track_refresh(gps_track_dir)
     if plan.metadata is not None and not dry_run:
         save_gps_track_metadata(gps_track_dir, plan.metadata)
     return plan

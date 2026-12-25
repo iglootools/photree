@@ -439,7 +439,7 @@ photree gps-track import -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
 photree gps-tracks import
 ```
 
-The files move into the track's directory under their own names, the
+The files move to `oregon-550/` and `strava/` under their own names, the
 `to-import-<source>/` directories are removed, and the IDs of the track and of
 each recording are printed.
 
@@ -451,16 +451,13 @@ photree gps-track import ~/Downloads/Track_ROCKIES.gpx --source oregon-550 \
   -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
 ```
 
-You can also put files straight into a track's directory. Then give them their
-IDs, and check them:
+You can also put files straight into a track's source directories. Then give
+them their IDs, and check them:
 
 ```bash
 photree gps-tracks init
 photree gps-tracks check
 ```
-
-`photree gps-track refresh -t <directory> --source <name>` then records where
-the files of a track are from.
 
 To say that an album shows an outing, write the ID in the `recorded` list of the
 album's `.photree/curated/activities.yaml`:

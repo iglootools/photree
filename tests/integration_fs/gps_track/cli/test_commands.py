@@ -46,15 +46,20 @@ class TestImport:
         metadata = load_gps_track_metadata(track)
         assert metadata is not None
         [(recording_id, recording)] = metadata.recordings.items()
-        assert (recording.file, recording.source) == ("Track_LAKE.GPX", "oregon-550")
-        assert (track / "Track_LAKE.GPX").read_text(encoding="utf-8") == "recorded"
+        assert recording == "oregon-550/Track_LAKE.GPX"
+        assert (track / recording).read_text(encoding="utf-8") == "recorded"
         assert file.exists()
         assert format_gps_track_external_id(metadata.id) in output
         assert format_gps_recording_external_id(recording_id) in output
-        assert "Track_LAKE.GPX (oregon-550)" in _run("gps-track", "show", "-t", track)
+        assert "oregon-550/Track_LAKE.GPX: gps-recording_" in _run(
+            "gps-track",
+            "show",
+            "-t",
+            track,
+        )
 
     def test_adds_a_second_recording_and_keeps_the_ids(self, tmp_path: Path) -> None:
-        track, before = make_gps_track(tmp_path, "2024-07-14", files=["strava.fit"])
+        track, before = make_gps_track(tmp_path, "2024-07-14", files=["strava/a.fit"])
         file = tmp_path / "a.gpx"
         write_file(file)
 
@@ -67,7 +72,11 @@ class TestImport:
         assert len(after.recordings) == 2
 
     def test_never_replaces_a_recording(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["a.gpx"])
+        track, _ = make_gps_track(
+            tmp_path,
+            "2024-07-14 - Lake",
+            files=["oregon-550/a.gpx"],
+        )
         file = tmp_path / "a.gpx"
         write_file(file, "other")
         before = tree_snapshot(track)
@@ -109,27 +118,33 @@ class TestStagedImport:
         write_file(track / "to-import-strava/morning.fit")
 
         planned = _run("gps-track", "import", "-t", track, "-n")
-        assert "Track_LAKE.gpx, from oregon-550" in planned
+        assert "oregon-550/Track_LAKE.gpx" in planned
         assert (track / "to-import-strava/morning.fit").exists()
         _run("gps-track", "import", "-t", track)
 
         metadata = load_gps_track_metadata(track)
         assert metadata is not None
-        assert {r.file: r.source for r in metadata.recordings.values()} == {
-            "Track_LAKE.gpx": "oregon-550",
-            "morning.fit": "strava",
+        assert set(metadata.recordings.values()) == {
+            "oregon-550/Track_LAKE.gpx",
+            "strava/morning.fit",
         }
-        assert (track / "Track_LAKE.gpx").read_text(encoding="utf-8") == "recorded"
+        assert (track / "oregon-550/Track_LAKE.gpx").read_text(
+            encoding="utf-8",
+        ) == "recorded"
         assert {p.name for p in track.iterdir()} == {
             ".photree",
-            "Track_LAKE.gpx",
-            "morning.fit",
+            "oregon-550",
+            "strava",
         }
 
     def test_refuses_what_it_would_leave_out(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["a.gpx"])
-        write_file(track / "to-import-watch/a.gpx", "other")
-        write_file(track / "to-import-watch/sub/b.gpx")
+        track, _ = make_gps_track(
+            tmp_path,
+            "2024-07-14 - Lake",
+            files=["oregon-550/a.gpx"],
+        )
+        write_file(track / "to-import-oregon-550/a.gpx", "other")
+        write_file(track / "to-import-oregon-550/sub/b.gpx")
         write_file(track / "to-import-Phone 2/c.gpx")
         write_file(track / "to-import-strava/c.gpx")
         (track / "to-import-empty").mkdir()
@@ -138,10 +153,9 @@ class TestStagedImport:
         output = _run("gps-track", "import", "-t", track, exit_code=1)
 
         for text in (
-            "to-import-watch/a.gpx: the track has a file of that name",
-            "to-import-watch/sub: not a visible file",
+            "to-import-oregon-550/a.gpx: the source has a file of that name",
+            "to-import-oregon-550/sub: not a visible file",
             "kebab-case source",
-            "to-import-strava/c.gpx: another staged file",
             "to-import-empty: nothing to import",
         ):
             assert text in output.replace("\n", " ")
@@ -167,7 +181,7 @@ class TestStagedImport:
         run = ("gps-tracks", "import", "-g", gallery)
 
         _run(*run, exit_code=1)
-        assert not (tracks / "2024-07-14/a.fit").exists()
+        assert not (tracks / "2024-07-14/strava/a.fit").exists()
         (tracks / "2024-07-15/to-import-strava/sub/b.fit").rename(
             tracks / "2024-07-15/to-import-strava/b.fit",
         )
@@ -182,7 +196,7 @@ class TestStagedImport:
 class TestSingle:
     def test_init_refresh_and_check(self, tmp_path: Path) -> None:
         track = tmp_path / "2024-07-14 - Lake"
-        write_file(track / "oregon-550.gpx")
+        write_file(track / "oregon-550/lake.gpx")
 
         assert "gps-tracks init" in _run("gps-track", "check", "-t", track, exit_code=1)
         _run("gps-track", "refresh", "-t", track, exit_code=1)
@@ -190,10 +204,10 @@ class TestSingle:
         assert "Would create" in _run("gps-track", "init", "-t", track, "-n")
         _run("gps-track", "init", "-t", track)
         assert "already" in _run("gps-track", "init", "-t", track, exit_code=1)
-        write_file(track / "strava.fit")
+        write_file(track / "strava/lake.fit")
         assert "has no ID" in _run("gps-track", "check", "-t", track, exit_code=1)
-        output = _run("gps-track", "refresh", "-t", track, "--source", "strava")
-        assert "ID given to strava.fit" in output
+        output = _run("gps-track", "refresh", "-t", track)
+        assert "ID given to strava/lake.fit" in output
         _run("gps-track", "check", "-t", track)
 
 
@@ -202,15 +216,15 @@ class TestGallery:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         assert "No GPS tracks" in _run("gps-tracks", "check", "-g", gallery)
         track = gallery / "gps-tracks/2024/2024-07-14 - Lake"
-        write_file(track / "oregon-550.gpx")
+        write_file(track / "oregon-550/lake.gpx")
 
         _run("gps-tracks", "check", "-g", gallery, exit_code=1)
         assert "Would initialize 1" in _run("gps-tracks", "init", "-g", gallery, "-n")
         assert "Initialized 1" in _run("gps-tracks", "init", "-g", gallery)
         assert "Initialized 0" in _run("gps-tracks", "init", "-g", gallery)
-        write_file(track / "strava.fit")
+        write_file(track / "strava/lake.fit")
         assert "1 new recording(s)" in _run("gps-tracks", "refresh", "-g", gallery)
-        write_file(track / "watch.tcx")
+        write_file(track / "watch/lake.tcx")
         assert "1 new recording(s)" in _run("gallery", "refresh", "-g", gallery)
         _run("gps-tracks", "check", "-g", gallery)
 
@@ -244,15 +258,15 @@ class TestGallery:
         _, metadata = make_gps_track(
             gallery,
             "2024-07-14 - 01 - Lake",
-            files=["oregon-550.gpx", "strava.fit"],
+            files=["oregon-550/lake.gpx", "strava/lake.fit"],
         )
 
         output = _run("gallery", "list-gps-tracks", "-g", gallery, "-o", "csv")
 
         rows = list(csv.DictReader(io.StringIO(output)))
-        assert [(r["part"], r["title"], r["file"]) for r in rows] == [
-            ("01", "Lake", "oregon-550.gpx"),
-            ("01", "Lake", "strava.fit"),
+        assert [(r["part"], r["source"], r["file"]) for r in rows] == [
+            ("01", "oregon-550", "lake.gpx"),
+            ("01", "strava", "lake.fit"),
         ]
         assert {r["id"] for r in rows} == {format_gps_track_external_id(metadata.id)}
         assert "Found 1 GPS track(s)" in _run(
@@ -262,7 +276,7 @@ class TestGallery:
     def test_finds_what_a_killed_import_left(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         track, _ = make_gps_track(gallery, "2024-07-14 - Lake")
-        temp = temp_path(track / "strava.fit")
+        temp = temp_path(track / "oregon-550/hill.gpx")
         write_file(temp)
 
         assert find_gallery_temp_files(gallery) == (temp,)

@@ -34,4 +34,4 @@ def save_gps_track_metadata(gps_track_dir: Path, metadata: GpsTrackMetadata) -> 
     """Write *metadata* to ``.photree/gps-track.yaml``."""
     path = gps_track_metadata_path(gps_track_dir)
     make_dirs(path.parent)
-    write_yaml(path, metadata.model_dump(by_alias=True, mode="json", exclude_none=True))
+    write_yaml(path, metadata.model_dump(by_alias=True, mode="json"))

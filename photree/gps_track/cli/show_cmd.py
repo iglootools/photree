@@ -19,13 +19,7 @@ from photree.gps_track.store.metadata import (
     gps_track_metadata_path,
     load_gps_track_metadata,
 )
-from photree.gps_track.store.protocol import GpsRecording, GpsTrackMetadata
-
-
-def _format_recording(recording_id: str, recording: GpsRecording) -> str:
-    source = f" ({recording.source})" if recording.source is not None else ""
-    external_id = format_gps_recording_external_id(recording_id)
-    return f"{external_id}: {recording.file}{source}"
+from photree.gps_track.store.protocol import GpsTrackMetadata
 
 
 def _format_details(
@@ -42,7 +36,10 @@ def _format_details(
         ),
         *([f"title: {parsed.title}"] if parsed is not None and parsed.title else []),
         f"recordings: {len(metadata.recordings)}",
-        *(indent(_format_recording(i, r)) for i, r in metadata.recordings.items()),
+        *(
+            indent(f"{file}: {format_gps_recording_external_id(i)}")
+            for i, file in metadata.recordings.items()
+        ),
     ]
 
 

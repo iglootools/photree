@@ -23,11 +23,26 @@ class TestCheckGpsTrack:
 
     def test_reports_the_files_that_do_not_match(self, tmp_path: Path) -> None:
         track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        (track / "oregon-550.gpx").rename(track / "etrex.gpx")
+        (track / "oregon-550/lake.gpx").rename(track / "oregon-550/hill.gpx")
 
         assert _kinds(track) == [
             GpsTrackIssueKind.MISSING_FILE,
             GpsTrackIssueKind.UNREGISTERED_FILE,
+        ]
+
+    def test_reports_files_outside_a_source_and_bad_source_names(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14", files=["Phone 2/a.gpx"])
+        write_file(track / "loose.gpx")
+        write_file(track / "Phone 2/sub/deep.gpx")
+        write_file(track / "to-import-strava/staged.fit")
+
+        assert [(i.kind, i.text) for i in check_gps_track(track).issues] == [
+            (GpsTrackIssueKind.MISPLACED_FILE, "loose.gpx"),
+            (GpsTrackIssueKind.MISPLACED_FILE, "Phone 2/sub/deep.gpx"),
+            (GpsTrackIssueKind.SOURCE_NAME, "Phone 2"),
         ]
 
     def test_reports_a_track_without_recording(self, tmp_path: Path) -> None:

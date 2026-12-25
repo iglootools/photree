@@ -1,5 +1,6 @@
 """Check GPS tracks: their names, their metadata, and their IDs across a gallery."""
 
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -7,7 +8,6 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
-from photree.common.fs import list_files
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.gps_track.id import (
     format_gps_recording_external_id,
@@ -15,8 +15,13 @@ from photree.gps_track.id import (
 )
 from photree.gps_track.naming import check_gps_track_naming, parse_gps_track_name
 from photree.gps_track.recordings import find_missing_files, find_unregistered_files
+from photree.gps_track.store.discovery import (
+    find_misplaced_files,
+    list_recordings,
+    list_sources,
+)
 from photree.gps_track.store.metadata import load_gps_track_metadata
-from photree.gps_track.store.protocol import GpsTrackMetadata
+from photree.gps_track.store.protocol import SOURCE_NAME_PATTERN, GpsTrackMetadata
 
 
 class GpsTrackIssueKind(StrEnum):
@@ -28,6 +33,8 @@ class GpsTrackIssueKind(StrEnum):
     NO_RECORDING = auto()
     MISSING_FILE = auto()
     UNREGISTERED_FILE = auto()
+    MISPLACED_FILE = auto()
+    SOURCE_NAME = auto()
     DATE_COLLISION = auto()
     DUPLICATE_ID = auto()
 
@@ -37,9 +44,9 @@ class GpsTrackIssue:
     """
     One problem of a GPS track. Fields beyond *kind* are set for some kinds.
 
-    *text* is the file for MISSING_FILE and UNREGISTERED_FILE, the date for
-    DATE_COLLISION and the external ID for DUPLICATE_ID. *others* are the other
-    tracks concerned.
+    *text* is the file for the issues about one, the directory for SOURCE_NAME,
+    the date for DATE_COLLISION and the external ID for DUPLICATE_ID. *others*
+    are the other tracks concerned.
     """
 
     kind: GpsTrackIssueKind
@@ -61,6 +68,21 @@ class GpsTrackCheckResult:
     def success(self) -> bool:
         """Return whether the check found no problem."""
         return not self.issues
+
+
+def _layout_issues(gps_track_dir: Path) -> tuple[GpsTrackIssue, ...]:
+    """Find the files outside a source directory, and the badly named directories."""
+    return (
+        *(
+            GpsTrackIssue(GpsTrackIssueKind.MISPLACED_FILE, name)
+            for name in find_misplaced_files(gps_track_dir)
+        ),
+        *(
+            GpsTrackIssue(GpsTrackIssueKind.SOURCE_NAME, source)
+            for source in list_sources(gps_track_dir)
+            if re.match(SOURCE_NAME_PATTERN, source) is None
+        ),
+    )
 
 
 def _file_issues(
@@ -89,21 +111,24 @@ def _external_ids(metadata: GpsTrackMetadata) -> tuple[str, ...]:
 
 def check_gps_track(gps_track_dir: Path) -> GpsTrackCheckResult:
     """Check one GPS track: its name, its metadata and its files."""
-    naming = tuple(
-        GpsTrackIssue(GpsTrackIssueKind.NAMING, naming_issue=issue)
-        for issue in check_gps_track_naming(gps_track_dir.resolve().name)
+    found = (
+        *(
+            GpsTrackIssue(GpsTrackIssueKind.NAMING, naming_issue=issue)
+            for issue in check_gps_track_naming(gps_track_dir.resolve().name)
+        ),
+        *_layout_issues(gps_track_dir),
     )
     try:
         metadata = load_gps_track_metadata(gps_track_dir)
     except InvalidMetadataError as exc:
         invalid = GpsTrackIssue(GpsTrackIssueKind.INVALID_METADATA, metadata_error=exc)
-        return GpsTrackCheckResult(gps_track_dir, (*naming, invalid))
+        return GpsTrackCheckResult(gps_track_dir, (*found, invalid))
     if metadata is None:
         absent = GpsTrackIssue(GpsTrackIssueKind.NO_METADATA)
-        return GpsTrackCheckResult(gps_track_dir, (*naming, absent))
+        return GpsTrackCheckResult(gps_track_dir, (*found, absent))
     return GpsTrackCheckResult(
         gps_track_dir,
-        (*naming, *_file_issues(metadata, list_files(gps_track_dir))),
+        (*found, *_file_issues(metadata, list_recordings(gps_track_dir))),
         _external_ids(metadata),
     )
 
