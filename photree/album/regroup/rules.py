@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import (
@@ -20,28 +20,28 @@ from photree.dates import is_day_precision, parse_year_prefix
 class RegroupErrorKind(StrEnum):
     """Why albums cannot be split or merged. Nothing was changed."""
 
-    NOT_AN_ALBUM = "not-an-album"
+    NOT_AN_ALBUM = auto()
     """No ``album.yaml``, or no media source."""
-    INVALID_NAME = "invalid-name"
+    INVALID_NAME = auto()
     """The album's name, or one it would give, breaks the naming rules."""
-    TARGET_EXISTS = "target-exists"
+    TARGET_EXISTS = auto()
     """Something else has the name of an album to be made."""
 
-    NO_SUCH_MEDIA_SOURCE = "no-such-media-source"
+    NO_SUCH_MEDIA_SOURCE = auto()
     """The album lacks the media source to count."""
-    NO_CAPTURE_DATES = "no-capture-dates"
-    TOO_MANY_PARTS = "too-many-parts"
+    NO_CAPTURE_DATES = auto()
+    TOO_MANY_PARTS = auto()
     """The part numbers would exceed two digits."""
-    DATE_COLLISION = "date-collision"
+    DATE_COLLISION = auto()
     """Other albums of a day would not be told apart from the new ones."""
 
-    DUPLICATE_ALBUM = "duplicate-album"
-    DIFFERENT_GALLERIES = "different-galleries"
-    MIXED_PRIVACY = "mixed-privacy"
-    MEDIA_SOURCE_TYPE_MISMATCH = "media-source-type-mismatch"
-    MEDIA_CONFLICT = "media-conflict"
+    DUPLICATE_ALBUM = auto()
+    DIFFERENT_GALLERIES = auto()
+    MIXED_PRIVACY = auto()
+    MEDIA_SOURCE_TYPE_MISMATCH = auto()
+    MEDIA_CONFLICT = auto()
     """The same media item, or file, is in several albums."""
-    EXTRA_FILES = "extra-files"
+    EXTRA_FILES = auto()
     """An album holds files a merge would not carry over, and so would lose."""
 
 

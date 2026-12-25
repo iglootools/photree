@@ -16,7 +16,7 @@ own, the operation's first rename fails (``EXDEV``) before anything has moved.
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from itertools import pairwise
 from pathlib import Path
 
@@ -33,34 +33,34 @@ IMPORT_IN_PROGRESS_DIR = "import-in-progress"
 class StagingKind(StrEnum):
     """What a staging directory holds, one subdirectory of ``staging/`` each."""
 
-    IMPORT = "import"
+    IMPORT = auto()
     """A gallery import's new album, built under its name."""
 
-    REIMPORT = "reimport"
+    REIMPORT = auto()
     """A gallery reimport's new copy of an album, built under its name."""
 
-    SPLIT = "split"
+    SPLIT = auto()
     """The directory of a new album a split makes, before any photo joins it."""
 
-    REPLACED = "replaced"
+    REPLACED = auto()
     """The album a reimport replaces, moved aside under its name during the swap."""
 
-    MOVING = "moving"
+    MOVING = auto()
     """A collection a refresh renames, under ``<id>/<its name>``."""
 
-    DERIVED = "derived"
+    DERIVED = auto()
     """An album's browsable or JPEG directory a refresh rebuilds, under its name."""
 
-    BROWSABLE = "browsable"
+    BROWSABLE = auto()
     """The gallery's ``browsable/`` tree, while a refresh renders it."""
 
-    FACES = "faces"
+    FACES = auto()
     """The gallery's face index, while a refresh saves it."""
 
-    UNDO = "undo"
+    UNDO = auto()
     """What the command in progress deleted or replaced, kept until it completes."""
 
-    RENAMING = "renaming"
+    RENAMING = auto()
     """An album ``rename-from-csv`` renames, under ``<index>/<its name>``."""
 
 

@@ -1,6 +1,6 @@
 """Typer option types shared by several commands."""
 
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 from typing import Annotated
 
@@ -20,8 +20,8 @@ class OutputFormat(StrEnum):
     instead of silently falling back to the human format.
     """
 
-    HUMAN = "human"
-    CSV = "csv"
+    HUMAN = auto()
+    CSV = auto()
 
 
 OUTPUT_FORMAT_OPTION = Annotated[

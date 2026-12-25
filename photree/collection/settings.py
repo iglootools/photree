@@ -8,7 +8,7 @@ new lifecycle rather than kept, and the conversion needs only
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.collection.store.metadata import (
@@ -90,11 +90,11 @@ def plan_collection_settings(
 class CollectionSettingsErrorKind(StrEnum):
     """Why ``collection metadata set`` leaves a collection's settings alone."""
 
-    NO_METADATA = "no-metadata"
+    NO_METADATA = auto()
     """The directory has no ``collection.yaml``."""
-    INVALID_CONFIG = "invalid-config"
+    INVALID_CONFIG = auto()
     """The settings asked for do not go together: see :attr:`plan`."""
-    DROPS_MEDIA = "drops-media"
+    DROPS_MEDIA = auto()
     """Switching to smart members drops images or videos, without ``force``."""
 
 

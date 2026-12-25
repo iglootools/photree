@@ -1,7 +1,7 @@
 """Album and media IDs: generation, and their external ``prefix_base58`` form."""
 
 import uuid as _uuid
-from enum import StrEnum
+from enum import StrEnum, auto
 
 from photree.common.base58 import base58_decode, base58_encode
 from photree.common.kebab import kebab
@@ -29,9 +29,9 @@ def format_external_id(type_prefix: str, internal_id: str) -> str:
 class InvalidExternalIdKind(StrEnum):
     """Why an external ID failed to parse."""
 
-    WRONG_PREFIX = "wrong-prefix"
+    WRONG_PREFIX = auto()
     """No ``prefix_`` part, or a prefix other than the expected one."""
-    MALFORMED = "malformed"
+    MALFORMED = auto()
     """The base58 part is not valid base58 or does not decode to a UUID."""
 
 

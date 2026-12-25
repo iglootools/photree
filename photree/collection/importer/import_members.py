@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.collection.importer.member_rules import (
@@ -40,10 +40,10 @@ from photree.common.kebab import kebab
 class CollectionImportErrorKind(StrEnum):
     """Why a collection cannot be imported into at all."""
 
-    NO_METADATA = "no-metadata"
-    IMPLICIT_COLLECTION = "implicit-collection"
-    SMART_COLLECTION = "smart-collection"
-    NO_SELECTION = "no-selection"
+    NO_METADATA = auto()
+    IMPLICIT_COLLECTION = auto()
+    SMART_COLLECTION = auto()
+    NO_SELECTION = auto()
 
 
 class CollectionImportError(Exception):

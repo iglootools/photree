@@ -2,7 +2,7 @@
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.faces.detect import FaceAnalyzerFactory
@@ -34,9 +34,9 @@ from photree.foundation.linking import LinkMode
 class ImportSkipKind(StrEnum):
     """Why a batch import leaves an album alone."""
 
-    NO_STAGING = "no-staging"
+    NO_STAGING = auto()
     """No ``to-import-*`` entry at all: nothing was staged."""
-    EMPTY_STAGING = "empty-staging"
+    EMPTY_STAGING = auto()
     """``to-import-*`` entries that hold nothing: most likely a user mistake."""
 
 
@@ -94,10 +94,10 @@ class ImportFailureStage(StrEnum):
     consumed, so re-running the import would find nothing to do.
     """
 
-    IMPORT = "import"
-    JPEG = "jpeg"
-    FACES = "faces"
-    UNPROCESSED_SELECTION = "unprocessed-selection"
+    IMPORT = auto()
+    JPEG = auto()
+    FACES = auto()
+    UNPROCESSED_SELECTION = auto()
 
 
 @dataclass(frozen=True)

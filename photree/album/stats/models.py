@@ -1,7 +1,7 @@
 """The immutable records that album and albums statistics are made of."""
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 
 from photree.album.store.media_source import MediaSourceType
 
@@ -9,9 +9,9 @@ from photree.album.store.media_source import MediaSourceType
 class StorageRole(StrEnum):
     """Which tier of a media source a directory belongs to."""
 
-    ARCHIVE = "archive"  # ios-{name}/ or std-{name}/
-    BROWSABLE = "browsable"  # {name}-img/, {name}-vid/
-    DERIVED = "derived"  # {name}-jpg/
+    ARCHIVE = auto()  # ios-{name}/ or std-{name}/
+    BROWSABLE = auto()  # {name}-img/, {name}-vid/
+    DERIVED = auto()  # {name}-jpg/
 
 
 @dataclass(frozen=True)

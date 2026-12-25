@@ -1,7 +1,7 @@
 """The outcome of a collection refresh and the errors that stop one."""
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
@@ -10,38 +10,38 @@ from photree.album.naming import NamingIssue
 class CollectionRefreshErrorKind(StrEnum):
     """Why a collection refresh stopped."""
 
-    ALBUM_NAMING = "album-naming"
+    ALBUM_NAMING = auto()
     """``path``: album whose name breaks the convention (``naming_issues``)."""
 
-    ALBUM_MISSING_METADATA = "album-missing-metadata"
+    ALBUM_MISSING_METADATA = auto()
     """``path``: album without a readable ``.photree/album.yaml``."""
 
-    COLLECTION_NAMING = "collection-naming"
+    COLLECTION_NAMING = auto()
     """``path``: collection whose name breaks the convention (``naming_issues``)."""
 
-    COLLECTION_UNREADABLE_METADATA = "collection-unreadable-metadata"
+    COLLECTION_UNREADABLE_METADATA = auto()
     """``path``: collection whose ``collection.yaml`` cannot be read."""
 
-    DATE_COLLISION = "date-collision"
+    DATE_COLLISION = auto()
     """``name``: the date; ``album_names``: the colliding albums."""
 
-    ALBUM_RENAME_CONFLICT = "album-rename-conflict"
+    ALBUM_RENAME_CONFLICT = auto()
     """``path``: album; ``target``: title-sync name already taken."""
 
-    COLLECTION_TARGET_EXISTS = "collection-target-exists"
+    COLLECTION_TARGET_EXISTS = auto()
     """``path``: collection being renamed (``None`` on create); ``target``."""
 
-    SERIES_NAME_CONFLICT = "series-name-conflict"
+    SERIES_NAME_CONFLICT = auto()
     """``name``: implicit collection name claimed by two album series runs."""
 
-    SERIES_NAME_TOO_LONG = "series-name-too-long"
+    SERIES_NAME_TOO_LONG = auto()
     """
     ``name``: series whose implicit collection name, the run's date or date
     range plus the series, is over the filesystem's name limit;
     ``album_names``: the run's albums.
     """
 
-    COLLECTION_MOVE_FAILED = "collection-move-failed"
+    COLLECTION_MOVE_FAILED = auto()
     """
     ``path``: collection being renamed; ``target``; ``cause``.
 
@@ -49,7 +49,7 @@ class CollectionRefreshErrorKind(StrEnum):
     the directories that could not be put back, each with where it belongs.
     """
 
-    FILESYSTEM_ERROR = "filesystem-error"
+    FILESYSTEM_ERROR = auto()
     """``path`` (and ``target``): what a failed write named; ``cause``: the error."""
 
 

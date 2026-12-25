@@ -7,7 +7,7 @@ Use ``album refresh --redetect-faces`` to force re-detection.
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.faces.protocol import (
@@ -31,13 +31,13 @@ class FaceSyncIssueKind(StrEnum):
 
     # Refresh writes the .npz and the .yaml together, so one without the
     # other means a write was interrupted or a file was deleted by hand.
-    MISSING_NPZ = "missing-npz"  # .yaml records faces, .npz is absent
-    MISSING_YAML = "missing-yaml"  # .npz present, .yaml is absent
-    KEYS_MISMATCH = "keys-mismatch"  # .npz keys != .yaml keys with faces
-    ARRAY_LENGTHS = "array-lengths"  # .npz arrays of different lengths
+    MISSING_NPZ = auto()  # .yaml records faces, .npz is absent
+    MISSING_YAML = auto()  # .npz present, .yaml is absent
+    KEYS_MISMATCH = auto()  # .npz keys != .yaml keys with faces
+    ARRAY_LENGTHS = auto()  # .npz arrays of different lengths
     # Written by an older photree; never read, since it needs unpickling.
     # The next refresh detects the faces again.
-    LEGACY_NPZ = "legacy-npz"
+    LEGACY_NPZ = auto()
 
 
 @dataclass(frozen=True)

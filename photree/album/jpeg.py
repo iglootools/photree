@@ -12,7 +12,7 @@ Image-to-JPEG conversion logic.
 import shutil
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from functools import partial
 from pathlib import Path
 from typing import Protocol
@@ -30,9 +30,9 @@ from photree.common.sips import convert_to_jpeg
 class JpegAction(StrEnum):
     """What producing the JPEG variant of a browsable image involves."""
 
-    CONVERT = "convert"  # HEIC/HEIF/DNG → JPEG via sips
-    COPY = "copy"  # JPEG/PNG copied as-is
-    SKIP = "skip"  # no JPEG variant (videos, unknown formats)
+    CONVERT = auto()  # HEIC/HEIF/DNG → JPEG via sips
+    COPY = auto()  # JPEG/PNG copied as-is
+    SKIP = auto()  # no JPEG variant (videos, unknown formats)
 
 
 def jpeg_action(filename: str) -> JpegAction:

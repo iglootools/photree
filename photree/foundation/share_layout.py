@@ -6,21 +6,21 @@ They live in the foundation layer (rather than in ``album.exporter``) so that
 album package.
 """
 
-from enum import StrEnum
+from enum import StrEnum, auto
 
 
 class AlbumShareLayout(StrEnum):
     """How an album is exported."""
 
-    BROWSABLE_JPG = "browsable-jpg"
-    BROWSABLE = "browsable"
-    ALL = "all"
-    ARCHIVE = "archive"
+    BROWSABLE_JPG = auto()
+    BROWSABLE = auto()
+    ALL = auto()
+    ARCHIVE = auto()
 
 
 class ShareDirectoryLayout(StrEnum):
     """How albums are organized within the share directory."""
 
-    FLAT = "flat"
-    ALBUMS = "albums"
-    BY_MONTH = "by-month"
+    FLAT = auto()
+    ALBUMS = auto()
+    BY_MONTH = auto()

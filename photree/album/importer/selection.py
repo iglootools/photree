@@ -9,7 +9,7 @@ entries are merged and deduplicated by image number.
 import csv
 import os
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.store.media_source import ios_img_number
@@ -35,8 +35,8 @@ class SelectionSources:
 class SelectionCsvErrorKind(StrEnum):
     """Why a selection CSV that exists cannot be read."""
 
-    NOT_UTF8 = "not-utf8"
-    MALFORMED = "malformed"
+    NOT_UTF8 = auto()
+    MALFORMED = auto()
 
 
 @dataclass(frozen=True)

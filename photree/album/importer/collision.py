@@ -23,7 +23,7 @@ holds, unless their originals differ
 import filecmp
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.store.media_source import (
@@ -40,14 +40,14 @@ class ArchiveCollisionErrorKind(StrEnum):
     """What the archive holds under an import task's colliding keys."""
 
     # Other media, or not every staged file of the keys.
-    CONFLICTING = "conflicting"
+    CONFLICTING = auto()
     # Every staged file of the keys, byte for byte: they were staged again after
     # being imported, or their import was interrupted before it consumed the
     # staging entry.
-    ALREADY_IMPORTED = "already-imported"
+    ALREADY_IMPORTED = auto()
     # Another original than the staged one, which a replacing import refuses:
     # it may be another photo under the same key.
-    OTHER_ORIGINAL = "other-original"
+    OTHER_ORIGINAL = auto()
 
 
 @dataclass(frozen=True)
@@ -111,9 +111,9 @@ class MediaSourceClashErrorKind(StrEnum):
     """What already claims an import task's media source name for the other type."""
 
     # The album holds the other type's archive under the same name.
-    EXISTING_ARCHIVE = "existing-archive"
+    EXISTING_ARCHIVE = auto()
     # The other type is staged under the same name too.
-    STAGED = "staged"
+    STAGED = auto()
 
 
 @dataclass(frozen=True)

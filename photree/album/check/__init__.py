@@ -1,7 +1,7 @@
 """Album checks: run every structure, integrity, naming and cache check."""
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.check.dir_structure import AlbumDirCheck, check_album_dir_structure
@@ -49,26 +49,26 @@ MediaSourceIntegrityResult = (
 class AlbumCheckFailureKind(StrEnum):
     """A check an album failed; the output layer renders its label."""
 
-    MEDIA_SOURCE_CONFLICT = "media-source-conflict"
-    MISSING_DIRS = "missing-dirs"
-    MISSING_ALBUM_ID = "missing-album-id"
-    UNEXPECTED_DIRS = "unexpected-dirs"
-    STALE_MEDIA_METADATA = "stale-media-metadata"
-    INTEGRITY = "integrity"
-    JPEG = "jpeg"
-    NAMING = "naming"
-    STALE_FACE_STATE = "stale-face-state"
-    STALE_EXIF_CACHE = "stale-exif-cache"
-    DIRS_TO_REBUILD = "dirs-to-rebuild"
+    MEDIA_SOURCE_CONFLICT = auto()
+    MISSING_DIRS = auto()
+    MISSING_ALBUM_ID = auto()
+    UNEXPECTED_DIRS = auto()
+    STALE_MEDIA_METADATA = auto()
+    INTEGRITY = auto()
+    JPEG = auto()
+    NAMING = auto()
+    STALE_FACE_STATE = auto()
+    STALE_EXIF_CACHE = auto()
+    DIRS_TO_REBUILD = auto()
 
 
 class AlbumCheckWarningKind(StrEnum):
     """A warning an album check raised, which a fatal flag can promote to a failure."""
 
-    MISSING_SIDECARS = "missing-sidecars"
-    EXIF_DATE_MISMATCH = "exif-date-mismatch"
-    INTERRUPTED_IMPORT = "interrupted-import"
-    TEMP_FILES = "temp-files"
+    MISSING_SIDECARS = auto()
+    EXIF_DATE_MISMATCH = auto()
+    INTERRUPTED_IMPORT = auto()
+    TEMP_FILES = auto()
 
 
 @dataclass(frozen=True)

@@ -23,7 +23,7 @@ copies only the archive dirs and ``.photree/`` metadata.
 import shutil
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, replace
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
@@ -72,9 +72,9 @@ def _full_copy_dirs(ms: MediaSource) -> tuple[str, ...]:
 class ExportedAlbumType(StrEnum):
     """What kind of album an export found: iOS, std only, or a plain directory."""
 
-    IOS = "ios"  # at least one iOS media source
-    STD = "std"  # only std media sources
-    PLAIN = "plain"  # no media source: a plain directory, copied as-is
+    IOS = auto()  # at least one iOS media source
+    STD = auto()  # only std media sources
+    PLAIN = auto()  # no media source: a plain directory, copied as-is
 
 
 @dataclass(frozen=True)

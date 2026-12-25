@@ -13,7 +13,7 @@ import os
 import shutil
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, replace
-from enum import StrEnum
+from enum import StrEnum, auto
 from functools import partial
 from itertools import groupby
 from operator import attrgetter, itemgetter
@@ -40,31 +40,31 @@ from photree.foundation.staging import StagingKind, prune_staging_dir, staging_d
 class BrowsableRefreshErrorKind(StrEnum):
     """Why the browsable tree could not be (fully) rendered."""
 
-    REGULAR_FILE = "regular-file"
+    REGULAR_FILE = auto()
     """``path``: a regular file inside ``browsable/`` (only links expected)."""
 
-    ALBUM_MISSING_METADATA = "album-missing-metadata"
+    ALBUM_MISSING_METADATA = auto()
     """``path``: album whose ``album.yaml`` cannot be read."""
 
-    ALBUM_UNPARSEABLE_NAME = "album-unparseable-name"
+    ALBUM_UNPARSEABLE_NAME = auto()
     """``path``: album whose name has no parseable date."""
 
-    DUPLICATE_ALBUM_ID = "duplicate-album-id"
+    DUPLICATE_ALBUM_ID = auto()
     """``album_id``: an ID several albums share; ``albums``: those albums."""
 
-    COLLECTION_UNREADABLE_METADATA = "collection-unreadable-metadata"
+    COLLECTION_UNREADABLE_METADATA = auto()
     """``path``: collection whose ``collection.yaml`` cannot be read."""
 
-    DUPLICATE_COLLECTION_ID = "duplicate-collection-id"
+    DUPLICATE_COLLECTION_ID = auto()
     """``collection_id``: an ID several collections share; ``collections``: those."""
 
-    CYCLE = "cycle"
+    CYCLE = auto()
     """``path``: collection reached again through its own members."""
 
-    LINK_COLLISION = "link-collision"
+    LINK_COLLISION = auto()
     """``path``: link that two different ``targets`` would both claim."""
 
-    FILESYSTEM_ERROR = "filesystem-error"
+    FILESYSTEM_ERROR = auto()
     """``path``: what a failed write named, ``cause`` its error; the tree is partial."""
 
 
@@ -85,10 +85,10 @@ class BrowsableRefreshError:
 class DanglingMemberKind(StrEnum):
     """Which member list of a collection references an unknown ID."""
 
-    ALBUM = "album"
-    COLLECTION = "collection"
-    IMAGE = "image"
-    VIDEO = "video"
+    ALBUM = auto()
+    COLLECTION = auto()
+    IMAGE = auto()
+    VIDEO = auto()
 
 
 @dataclass(frozen=True)

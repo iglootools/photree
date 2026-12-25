@@ -6,24 +6,24 @@ report failures without importing the face-detection stack at CLI startup.
 """
 
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 
 
 class FaceFailureStage(StrEnum):
     """The step of the face pipeline at which an image failed."""
 
-    THUMBNAIL = "thumbnail"
-    DETECTION = "detection"
+    THUMBNAIL = auto()
+    DETECTION = auto()
 
 
 class FaceFailureKind(StrEnum):
     """How an image failed at its stage."""
 
-    ERROR = "error"
+    ERROR = auto()
     """The step raised :attr:`FaceFailure.cause`."""
-    NO_THUMBNAIL = "no-thumbnail"
+    NO_THUMBNAIL = auto()
     """Thumbnail generation returned no thumbnail."""
-    NO_PREVIOUS_STATE = "no-previous-state"
+    NO_PREVIOUS_STATE = auto()
     """A thumbnail to reuse, but no processing state to take its size from."""
 
 

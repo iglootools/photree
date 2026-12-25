@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from itertools import groupby
 from operator import attrgetter
 from pathlib import Path
@@ -66,13 +66,13 @@ _POST_SCAN_STAGES = (STAGE_BUILD_INDEX, STAGE_CLUSTER, STAGE_SAVE)
 class FaceRefreshMode(StrEnum):
     """How a refresh updated the gallery clusters."""
 
-    NONE = "none"
+    NONE = auto()
     """Nothing changed since the last run."""
 
-    INCREMENTAL = "incremental"
+    INCREMENTAL = auto()
     """New faces were assigned to their nearest existing cluster."""
 
-    FULL = "full"
+    FULL = auto()
     """Everything was re-clustered (UUIDs recovered by medoid matching)."""
 
 
@@ -94,9 +94,9 @@ class GalleryFaceRefreshResult:
 
 
 class _SourceStatus(StrEnum):
-    NEW = "new"
-    MODIFIED = "modified"
-    UNCHANGED = "unchanged"
+    NEW = auto()
+    MODIFIED = auto()
+    UNCHANGED = auto()
 
 
 @dataclass(frozen=True)

@@ -9,7 +9,7 @@ filename stem for std).
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.formats import (
@@ -45,8 +45,8 @@ def stem_key(filename: str) -> str:
 class MediaSourceType(StrEnum):
     """How a media source's photos are stored."""
 
-    IOS = "ios"  # archival (ios-{name}/) + browsable ({name}-img/, etc.)
-    STD = "std"  # archival (std-{name}/) + browsable ({name}-img/, etc.)
+    IOS = auto()  # archival (ios-{name}/) + browsable ({name}-img/, etc.)
+    STD = auto()  # archival (std-{name}/) + browsable ({name}-img/, etc.)
 
 
 class WrongMediaSourceTypeError(ValueError):

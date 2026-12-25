@@ -13,7 +13,7 @@ fills in.
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from enum import StrEnum
+from enum import StrEnum, auto
 from pathlib import Path
 
 import typer
@@ -66,11 +66,11 @@ def _by_gallery(items: Iterable[Path]) -> dict[Path, tuple[Path, ...]]:
 class AlbumState(StrEnum):
     """What a command leaves for the refresh to do in the albums it changes."""
 
-    FRESH = "fresh"
+    FRESH = auto()
     """Nothing: it refreshed them itself, or touched nothing they derive."""
-    STALE = "stale"
+    STALE = auto()
     """Files were added, moved or deleted: refresh the albums first."""
-    REWRITTEN = "rewritten"
+    REWRITTEN = auto()
     """
     Files were rewritten in place: rebuild the browsable and JPEG directories. A
     plain refresh compares them by name, and would keep the old JPEGs.

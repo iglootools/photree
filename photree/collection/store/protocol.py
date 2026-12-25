@@ -1,6 +1,6 @@
 """The schema of a collection's ``.photree/collection.yaml`` and its enums."""
 
-from enum import StrEnum
+from enum import StrEnum, auto
 from typing import Annotated
 
 from pydantic import Field
@@ -13,33 +13,33 @@ COLLECTION_YAML = "collection.yaml"
 class MemberType(StrEnum):
     """Kind of a collection member: which of the member lists holds it."""
 
-    ALBUM = "album"
-    COLLECTION = "collection"
-    IMAGE = "image"
-    VIDEO = "video"
+    ALBUM = auto()
+    COLLECTION = auto()
+    IMAGE = auto()
+    VIDEO = auto()
 
 
 class CollectionMembers(StrEnum):
     """How members are selected."""
 
-    SMART = "smart"
-    MANUAL = "manual"
+    SMART = auto()
+    MANUAL = auto()
 
 
 class CollectionLifecycle(StrEnum):
     """How the collection is managed."""
 
-    IMPLICIT = "implicit"
-    EXPLICIT = "explicit"
+    IMPLICIT = auto()
+    EXPLICIT = auto()
 
 
 class CollectionStrategy(StrEnum):
     """Rule for member selection."""
 
-    IMPORT = "import"
-    DATE_RANGE = "date-range"
-    ALBUM_SERIES = "album-series"
-    CHAPTER = "chapter"
+    IMPORT = auto()
+    DATE_RANGE = auto()
+    ALBUM_SERIES = auto()
+    CHAPTER = auto()
 
 
 _VALID_COMBINATIONS: set[
