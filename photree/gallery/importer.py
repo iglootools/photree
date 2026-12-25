@@ -320,7 +320,11 @@ def plan_album_import(
     album name has no year prefix.
     """
     target_dir = compute_target_dir(gallery_dir, source_dir.name)
-    if target_dir != existing_dir and target_dir.exists():
+    if target_dir.exists() and not (
+        # Not compared as paths: on macOS, names that differ only in case, or in
+        # how an accent is encoded, are the same directory.
+        existing_dir is not None and target_dir.samefile(existing_dir)
+    ):
         raise TargetExistsError(target_dir)
     return AlbumImportSteps(
         source_dir=source_dir,

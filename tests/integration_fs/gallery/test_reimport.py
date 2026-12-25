@@ -211,6 +211,51 @@ class TestReimportAlbum:
         assert meta is not None
         assert meta.id == original_id
 
+    def test_album_reached_by_another_path_is_not_an_occupant(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery, source, target = _first_import(tmp_path)
+        (tmp_path / "link").symlink_to(gallery, target_is_directory=True)
+
+        steps = plan_album_import(
+            source_dir=source,
+            gallery_dir=gallery,
+            existing_dir=tmp_path / "link" / target.relative_to(gallery),
+        )
+
+        assert steps.target_dir == target
+
+    @pytest.mark.parametrize(
+        ("before", "after"),
+        [
+            ("2024-07-14 - Medelli\u0301n", "2024-07-14 - Medell\u00edn"),
+            ("2024-07-14 - hiking", "2024-07-14 - Hiking"),
+        ],
+        ids=["accent-encoding", "case"],
+    )
+    def test_rename_to_another_spelling_of_the_same_directory(
+        self,
+        tmp_path: Path,
+        before: str,
+        after: str,
+    ) -> None:
+        gallery, source, target = _first_import(tmp_path)
+        original_id = _album_id(target)
+        existing = target.rename(target.with_name(before))
+        if not existing.with_name(after).exists():
+            pytest.skip("this filesystem tells the two names apart")
+
+        result = reimport_album(
+            source_dir=source.rename(source.with_name(after)),
+            gallery_dir=gallery,
+            existing_dir=existing,
+            pipeline=ImportPipeline(convert_file=noop_convert_single),
+        )
+
+        assert [p.name for p in target.parent.iterdir()] == [after]
+        assert _album_id(result.target_dir) == original_id
+
     def test_rename_onto_occupied_name_is_refused(self, tmp_path: Path) -> None:
         """Regression: the live album was moved aside, then the swap failed."""
         gallery, source, target = _first_import(tmp_path)
