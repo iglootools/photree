@@ -9,6 +9,8 @@ from photree.foundation.model import PhotreeModel
 
 GPS_TRACK_YAML = "gps-track.yaml"
 
+SOURCE_NAME_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+
 
 def _canonical_uuid(value: str) -> str:
     return str(UUID(value))
@@ -18,13 +20,17 @@ type InternalId = Annotated[str, AfterValidator(_canonical_uuid)]
 """A UUID in its canonical form: another one is refused as the file loads."""
 
 
+type SourceName = Annotated[str, Field(pattern=SOURCE_NAME_PATTERN)]
+"""The device or app a recording is from: a kebab-case slug."""
+
+
 class GpsRecording(PhotreeModel):
-    """One file recording the outing, named after the device or app it is from."""
+    """One file recording the outing, under the name its device or app gave it."""
 
     file: str = Field(description="File name in the GPS track's directory.")
-    original_name: str | None = Field(
+    source: SourceName | None = Field(
         default=None,
-        description="Name the file had before it was imported, when it differs.",
+        description="Device or app the file is from, such as oregon-550.",
     )
 
 

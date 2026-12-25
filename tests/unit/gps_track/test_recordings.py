@@ -62,6 +62,24 @@ class TestRefresh:
         assert before.recordings.items() <= after.recordings.items()
         assert refresh_gps_track(track).status is RefreshStatus.UNCHANGED
 
+    def test_source_goes_to_the_files_without_one(self, tmp_path: Path) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["a.gpx"])
+        write_file(track / "b.gpx")
+
+        first = refresh_gps_track(track, source="oregon-550")
+        write_file(track / "c.fit")
+        second = refresh_gps_track(track, source="strava")
+
+        metadata = load_gps_track_metadata(track)
+        assert metadata is not None
+        assert (first.files, first.sourced) == (("b.gpx",), ("a.gpx",))
+        assert (second.files, second.sourced) == (("c.fit",), ())
+        assert {r.file: r.source for r in metadata.recordings.values()} == {
+            "a.gpx": "oregon-550",
+            "b.gpx": "oregon-550",
+            "c.fit": "strava",
+        }
+
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
         write_file(track / "strava.fit")

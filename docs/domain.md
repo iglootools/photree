@@ -692,10 +692,10 @@ outing may have several albums, or none.
 - **Its name** is `YYYY-MM-DD[ - PART][ - Title]`. The date is the day the
   outing started, however long it lasted. The part number (`01`, `02`) tells
   apart the outings of one day, which must all have one.
-- **Each recording is named after its source**, the device or app it is from:
-  `oregon-550.gpx`, `strava.fit`. A second one from the same source takes a
-  suffix (`oregon-550-2.gpx`). The files of a track are meant to record the same
-  outing; a different one gets a track of its own.
+- **Each recording keeps the file name** its device or app gave it, and has a
+  **source** that says which one that was: `oregon-550`, `strava`. The files of
+  a track are meant to record the same outing; a different one gets a track of
+  its own.
 - **The track and each recording have an ID.** A curated file can then say
   which outing an album shows, or which recording a figure comes from. In an
   album's `.photree/curated/activities.yaml`, the `gps-track` of an entry of the
@@ -835,7 +835,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
 | Private | `[private]` tag; keeps content in private albums and collections |
-| Recording | One file of a GPS track, named after the device or app it is from |
+| Recording | One file of a GPS track, with the device or app it is from as its source |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
 | Selection | List of filenames picking iOS items from the Image Capture folder |
 | Series | Album name field grouping contiguous albums into an implicit collection |

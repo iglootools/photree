@@ -23,6 +23,15 @@ from photree.gps_track.check import (
     GpsTrackIssue,
     GpsTrackIssueKind,
 )
+from photree.gps_track.id import (
+    format_gps_recording_external_id,
+    format_gps_track_external_id,
+)
+from photree.gps_track.importer import (
+    RecordingImportErrorKind,
+    RecordingImportPlan,
+    RecordingImportProblem,
+)
 from photree.gps_track.recordings import GpsTrackRefresh, RefreshStatus
 from photree.gps_track.store.protocol import GPS_TRACK_YAML
 
@@ -111,7 +120,12 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
     files = markup_escape(", ".join(refresh.files))
     match refresh.status:
         case RefreshStatus.UPDATED:
-            return f"{CHECK} {path}: ID given to {files}"
+            sourced = markup_escape(", ".join(refresh.sourced))
+            changes = [
+                *([f"ID given to {files}"] if files else []),
+                *([f"source given to {sourced}"] if sourced else []),
+            ]
+            return f"{CHECK} {path}: {'; '.join(changes)}"
         case RefreshStatus.UNCHANGED:
             return f"{CHECK} {path}"
         case RefreshStatus.NOT_INITIALIZED:
@@ -150,4 +164,60 @@ def format_unfiled_file(file: Path, cwd: Path) -> str:
     return (
         f"{CROSS} {markup_escape(relative_path(file, cwd))}: not in a GPS track; "
         "move it into a directory of its own, or run 'photree gps-track import'"
+    )
+
+
+def format_recording_import_problem(problem: RecordingImportProblem, cwd: Path) -> str:
+    """Return the one-line message for a reason not to import, with its fix."""
+    path = relative_path(problem.path, cwd)
+    match problem.kind:
+        case RecordingImportErrorKind.TRACK_NAME:
+            reason = (
+                format_naming_issue(problem.naming_issue)
+                if problem.naming_issue is not None
+                else "name breaks the naming convention"
+            )
+            return f'{path}: {reason}; use "YYYY-MM-DD", or "YYYY-MM-DD - Title"'
+        case RecordingImportErrorKind.SOURCE_NAME:
+            return (
+                f'{path}: name it "to-import-<source>", with a kebab-case source '
+                "such as oregon-550"
+            )
+        case RecordingImportErrorKind.NOTHING_STAGED:
+            return f"{path}: nothing to import; put files in its to-import-<source>/"
+        case RecordingImportErrorKind.NOT_A_RECORDING:
+            return f"{path}: not a visible file, so it would be left out"
+        case RecordingImportErrorKind.EXISTS:
+            return f"{path}: the track has a file of that name; rename this one"
+        case RecordingImportErrorKind.SAME_NAME:
+            return f"{path}: another staged file has that name; rename one"
+
+
+def format_recording_import(plan: RecordingImportPlan, cwd: Path) -> str:
+    """Return the track an import fills, its ID, and each recording with its own."""
+    ids = {r.file: i for i, r in plan.metadata.recordings.items()}
+    return "\n".join(
+        [
+            (
+                f"{relative_path(plan.gps_track_dir, cwd)} "
+                f"({format_gps_track_external_id(plan.metadata.id)})"
+            ),
+            *(
+                indent(
+                    f"{r.target.name}, from {r.source} "
+                    f"({format_gps_recording_external_id(ids[r.target.name])})",
+                )
+                for r in plan.recordings
+            ),
+        ],
+    )
+
+
+def format_planned_import(plan: RecordingImportPlan, cwd: Path) -> str:
+    """Return the track an import would fill, and each recording, without IDs."""
+    return "\n".join(
+        [
+            str(relative_path(plan.gps_track_dir, cwd)),
+            *(indent(f"{r.target.name}, from {r.source}") for r in plan.recordings),
+        ],
     )

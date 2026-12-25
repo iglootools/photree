@@ -23,13 +23,9 @@ from photree.gps_track.store.protocol import GpsRecording, GpsTrackMetadata
 
 
 def _format_recording(recording_id: str, recording: GpsRecording) -> str:
-    original = (
-        f" (imported from {recording.original_name})"
-        if recording.original_name is not None
-        else ""
-    )
+    source = f" ({recording.source})" if recording.source is not None else ""
     external_id = format_gps_recording_external_id(recording_id)
-    return f"{external_id}: {recording.file}{original}"
+    return f"{external_id}: {recording.file}{source}"
 
 
 def _format_details(

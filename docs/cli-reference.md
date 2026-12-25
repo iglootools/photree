@@ -1794,7 +1794,7 @@ $ photree gps-track [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `check`: Check a GPS track: its name, its metadata...
-* `import`: Copy a recording into a GPS track, named...
+* `import`: Import recordings into a GPS track, under...
 * `init`: Give a GPS track and each of its files an...
 * `refresh`: Give an ID to the files added to a GPS track.
 * `show`: Display a GPS track&#x27;s ID, its parsed name...
@@ -1816,25 +1816,26 @@ $ photree gps-track check [OPTIONS]
 
 ### `photree gps-track import`
 
-Copy a recording into a GPS track, named after its source.
+Import recordings into a GPS track, under their own names.
 
-The copy keeps the file&#x27;s format and content, and the name it had is kept in
-.photree/gps-track.yaml. The file given is left where it is.
+Without a file, it imports what the track&#x27;s to-import-&lt;source&gt;/ directories
+hold, such as to-import-oregon-550/, and removes them. A file given with
+--source is copied instead, and left where it is.
 
 **Usage**:
 
 ```console
-$ photree gps-track import [OPTIONS] {file}
+$ photree gps-track import [OPTIONS] [file]
 ```
 
 **Arguments**:
 
-* `file <file>`: Recording to copy, in any format.  [required]
+* `file <file>`: Recording to copy, in any format. Needs --source.
 
 **Options**:
 
-* `-t, --gps-track-dir <dir>`: GPS track directory, created if missing.  [required]
-* `--source <str>`: Device or app the recording is from, such as oregon-550.  [required]
+* `-t, --gps-track-dir <dir>`: GPS track directory. With a file, it is created if missing.  [default: .]
+* `--source <str>`: Device or app the recording is from, such as oregon-550.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
@@ -1858,6 +1859,8 @@ $ photree gps-track init [OPTIONS]
 
 Give an ID to the files added to a GPS track.
 
+--source is recorded for them, and for the files that have no source yet.
+
 **Usage**:
 
 ```console
@@ -1867,6 +1870,7 @@ $ photree gps-track refresh [OPTIONS]
 **Options**:
 
 * `-t, --gps-track-dir <dir>`: GPS track directory.  [default: .]
+* `--source <str>`: Device or app the recording is from, such as oregon-550.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
@@ -1902,6 +1906,7 @@ $ photree gps-tracks [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `check`: Check all GPS tracks in the gallery.
+* `import`: Import the to-import-&lt;source&gt;/ directories...
 * `init`: Give an ID to the gallery&#x27;s GPS tracks...
 * `refresh`: Give an ID to the files added to the...
 
@@ -1918,6 +1923,24 @@ $ photree gps-tracks check [OPTIONS]
 **Options**:
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--help`: Show this message and exit.
+
+### `photree gps-tracks import`
+
+Import the to-import-&lt;source&gt;/ directories of the gallery&#x27;s GPS tracks.
+
+Nothing is imported when one of them cannot be.
+
+**Usage**:
+
+```console
+$ photree gps-tracks import [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree gps-tracks init`

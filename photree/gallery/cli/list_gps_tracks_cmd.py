@@ -33,7 +33,7 @@ _CSV_HEADER = [
     "title",
     "recording_id",
     "file",
-    "original_name",
+    "source",
 ]
 
 
@@ -82,7 +82,7 @@ def _csv_rows(gps_track_dir: Path, cwd: Path) -> list[list[str]]:
             *track,
             format_gps_recording_external_id(recording_id),
             recording.file,
-            recording.original_name or "",
+            recording.source or "",
         ]
         for recording_id, recording in recordings.items()
     ] or [[*track, "", "", ""]]

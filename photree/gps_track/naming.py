@@ -22,12 +22,6 @@ from photree.album.naming import (
 
 _NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})(?: - (.+))?$")
 _PART_RE = re.compile(r"^(\d+)(?: - (.+))?$")
-_SOURCE_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
-
-
-def is_source_name(text: str) -> bool:
-    """Whether *text* can name a recording after its source: a kebab-case slug."""
-    return _SOURCE_RE.match(text) is not None
 
 
 @dataclass(frozen=True)
