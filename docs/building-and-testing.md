@@ -116,8 +116,28 @@ or remove dependencies with `uv add` / `uv remove`.
 <!-- toc -->
 **On this page**
 
+- [Run the latest code from any folder](#run-the-latest-code-from-any-folder)
 - [Python version](#python-version)
 <!-- tocstop -->
+
+## Run the latest code from any folder
+
+To try unreleased code on real data, define this in your shell, with the path
+of your checkout:
+
+```bash
+photree() { uv run --project ~/Workspace/iglootools/photree photree "$@"; }
+
+photree album split --help
+```
+
+In that shell, `photree` then runs whatever branch the checkout has, uncommitted
+changes included, in the folder you call it from. It keeps the command's own
+name so that the commands photree suggests can be pasted as they are. For the
+latest merged code, switch the checkout to `main` and pull first.
+
+`command photree` still runs the installed version, and `unset -f photree` goes
+back to it.
 
 ## Python version
 
