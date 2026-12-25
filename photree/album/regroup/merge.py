@@ -25,6 +25,7 @@ from photree.album.regroup.rules import (
     require_valid_name,
     sibling_album_dir,
 )
+from photree.album.store.curated import find_curated_files
 from photree.album.store.media_metadata import (
     MediaMetadata,
     load_media_metadata,
@@ -33,9 +34,8 @@ from photree.album.store.media_metadata import (
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
-from photree.album.store.protocol import CURATED_LOCATION_YAML
 from photree.common.filechanges import delete_path, make_dirs, move_files, rename_path
-from photree.common.fs import file_ext, list_files
+from photree.common.fs import file_ext, is_system_file, list_files
 from photree.dates import compute_covering_date, is_day_precision
 from photree.foundation.commandlog import DISCARDED_DIR
 from photree.foundation.layout import PHOTREE_DIR
@@ -201,11 +201,6 @@ def _require_mergeable(contents: Sequence[_Contents]) -> None:
             raise RegroupError(kind, first, names=tuple(found))
 
 
-def _is_system_file(name: str) -> bool:
-    """Tell whether *name* is one macOS writes, which holds nothing of the user's."""
-    return name == ".DS_Store" or name.startswith("._")
-
-
 def _extras(contents: _Contents) -> list[str]:
     """Return what the album holds that a merge does not move, relative to it."""
     root = contents.path
@@ -217,17 +212,18 @@ def _extras(contents: _Contents) -> list[str]:
     def walk(directory: Path) -> Iterator[str]:
         for entry in sorted(directory.iterdir()):
             relative = str(entry.relative_to(root))
-            if relative not in known and not _is_system_file(entry.name):
+            if relative not in known and not is_system_file(entry.name):
                 yield relative
             elif relative in subdirs or relative in parents:
                 yield from walk(entry)
 
-    # What a discarded command kept may be the only copy of a photo, and nothing
-    # can rebuild a location a person wrote.
-    irreplaceable = [
-        Path(PHOTREE_DIR) / name for name in (DISCARDED_DIR, CURATED_LOCATION_YAML)
+    # What a discarded command kept may be the only copy of a photo.
+    discarded = Path(PHOTREE_DIR) / DISCARDED_DIR
+    return [
+        *walk(root),
+        *([str(discarded)] if (root / discarded).exists() else []),
+        *map(str, find_curated_files(root)),
     ]
-    return [*walk(root), *(str(p) for p in irreplaceable if (root / p).exists())]
 
 
 def _identities(contents: _Contents) -> Iterator[tuple[tuple[object, ...], str]]:

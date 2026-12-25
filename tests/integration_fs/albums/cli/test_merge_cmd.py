@@ -9,7 +9,7 @@ from typer.testing import Result
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
-from photree.album.store.protocol import CURATED_LOCATION_YAML
+from photree.album.store.protocol import CURATED_DIR
 from photree.collection.store.metadata import load_collection_metadata
 from photree.foundation.layout import PHOTREE_DIR
 from tests.fakes import (
@@ -95,15 +95,20 @@ class TestMerge:
         assert _photos(merged) == {"a", "b"}
         assert _photos(merged, "std-nelu") == {"c"}
 
-    def test_first_album_keeps_its_curated_location(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("name", ["location.yaml", "later/notes.txt"])
+    def test_first_album_keeps_its_curated_file(
+        self,
+        tmp_path: Path,
+        name: str,
+    ) -> None:
         first = _album(tmp_path, "2024-07-14 - A", "a")
         second = _album(tmp_path, "2024-07-15 - B", "b")
-        write_file(first / PHOTREE_DIR / CURATED_LOCATION_YAML, "areas: []\n")
+        write_file(first / PHOTREE_DIR / CURATED_DIR / name, "areas: []\n")
 
         _merge(first, second)
 
         merged = tmp_path / "2024-07-14--2024-07-15 - A"
-        kept = merged / PHOTREE_DIR / CURATED_LOCATION_YAML
+        kept = merged / PHOTREE_DIR / CURATED_DIR / name
         assert kept.read_text(encoding="utf-8") == "areas: []\n"
 
     def test_all_parts_of_a_day_lose_their_number(self, tmp_path: Path) -> None:
@@ -291,12 +296,27 @@ class TestRefusals:
         assert "2024-07-15 - B/notes.txt" in reason
         assert ".DS_Store" not in reason
 
-    def test_curated_location_the_merge_would_delete(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("name", ["location.yaml", "later/notes.txt"])
+    def test_curated_file_the_merge_would_delete(
+        self,
+        tmp_path: Path,
+        name: str,
+    ) -> None:
         first = _album(tmp_path, "2024-07-14 - A", "a")
         second = _album(tmp_path, "2024-07-15 - B", "b")
-        write_file(second / PHOTREE_DIR / CURATED_LOCATION_YAML, "areas: []\n")
+        write_file(second / PHOTREE_DIR / CURATED_DIR / name, "areas: []\n")
 
-        assert CURATED_LOCATION_YAML in _refused(tmp_path, first, second)
+        assert name in _refused(tmp_path, first, second)
+
+    def test_what_finder_leaves_in_the_curated_directory_is_no_reason(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        first = _album(tmp_path, "2024-07-14 - A", "a")
+        second = _album(tmp_path, "2024-07-15 - B", "b")
+        write_file(second / PHOTREE_DIR / CURATED_DIR / ".DS_Store")
+
+        _merge(first, second)
 
     def test_other_gallery(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
