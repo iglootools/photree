@@ -13,6 +13,7 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
+from photree.album.naming import NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.id import format_collection_external_id
@@ -191,4 +192,21 @@ def format_issue_suggestions(
         CollectionIssueCode.SMART_HAS_IMAGES: drop_media,
         CollectionIssueCode.SMART_HAS_VIDEOS: drop_media,
     }
-    return list(dict.fromkeys(by_code[i.code] for i in issues if i.code in by_code))
+    normalize = (
+        "Run 'photree gallery fix --normalize-names' to normalize every name in "
+        "the gallery."
+    )
+    return list(
+        dict.fromkeys(
+            normalize if _is_not_normalized(i) else by_code[i.code]
+            for i in issues
+            if i.code in by_code or _is_not_normalized(i)
+        ),
+    )
+
+
+def _is_not_normalized(issue: CollectionCheckIssue) -> bool:
+    return (
+        issue.naming_issue is not None
+        and issue.naming_issue.code is NamingIssueCode.NOT_NORMALIZED
+    )

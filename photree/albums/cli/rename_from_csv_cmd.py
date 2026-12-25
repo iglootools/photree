@@ -6,7 +6,7 @@ from typing import Annotated
 import typer
 
 from photree.album.store.album_discovery import discover_albums
-from photree.albums.batchcli.rename import run_batch_rename_from_csv
+from photree.albums.batchcli.rename import run_batch_rename_from_csv, staging_root
 from photree.albums.batchcli.resolution import resolve_check_batch_albums
 from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
@@ -20,10 +20,6 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
-from photree.foundation.gallery_metadata import (
-    GalleryNotFoundError,
-    resolve_gallery_dir,
-)
 
 
 @app.command("rename-from-csv")
@@ -64,24 +60,11 @@ def rename_from_csv_cmd(
     run_batch_rename_from_csv(
         index.id_to_path,
         csv_file,
-        staging_root_fn=_staging_root,
+        staging_root_fn=staging_root,
         dry_run=dry_run,
         refresh_gallery=gallery_refresh,
         runtime=runtime,
     )
-
-
-def _staging_root(album_dir: Path) -> Path:
-    """
-    Return the directory whose staging area a rename moves *album_dir* through.
-
-    Its gallery, so the albums of a gallery are staged in one place whichever
-    command renames them; outside any gallery, the directory it is renamed in.
-    """
-    try:
-        return resolve_gallery_dir(None, start_dir=album_dir)
-    except GalleryNotFoundError:
-        return album_dir.parent
 
 
 def _build_index_or_exit(albums: list[Path], cwd: Path) -> AlbumIndex:

@@ -41,7 +41,7 @@ from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_dep
 from photree.common.exif import exiftool_session
 from photree.common.fs import count_unique_media_numbers, relative_path
 from photree.common.sysdeps import WhichFn
-from photree.foundation.gallery_metadata import resolve_link_mode
+from photree.foundation.gallery_metadata import resolve_link_mode, resolve_name_rules
 
 
 @app.command("check")
@@ -203,6 +203,7 @@ def _run_check(
             link_mode=resolve_link_mode(None, album_dir),
             checksum=checksum,
             check_naming_flag=check_naming,
+            name_rules=resolve_name_rules(album_dir),
             on_file_checked=progress.advance if progress is not None else None,
         )
 

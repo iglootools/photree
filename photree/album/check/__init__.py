@@ -40,6 +40,7 @@ from photree.album.store.metadata import load_album_metadata
 from photree.common.exif import ExifTagReader
 from photree.common.progress import FileEnd
 from photree.foundation.linking import LinkMode
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 MediaSourceIntegrityResult = (
     IosMediaSourceIntegrityResult | StdMediaSourceIntegrityResult
@@ -422,6 +423,7 @@ def run_album_check(
     link_mode: LinkMode,
     checksum: bool = True,
     check_naming_flag: bool = True,
+    name_rules: NameRules = NO_REPLACEMENTS,
     on_file_checked: FileEnd | None = None,
 ) -> AlbumPreflightResult:
     """
@@ -429,7 +431,8 @@ def run_album_check(
 
     Takes the *exiftool* session as a parameter so a batch starts it once;
     ``None`` skips the EXIF date match. The caller gates on the system
-    dependencies the check needs before running it.
+    dependencies the check needs before running it. *name_rules* are those of
+    the gallery holding the album.
 
     An iOS/std media source name clash is reported as a failed check (see
     :attr:`AlbumPreflightResult.media_source_conflicts`) rather than raised,
@@ -441,6 +444,7 @@ def run_album_check(
             album_dir,
             conflicts,
             check_naming_flag=check_naming_flag,
+            name_rules=name_rules,
         )
     media_sources = discover_media_sources(album_dir)
 
@@ -457,7 +461,12 @@ def run_album_check(
         on_file_checked=on_file_checked,
     )
 
-    naming = _check_naming(album_dir, exiftool, check_naming_flag=check_naming_flag)
+    naming = _check_naming(
+        album_dir,
+        exiftool,
+        check_naming_flag=check_naming_flag,
+        name_rules=name_rules,
+    )
 
     face_state, exif_cache_state = _check_cache(album_dir, media_sources)
 
@@ -481,6 +490,7 @@ def _conflicted_album_result(
     conflicts: tuple[str, ...],
     *,
     check_naming_flag: bool,
+    name_rules: NameRules,
 ) -> AlbumPreflightResult:
     """
     Return the result for an album whose media sources cannot be resolved.
@@ -497,7 +507,12 @@ def _conflicted_album_result(
             has_id=metadata is not None,
             album_id=metadata.id if metadata is not None else None,
         ),
-        naming=_check_naming(album_dir, None, check_naming_flag=check_naming_flag),
+        naming=_check_naming(
+            album_dir,
+            None,
+            check_naming_flag=check_naming_flag,
+            name_rules=name_rules,
+        ),
         leftovers_check=check_album_leftovers(album_dir),
         media_source_conflicts=conflicts,
     )
@@ -561,6 +576,7 @@ def _check_naming(
     exiftool: ExifTagReader | None,
     *,
     check_naming_flag: bool,
+    name_rules: NameRules,
 ) -> AlbumNamingResult | None:
     if not check_naming_flag:
         return None
@@ -578,7 +594,7 @@ def _check_naming(
         )
         return AlbumNamingResult(
             parsed=parsed,
-            issues=check_album_naming(album_dir.name),
+            issues=check_album_naming(album_dir.name, name_rules),
             exif_check=exif_check,
         )
 

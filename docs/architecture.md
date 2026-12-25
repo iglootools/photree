@@ -178,7 +178,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Layer | Packages | Contents |
 |---|---|---|
 | Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
-| Foundation | `foundation/` | The types every other package builds on: `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `commandlog` (the lock and the log of the one command changing files) |
+| Foundation | `foundation/` | The types every other package builds on: `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `commandlog` (the lock and the log of the one command changing files) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |
 | Album | `album/` | Everything about a single album, described below |
@@ -226,12 +226,14 @@ side; output modules live next to the logic they render (`output.py` or
   `run_batch_*` wrapper per operation, plus `resolution` for
   `--dir` / `--album-dir` to an album list); `cli/` only the `albums` commands
   themselves. `index.py` and `media_index.py` map IDs to paths and detect
-  duplicates; `renamer.py` plans batch renames from CSV.
+  duplicates; `renamer.py` plans and makes batch renames, from a CSV or to
+  normalize names.
 - **`collections/`** — `cmd_handler/` holds the pure batch logic
   (`collections import`); `cli/` the `collections` commands, which render it.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
   (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
-  metadata set`), `faces/` (clustering), `index.py`, `stats.py`.
+  metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
+  suggesting better ones), `faces/` (clustering), `index.py`, `stats.py`.
   `gallery refresh` delegates collection membership to
   `collection.refresh_collections`.

@@ -26,8 +26,10 @@ from photree.collection.refresh.result import (
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
+from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 @dataclass(frozen=True)
@@ -57,9 +59,12 @@ class GalleryScan:
     errors: tuple[CollectionRefreshError, ...]
 
 
-def _try_scan_album(album_dir: Path) -> AlbumInfo | CollectionRefreshError:
+def _try_scan_album(
+    album_dir: Path,
+    rules: NameRules,
+) -> AlbumInfo | CollectionRefreshError:
     """Validate and scan a single album. Returns info or error."""
-    issues = check_album_naming(album_dir.name)
+    issues = check_album_naming(album_dir.name, rules)
     parsed = parse_album_name(album_dir.name)
     meta = read_or_none(load_album_metadata, album_dir)
     match (issues, parsed, meta):
@@ -78,8 +83,11 @@ def _try_scan_album(album_dir: Path) -> AlbumInfo | CollectionRefreshError:
             )
 
 
-def _try_scan_collection(col_dir: Path) -> ExistingCollection | CollectionRefreshError:
-    issues = check_collection_naming(col_dir.name)
+def _try_scan_collection(
+    col_dir: Path,
+    rules: NameRules,
+) -> ExistingCollection | CollectionRefreshError:
+    issues = check_collection_naming(col_dir.name, rules)
     meta = read_or_none(load_collection_metadata, col_dir)
     match (issues, meta):
         case ((), CollectionMetadata() as valid_meta):
@@ -103,15 +111,17 @@ def _try_scan_collection(col_dir: Path) -> ExistingCollection | CollectionRefres
 
 def scan_existing_collections(
     gallery_dir: Path,
+    rules: NameRules = NO_REPLACEMENTS,
 ) -> tuple[tuple[ExistingCollection, ...], tuple[CollectionRefreshError, ...]]:
     """
     Read every collection under the gallery's collections directory.
 
     Return the collections that were read, then one error for each one whose
-    name breaks the convention or whose metadata is missing or unreadable.
+    name breaks the convention, *rules* included, or whose metadata is missing
+    or unreadable.
     """
     results = [
-        _try_scan_collection(d)
+        _try_scan_collection(d, rules)
         for d in discover_collections(gallery_dir / COLLECTIONS_DIR)
     ]
     return (
@@ -138,15 +148,19 @@ def scan_gallery(gallery_dir: Path) -> GalleryScan:
     """
     Scan albums and collections; collect every reason to stop.
 
+    Names are checked against the gallery's own rules too.
     Collisions are only checked once every name parses, since an
     unparseable name has no date to collide on.
     """
-    album_results = [_try_scan_album(d) for d in discover_gallery_albums(gallery_dir)]
+    rules = resolve_name_rules(gallery_dir)
+    album_results = [
+        _try_scan_album(d, rules) for d in discover_gallery_albums(gallery_dir)
+    ]
     albums = tuple(r for r in album_results if isinstance(r, AlbumInfo))
     album_errors = tuple(
         r for r in album_results if isinstance(r, CollectionRefreshError)
     )
-    collections, collection_errors = scan_existing_collections(gallery_dir)
+    collections, collection_errors = scan_existing_collections(gallery_dir, rules)
     return GalleryScan(
         albums=albums,
         collections=collections,

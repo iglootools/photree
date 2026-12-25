@@ -193,7 +193,7 @@ class TestCheckCollectionNaming:
             ("2024-07 -Trip", NamingIssueCode.MALFORMED_SEPARATOR, "2024-07 -Trip"),
             (
                 "2024-07 - Trip ",
-                NamingIssueCode.NON_CANONICAL_SPACING,
+                NamingIssueCode.NOT_NORMALIZED,
                 "2024-07 - Trip",
             ),
             ("A" * 256, NamingIssueCode.NAME_TOO_LONG, ""),

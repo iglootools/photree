@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from photree.albums.renamer import (
+    NameRulesFor,
     RenameAction,
     RenameCsvFormatError,
     RenameCsvFormatErrorKind,
@@ -16,6 +17,7 @@ from photree.albums.renamer import (
     plan_renames_from_csv,
     validate_rename_csv_columns,
 )
+from photree.foundation.name_rules import NO_REPLACEMENTS
 
 
 @dataclass(frozen=True)
@@ -65,13 +67,15 @@ def batch_rename_from_csv(
     csv_file: Path,
     *,
     staging_root_fn: Callable[[Path], Path],
+    name_rules_for: NameRulesFor = lambda _: NO_REPLACEMENTS,
     dry_run: bool = False,
 ) -> BatchRenameResult:
     """
     Plan and execute album renames from a CSV file.
 
     *staging_root_fn* gives the directory whose ``.photree/staging/`` an album
-    moves through (see :func:`~photree.albums.renamer.execute_renames`).
+    moves through (see :func:`~photree.albums.renamer.execute_renames`), and
+    *name_rules_for* the naming rules its new name is normalized with.
 
     Raises :class:`RenameCsvFormatError` when the file is not UTF-8 or not valid CSV,
     :class:`RenameCsvColumnsError` when the CSV lacks a column a rename needs,
@@ -80,7 +84,7 @@ def batch_rename_from_csv(
     rows, fieldnames = _read_csv(csv_file)
     validate_rename_csv_columns(fieldnames)
 
-    actions, errors = plan_renames_from_csv(rows, index)
+    actions, errors = plan_renames_from_csv(rows, index, name_rules_for)
     if errors or not actions:
         return BatchRenameResult(
             row_count=len(rows),

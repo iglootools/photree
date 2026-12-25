@@ -12,6 +12,7 @@
   - [Import Media into an Album](#import-media-into-an-album)
   - [Import Albums into Gallery](#import-albums-into-gallery)
   - [Check Albums](#check-albums)
+  - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
   - [One Command at a Time](#one-command-at-a-time)
   - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
@@ -229,7 +230,13 @@ The gallery directory is resolved in this order:
 
 **Validation gate.** Before anything is copied, every album is validated
 (naming, cross-album date collisions, and the presence of a media source).
-If any album fails, nothing is imported.
+If any album fails, nothing is imported. When a name is only
+[not normalized](./domain.md#normalized-names), such as `Banff -> Jasper`, the
+error shows the normalized one; add `--normalize-names` to import under it:
+
+```bash
+photree gallery import -a "2024-06-15 - Banff -> Jasper" --normalize-names
+```
 
 **Already imported albums are skipped, if nothing changed.** An album is
 "already imported" when its ID is already in the gallery (the normal case —
@@ -314,6 +321,36 @@ photree gallery check --no-checksum
 
 # Treat warnings as errors
 photree gallery check -W
+```
+
+### Normalize Names
+
+Every name is written one way: see
+[domain.md — Normalized Names](./domain.md#normalized-names). Add your own
+replacements to the gallery, then rename what they change:
+
+```bash
+# Words, in any part of a name
+photree gallery metadata set --name-replacement "National Park=NP"
+
+# Places, in locations only
+photree gallery metadata set --location-replacement "Alberta=AB"
+
+# Remove one
+photree gallery metadata set --name-replacement "National Park="
+
+# See the new names, then apply them
+photree gallery fix --normalize-names --dry-run
+photree gallery fix --normalize-names
+```
+
+photree also compares the names with each other and lists those worth a look. To
+apply the suggestions you agree with, remove the other rows from the CSV:
+
+```bash
+photree gallery list-name-suggestions
+photree gallery list-name-suggestions --output csv --file names.csv
+photree gallery rename-from-csv names.csv
 ```
 
 ### Split and Merge Albums

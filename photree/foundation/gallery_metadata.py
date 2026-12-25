@@ -9,7 +9,7 @@ the package graph acyclic.
 
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, model_validator
 
 from photree.common.filechanges import make_dirs
 from photree.foundation.layout import PHOTREE_DIR
@@ -22,6 +22,7 @@ from photree.foundation.metadata_io import (
     write_yaml,
 )
 from photree.foundation.model import PhotreeModel
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 GALLERY_YAML = "gallery.yaml"
 
@@ -49,6 +50,30 @@ class GalleryMetadata(PhotreeModel):
             "Lower = stricter (fewer merges). Default: 0.45 when not set."
         ),
     )
+    name_replacements: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Words to replace in the series, title and location of album and "
+            "collection names, such as National Park: NP."
+        ),
+    )
+    location_replacements: dict[str, str] = Field(
+        default_factory=dict,
+        description=(
+            "Places to replace in locations, each a whole element between "
+            "commas, such as Alberta: AB."
+        ),
+    )
+
+    @model_validator(mode="after")
+    def _require_valid_replacements(self) -> GalleryMetadata:
+        NameRules.of(self.name_replacements, self.location_replacements)
+        return self
+
+    @property
+    def name_rules(self) -> NameRules:
+        """Return the gallery's own naming rules."""
+        return NameRules.of(self.name_replacements, self.location_replacements)
 
 
 def save_gallery_metadata(gallery_dir: Path, metadata: GalleryMetadata) -> None:
@@ -160,3 +185,9 @@ def resolve_faces_enabled(start_dir: Path) -> bool:
     """
     gallery = resolve_gallery_metadata(start_dir)
     return gallery.faces_enabled if gallery else True
+
+
+def resolve_name_rules(start_dir: Path) -> NameRules:
+    """Return the naming rules of the gallery holding *start_dir*, if any."""
+    gallery = resolve_gallery_metadata(start_dir)
+    return gallery.name_rules if gallery is not None else NO_REPLACEMENTS

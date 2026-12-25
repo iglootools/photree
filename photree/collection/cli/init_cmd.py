@@ -34,6 +34,7 @@ from photree.collection.store.protocol import (
 from photree.common.fs import relative_path
 from photree.common.kebab import kebab
 from photree.common.output.formatting import format_dry_run, indent
+from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.layout import PHOTREE_DIR
 
 
@@ -103,6 +104,7 @@ def init_cmd(
             members=members,
             lifecycle=lifecycle,
             strategy=resolved_strategy,
+            name_rules=resolve_name_rules(collection_dir),
         )
     except CollectionAlreadyInitializedError as exc:
         err_console.print(

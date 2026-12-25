@@ -19,11 +19,18 @@ matching lives in :mod:`.check.exif_date`.
 """
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from itertools import groupby
 
+from photree.common.unicode import nfc
 from photree.dates import DATE_PREFIX_RE, is_day_precision, is_valid_date
+from photree.foundation.name_rules import (
+    NO_REPLACEMENTS,
+    NameRules,
+    find_spaced_dashes,
+    normalize_text,
+)
 
 _TAGS_RE = re.compile(r"\s*\[([^\]]+)\]\s*$")
 
@@ -44,7 +51,7 @@ _DIGITS_SEGMENT_RE = re.compile(r"^(\d+) - ")
 # A dash spaced on one side only ("01- Title", "Series -Title"): a " - "
 # separator missing a space, which would otherwise be read as title text and
 # silently drop a part number or series. An arrow ("Here -> There") is not a
-# separator, so a dash followed by ">" is left alone.
+# separator, so a dash followed by ">" is left alone: normalizing rewrites it.
 _LOPSIDED_SEPARATOR_RE = re.compile(r"\S+- \S*|\S* -(?!>)\S+")
 
 # Date-like prefixes that predate the accepted forms (day ranges, enumerated
@@ -98,6 +105,8 @@ class NamingIssueCode(StrEnum):
     MULTIPLE_TAG_GROUPS = auto()
     SERIES_ENDS_WITH_TAG_GROUP = auto()
     SEPARATOR_IN_FIELD = auto()
+    NOT_NORMALIZED = auto()
+    SPACED_DASH = auto()
 
 
 class NameField(StrEnum):
@@ -121,7 +130,8 @@ class NamingIssue:
       NON_CANONICAL_SPACING (the
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
       words around it), MULTIPLE_TAG_GROUPS (the group before the last one),
-      SERIES_ENDS_WITH_TAG_GROUP (the series)
+      SERIES_ENDS_WITH_TAG_GROUP (the series), NOT_NORMALIZED (the normalized
+      name) and SPACED_DASH (the dash with the words around it)
     - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN and
       SEPARATOR_IN_FIELD
 
@@ -231,6 +241,57 @@ def reconstruct_name(parsed: ParsedAlbumName) -> str:
     ]
     name = " - ".join(parts)
     return f"{name} [private]" if parsed.private else name
+
+
+def normalize_album_name(name: str, rules: NameRules = NO_REPLACEMENTS) -> str:
+    """
+    Return *name* as the naming rules write it.
+
+    The text rules apply to the whole name, and the replacements of *rules* to
+    its series, title and location. A name whose fields do not build it back is
+    not one photree reads right, so the replacements leave it alone.
+    """
+    text = normalize_text(name)
+    parsed = parse_album_name(text)
+    if parsed is None or reconstruct_name(parsed) != text:
+        return text
+    return reconstruct_name(
+        replace(
+            parsed,
+            series=(
+                rules.replace_words(parsed.series)
+                if parsed.series is not None
+                else None
+            ),
+            title=rules.replace_words(parsed.title),
+            location=(
+                rules.replace_places(parsed.location)
+                if parsed.location is not None
+                else None
+            ),
+        ),
+    )
+
+
+def check_normalized(name: str, normalized: str) -> tuple[NamingIssue, ...]:
+    """
+    Report a *name* that differs from its *normalized* form, and spaced long dashes.
+
+    The Unicode form of accents alone is no issue: some filesystems, such as
+    HFS+ and exFAT, store the decomposed one whatever they are given, and
+    photree reads both as the same name.
+    """
+    return (
+        *(
+            (NamingIssue(NamingIssueCode.NOT_NORMALIZED, normalized),)
+            if nfc(name) != normalized
+            else ()
+        ),
+        *(
+            NamingIssue(NamingIssueCode.SPACED_DASH, dash)
+            for dash in find_spaced_dashes(normalized)
+        ),
+    )
 
 
 # Most Linux and macOS filesystems limit directory names to 255 bytes.
@@ -393,17 +454,28 @@ def check_tags(name: str) -> tuple[NamingIssue, ...]:
     )
 
 
-def check_album_naming(album_name: str) -> tuple[NamingIssue, ...]:
+def check_album_naming(
+    name: str,
+    rules: NameRules = NO_REPLACEMENTS,
+) -> tuple[NamingIssue, ...]:
     """
-    Check an album name against the naming rules.
+    Check an album name against the naming rules, and the gallery's own *rules*.
 
     Inspects only the name string — no filesystem access needed.
-    Suitable as a pre-import check.
+    Suitable as a pre-import check. The issues after the first are those of the
+    normalized name: what is left to fix once it is normalized.
     """
+    album_name = normalize_album_name(name, rules)
+    normalization = check_normalized(name, album_name)
     parsed = parse_album_name(album_name)
     if parsed is None:
-        return (*check_name_length(album_name), _unparseable_issue(album_name))
+        return (
+            *normalization,
+            *check_name_length(album_name),
+            _unparseable_issue(album_name),
+        )
     return (
+        *normalization,
         *check_name_length(album_name),
         *check_tags(album_name),
         *_date_issues(parsed),

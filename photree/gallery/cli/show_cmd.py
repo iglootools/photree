@@ -10,6 +10,7 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.foundation.gallery_metadata import GALLERY_YAML, load_gallery_metadata
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.output import format_replacements
 from photree.gallery.cli.app import app
 
 
@@ -30,6 +31,14 @@ def show_cmd(
             [
                 f"Gallery: {relative_path(resolved, cwd)}",
                 indent(f"link-mode: {metadata.link_mode}"),
+                *(
+                    indent(f"{field}: {format_replacements(replacements)}")
+                    for field, replacements in (
+                        ("name-replacements", metadata.name_replacements),
+                        ("location-replacements", metadata.location_replacements),
+                    )
+                    if replacements
+                ),
                 indent(f"albums: {len(albums)}"),
             ],
         ),

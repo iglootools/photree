@@ -19,6 +19,7 @@ from photree.collection.output import (
 )
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
+from photree.foundation.gallery_metadata import resolve_name_rules
 
 
 @app.command("check")
@@ -32,7 +33,11 @@ def check_cmd(
     cwd = runtime_of(ctx).cwd()
     resolved_gallery = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     lookup = build_gallery_lookup(resolved_gallery)
-    result = check_collection(collection_dir, lookup)
+    result = check_collection(
+        collection_dir,
+        lookup,
+        resolve_name_rules(resolved_gallery),
+    )
     for album_dir in lookup.unreadable_albums:
         err_console.print(format_unreadable_album(album_dir, cwd), markup=False)
 

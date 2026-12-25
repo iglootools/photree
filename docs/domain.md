@@ -21,6 +21,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Interrupted Operations](#interrupted-operations)
 - [Album](#album)
   - [Album Naming](#album-naming)
+  - [Normalized Names](#normalized-names)
   - [Date Collisions](#date-collisions)
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
@@ -223,13 +224,14 @@ Constraints:
   title; a hyphenated word without the spaces is fine. A dash spaced on one side
   only (`01- Hiking`, `Canada Trip -Hiking`) is rejected: it would otherwise be
   read as title text, silently losing the part or the series. An arrow
-  (`Banff -> Jasper`) is not a separator and is fine.
+  (`Banff → Jasper`) is not a separator and is fine.
 - **`@` is reserved** for the one ` @ ` between the title and the location, and
   appears nowhere else.
 - **One tag group**, at the very end; a series must not end with a bracketed
   group, which would read as tags once the series names a collection.
 - **Canonical form**: the name must be exactly what photree writes back from
   its parts, with single ` - ` separators, in the order above.
+- **Normalized text**: see [Normalized Names](#normalized-names).
 - **At most 255 bytes** in UTF-8, the filesystem's limit for one name.
 
 ```text
@@ -249,6 +251,49 @@ Capture dates are wrong more often than people expect: cameras with an unset
 clock, scans, photos received from others, time zones. The name is what a
 person chose and can read, so it is the source of truth, and EXIF only
 *verifies* it (see [EXIF Date Matching](#exif-date-matching)).
+
+### Normalized Names
+
+The same words can be typed several ways: `->` or `→`, `'` or `’`, `National
+Park` or `NP`. Two spellings sort apart, are not found by one search, and split
+a series into two collections. So a name has one normalized form, and photree
+knows how to write it.
+
+**The text rules** hold for every album and collection name:
+
+| Rule | Example |
+|---|---|
+| An arrow is one character, with a space on each side | `Banff -> Jasper` → `Banff → Jasper` |
+| Quotes and apostrophes are straight | `L’été` → `L'été` |
+| `…` is three dots | `Wait…` → `Wait...` |
+| A long dash inside a word is a hyphen | `Paris–Lyon` → `Paris-Lyon` |
+| One space at a time, a plain one, none before a comma nor inside parentheses, one after a comma | `Banff ,AB` → `Banff, AB` |
+| No invisible character | |
+| Accents are composed (Unicode NFC) | |
+
+- A long dash **beside a space** is reported, and left to you: written ` - `, it
+  would separate two fields.
+- A name that differs **only by the form of its accents** is not an error. HFS+
+  and exFAT disks store the decomposed form whatever they are given, and photree
+  reads both as one name. It writes the composed form when it names something.
+- The space French puts before `!` or `:` is kept: names are in any language.
+
+**The replacements** are a gallery's own, kept in its settings:
+
+- `name-replacements` replaces whole words of a series, title or location, such
+  as `National Park` by `NP`.
+- `location-replacements` replaces a whole place of a location, between commas,
+  such as `Alberta` by `AB`. The word `Alberta` in a title stays.
+
+A name that is not normalized fails the checks and stops `gallery refresh`,
+like any other naming issue. `gallery fix --normalize-names` renames every album
+and collection at once, and `gallery import --normalize-names` imports an album
+under its normalized name.
+
+**Name suggestions** (`gallery list-name-suggestions`) go further, by comparing
+the names of a gallery with each other: a title or a place spelled two ways, a
+place whose location ends differently from one album to the next, a series or a
+location the title repeats. They are guesses, so no check fails on them.
 
 ### Date Collisions
 

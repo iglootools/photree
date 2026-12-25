@@ -15,6 +15,7 @@ from photree.clihelpers.options import (
     GALLERY_DIR_OPTION,
     GALLERY_REFRESH_OPTION,
     LINK_MODE_OPTION,
+    NORMALIZE_NAMES_IMPORT_OPTION,
     REIMPORT_FORCE_OPTION,
     REIMPORT_OPTION,
 )
@@ -29,8 +30,10 @@ from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import (
     resolve_faces_enabled,
     resolve_link_mode,
+    resolve_name_rules,
 )
 from photree.foundation.linking import LinkMode
+from photree.foundation.name_rules import NameRules
 from photree.gallery.cli.app import app
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
@@ -88,6 +91,7 @@ def import_all_cmd(
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
     force: REIMPORT_FORCE_OPTION = False,
+    normalize_names: NORMALIZE_NAMES_IMPORT_OPTION = False,
     skip_imported: Annotated[
         bool,
         typer.Option(
@@ -132,6 +136,7 @@ def import_all_cmd(
         cwd,
         reimport=reimport,
         force=force,
+        normalize_names=normalize_names,
         compare_imported=not skip_imported,
     )
     print_skipped(import_plan.skipped, cwd, compared=not skip_imported)
@@ -161,7 +166,14 @@ def import_all_cmd(
     # Albums whose derived data is incomplete failed, and are not checked
     # again, but they are in the gallery, which is refreshed with them.
     check_failed = (
-        _post_import_check(to_import, result, cwd, link_mode=resolved_lm, which=which)
+        _post_import_check(
+            to_import,
+            result,
+            cwd,
+            link_mode=resolved_lm,
+            name_rules=resolve_name_rules(resolved_gallery),
+            which=which,
+        )
         if not dry_run and result.imported
         else []
     )
@@ -217,6 +229,7 @@ def _post_import_check(
     cwd: Path,
     *,
     link_mode: LinkMode,
+    name_rules: NameRules,
     which: WhichFn,
 ) -> list[Path]:
     """Check every album that imported; return those that failed."""
@@ -226,6 +239,7 @@ def _post_import_check(
         [plan.target for plan in to_import if plan.source in imported],
         cwd,
         link_mode=link_mode,
+        name_rules=name_rules,
         which=which,
     )
     if check_failed:

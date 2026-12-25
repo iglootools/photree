@@ -13,10 +13,16 @@ from photree.clihelpers.options import (
 )
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
-from photree.clihelpers.usage import no_fields_error
+from photree.clihelpers.usage import (
+    invalid_value_error,
+    no_fields_error,
+    usage_error,
+)
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.gallery_metadata import GalleryMetadata
+from photree.foundation.name_rules import InvalidReplacementError
+from photree.foundation.output import format_invalid_replacement, format_replacements
 from photree.gallery.cli.face_ops import require_valid_threshold
 from photree.gallery.cli.metadata.app import app
 from photree.gallery.settings import (
@@ -51,24 +57,79 @@ def set_cmd(
         ),
     ] = None,
     *,
+    name_replacements: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--name-replacement",
+            metavar="FROM=TO",
+            help=(
+                "Words to replace in album and collection names, such as "
+                "'National Park=NP' (repeatable). An empty TO removes the "
+                "replacement."
+            ),
+        ),
+    ] = None,
+    location_replacements: Annotated[
+        list[str] | None,
+        typer.Option(
+            "--location-replacement",
+            metavar="FROM=TO",
+            help=(
+                "A place to replace in locations, one whole element between "
+                "commas, such as 'Alberta=AB' (repeatable). An empty TO removes "
+                "the replacement."
+            ),
+        ),
+    ] = None,
     dry_run: DRY_RUN_OPTION = False,
 ) -> None:
-    """Update gallery metadata fields."""
+    """
+    Update gallery metadata fields.
+
+    The replacements join those the gallery has. The checks then refuse the
+    names they would change: run 'photree gallery fix --normalize-names' next.
+    """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
-    if link_mode is None and faces_enabled is None and face_cluster_threshold is None:
+    if all(
+        value is None
+        for value in (
+            link_mode,
+            faces_enabled,
+            face_cluster_threshold,
+            name_replacements,
+            location_replacements,
+        )
+    ):
         raise no_fields_error(
-            ("--link-mode", "--faces-enabled", "--face-cluster-threshold"),
+            (
+                "--link-mode",
+                "--faces-enabled",
+                "--face-cluster-threshold",
+                "--name-replacement",
+                "--location-replacement",
+            ),
         )
     require_valid_threshold(face_cluster_threshold, "--face-cluster-threshold")
 
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
-    update = (plan_gallery_settings_update if dry_run else update_gallery_settings)(
-        resolved,
-        link_mode=link_mode,
-        faces_enabled=faces_enabled,
-        face_cluster_threshold=face_cluster_threshold,
-    )
+    try:
+        update = (plan_gallery_settings_update if dry_run else update_gallery_settings)(
+            resolved,
+            link_mode=link_mode,
+            faces_enabled=faces_enabled,
+            face_cluster_threshold=face_cluster_threshold,
+            name_replacements=_parse_replacements(
+                "--name-replacement",
+                name_replacements,
+            ),
+            location_replacements=_parse_replacements(
+                "--location-replacement",
+                location_replacements,
+            ),
+        )
+    except InvalidReplacementError as exc:
+        raise usage_error(format_invalid_replacement(exc), markup=False) from exc
     if not update.changed:
         typer.echo("No changes — metadata is already up to date.")
         raise typer.Exit(code=0)
@@ -90,10 +151,21 @@ def set_cmd(
     )
 
 
+def _parse_replacements(option: str, given: list[str] | None) -> dict[str, str]:
+    """Parse each ``FROM=TO``; exit 2 on one without ``=``, or without a FROM."""
+    pairs = [(text, *text.partition("=")) for text in given or ()]
+    for text, source, separator, _ in pairs:
+        if not separator or not source.strip():
+            raise invalid_value_error(name=option, value=text, expected="FROM=TO")
+    return {source.strip(): target.strip() for _, source, _, target in pairs}
+
+
 _FIELDS: tuple[tuple[str, Callable[[GalleryMetadata], object]], ...] = (
     ("link-mode", lambda m: m.link_mode),
     ("faces-enabled", lambda m: m.faces_enabled),
     ("face-cluster-threshold", lambda m: m.face_cluster_threshold),
+    ("name-replacements", lambda m: format_replacements(m.name_replacements)),
+    ("location-replacements", lambda m: format_replacements(m.location_replacements)),
 )
 
 

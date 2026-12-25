@@ -2,7 +2,7 @@
 
 import csv
 from collections import Counter
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
@@ -12,6 +12,7 @@ from photree.album.naming import (
     NamingIssue,
     ParsedAlbumName,
     check_name_fields,
+    normalize_album_name,
     parse_album_name,
     reconstruct_name,
 )
@@ -21,7 +22,11 @@ from photree.album.store.hidden_names import (
 from photree.common.filechanges import make_dirs, rename_path
 from photree.common.kebab import kebab
 from photree.common.unicode import nfc
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 from photree.foundation.staging import StagingKind, prune_staging_dir
+
+type NameRulesFor = Callable[[Path], NameRules]
+"""Give the naming rules of the gallery an album is in."""
 
 
 @dataclass(frozen=True)
@@ -179,6 +184,7 @@ def _plan_row(
     row_number: int,
     row: Mapping[str, str],
     index: Mapping[str, Path],
+    name_rules_for: NameRulesFor,
 ) -> RenameAction | RenamePlanError | None:
     """
     Process a single CSV row.
@@ -214,7 +220,38 @@ def _plan_row(
                 title=csv_title,
                 location=csv_location,
             )
-            return _plan_rename(row_number, external_id, located, wanted)
+            return _plan_rename(
+                row_number,
+                external_id,
+                located,
+                wanted,
+                name_rules_for(located),
+            )
+
+
+def _rename_to(album_path: Path, name: str) -> RenameAction | None:
+    return (
+        RenameAction(album_path, album_path.name, name)
+        if name != album_path.name
+        else None
+    )
+
+
+def plan_normalized_names(
+    directories: Iterable[Path],
+    normalize: Callable[[Path], str],
+) -> tuple[RenameAction, ...]:
+    """
+    Return the renames giving each directory the name *normalize* returns for it.
+
+    Names are compared as they are stored, so one whose accents are only in
+    another Unicode form is renamed too.
+    """
+    return tuple(
+        action
+        for directory in directories
+        if (action := _rename_to(directory, normalize(directory))) is not None
+    )
 
 
 def _plan_rename(
@@ -222,9 +259,12 @@ def _plan_rename(
     external_id: str,
     album_path: Path,
     wanted: ParsedAlbumName,
-) -> RenameAction | RenamePlanError:
+    rules: NameRules,
+) -> RenameAction | RenamePlanError | None:
     """
-    Return the rename to *wanted*'s name, or why that name cannot be used.
+    Return the rename to *wanted*'s normalized name, or why it cannot be used.
+
+    ``None`` when the album has that name already.
 
     A ``/`` would make the target a path into a directory that does not
     exist. A field holding a separator (`` - ``, `` @ ``) or a tag builds a
@@ -248,7 +288,7 @@ def _plan_rename(
         case _ if field_issues:
             kind = RenamePlanErrorKind.INVALID_FIELD
         case _:
-            return RenameAction(album_path, album_path.name, new_name)
+            return _rename_to(album_path, normalize_album_name(new_name, rules))
     return RenamePlanError(
         kind,
         row_number,
@@ -262,6 +302,7 @@ def _plan_rename(
 def plan_renames_from_csv(
     rows: list[dict[str, str]],
     index: Mapping[str, Path],
+    name_rules_for: NameRulesFor = lambda _: NO_REPLACEMENTS,
 ) -> tuple[tuple[RenameAction, ...], tuple[RenamePlanError, ...]]:
     """
     Plan album renames from CSV rows against the album index.
@@ -270,7 +311,8 @@ def plan_renames_from_csv(
     (see :func:`validate_rename_csv_columns`). Other columns are ignored.
     Immutable fields (``date``, ``part``, ``private``) come from the current
     on-disk album name. Every row of an ID that appears more than once is an
-    error: the rows would plan two renames of the same album.
+    error: the rows would plan two renames of the same album. The new names are
+    normalized, with the rules *name_rules_for* gives for each album.
 
     Returns ``(actions, errors)``.
     """
@@ -278,7 +320,7 @@ def plan_renames_from_csv(
     results = [
         RenamePlanError(RenamePlanErrorKind.DUPLICATE_ID, n, _row_id(row))
         if _row_id(row) and id_counts[_row_id(row)] > 1
-        else _plan_row(n, row, index)
+        else _plan_row(n, row, index, name_rules_for)
         for n, row in enumerate(rows, start=1)
     ]
     actions = tuple(r for r in results if isinstance(r, RenameAction))

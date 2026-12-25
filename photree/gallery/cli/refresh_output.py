@@ -13,7 +13,7 @@ from photree.album.id import (
     format_image_external_id,
     format_video_external_id,
 )
-from photree.album.naming import MAX_NAME_BYTES
+from photree.album.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.resolution import format_gallery_flag
@@ -56,6 +56,20 @@ def _gallery_command(command: str, cwd: Path, gallery_dir: Path) -> str:
     return f"'photree gallery {command}{format_gallery_flag(gallery_dir, cwd)}'"
 
 
+def _normalize_hint(
+    issues: tuple[NamingIssue, ...],
+    cwd: Path,
+    gallery_dir: Path,
+) -> list[str]:
+    """Return the line naming the command that normalizes names, if one would help."""
+    command = _gallery_command("fix --normalize-names", cwd, gallery_dir)
+    return (
+        [f"Run {command} to normalize every name in the gallery."]
+        if any(i.code is NamingIssueCode.NOT_NORMALIZED for i in issues)
+        else []
+    )
+
+
 def format_collection_refresh_error(
     err: CollectionRefreshError,
     cwd: Path,
@@ -76,6 +90,7 @@ def format_collection_refresh_error(
                         indent(format_naming_issue(issue))
                         for issue in err.naming_issues
                     ),
+                    *_normalize_hint(err.naming_issues, cwd, gallery_dir),
                     f"Rename the album; run {_album_check(err.path, cwd)} for details.",
                 ],
             )
@@ -95,6 +110,7 @@ def format_collection_refresh_error(
                         indent(format_naming_issue(issue))
                         for issue in err.naming_issues
                     ),
+                    *_normalize_hint(err.naming_issues, cwd, gallery_dir),
                     (
                         "Rename the collection; run "
                         f"{_collection_check(err.path, cwd, gallery_dir)} for details."

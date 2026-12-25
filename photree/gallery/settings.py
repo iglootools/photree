@@ -5,8 +5,10 @@ Create a gallery's ``.photree/gallery.yaml``, or change its settings.
 becomes, and write it unless on a dry run, so the CLI only words the result.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
+from types import MappingProxyType
 
 from photree.foundation.gallery_metadata import (
     GALLERY_YAML,
@@ -16,6 +18,7 @@ from photree.foundation.gallery_metadata import (
 )
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
+from photree.foundation.name_rules import NameRules
 
 
 def gallery_metadata_path(gallery_dir: Path) -> Path:
@@ -70,14 +73,33 @@ class GallerySettingsUpdate:
         return self.updated != self.current
 
 
+_NO_CHANGES: Mapping[str, str] = MappingProxyType({})
+
+
+def _merged(
+    current: Mapping[str, str],
+    changes: Mapping[str, str],
+) -> dict[str, str]:
+    return {k: v for k, v in {**current, **changes}.items() if v}
+
+
 def plan_gallery_settings_update(
     gallery_dir: Path,
     *,
     link_mode: LinkMode | None = None,
     faces_enabled: bool | None = None,
     face_cluster_threshold: float | None = None,
+    name_replacements: Mapping[str, str] = _NO_CHANGES,
+    location_replacements: Mapping[str, str] = _NO_CHANGES,
 ) -> GallerySettingsUpdate:
-    """Return the settings given (``None``: not given) would make, writing nothing."""
+    """
+    Return the settings given (``None``: not given) would make, writing nothing.
+
+    The replacements given are added to those the gallery has, or removed when
+    what replaces them is empty. Raises
+    :class:`~photree.foundation.name_rules.InvalidReplacementError` when one
+    cannot be used.
+    """
     current = load_gallery_metadata(gallery_metadata_path(gallery_dir))
     updated = current.model_copy(
         update={
@@ -88,8 +110,20 @@ def plan_gallery_settings_update(
                 "face_cluster_threshold": face_cluster_threshold,
             }.items()
             if value is not None
+        }
+        | {
+            "name_replacements": _merged(
+                current.name_replacements,
+                name_replacements,
+            ),
+            "location_replacements": _merged(
+                current.location_replacements,
+                location_replacements,
+            ),
         },
     )
+    # model_copy validates nothing.
+    NameRules.of(updated.name_replacements, updated.location_replacements)
     return GallerySettingsUpdate(current, updated)
 
 
@@ -99,17 +133,22 @@ def update_gallery_settings(
     link_mode: LinkMode | None = None,
     faces_enabled: bool | None = None,
     face_cluster_threshold: float | None = None,
+    name_replacements: Mapping[str, str] = _NO_CHANGES,
+    location_replacements: Mapping[str, str] = _NO_CHANGES,
 ) -> GallerySettingsUpdate:
     """
     Set the settings given (``None``: not given) in *gallery_dir*'s ``gallery.yaml``.
 
-    Writes the file only when a setting changes.
+    Writes the file only when a setting changes. Raises as
+    :func:`plan_gallery_settings_update` does.
     """
     update = plan_gallery_settings_update(
         gallery_dir,
         link_mode=link_mode,
         faces_enabled=faces_enabled,
         face_cluster_threshold=face_cluster_threshold,
+        name_replacements=name_replacements,
+        location_replacements=location_replacements,
     )
     if update.changed:
         save_gallery_metadata(gallery_dir, update.updated)

@@ -16,6 +16,7 @@ from photree.albums.media_index import find_duplicate_media_ids
 from photree.common.exif import ExifTagReader
 from photree.common.progress import ItemEnd
 from photree.foundation.linking import LinkMode
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 @dataclass(frozen=True)
@@ -69,6 +70,7 @@ class CheckOptions:
 
     exiftool: ExifTagReader | None
     link_mode_for: Callable[[Path], LinkMode]
+    name_rules_for: Callable[[Path], NameRules] = lambda _: NO_REPLACEMENTS
     checksum: bool = True
     fatal_sidecar: bool = False
     fatal_exif: bool = True
@@ -95,6 +97,7 @@ def _check_one(
         link_mode=opts.link_mode_for(album_dir),
         checksum=opts.checksum,
         check_naming_flag=opts.check_naming,
+        name_rules=opts.name_rules_for(album_dir),
     )
     fatal = {
         "fatal_sidecar": opts.fatal_sidecar,
@@ -140,6 +143,7 @@ def batch_check(
     *,
     exiftool: ExifTagReader | None = None,
     link_mode_for: Callable[[Path], LinkMode],
+    name_rules_for: Callable[[Path], NameRules] = lambda _: NO_REPLACEMENTS,
     checksum: bool = True,
     fatal_sidecar: bool = False,
     fatal_exif: bool = True,
@@ -155,7 +159,8 @@ def batch_check(
     Calls ``on_start(name)`` before and
     ``on_end(name, end)`` after each album, *end* being its :class:`AlbumCheckEnd`.
 
-    *link_mode_for* gives each album's link mode: the albums of a batch may
+    *link_mode_for* gives each album's link mode, and *name_rules_for* the
+    naming rules of its gallery: the albums of a batch may
     live in different galleries. An album whose link mode cannot be resolved
     fails like one whose check crashed.
 
@@ -164,6 +169,7 @@ def batch_check(
     opts = CheckOptions(
         exiftool=exiftool,
         link_mode_for=link_mode_for,
+        name_rules_for=name_rules_for,
         checksum=checksum,
         fatal_sidecar=fatal_sidecar,
         fatal_exif=fatal_exif,

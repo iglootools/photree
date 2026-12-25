@@ -43,6 +43,7 @@ from photree.collection.store.protocol import (
 from photree.dates import date_range, range_contains, ranges_overlap
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 class CollectionIssueCode(StrEnum):
@@ -615,16 +616,17 @@ def _metadata_issues(
 def check_collection(
     collection_dir: Path,
     lookup: _GalleryLookup,
+    name_rules: NameRules = NO_REPLACEMENTS,
 ) -> CollectionCheckResult:
     """
     Check one collection against the gallery indexed in *lookup*.
 
     A missing or unreadable metadata file is reported as an issue, not raised.
-    The folder name is checked either way.
+    The folder name is checked either way, against the gallery's *name_rules* too.
     """
     naming = tuple(
         CollectionCheckIssue(CollectionIssueCode.NAMING, naming_issue=issue)
-        for issue in check_collection_naming(collection_dir.name)
+        for issue in check_collection_naming(collection_dir.name, name_rules)
     )
     match _load_for_check(collection_dir):
         case CollectionCheckIssue() as issue:
@@ -640,6 +642,7 @@ def check_collection(
 def check_all_collections(
     gallery_dir: Path,
     lookup: _GalleryLookup,
+    name_rules: NameRules = NO_REPLACEMENTS,
 ) -> list[CollectionCheckResult]:
     """
     Check every collection in *gallery_dir*, one result per collection directory.
@@ -648,6 +651,6 @@ def check_all_collections(
     builds it so it can also report the albums the lookup could not read.
     """
     return [
-        check_collection(col_dir, lookup)
+        check_collection(col_dir, lookup, name_rules)
         for col_dir in discover_collections(gallery_dir / COLLECTIONS_DIR)
     ]

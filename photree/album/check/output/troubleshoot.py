@@ -17,6 +17,7 @@ from textwrap import dedent
 
 from photree.album.check import AlbumPreflightResult
 from photree.album.check.output.fixes import suggest_fixes
+from photree.album.naming import NamingIssueCode
 from photree.common.output.formatting import markup_escape
 
 
@@ -82,6 +83,23 @@ def _media_metadata_suggestions(
     )
 
 
+def _naming_suggestions(
+    result: AlbumPreflightResult,
+    album_dir_flag: str,
+) -> list[str]:
+    """Return how to rename an album whose name the naming rules can normalize."""
+    return (
+        [
+            dedent(f"""\
+                photree albums fix {album_dir_flag} --normalize-names --dry-run
+                  Rename the album to its normalized name."""),
+        ]
+        if result.naming is not None
+        and any(i.code is NamingIssueCode.NOT_NORMALIZED for i in result.naming.issues)
+        else []
+    )
+
+
 def format_album_preflight_troubleshoot(
     result: AlbumPreflightResult,
     album_dir: str = ".",
@@ -89,6 +107,7 @@ def format_album_preflight_troubleshoot(
     """Format troubleshooting for failed album checks, or return None if none failed."""
     album_dir_flag = f'--album-dir "{album_dir}"'
     all_suggestions = [
+        *_naming_suggestions(result, album_dir_flag),
         *_missing_dirs_suggestions(result, album_dir_flag),
         *_integrity_suggestions(result, album_dir_flag),
         *_media_metadata_suggestions(result, album_dir_flag),
