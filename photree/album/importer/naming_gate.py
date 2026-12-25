@@ -20,6 +20,7 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_peer_albums
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 @dataclass(frozen=True)
@@ -65,11 +66,13 @@ def check_import_naming(
     albums: Sequence[Path],
     *,
     gallery_of: Callable[[Path], Path | None] = lambda _: None,
+    name_rules_for: Callable[[Path], NameRules] = lambda _: NO_REPLACEMENTS,
 ) -> ImportNamingCheck:
     """
     Check the names of *albums* and their date collisions, before an import.
 
-    *gallery_of* gives the gallery an album is in, if any. Collisions are
+    *gallery_of* gives the gallery an album is in, if any, and *name_rules_for*
+    its naming rules. Collisions are
     tested gallery by gallery, against the albums next to each one and those of
     its gallery, and only those involving one of *albums* are reported.
     """
@@ -77,7 +80,9 @@ def check_import_naming(
     galleries = {a: gallery_of(a) for a in resolved}
     return ImportNamingCheck(
         naming_errors=tuple(
-            (a, issues) for a in albums if (issues := check_album_naming(a.name))
+            (a, issues)
+            for a in albums
+            if (issues := check_album_naming(a.name, name_rules_for(a)))
         ),
         date_collisions=tuple(
             collision

@@ -233,6 +233,29 @@ REIMPORT_OPTION = Annotated[
     ),
 ]
 
+NORMALIZE_NAMES_IMPORT_OPTION = Annotated[
+    bool,
+    typer.Option(
+        "--normalize-names",
+        help=(
+            "Import albums whose name is not normalized under the name that is, "
+            "instead of refusing them. The source keeps its name."
+        ),
+    ),
+]
+
+NORMALIZE_NAMES_OPTION = Annotated[
+    bool,
+    typer.Option(
+        "--normalize-names",
+        help=(
+            "Rename what breaks the naming rules photree can apply by itself: "
+            "accents, arrows, quotes, dashes, spaces, and the gallery's own "
+            "replacements. Not combinable with the other fixes."
+        ),
+    ),
+]
+
 REIMPORT_FORCE_OPTION = Annotated[
     bool,
     typer.Option(

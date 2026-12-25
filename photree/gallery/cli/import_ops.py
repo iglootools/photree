@@ -30,7 +30,9 @@ from photree.common.fs import relative_path
 from photree.common.journal import undone_on_failure
 from photree.common.output.formatting import format_dry_run
 from photree.common.sysdeps import WhichFn
+from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.linking import LinkMode
+from photree.foundation.name_rules import NameRules
 from photree.gallery.cmd_handler.importer import (
     BatchImportResult,
     run_batch_import as _run_batch_import,
@@ -51,6 +53,7 @@ from photree.gallery.output import (
     format_import_error,
     format_import_errors,
     format_import_failure_labels,
+    format_normalized_imports,
     format_skipped,
 )
 
@@ -64,6 +67,7 @@ def plan_imports_or_exit(
     reimport: bool,
     force: bool,
     compare_imported: bool = True,
+    normalize_names: bool = False,
 ) -> GalleryImportPlan:
     """
     Plan a gallery import; exit 1 if any album fails pre-import validation.
@@ -72,7 +76,8 @@ def plan_imports_or_exit(
     unless *compare_imported* is false.
     A reimport that would lose files of the gallery fails it, unless *force*:
     those files are then listed as a warning. *force* without *reimport* is a
-    usage error.
+    usage error. With *normalize_names*, the albums whose name is not normalized
+    are planned under the one that is, and listed.
     """
     if force and not reimport:
         raise requires_option_error(("--force", "--reimport"))
@@ -86,6 +91,8 @@ def plan_imports_or_exit(
             reimport=reimport,
             force=force,
             compare_imported=compare_imported,
+            name_rules=resolve_name_rules(gallery_dir),
+            normalize_names=normalize_names,
         ),
     )
     if plan.has_errors:
@@ -93,6 +100,8 @@ def plan_imports_or_exit(
         raise typer.Exit(code=1)
     if plan.reimport_losses:
         err_console.print(format_forced_losses(plan.reimport_losses, cwd) + "\n")
+    if renamed := [p for p in plan.to_import if p.renamed]:
+        console.print(format_normalized_imports(renamed, cwd) + "\n")
     return plan
 
 
@@ -205,6 +214,7 @@ def post_import_check(
             target_dir,
             exiftool=exiftool,
             link_mode=link_mode,
+            name_rules=resolve_name_rules(target_dir),
         )
     target_display = str(relative_path(target_dir, cwd))
     console.print(
@@ -289,6 +299,7 @@ def run_batch_post_import_check(
     cwd: Path,
     *,
     link_mode: LinkMode,
+    name_rules: NameRules,
     which: WhichFn,
 ) -> list[Path]:
     """
@@ -306,6 +317,7 @@ def run_batch_post_import_check(
         return _run_batch_post_import_check(
             imported_targets,
             link_mode=link_mode,
+            name_rules=name_rules,
             which=which,
             display_fn=lambda p: str(relative_path(p, cwd)),
             on_start=check_progress.on_start,

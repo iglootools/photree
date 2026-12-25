@@ -1,6 +1,9 @@
-"""Wording for the foundation's errors: a metadata file that cannot be used."""
+"""Wording for the foundation's errors and settings."""
+
+from collections.abc import Mapping
 
 from photree.foundation.metadata_io import InvalidMetadataError, MetadataErrorKind
+from photree.foundation.name_rules import InvalidReplacementError, ReplacementProblem
 
 
 def format_metadata_problem(exc: InvalidMetadataError) -> str:
@@ -29,3 +32,27 @@ def format_metadata_problem(exc: InvalidMetadataError) -> str:
             return f"not a readable face data file ({exc.detail})"
         case MetadataErrorKind.LEGACY_FACE_DATA:
             return "written by an older photree in a format it no longer reads"
+
+
+def format_replacements(replacements: Mapping[str, str]) -> str:
+    """Return a gallery's naming replacements on one line, ``none`` without any."""
+    return ", ".join(f"{s}={t}" for s, t in replacements.items()) or "none"
+
+
+def format_invalid_replacement(exc: InvalidReplacementError) -> str:
+    """Return why a naming replacement cannot be used."""
+    match exc.problem:
+        case ReplacementProblem.EMPTY:
+            reason = "both sides need text"
+        case ReplacementProblem.RESERVED_TEXT:
+            reason = 'neither side may hold " - ", "@", "/", "[" or "]"'
+        case ReplacementProblem.NOT_NORMALIZED:
+            reason = (
+                "both sides must be written as names are: single spaces, plain "
+                "quotes and dashes, → for an arrow"
+            )
+        case ReplacementProblem.UNSTABLE:
+            reason = f'another replacement would change "{exc.target}" again'
+        case ReplacementProblem.SEVERAL_PLACES:
+            reason = "a location replacement stands for one place, without a comma"
+    return f'Invalid replacement "{exc.source}={exc.target}": {reason}.'

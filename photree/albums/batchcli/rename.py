@@ -1,14 +1,15 @@
 """``albums rename-from-csv`` / ``gallery rename-from-csv`` wrapper."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 
 import typer
 
 from photree.album.output import format_naming_issue
-from photree.albums.cmd_handler.rename import BatchRenameResult, batch_rename_from_csv
+from photree.albums.cmd_handler.rename import batch_rename_from_csv
 from photree.albums.renamer import (
     RENAME_CSV_COLUMNS,
+    RenameAction,
     RenameCollisionError,
     RenameCsvColumnsError,
     RenameCsvFormatError,
@@ -25,6 +26,11 @@ from photree.clihelpers.runtime import Runtime
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.common.output.fs import format_os_error
+from photree.foundation.gallery_metadata import (
+    GalleryNotFoundError,
+    resolve_gallery_dir,
+    resolve_name_rules,
+)
 
 
 def format_rename_plan_error(error: RenamePlanError) -> str:
@@ -140,13 +146,26 @@ def _format_refusal(error: _Refusal, csv_file: Path, cwd: Path) -> str:
             return str(error)
 
 
-def _print_plan(result: BatchRenameResult, cwd: Path) -> None:
-    typer.echo(f"{result.row_count} row(s) in CSV, {len(result.actions)} change(s).\n")
-    for action in result.actions:
+def print_renames(actions: Iterable[RenameAction], cwd: Path) -> None:
+    """Print each rename: the directory, then its new name."""
+    for action in actions:
         typer.echo(
             indent(f"{relative_path(action.album_path, cwd)}\n→ {action.new_name}"),
         )
         typer.echo()
+
+
+def staging_root(album_dir: Path) -> Path:
+    """
+    Return the directory whose staging area a rename moves *album_dir* through.
+
+    Its gallery, so the albums of a gallery are staged in one place whichever
+    command renames them; outside any gallery, the directory it is renamed in.
+    """
+    try:
+        return resolve_gallery_dir(None, start_dir=album_dir)
+    except GalleryNotFoundError:
+        return album_dir.parent
 
 
 def run_batch_rename_from_csv(
@@ -170,6 +189,7 @@ def run_batch_rename_from_csv(
             index,
             csv_file,
             staging_root_fn=staging_root_fn,
+            name_rules_for=resolve_name_rules,
             dry_run=dry_run,
         )
     except (
@@ -202,7 +222,8 @@ def run_batch_rename_from_csv(
         )
         raise typer.Exit(code=0)
 
-    _print_plan(result, cwd)
+    typer.echo(f"{result.row_count} row(s) in CSV, {len(result.actions)} change(s).\n")
+    print_renames(result.actions, cwd)
     if result.failure is not None:
         err_console.print(format_rename_failure(result.failure, cwd), markup=False)
         raise typer.Exit(code=1)

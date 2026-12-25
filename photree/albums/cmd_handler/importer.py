@@ -29,6 +29,7 @@ from photree.common.fs import list_files, matching_subdirectories
 from photree.common.journal import item_done, undone_on_failure
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 class ImportSkipKind(StrEnum):
@@ -392,6 +393,7 @@ def run_batch_import(
     link_mode_for: Callable[[Path], LinkMode] = lambda _: LinkMode.HARDLINK,
     faces_enabled_for: Callable[[Path], bool] = lambda _: True,
     gallery_of: Callable[[Path], Path | None] = lambda _: None,
+    name_rules_for: Callable[[Path], NameRules] = lambda _: NO_REPLACEMENTS,
     dry_run: bool = False,
     on_importing: Callable[[str], None] | None = None,
     on_imported: Callable[[str], None] | None = None,
@@ -432,14 +434,19 @@ def run_batch_import(
     cannot be resolved fails, and the batch carries on. *faces_enabled_for*
     says, the same way, whether an album detects faces with
     *analyzer_factory* (its gallery's ``faces-enabled``). *gallery_of* gives the
-    gallery an album is in, whose albums its date must not collide with.
+    gallery an album is in, whose albums its date must not collide with, and
+    *name_rules_for* that gallery's naming rules.
     """
     scan = _scan(albums_dir, album_dirs)
     if not dry_run:
         _clear_interrupted_imports(scan)
     _report_skips(scan, on_skipped)
 
-    naming_check = check_import_naming(scan.to_import, gallery_of=gallery_of)
+    naming_check = check_import_naming(
+        scan.to_import,
+        gallery_of=gallery_of,
+        name_rules_for=name_rules_for,
+    )
     if not naming_check.success:
         return BatchResult(scan=scan, naming_check=naming_check)
 

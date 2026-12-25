@@ -14,6 +14,7 @@ from photree.clihelpers.options import (
     GALLERY_DIR_OPTION,
     GALLERY_REFRESH_OPTION,
     LINK_MODE_OPTION,
+    NORMALIZE_NAMES_IMPORT_OPTION,
     REIMPORT_FORCE_OPTION,
     REIMPORT_OPTION,
 )
@@ -61,6 +62,7 @@ def import_cmd(
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
     force: REIMPORT_FORCE_OPTION = False,
+    normalize_names: NORMALIZE_NAMES_IMPORT_OPTION = False,
 ) -> None:
     """
     Import an existing album directory into the gallery, then refresh the gallery.
@@ -86,6 +88,7 @@ def import_cmd(
         cwd,
         reimport=reimport,
         force=force,
+        normalize_names=normalize_names,
     )
     plan = import_plan.plans[0]
 

@@ -29,7 +29,7 @@ from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_dep
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.output.formatting import format_flags
 from photree.common.sysdeps import WhichFn
-from photree.foundation.gallery_metadata import resolve_link_mode
+from photree.foundation.gallery_metadata import resolve_link_mode, resolve_name_rules
 
 
 def on_check_end(progress: BatchProgressBar) -> Callable[[str, AlbumCheckEnd], None]:
@@ -271,6 +271,7 @@ def _check_albums(
             albums,
             exiftool=exiftool,
             link_mode_for=lambda album_dir: resolve_link_mode(None, album_dir),
+            name_rules_for=resolve_name_rules,
             checksum=flags.checksum,
             fatal_sidecar=flags.fatal_sidecar,
             fatal_exif=flags.fatal_exif,

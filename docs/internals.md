@@ -47,6 +47,7 @@ in the [CLI reference](./cli-reference.md).
   - [Checks](#checks)
   - [Export](#export)
   - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
+  - [Normalizing names](#normalizing-names)
   - [Collection import](#collection-import)
   - [Moving and removing media](#moving-and-removing-media)
   - [Splitting an album](#splitting-an-album)
@@ -618,6 +619,10 @@ What each combination means is in
 link-mode: hardlink
 faces-enabled: true
 face-cluster-threshold: 0.45
+name-replacements:
+  National Park: NP
+location-replacements:
+  Alberta: AB
 ```
 
 | Field | Type | Default | Description |
@@ -625,6 +630,13 @@ face-cluster-threshold: 0.45
 | `link-mode` | string | `hardlink` | How refresh and import build browsable dirs: `hardlink`, `symlink` or `copy` |
 | `faces-enabled` | bool | `true` | Whether refresh and import detect and cluster faces in this gallery |
 | `face-cluster-threshold` | float or null | `null` | Cosine distance threshold for clustering, 0.0 to 1.0; `null` means 0.45. Lower is stricter |
+| `name-replacements` | map of strings | empty | Words to replace in the series, title and location of names |
+| `location-replacements` | map of strings | empty | Places to replace in locations, each a whole element between commas |
+
+The [replacements](./domain.md#normalized-names) are checked when the file is
+read: each must be written as names are, and none may rewrite what another
+gives, so normalizing a name twice changes nothing more. Quote `"ON"` and
+`"NO"`, which YAML reads as booleans.
 
 `gallery metadata set` changes them; a threshold, once set, cannot be reset to
 `null` from the CLI.
@@ -1315,8 +1327,10 @@ photree validates albums at two levels.
 **The light check** reads only names and `album.yaml`, so it is fast enough to
 gate anything that reorganizes the gallery:
 
-- each album name: it parses, its dates and ranges are real, its tags, part
-  number and spacing are canonical;
+- each album name: it is [normalized](./domain.md#normalized-names), it parses,
+  its dates and ranges are real, its tags, part number and spacing are
+  canonical. An album outside any gallery is checked against the text rules
+  alone;
 - date collisions: non-private single-day albums on one date that their part
   numbers do not tell apart (one has none, or two share one).
 
@@ -1464,6 +1478,9 @@ refused):
 - **The new name must parse back to the same fields**, or the row is refused: a
   title `Paris @ Night` would read back as a location, and `A - B` as a series
   that refresh would turn into a collection.
+- **The new name is [normalized](./domain.md#normalized-names)**, so a CSV
+  edited in a spreadsheet, which likes curly quotes, gives names that pass the
+  checks.
 - **Swaps, chains and case-only renames are allowed**: collisions are checked
   against the final names.
 
@@ -1471,6 +1488,18 @@ Every album first moves to `<root>/.photree/staging/renaming/<n>/<album>`, then
 to its target, so a swap never meets its own target; *root* is the album's
 gallery, or its parent outside any gallery. An error or Ctrl-C rolls back every
 move done and lists any album it could not put back, with where it belongs.
+
+### Normalizing names
+
+`gallery fix --normalize-names` renames the albums and the collections of a
+gallery to their [normalized names](./domain.md#normalized-names), in one run of
+the same machinery: all of them, or none when two would get one name or a name
+would be over 255 bytes. The collections are part of it because an implicit
+collection is matched to its albums by their series.
+
+`albums fix --normalize-names` renames only the albums it is given, each with
+the rules of its gallery. Neither combines with the other fixes, which work on
+the paths the albums had before.
 
 ### Collection import
 

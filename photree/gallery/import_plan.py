@@ -20,12 +20,15 @@ from photree.album.naming import (
     NamingIssue,
     check_album_naming,
     check_batch_date_collisions,
+    normalize_album_name,
     parse_album_name,
 )
 from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
+from photree.common.unicode import nfc
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 from photree.gallery.importer import compute_target_dir
 from photree.gallery.reimport_loss import (
     ImportedDifference,
@@ -60,10 +63,19 @@ class AlbumPlan:
     source: Path
     action: ImportAction
     target: Path
-    """``<gallery>/albums/YYYY/<source-name>`` — the post-import location."""
+    """
+    ``<gallery>/albums/YYYY/<name>`` — the post-import location.
+
+    The source's name, its accents composed, or its normalized name.
+    """
 
     existing: Path | None = None
     """Current gallery directory; differs from *target* on a rename."""
+
+    @property
+    def renamed(self) -> bool:
+        """Return whether the album is imported under another name than its source."""
+        return nfc(self.source.name) != self.target.name
 
 
 @dataclass(frozen=True)
@@ -240,14 +252,15 @@ def _clobber_conflict(
 
 def _plan_album_import(
     source: Path,
+    name: str,
     meta: AlbumMetadata | None,
     index: AlbumIndex,
     gallery_dir: Path,
     *,
     reimport: bool,
 ) -> AlbumPlan | ClobberConflict:
-    """Plan the import of one validly-named album into a plan or clobber conflict."""
-    target = compute_target_dir(gallery_dir, source.name)
+    """Plan the import of one album under *name*, into a plan or clobber conflict."""
+    target = compute_target_dir(gallery_dir, name)
     action = ImportAction.REIMPORT if reimport else ImportAction.SKIP
     by_id = index.id_to_path.get(meta.id) if meta is not None else None
 
@@ -270,6 +283,8 @@ def plan_imports(
     reimport: bool,
     force: bool = False,
     compare_imported: bool = True,
+    name_rules: NameRules = NO_REPLACEMENTS,
+    normalize_names: bool = False,
 ) -> GalleryImportPlan:
     """
     Plan the import of *albums* and collect all pre-import validation errors.
@@ -279,13 +294,22 @@ def plan_imports(
     gallery) or clobber errors, the albums to skip that differ from their
     gallery copy, and the files reimports would lose, which are errors unless
     *force*. Without *compare_imported*, the albums to skip are not read, so
-    none is an error. The caller must abort (import nothing) when
+    none is an error. Names are checked against the gallery's *name_rules*;
+    with *normalize_names*, each album is planned, and checked, under its
+    normalized name. The caller must abort (import nothing) when
     ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
 
+    # Composed accents either way: whatever photree names, it names one way.
+    names = {
+        a: normalize_album_name(a.name, name_rules) if normalize_names else nfc(a.name)
+        for a in albums
+    }
     naming_errors = tuple(
-        (a, issues) for a in albums if (issues := check_album_naming(a.name))
+        (a, issues)
+        for a in albums
+        if (issues := check_album_naming(names[a], name_rules))
     )
     bad_named = {a for a, _ in naming_errors}
 
@@ -297,7 +321,14 @@ def plan_imports(
 
     # Albums with an unparseable name have no target and cannot be classified.
     classified = [
-        _plan_album_import(a, metas[a], index, gallery_dir, reimport=reimport)
+        _plan_album_import(
+            a,
+            names[a],
+            metas[a],
+            index,
+            gallery_dir,
+            reimport=reimport,
+        )
         for a in albums
         if a not in bad_named
     ]

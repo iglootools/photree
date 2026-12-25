@@ -12,7 +12,7 @@ from pathlib import Path
 
 from photree.album.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
-from photree.album.naming import NamingIssue
+from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.album.output import (
     format_album_error,
     format_jpeg_failure,
@@ -41,6 +41,16 @@ def _naming_block(album: Path, issues: tuple[NamingIssue, ...], cwd: Path) -> li
     return [
         f"{CROSS} {_shown(album, cwd)} — naming: {len(issues)} issue(s)",
         *(indent(markup_escape(format_naming_issue(issue)), 2) for issue in issues),
+        *(
+            [
+                indent(
+                    "Add --normalize-names to import it under its normalized name.",
+                    2,
+                ),
+            ]
+            if any(i.code is NamingIssueCode.NOT_NORMALIZED for i in issues)
+            else []
+        ),
     ]
 
 
@@ -202,6 +212,19 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
         *(_imported_difference_block(d, cwd) for d in plan.imported_differences),
     ]
     return "\n".join(line for block in blocks for line in block)
+
+
+def format_normalized_imports(plans: Sequence[AlbumPlan], cwd: Path) -> str:
+    """List the albums imported under another name than their source's."""
+    return "\n".join(
+        [
+            "Names normalized:",
+            *(
+                indent(f"{_shown(p.source, cwd)}\n→ {markup_escape(p.target.name)}")
+                for p in plans
+            ),
+        ],
+    )
 
 
 def format_skipped(plans: list[AlbumPlan], cwd: Path, *, compared: bool) -> str:

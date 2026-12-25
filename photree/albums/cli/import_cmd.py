@@ -35,6 +35,7 @@ from photree.foundation.gallery_metadata import (
     find_gallery_dir,
     resolve_faces_enabled,
     resolve_link_mode,
+    resolve_name_rules,
 )
 from photree.foundation.linking import LinkMode
 
@@ -90,6 +91,7 @@ def _run_import(
             link_mode_for=lambda album_dir: resolve_link_mode(link_mode, album_dir),
             faces_enabled_for=resolve_faces_enabled,
             gallery_of=find_gallery_dir,
+            name_rules_for=resolve_name_rules,
             dry_run=dry_run,
             on_importing=progress.on_start,
             on_imported=lambda name: progress.on_end(name, success=True),

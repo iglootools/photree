@@ -81,10 +81,15 @@ def _plan_steps(plan: AlbumPlan, gallery_dir: Path) -> AlbumImportSteps:
             return plan_album_import(
                 source_dir=plan.source,
                 gallery_dir=gallery_dir,
+                album_name=plan.target.name,
                 existing_dir=existing,
             )
         case ImportAction.NEW, _:
-            return plan_album_import(source_dir=plan.source, gallery_dir=gallery_dir)
+            return plan_album_import(
+                source_dir=plan.source,
+                gallery_dir=gallery_dir,
+                album_name=plan.target.name,
+            )
         case action, existing:
             # SKIP plans are filtered out by the caller, and the planner
             # always attaches the existing dir to a REIMPORT plan.

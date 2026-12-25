@@ -77,6 +77,13 @@ def format_naming_issue(issue: NamingIssue) -> str:
                 f'{issue.field} "{issue.text}" contains " - ", the separator '
                 "after the date: a collection name has no part or series"
             )
+        case NamingIssueCode.NOT_NORMALIZED:
+            return f'name is not normalized (expected "{issue.text}")'
+        case NamingIssueCode.SPACED_DASH:
+            return (
+                f'"{issue.text}" has a long dash beside a space: write " - " to '
+                'separate two fields, or "-" without spaces inside one'
+            )
         case NamingIssueCode.EMPTY_TITLE:
             return "title is required but empty"
         case NamingIssueCode.RESERVED_AT_SIGN:

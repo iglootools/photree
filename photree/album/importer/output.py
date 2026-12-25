@@ -48,6 +48,7 @@ from photree.album.importer.preflight import (
 )
 from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
+from photree.album.naming import NamingIssueCode
 from photree.album.output import format_naming_issue, format_os_error
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.common.fs import relative_path
@@ -537,6 +538,18 @@ def naming_check_errors(check: ImportNamingCheck, cwd: Path) -> str:
                 *(
                     indent(markup_escape(format_naming_issue(issue)), 2)
                     for issue in issues
+                ),
+                *(
+                    [
+                        indent(
+                            "Run 'photree albums fix --normalize-names --album-dir "
+                            f'"{markup_escape(relative_path(album, cwd))}"\' '
+                            "to normalize it.",
+                            2,
+                        ),
+                    ]
+                    if any(i.code is NamingIssueCode.NOT_NORMALIZED for i in issues)
+                    else []
                 ),
             )
         ),

@@ -16,6 +16,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 class CollectionAlreadyInitializedError(Exception):
@@ -44,6 +45,7 @@ def plan_collection_init(
     members: CollectionMembers,
     lifecycle: CollectionLifecycle,
     strategy: CollectionStrategy,
+    name_rules: NameRules = NO_REPLACEMENTS,
     new_id: Callable[[], str] = generate_collection_id,
 ) -> CollectionMetadata:
     """
@@ -57,7 +59,7 @@ def plan_collection_init(
     is corrupt: overwriting either would mint a new ID and orphan every
     reference to the old one.
     """
-    issues = check_collection_naming(collection_dir.resolve().name)
+    issues = check_collection_naming(collection_dir.resolve().name, name_rules)
     if issues:
         raise InvalidCollectionNameError(collection_dir, issues)
     existing = load_collection_metadata(collection_dir)
@@ -77,6 +79,7 @@ def init_collection(
     members: CollectionMembers,
     lifecycle: CollectionLifecycle,
     strategy: CollectionStrategy,
+    name_rules: NameRules = NO_REPLACEMENTS,
     new_id: Callable[[], str] = generate_collection_id,
 ) -> CollectionMetadata:
     """
@@ -89,6 +92,7 @@ def init_collection(
         members=members,
         lifecycle=lifecycle,
         strategy=strategy,
+        name_rules=name_rules,
         new_id=new_id,
     )
     save_collection_metadata(collection_dir, metadata)

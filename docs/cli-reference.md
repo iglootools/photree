@@ -619,6 +619,9 @@ Fix all albums under a directory or from an explicit list.
 collection and face reference to the album, so it never applies to every
 album a scan finds.
 
+--normalize-names leaves collections alone: for the albums of a gallery, run
+&#x27;photree gallery fix --normalize-names&#x27;.
+
 **Usage**:
 
 ```console
@@ -633,6 +636,7 @@ $ photree albums fix [OPTIONS]
 * `--new-id`: Regenerate the IDs of the albums named with --album-dir (replaces existing IDs). Refused on a --dir scan.
 * `--rm-upstream`: Propagate deletions from browsing dirs (main-img, main-jpg, main-vid) to upstream dirs.
 * `--rm-orphan`: Delete edited and main files that have no corresponding orig file.
+* `--normalize-names`: Rename what breaks the naming rules photree can apply by itself: accents, arrows, quotes, dashes, spaces, and the gallery&#x27;s own replacements. Not combinable with the other fixes.
 * `--force`: With --rm-upstream: also trust an empty {name}-jpg/ as a deletion signal, and allow deleting every item of an archive.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
@@ -1265,6 +1269,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-albums`: List all albums in the gallery.
 * `list-collections`: List all collections in the gallery.
 * `list-media`: List all media items across all albums in...
+* `list-name-suggestions`: List the album names worth a look, and...
 * `refresh`: Refresh all derived data, face clusters,...
 * `rename-from-csv`: Rename albums from a CSV file (from...
 * `show`: Display gallery metadata.
@@ -1357,6 +1362,9 @@ To give albums new IDs, name them: &#x27;photree albums fix --new-id --album-dir
 &lt;album&gt;&#x27;. A gallery-wide --new-id would orphan every collection and face
 reference.
 
+--normalize-names renames the collections too, so each keeps the name of
+its albums&#x27; series. Either every name is changed or none is.
+
 **Usage**:
 
 ```console
@@ -1369,6 +1377,7 @@ $ photree gallery fix [OPTIONS]
 * `--id`: Generate missing album IDs (.photree/album.yaml).
 * `--rm-upstream`: Propagate deletions from browsing dirs (main-img, main-jpg, main-vid) to upstream dirs.
 * `--rm-orphan`: Delete edited and main files that have no corresponding orig file.
+* `--normalize-names`: Rename what breaks the naming rules photree can apply by itself: accents, arrows, quotes, dashes, spaces, and the gallery&#x27;s own replacements. Not combinable with the other fixes.
 * `--force`: With --rm-upstream: also trust an empty {name}-jpg/ as a deletion signal, and allow deleting every item of an archive.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
@@ -1424,6 +1433,7 @@ $ photree gallery import-all [OPTIONS]
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
 * `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
+* `--normalize-names`: Import albums whose name is not normalized under the name that is, instead of refusing them. The source keeps its name.
 * `--skip-imported`: Skip every already-imported album without comparing it with the gallery, even when its content changed.
 * `--help`: Show this message and exit.
 
@@ -1452,6 +1462,7 @@ $ photree gallery import [OPTIONS]
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
 * `--force`: With --reimport: proceed even when files of the gallery album would be deleted, or replaced by different ones. They are listed first.
+* `--normalize-names`: Import albums whose name is not normalized under the name that is, instead of refusing them. The source keeps its name.
 * `--help`: Show this message and exit.
 
 ### `photree gallery init`
@@ -1515,6 +1526,31 @@ List all media items across all albums in the gallery.
 
 ```console
 $ photree gallery list-media [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-name-suggestions`
+
+List the album names worth a look, and what they could become.
+
+The names are compared with each other: a place or a title spelled two ways,
+a place followed by different endings, a series or a location that the title
+repeats. These are guesses, which no check fails on.
+
+The CSV holds the suggested series, title and location: remove the rows you
+disagree with, edit the others, and apply it with &#x27;photree gallery
+rename-from-csv&#x27;.
+
+**Usage**:
+
+```console
+$ photree gallery list-name-suggestions [OPTIONS]
 ```
 
 **Options**:
@@ -1629,6 +1665,9 @@ $ photree gallery metadata [OPTIONS] COMMAND [ARGS]...
 
 Update gallery metadata fields.
 
+The replacements join those the gallery has. The checks then refuse the
+names they would change: run &#x27;photree gallery fix --normalize-names&#x27; next.
+
 **Usage**:
 
 ```console
@@ -1641,5 +1680,7 @@ $ photree gallery metadata set [OPTIONS]
 * `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.
 * `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering when refresh and import build an album&#x27;s derived data. detect-faces and cluster-faces still run when asked.
 * `--face-cluster-threshold <float>`: Cosine distance threshold for face clustering (0.0-1.0).
+* `--name-replacement FROM=TO`: Words to replace in album and collection names, such as &#x27;National Park=NP&#x27; (repeatable). An empty TO removes the replacement.
+* `--location-replacement FROM=TO`: A place to replace in locations, one whole element between commas, such as &#x27;Alberta=AB&#x27; (repeatable). An empty TO removes the replacement.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.

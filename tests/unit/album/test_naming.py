@@ -1,3 +1,5 @@
+from unicodedata import normalize
+
 import pytest
 
 from photree.album.naming import (
@@ -8,9 +10,11 @@ from photree.album.naming import (
     check_batch_date_collisions,
     check_name_fields,
     check_tag_groups,
+    normalize_album_name,
     parse_album_name,
     reconstruct_name,
 )
+from photree.foundation.name_rules import NameRules
 
 
 class TestParseAlbumName:
@@ -389,13 +393,43 @@ class TestCheckAlbumNaming:
         ]
 
     def test_arrow_is_fine(self) -> None:
-        assert check_album_naming("2024-06-15 - Banff -> Jasper") == ()
-        assert (
-            check_album_naming(
-                "2024-06-15 - 01 - Banff -> Jasper - Lake Louise -> Jasper @ AB, CA",
-            )
-            == ()
-        )
+        name = "2024-06-15 - 01 - Banff → Jasper - Lake Louise → Jasper @ AB, CA"
+
+        assert check_album_naming(name) == ()
+
+    def test_two_character_arrow_is_not_normalized(self) -> None:
+        issues = check_album_naming("2024-06-15 - Banff -> Jasper")
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.NOT_NORMALIZED, "2024-06-15 - Banff → Jasper"),
+        ]
+
+    def test_decomposed_accents_are_fine(self) -> None:
+        assert check_album_naming(normalize("NFD", "2024-06-15 - Été @ Québec")) == ()
+
+    def test_spaced_long_dash_is_reported_not_rewritten(self) -> None:
+        issues = check_album_naming("2024-06-15 - Paris \u2013 Lyon")
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.SPACED_DASH, "Paris \u2013"),
+        ]
+
+    def test_name_the_gallery_replaces_words_of_is_not_normalized(self) -> None:
+        rules = NameRules.of({"National Park": "NP"}, {})
+
+        issues = check_album_naming("2024-06-15 - Hike @ Banff National Park", rules)
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.NOT_NORMALIZED, "2024-06-15 - Hike @ Banff NP"),
+        ]
+
+    def test_issues_left_once_normalized_are_reported_too(self) -> None:
+        issues = check_album_naming("2024-02-30 - Banff  -> Jasper")
+
+        assert [i.code for i in issues] == [
+            NamingIssueCode.NOT_NORMALIZED,
+            NamingIssueCode.INVALID_DATE,
+        ]
 
     def test_hyphenated_words_are_fine(self) -> None:
         assert check_album_naming("2024-06-15 - Saint-Jean - Hike") == ()
@@ -850,3 +884,34 @@ class TestSeriesEndingWithTagGroup:
 
     def test_brackets_inside_a_series_are_fine(self) -> None:
         assert check_album_naming("2024-07-14 - Trip [day 2] East - Hike") == ()
+
+
+class TestNormalizeAlbumName:
+    def test_words_are_replaced_in_every_field(self) -> None:
+        rules = NameRules.of({"Mt": "Mount"}, {})
+
+        name = normalize_album_name("2024-06-15 - 01 - Mt A - Mt B @ Mt C", rules)
+
+        assert name == "2024-06-15 - 01 - Mount A - Mount B @ Mount C"
+
+    def test_places_are_replaced_in_the_location_only(self) -> None:
+        rules = NameRules.of({}, {"Alberta": "AB"})
+
+        name = normalize_album_name("2024-06-15 - Alberta @ Banff, Alberta", rules)
+
+        assert name == "2024-06-15 - Alberta @ Banff, AB"
+
+    def test_tag_is_kept(self) -> None:
+        rules = NameRules.of({"private": "secret"}, {})
+
+        name = normalize_album_name("2024-06-15 - private trip [private]", rules)
+
+        assert name == "2024-06-15 - secret trip [private]"
+
+    def test_name_photree_would_not_build_back_keeps_its_words(self) -> None:
+        """Its " - " in the title would be lost: the user has to choose."""
+        rules = NameRules.of({"Mt": "Mount"}, {})
+
+        name = "2024-06-15 - Mt A - B - C"
+
+        assert normalize_album_name(name, rules) == name

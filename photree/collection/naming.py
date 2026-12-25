@@ -28,6 +28,7 @@ from photree.album.naming import (
     check_date,
     check_name_fields,
     check_name_length,
+    check_normalized,
     check_separators,
     check_tags,
     is_legacy_date_name,
@@ -35,6 +36,7 @@ from photree.album.naming import (
 )
 from photree.dates import DATE_PREFIX_RE, parse_year_prefix
 from photree.foundation.layout import COLLECTIONS_DIR
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
 
 
 @dataclass(frozen=True)
@@ -94,6 +96,33 @@ def reconstruct_collection_name(parsed: ParsedCollectionName) -> str:
     ]
     name = " - ".join(parts)
     return f"{name} [private]" if parsed.private else name
+
+
+def normalize_collection_name(
+    name: str,
+    rules: NameRules = NO_REPLACEMENTS,
+) -> str:
+    """
+    Return *name* as the naming rules write it.
+
+    The album rules, so an implicit collection keeps the name of its series:
+    see :func:`~photree.album.naming.normalize_album_name`.
+    """
+    text = normalize_text(name)
+    parsed = parse_collection_name(text)
+    if reconstruct_collection_name(parsed) != text:
+        return text
+    return reconstruct_collection_name(
+        replace(
+            parsed,
+            title=rules.replace_words(parsed.title),
+            location=(
+                rules.replace_places(parsed.location)
+                if parsed.location is not None
+                else None
+            ),
+        ),
+    )
 
 
 def parse_collection_year(name: str) -> str | None:
@@ -157,17 +186,22 @@ def _spacing_issues(name: str, parsed: ParsedCollectionName) -> list[NamingIssue
     )
 
 
-def check_collection_naming(name: str) -> tuple[NamingIssue, ...]:
+def check_collection_naming(
+    folder_name: str,
+    rules: NameRules = NO_REPLACEMENTS,
+) -> tuple[NamingIssue, ...]:
     """
-    Check a collection folder name against the naming rules.
+    Check a collection folder name against the naming rules, and the gallery's *rules*.
 
     The rules are the album ones minus the part number and series: a real
     calendar date when there is one, a required title without `` - ``, ``@``
     only in the `` @ `` before the location, one tag group of allowed tags,
     canonical spacing and the 255-byte limit. Inspects only the string.
     """
+    name = normalize_collection_name(folder_name, rules)
     parsed = parse_collection_name(name)
     return (
+        *check_normalized(folder_name, name),
         *check_name_length(name),
         *check_tags(name),
         *_date_issues(name, parsed),

@@ -165,7 +165,7 @@ def planned_import_result(steps: AlbumImportSteps) -> AlbumImportResult:
     with no derived data refreshed, so no failure yet.
     """
     return AlbumImportResult(
-        album_name=steps.source_dir.name,
+        album_name=steps.target_dir.name,
         target_dir=steps.target_dir,
         id_generated=steps.generate_id,
     )
@@ -305,11 +305,13 @@ def plan_album_import(
     *,
     source_dir: Path,
     gallery_dir: Path,
+    album_name: str | None = None,
     existing_dir: Path | None = None,
 ) -> AlbumImportSteps:
     """
     Decide the steps importing *source_dir* takes, reading only.
 
+    The album goes under *album_name*, or its source's when it is ``None``.
     *existing_dir* is the gallery album a reimport replaces, ``None`` for a
     first import. The staged copy gets an ID only when neither the existing
     album (whose ID a reimport keeps) nor the source has one.
@@ -319,7 +321,10 @@ def plan_album_import(
     :class:`~photree.dates.DatePrefixError` (a :class:`ValueError`) if the
     album name has no year prefix.
     """
-    target_dir = compute_target_dir(gallery_dir, source_dir.name)
+    target_dir = compute_target_dir(
+        gallery_dir,
+        album_name if album_name is not None else source_dir.name,
+    )
     if target_dir.exists() and not (
         # Not compared as paths: on macOS, names that differ only in case, or in
         # how an accent is encoded, are the same directory.

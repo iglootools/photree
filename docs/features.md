@@ -76,6 +76,9 @@ Enforce and validate a structured naming convention for album directories.
 - Optional `[private]` tag
 - Optional `@ Location` suffix
 - Validates canonical spacing, allowed tags, and name length
+- Normalized names: one way to write arrows, quotes, dashes, spaces and accents,
+  plus the gallery's own replacements (`National Park` → `NP`, `Alberta` →
+  `AB`), checked everywhere and applied by `--normalize-names`
 - Cross-album date collision detection (warns when unrelated albums share the
   same date)
 - EXIF timestamp validation: checks that media file timestamps match the album
@@ -160,7 +163,10 @@ Batch operations across multiple albums under a directory.
 - **`gallery check`**: Check all albums (integrity, naming conventions, EXIF
   timestamps, cross-album date collisions), collections and face clusters, and
   report what an interrupted run left behind
-- **`gallery fix`**: Apply fixes to all albums
+- **`gallery fix`**: Apply fixes to all albums; `--normalize-names` renames the
+  albums and collections whose name is not normalized
+- **`gallery list-name-suggestions`**: List the names worth a look, such as a
+  place spelled two ways, as text or as a CSV that `rename-from-csv` applies
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and

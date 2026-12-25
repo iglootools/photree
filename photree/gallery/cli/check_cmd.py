@@ -29,6 +29,8 @@ from photree.collection.check import build_gallery_lookup, check_all_collections
 from photree.collection.output import format_collection_issue
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
+from photree.common.unicode import nfc
+from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.gallery.cli.app import app
 from photree.gallery.cli.check_output import format_temp_files
 from photree.gallery.faces.check import (
@@ -41,6 +43,8 @@ from photree.gallery.faces.check import (
     check_face_clusters,
 )
 from photree.gallery.leftovers import find_gallery_temp_files
+from photree.gallery.name_suggestions import suggest_names
+from photree.gallery.names import plan_gallery_names
 
 
 @app.command("check")
@@ -101,8 +105,46 @@ def check_cmd(
         _check_collections(resolved, cwd),
         _check_faces(resolved, cwd),
     ]
+    if check_naming:
+        _print_name_hints(resolved, albums, cwd)
     if not all(results):
         raise typer.Exit(code=1)
+
+
+def _print_name_hints(gallery_dir: Path, albums: list[Path], cwd: Path) -> None:
+    """Say which command normalizes the names, and which lists the suggestions."""
+    flag = format_gallery_flag(gallery_dir, cwd)
+    # Accents stored in another form alone are no issue: see check_normalized.
+    to_normalize = [
+        a for a in plan_gallery_names(gallery_dir) if nfc(a.current_name) != a.new_name
+    ]
+    suggestions = suggest_names(albums, resolve_name_rules(gallery_dir))
+    hints = [
+        *(
+            [
+                (
+                    f"{len(to_normalize)} name(s) not normalized. Run 'photree "
+                    f"gallery fix --normalize-names --dry-run{flag}' to see the new "
+                    "names, then without --dry-run to apply them."
+                ),
+            ]
+            if to_normalize
+            else []
+        ),
+        *(
+            [
+                (
+                    f"{len(suggestions)} name suggestion(s). Run 'photree gallery "
+                    f"list-name-suggestions{flag}' to see them."
+                ),
+            ]
+            if suggestions
+            else []
+        ),
+    ]
+    if hints:
+        typer.echo("\nNames:")
+        console.print("\n".join(indent(h) for h in hints), markup=False)
 
 
 def _check_temp_files(gallery_dir: Path, cwd: Path, *, fatal_warnings: bool) -> bool:
@@ -126,7 +168,11 @@ def _check_collections(gallery_dir: Path, cwd: Path) -> bool:
     col_results = run_with_spinner(
         "Checking collections...",
         # The album checks above already report an album that cannot be read.
-        lambda: check_all_collections(gallery_dir, build_gallery_lookup(gallery_dir)),
+        lambda: check_all_collections(
+            gallery_dir,
+            build_gallery_lookup(gallery_dir),
+            resolve_name_rules(gallery_dir),
+        ),
     )
     if not col_results:
         return True

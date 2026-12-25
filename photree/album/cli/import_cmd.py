@@ -53,6 +53,7 @@ from photree.foundation.gallery_metadata import (
     find_gallery_dir,
     resolve_faces_enabled,
     resolve_link_mode,
+    resolve_name_rules,
 )
 from photree.foundation.linking import LinkMode
 
@@ -200,7 +201,11 @@ def _require_valid_name(
     problem while the album is being filled rather than when it reaches the
     gallery.
     """
-    check = check_import_naming([album_dir], gallery_of=find_gallery_dir)
+    check = check_import_naming(
+        [album_dir],
+        gallery_of=find_gallery_dir,
+        name_rules_for=resolve_name_rules,
+    )
     if check.success:
         return
     typer.echo("\nName Check:")
