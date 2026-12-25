@@ -65,6 +65,9 @@ def import_cmd(
     """
     Import an existing album directory into the gallery, then refresh the gallery.
 
+    An album already imported is skipped when its content is the same as in the
+    gallery, and refused when it is not, unless --reimport is given.
+
     The refresh covers what the gallery derives from its albums: face
     clusters, collections and browsable/.
     """

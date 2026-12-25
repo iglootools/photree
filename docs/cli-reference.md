@@ -1403,8 +1403,9 @@ Batch import album directories into the gallery.
 Either scan --dir for immediate subdirectories, or provide explicit
 album directories via --album-dir (repeatable). Copies each album to
 &lt;gallery&gt;/albums/YYYY/&lt;album-name&gt;/, generates missing IDs, refreshes
-JPEGs, and runs gallery-wide checks. Already-imported albums are skipped
-unless --reimport is given. The gallery (face clusters, collections,
+JPEGs, and runs gallery-wide checks. An already-imported album is skipped when
+its content is the same as in the gallery; when it is not, nothing is
+imported unless --reimport is given. The gallery (face clusters, collections,
 browsable/) is refreshed once at the end.
 
 **Usage**:
@@ -1428,6 +1429,9 @@ $ photree gallery import-all [OPTIONS]
 ### `photree gallery import`
 
 Import an existing album directory into the gallery, then refresh the gallery.
+
+An album already imported is skipped when its content is the same as in the
+gallery, and refused when it is not, unless --reimport is given.
 
 The refresh covers what the gallery derives from its albums: face
 clusters, collections and browsable/.

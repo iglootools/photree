@@ -1,6 +1,11 @@
 from pathlib import Path
 
-from photree.gallery.reimport_loss import ReimportLoss, find_reimport_loss
+from photree.gallery.reimport_loss import (
+    ImportedDifference,
+    ReimportLoss,
+    find_imported_difference,
+    find_reimport_loss,
+)
 from tests.testkit import add_consistent_ios_album, mark_album, write_file
 
 
@@ -67,3 +72,28 @@ class TestFindReimportLoss:
 
         assert loss is not None
         assert loss.deleted == (Path("std-main/orig-img/photo.jpg"),)
+
+
+class TestFindImportedDifference:
+    def test_identical_albums_do_not_differ(self, tmp_path: Path) -> None:
+        source, existing = _make_copies(tmp_path)
+        write_file(source / "main-jpg/IMG_0009.jpg")
+        write_file(existing / ".photree/cache/exif/main.yaml")
+
+        assert find_imported_difference(source, existing) is None
+
+    def test_reports_each_side_and_changed_content(self, tmp_path: Path) -> None:
+        source, existing = _make_copies(tmp_path)
+        write_file(source / "std-nelu/orig-img/a.jpg")
+        write_file(existing / "notes.txt")
+        original = Path("ios-main/orig-img/IMG_0001.HEIC")
+        write_file(source / original, "date-1")
+        write_file(existing / original, "date-2")
+
+        assert find_imported_difference(source, existing) == ImportedDifference(
+            source=source,
+            existing=existing,
+            only_in_source=(Path("std-nelu/orig-img/a.jpg"),),
+            only_in_gallery=(Path("notes.txt"),),
+            changed=(original,),
+        )

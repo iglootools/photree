@@ -205,7 +205,54 @@ class TestSkip:
         )
 
         assert result.exit_code == 0
-        assert "reimport" in result.output.lower()
+        assert "already imported, with the same content" in result.output
+
+    @pytest.mark.parametrize("dry_run", [(), ("--dry-run",)])
+    @pytest.mark.parametrize("command", ["import", "import-all"])
+    def test_changed_since_the_import_is_refused(
+        self,
+        tmp_path: Path,
+        command: str,
+        dry_run: tuple[str, ...],
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name, album_id = "2024-07-14 - Hiking", generate_album_id()
+        album = _place_gallery_album(gallery, name, album_id=album_id)
+        source = _make_source(tmp_path / "src", name, album_id=album_id)
+        write_file(source / "ios-main/orig-img/IMG_0002.HEIC", "new")
+
+        result = invoke_cli(
+            ["gallery", command, "-a", str(source), "-g", str(gallery), *dry_run],
+        )
+
+        assert result.exit_code == 1
+        assert "ios-main/orig-img/IMG_0002.HEIC" in result.output
+        assert "photree gallery import --reimport" in result.output
+        assert not (album / "ios-main/orig-img/IMG_0002.HEIC").exists()
+
+    @pytest.mark.parametrize("changed", [False, True])
+    def test_batch_goes_on_only_past_an_unchanged_album(
+        self,
+        tmp_path: Path,
+        *,
+        changed: bool,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name, album_id = "2024-07-14 - Hiking", generate_album_id()
+        _place_gallery_album(gallery, name, album_id=album_id)
+        source = _make_source(tmp_path / "src", name, album_id=album_id)
+        _make_source(tmp_path / "src", "2024-07-15 - Lake")
+        if changed:
+            write_file(source / "ios-main/orig-img/IMG_0001.HEIC", "edited")
+
+        result = invoke_cli(
+            ["gallery", "import-all", "-d", str(tmp_path / "src"), "-g", str(gallery)],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+
+        assert result.exit_code == int(changed), result.output
+        placed = (gallery / "albums/2024/2024-07-15 - Lake").exists()
+        assert placed is not changed
 
 
 class TestClobberGuard:

@@ -19,7 +19,11 @@ from photree.album.store.metadata import load_album_metadata
 from photree.albums.batchcli.check import on_check_end
 from photree.albums.index import AlbumIndex
 from photree.clihelpers.console import console, err_console
-from photree.clihelpers.progress import BatchProgressBar, StageProgressBar
+from photree.clihelpers.progress import (
+    BatchProgressBar,
+    StageProgressBar,
+    run_with_spinner,
+)
 from photree.clihelpers.usage import requires_option_error
 from photree.common.exif import exiftool_session
 from photree.common.fs import relative_path
@@ -63,13 +67,24 @@ def plan_imports_or_exit(
     """
     Plan a gallery import; exit 1 if any album fails pre-import validation.
 
+    So does an album already imported whose content changed, without *reimport*.
     A reimport that would lose files of the gallery fails it, unless *force*:
     those files are then listed as a warning. *force* without *reimport* is a
     usage error.
     """
     if force and not reimport:
         raise requires_option_error(("--force", "--reimport"))
-    plan = plan_imports(albums, index, gallery_dir, reimport=reimport, force=force)
+    # Every file of an album already imported is read, which can take a while.
+    plan = run_with_spinner(
+        "Checking the albums to import...",
+        lambda: plan_imports(
+            albums,
+            index,
+            gallery_dir,
+            reimport=reimport,
+            force=force,
+        ),
+    )
     if plan.has_errors:
         err_console.print(format_import_errors(plan, cwd))
         raise typer.Exit(code=1)

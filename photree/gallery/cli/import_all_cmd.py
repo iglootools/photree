@@ -95,8 +95,9 @@ def import_all_cmd(
     Either scan --dir for immediate subdirectories, or provide explicit
     album directories via --album-dir (repeatable). Copies each album to
     <gallery>/albums/YYYY/<album-name>/, generates missing IDs, refreshes
-    JPEGs, and runs gallery-wide checks. Already-imported albums are skipped
-    unless --reimport is given. The gallery (face clusters, collections,
+    JPEGs, and runs gallery-wide checks. An already-imported album is skipped when
+    its content is the same as in the gallery; when it is not, nothing is
+    imported unless --reimport is given. The gallery (face clusters, collections,
     browsable/) is refreshed once at the end.
     """
     runtime = album_runtime_of(ctx)

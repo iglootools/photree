@@ -874,8 +874,13 @@ keeps it, so a source and its gallery copy share their ID:
    `albums/YYYY/<name>/` exists. Any directory counts, even one that is not an
    album.
 
-Without `--reimport`, an imported album is skipped with a warning, and a run
-whose only non-imports are skips exits 0. `--reimport` on a new album is a
+Without `--reimport`, an imported album is compared with its gallery copy, in
+both directions and as [a reimport does](#reimport): byte by byte, leaving out
+the browsable and JPEG directories and hidden files. When they hold the same
+files, it is skipped with a warning, and a run whose only non-imports are skips
+exits 0. When they do not, the whole run is refused, dry runs included, and the
+files are listed: skipping would leave the user believing that the gallery has
+what the source holds. `--reimport` on a new album is a
 normal import.
 
 #### Reimport
