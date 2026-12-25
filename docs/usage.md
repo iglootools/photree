@@ -575,6 +575,9 @@ photree gallery export -p mega --dry-run
   are regenerable via `photree albums refresh`. Space-efficient for backups to
   destinations without hardlink/symlink support (e.g. MEGA).
 
+No layout exports `.photree/curated/`, the files you wrote about an album. An
+export used as a backup does not hold them: back the gallery itself up too.
+
 **Share directory layouts:**
 
 - `flat`: albums placed directly under the share directory

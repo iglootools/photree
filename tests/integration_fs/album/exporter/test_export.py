@@ -11,6 +11,7 @@ from photree.album.exporter.single import (
 )
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
 from photree.album.store.needs_rebuild import mark_for_rebuild
+from photree.album.store.protocol import CURATED_DIR
 from photree.config import ConfigError, ConfigErrorKind
 from photree.dates import DatePrefixError, DatePrefixKind
 from photree.foundation.layout import PHOTREE_DIR
@@ -310,6 +311,33 @@ class TestExportIosAll:
         assert (target / PHOTREE_DIR / "media-ids" / "main.yaml").is_file()
         assert not (target / PHOTREE_DIR / "cache").exists()
         assert not (target / PHOTREE_DIR / "needs-rebuild").exists()
+
+
+class TestCuratedFiles:
+    @pytest.mark.parametrize("album_layout", AlbumShareLayout)
+    def test_are_never_exported(
+        self,
+        tmp_path: Path,
+        album_layout: AlbumShareLayout,
+    ) -> None:
+        album_dir = _setup_ios_album(tmp_path / "trip")
+        _setup_photree_metadata(album_dir)
+        write_files(album_dir / PHOTREE_DIR / CURATED_DIR, ["location.yaml"])
+        target = tmp_path / "share" / "trip"
+
+        export_album(album_dir, target, album_layout=album_layout)
+
+        assert not list(target.rglob("location.yaml"))
+
+    def test_one_exported_before_is_removed(self, tmp_path: Path) -> None:
+        album_dir = _setup_ios_album(tmp_path / "trip")
+        _setup_photree_metadata(album_dir)
+        target = tmp_path / "share" / "trip"
+        write_files(target / PHOTREE_DIR / CURATED_DIR, ["location.yaml"])
+
+        export_album(album_dir, target, album_layout=AlbumShareLayout.ALL)
+
+        assert not (target / PHOTREE_DIR / CURATED_DIR).exists()
 
 
 def _setup_photree_metadata(album_dir: Path) -> None:
