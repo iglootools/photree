@@ -27,6 +27,7 @@ from photree.album.refresh import (
     RefreshFn,
     refresh_album_derived_data,
 )
+from photree.album.store.curated import read_curated_files, write_curated_files
 from photree.album.store.hidden_names import (
     gallery_album_dir,
     import_staging_dir,
@@ -35,7 +36,7 @@ from photree.album.store.hidden_names import (
 )
 from photree.album.store.media_metadata import load_media_metadata, save_media_metadata
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
-from photree.album.store.protocol import CURATED_LOCATION_YAML, AlbumMetadata
+from photree.album.store.protocol import AlbumMetadata
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, make_dirs, rename_path
 from photree.foundation.layout import PHOTREE_DIR
@@ -224,11 +225,10 @@ def _restore_photree(metadata_src: Path, dst: Path) -> None:
     Replace ``dst/.photree`` with metadata preserved from *metadata_src*.
 
     Keeps only the album ID (``album.yaml``), the media-id UUIDs
-    (``media-ids/``) and the location a person wrote
-    (``curated-location.yaml``) from the existing gallery copy; the source's
-    own (usually ID-less) metadata and any derived ``cache/`` are discarded so
-    the refresh stage rebuilds derived data cleanly. The source's
-    ``curated-location.yaml`` is kept when the gallery copy has none.
+    (``media-ids/``) and the curated files from the existing gallery copy; the
+    source's own (usually ID-less) metadata and any derived ``cache/`` are
+    discarded so the refresh stage rebuilds derived data cleanly. A curated file
+    only the source has is kept too.
 
     An existing copy without an ``album.yaml`` is not the source's album, so
     the source's own ID and UUIDs are kept instead: dropping them would give
@@ -238,34 +238,14 @@ def _restore_photree(metadata_src: Path, dst: Path) -> None:
     keep_from = metadata_src if load_album_metadata(metadata_src) is not None else dst
     meta = load_album_metadata(keep_from)
     media_meta = load_media_metadata(keep_from)
-    curated_location = next(
-        (
-            content
-            for album_dir in (metadata_src, dst)
-            if (content := _read_curated_location(album_dir)) is not None
-        ),
-        None,
-    )
+    curated_files = read_curated_files(dst) | read_curated_files(metadata_src)
     if photree_dir.exists():
         shutil.rmtree(photree_dir)
     if meta is not None:
         save_album_metadata(dst, meta)
     if media_meta is not None:
         save_media_metadata(dst, media_meta)
-    if curated_location is not None:
-        photree_dir.mkdir(exist_ok=True)
-        (photree_dir / CURATED_LOCATION_YAML).write_bytes(curated_location)
-
-
-def _read_curated_location(album_dir: Path) -> bytes | None:
-    """
-    Return the content of the album's ``curated-location.yaml``, if it has one.
-
-    As bytes: nothing reads its fields yet, and a rewrite would lose the
-    comments of a file edited by hand.
-    """
-    path = album_dir / PHOTREE_DIR / CURATED_LOCATION_YAML
-    return path.read_bytes() if path.exists() else None
+    write_curated_files(dst, curated_files)
 
 
 def swap_into_place(

@@ -438,7 +438,8 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     album.yaml              the album ID
     media-ids/              one file per media source: item UUID → key
       main.yaml
-    curated-location.yaml   where it was taken, written by a person (optional)
+    curated/                files a person wrote about the album (optional)
+      location.yaml         where it was taken
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
@@ -901,15 +902,15 @@ new album is a normal import.
 
 #### Reimport
 
-The gallery copy's `album.yaml`, `media-ids/` and `curated-location.yaml` are
-kept; everything else in its `.photree/` (`cache/`, `needs-rebuild/`) is
-dropped. `curated-location.yaml` holds where the photos were taken, as a person
-worked it out. photree does not read it yet, and copies it as it is. The
-source's is kept when the gallery copy has none. The source's media is copied
-into the hidden `.photree/staging/reimport/<album>`, the kept metadata restored
-over it (the source's own, when the gallery copy has none), and derived data
-rebuilt: media IDs keep the UUID of every surviving key, drop removed keys, and
-give new keys fresh UUIDs. The result is swapped in.
+The gallery copy's `album.yaml`, `media-ids/` and `curated/` are kept;
+everything else in its `.photree/` (`cache/`, `needs-rebuild/`) is dropped.
+`curated/` holds the files a person wrote about the album, which nothing can
+rebuild. photree does not read them yet, and copies every file there as it is,
+whatever its name. A file only the source has is kept too. The source's media is
+copied into the hidden `.photree/staging/reimport/<album>`, the kept metadata
+restored over it (the source's own, when the gallery copy has none), and derived
+data rebuilt: media IDs keep the UUID of every surviving key, drop removed keys,
+and give new keys fresh UUIDs. The result is swapped in.
 
 Everything the gallery copy gained since the first import would go with it, so
 before anything is written, each file of the gallery copy is compared with the
@@ -1587,8 +1588,8 @@ album is merged because of where it is. It refuses, before any change:
   iOS numbers start over after 9999, so the same number may be another photo;
 - **a file that belongs to no media source** in an album it would delete, but
   for those macOS writes (`.DS_Store`, `._*`);
-- **a `curated-location.yaml`** in an album it would delete, since nothing can
-  rebuild it. The first album keeps its own;
+- **a file in the `.photree/curated/`** of an album it would delete, since
+  nothing can rebuild it. The first album keeps its own;
 - **private albums with public ones**, albums of different galleries, and a
   media source that is iOS in one and std in another.
 

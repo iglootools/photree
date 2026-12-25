@@ -163,3 +163,8 @@ def _merge_partitions(
         [p for matched, _ in pairs for p in matched],
         [p for _, skipped in pairs for p in skipped],
     )
+
+
+def is_system_file(name: str) -> bool:
+    """Tell whether *name* is one macOS writes, which holds nothing of the user's."""
+    return name == ".DS_Store" or name.startswith("._")
