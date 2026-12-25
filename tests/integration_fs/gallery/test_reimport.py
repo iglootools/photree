@@ -7,7 +7,8 @@ from photree.album.jpeg import noop_convert_single
 from photree.album.refresh import AlbumRefreshResult
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
-from photree.album.store.protocol import AlbumMetadata
+from photree.album.store.protocol import CURATED_LOCATION_YAML, AlbumMetadata
+from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.importer import (
     ImportPipeline,
     TargetExistsError,
@@ -90,6 +91,46 @@ class TestReimportAlbum:
         assert _uuid_for_key(target, "0001") == uuid_0001
         assert _uuid_for_key(target, "0002") is not None
         assert (target / "ios-main/orig-img/IMG_0002.HEIC").is_file()
+
+    @pytest.mark.parametrize("source_has_one", [False, True])
+    def test_keeps_the_curated_location_of_the_gallery_copy(
+        self,
+        tmp_path: Path,
+        *,
+        source_has_one: bool,
+    ) -> None:
+        gallery, source, target = _first_import(tmp_path)
+        content = "# seen on a road sign\nareas: []\n"
+        write_file(target / PHOTREE_DIR / CURATED_LOCATION_YAML, content)
+        if source_has_one:
+            write_file(source / PHOTREE_DIR / CURATED_LOCATION_YAML, "areas: [old]\n")
+
+        reimport_album(
+            source_dir=source,
+            gallery_dir=gallery,
+            existing_dir=target,
+            pipeline=ImportPipeline(convert_file=noop_convert_single),
+        )
+
+        kept = target / PHOTREE_DIR / CURATED_LOCATION_YAML
+        assert kept.read_text(encoding="utf-8") == content
+
+    def test_keeps_the_curated_location_only_the_source_has(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery, source, target = _first_import(tmp_path)
+        write_file(source / PHOTREE_DIR / CURATED_LOCATION_YAML, "areas: []\n")
+
+        reimport_album(
+            source_dir=source,
+            gallery_dir=gallery,
+            existing_dir=target,
+            pipeline=ImportPipeline(convert_file=noop_convert_single),
+        )
+
+        kept = target / PHOTREE_DIR / CURATED_LOCATION_YAML
+        assert kept.read_text(encoding="utf-8") == "areas: []\n"
 
     def test_prunes_removed_files(self, tmp_path: Path) -> None:
         gallery, source, target = _first_import(tmp_path)
