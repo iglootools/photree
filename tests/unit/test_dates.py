@@ -16,6 +16,7 @@ from photree.dates import (
     is_valid_date,
     parse_month_prefix,
     parse_year_prefix,
+    period_range,
     range_contains,
     ranges_overlap,
     timestamp_in_range,
@@ -292,3 +293,25 @@ class TestComputeCoveringDate:
     def test_invalid_date_raises(self) -> None:
         with pytest.raises(InvalidDateError):
             compute_covering_date(["2024-07-14", "2024-02-31"])
+
+
+class TestPeriodRange:
+    @pytest.mark.parametrize(
+        ("period", "expected"),
+        [
+            ("2024-07--", (date(2024, 7, 1), date.max)),
+            ("2024-07-14--", (date(2024, 7, 14), date.max)),
+            ("2024-07--2024-08", (date(2024, 7, 1), date(2024, 8, 31))),
+            ("2024", (date(2024, 1, 1), date(2024, 12, 31))),
+        ],
+    )
+    def test_period_may_have_no_end(
+        self,
+        period: str,
+        expected: tuple[date, date],
+    ) -> None:
+        assert period_range(period) == expected
+
+    @pytest.mark.parametrize("period", ["2024-13--", "--2024", "--", "", "soon--"])
+    def test_what_is_no_date_has_no_range(self, period: str) -> None:
+        assert period_range(period) is None

@@ -34,5 +34,5 @@ def save_collection_metadata(
     make_dirs(photree_dir)
     write_yaml(
         photree_dir / COLLECTION_YAML,
-        metadata.model_dump(by_alias=True, mode="json"),
+        metadata.model_dump(by_alias=True, mode="json", exclude_none=True),
     )

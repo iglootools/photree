@@ -5,6 +5,7 @@ Called by ``gallery refresh`` to, in order:
 
 1. Scan and validate the albums and collections (``scan``)
 2. Check the events, and name each after its members' dates (``events``)
+3. Fill each era with what starts during its periods (``eras``)
 
 Everything is planned, and its changes validated, before the filesystem is
 touched: a refresh that reports a planning error has written nothing. A dry run
@@ -14,9 +15,10 @@ plans only (:func:`plan_collection_refresh`, then
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.collection.refresh.eras import ErasPlan, plan_eras, write_eras
 from photree.collection.refresh.events import EventsPlan, plan_events
 from photree.collection.refresh.moves import move_events
 from photree.collection.refresh.result import CollectionRefreshResult
@@ -25,6 +27,7 @@ from photree.collection.refresh.scan import scan_gallery
 # Refresh stage names (for progress callbacks)
 STAGE_SCAN = "scan"
 STAGE_EVENTS = "events"
+STAGE_ERAS = "eras"
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,7 @@ class CollectionRefreshPlan:
 
     gallery_dir: Path
     events: EventsPlan
+    eras: ErasPlan
 
 
 def plan_collection_refresh(
@@ -65,11 +69,13 @@ def plan_collection_refresh(
         scan = scan_gallery(gallery_dir)
     if scan.errors:
         return CollectionRefreshResult(errors=scan.errors)
-    match plan_events(gallery_dir, scan.albums, scan.collections):
-        case tuple() as errors:
-            return CollectionRefreshResult(errors=errors)
-        case events:
-            return CollectionRefreshPlan(gallery_dir=gallery_dir, events=events)
+    events = plan_events(gallery_dir, scan.albums, scan.collections)
+    if isinstance(events, tuple):
+        return CollectionRefreshResult(errors=events)
+    eras = plan_eras(scan.albums, events.collections)
+    if isinstance(eras, tuple):
+        return CollectionRefreshResult(errors=eras)
+    return CollectionRefreshPlan(gallery_dir=gallery_dir, events=events, eras=eras)
 
 
 def planned_refresh_result(
@@ -84,10 +90,13 @@ def planned_refresh_result(
     Goes through the same stages as :func:`carry_out_collection_refresh`, so a
     dry run's progress reads as the real run's.
     """
-    with _Notifier(on_stage_start, on_stage_end).stage(STAGE_EVENTS):
-        pass
+    notifier = _Notifier(on_stage_start, on_stage_end)
+    for stage in (STAGE_EVENTS, STAGE_ERAS):
+        with notifier.stage(stage):
+            pass
     return CollectionRefreshResult(
         renamed=tuple((m.path.name, m.target.name) for m in plan.events.moves),
+        updated=tuple(era.name for era in plan.eras.updates),
     )
 
 
@@ -101,14 +110,21 @@ def carry_out_collection_refresh(
     Write each stage of *plan*.
 
     The events are renamed all or none: a rename that fails is returned as an
-    error, with none made.
+    error, with none made. An era that cannot be saved is returned as one too,
+    beside the changes made before it, which the next refresh completes.
     """
-    with _Notifier(on_stage_start, on_stage_end).stage(STAGE_EVENTS):
+    notifier = _Notifier(on_stage_start, on_stage_end)
+    with notifier.stage(STAGE_EVENTS):
         error = move_events(plan.gallery_dir, plan.events.moves)
-    return (
-        CollectionRefreshResult(errors=(error,))
-        if error is not None
-        else planned_refresh_result(plan)
+    if error is not None:
+        return CollectionRefreshResult(errors=(error,))
+    with notifier.stage(STAGE_ERAS):
+        written, error = write_eras(plan.eras.updates)
+    planned = planned_refresh_result(plan)
+    return replace(
+        planned,
+        updated=planned.updated[:written],
+        errors=(error,) if error is not None else (),
     )
 
 

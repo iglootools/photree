@@ -37,6 +37,9 @@ class CollectionRefreshErrorKind(StrEnum):
     EVENT_NAME_TOO_LONG = auto()
     """``path``: event whose name, once dated, is over the filesystem's limit."""
 
+    INCOMPLETE_ERA = auto()
+    """``path``: era whose ``collection.yaml`` has no thread or no period."""
+
     COLLECTION_TARGET_EXISTS = auto()
     """``path``: event being renamed; ``target``: the name already taken."""
 
@@ -47,6 +50,9 @@ class CollectionRefreshErrorKind(StrEnum):
     The moves done before the failure are rolled back; ``stranded`` lists
     the directories that could not be put back, each with where it belongs.
     """
+
+    ERA_NOT_WRITTEN = auto()
+    """``path``: era whose members could not be saved; ``cause``."""
 
 
 @dataclass(frozen=True)
@@ -75,7 +81,8 @@ class CollectionRefreshError:
 class CollectionRefreshResult:
     """What a collection refresh changed, by name, and the errors that stopped it."""
 
-    renamed: tuple[tuple[str, str], ...] = ()  # old name, then new name
+    renamed: tuple[tuple[str, str], ...] = ()  # events: old name, then new name
+    updated: tuple[str, ...] = ()  # eras whose members changed
     errors: tuple[CollectionRefreshError, ...] = ()
 
     @property

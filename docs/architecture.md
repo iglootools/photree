@@ -224,10 +224,11 @@ side; output modules live next to the logic they render (`output.py` or
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery),
   `init.py`, `importer/` (`collection import`), `check.py`, `membership.py`
   (the membership graph: its cycles, and which events list a member),
-  `event_dates.py` (an event's date, from its members'),
+  `event_dates.py` (an event's date, from its members'), `era_members.py` (what
+  an era holds, from its periods), `era_settings.py` (its thread and periods),
   `album_replacement.py` (the albums an event lists, once some are split or
-  merged), `stats/`, and `refresh/` (`scan`, `events`, and `moves`, which
-  renames them), orchestrated by `refresh_collections`. See
+  merged), `stats/`, and `refresh/` (`scan`; `events`, with `moves`, which
+  renames them; and `eras`), orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),

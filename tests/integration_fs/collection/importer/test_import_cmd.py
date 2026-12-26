@@ -33,6 +33,7 @@ from photree.collection.store.protocol import (
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
+    make_era,
     make_event,
     make_gallery,
     make_gallery_album,
@@ -389,6 +390,16 @@ class TestImportMembersErrors:
 
         assert exc_info.value.kind == CollectionImportErrorKind.NO_KIND
         assert exc_info.value.collection_dir == col_dir
+
+    def test_era_raises_structured_error(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        _write_csv(era / SELECTION_CSV, ["x"])
+
+        with pytest.raises(CollectionImportError) as exc_info:
+            import_collection_members(era, lambda: scan_gallery(gallery))
+
+        assert exc_info.value.kind == CollectionImportErrorKind.COMPUTED_MEMBERS
 
     def test_missing_metadata_raises_structured_error(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

@@ -536,10 +536,10 @@ another command runs.
 
 ### Collections
 
-A collection is an **event** (the albums of a trip, a wedding, a week of skiing)
-or a **selection** (photos and videos picked by hand). The directory it is in
-says which. See [domain.md — Collection](./domain.md#collection) for what each
-may hold.
+A collection is an **event** (the albums of a trip, a wedding, a week of
+skiing), an **era** (the years in a city, a job) or a **selection** (photos and
+videos picked by hand). The directory it is in says which. See
+[domain.md — Collection](./domain.md#collection) for what each may hold.
 
 **Make an event of a few albums:**
 
@@ -562,6 +562,23 @@ The gallery refresh that follows renames the event to the dates of its albums,
 such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
+
+**Make an era:**
+
+```bash
+mkdir -p "collections/eras/Living in Lisbon"
+photree collection init -c "collections/eras/Living in Lisbon" \
+  --thread place --period 2019-09--2021-06 --period 2024-07--
+
+# Change its thread, or all of its periods
+photree collection metadata set -c "collections/eras/Living in Lisbon" \
+  --period "2019-09--2021-06 - First flat" --period 2024-07--2025-01-15
+```
+
+The gallery refresh that follows lists in it every album and event that starts
+during one of its periods. A period without an end (`2024-07--`) is for an era
+that still lasts. Eras of one thread, a word of your choice such as `place` or
+`work`, are shown together.
 
 **Pick photos into a selection:**
 

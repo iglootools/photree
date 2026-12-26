@@ -39,6 +39,7 @@ class CollectionImportErrorKind(StrEnum):
 
     NO_METADATA = auto()
     NO_KIND = auto()
+    COMPUTED_MEMBERS = auto()
     NO_SELECTION = auto()
 
 
@@ -111,7 +112,11 @@ def _cleanup_selection(collection_dir: Path) -> None:
 def _load_importable(
     collection_dir: Path,
 ) -> tuple[CollectionMetadata, CollectionKind]:
-    """Load the collection's metadata and kind, refusing one that has none."""
+    """
+    Load the collection's metadata and kind, refusing one that has none.
+
+    And an era: a refresh would replace what an import added to it.
+    """
     match (
         load_collection_metadata(collection_dir),
         find_collection_kind(collection_dir.resolve()),
@@ -124,6 +129,11 @@ def _load_importable(
         case (_, None):
             raise CollectionImportError(
                 CollectionImportErrorKind.NO_KIND,
+                collection_dir,
+            )
+        case (_, CollectionKind.ERA):
+            raise CollectionImportError(
+                CollectionImportErrorKind.COMPUTED_MEMBERS,
                 collection_dir,
             )
         case (metadata, kind):
@@ -174,7 +184,8 @@ def plan_collection_import(
     collection must not hold (see :mod:`.member_rules`).
 
     Raises :class:`CollectionImportError` when the collection has no
-    metadata, is in no kind's directory, or has no selection entries.
+    metadata, is in no kind's directory, is an era, or has no selection
+    entries.
     """
     metadata, kind = _load_importable(collection_dir)
 

@@ -24,6 +24,7 @@ from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR
 from tests.testkit import (
     make_collection,
+    make_era,
     make_event,
     make_gallery,
     make_gallery_album,
@@ -173,6 +174,88 @@ class TestEventNames:
         assert refresh_collections(gallery) == CollectionRefreshResult()
 
 
+class TestEras:
+    def test_era_lists_the_albums_and_events_of_its_periods(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _, in_event = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        _, alone = make_gallery_album(gallery, "2024-07-20 - Dinner")
+        make_gallery_album(gallery, "2024-10-01 - Autumn")
+        _, later = make_gallery_album(gallery, "2025-06-01 - Back")
+        # The event has no date of its own until this very refresh.
+        _, trip = make_event(gallery, "Trip", albums=[in_event])
+        era = make_era(
+            gallery,
+            "Living in Lisbon",
+            periods=["2024-07--2024-09", "2025-05--"],
+        )
+        selection, _ = make_selection(gallery, "Best")
+        before = _load_metadata(selection)
+
+        result = refresh_collections(gallery)
+
+        assert result == CollectionRefreshResult(
+            renamed=(("Trip", "2024-07-14 - Trip"),),
+            updated=("Living in Lisbon",),
+        )
+        filled = _load_metadata(era)
+        assert filled.albums == [alone, later]
+        assert filled.collections == [trip]
+        assert filled.thread == "place"
+        assert _load_metadata(selection) == before
+        assert refresh_collections(gallery) == CollectionRefreshResult()
+
+    def test_one_album_can_be_in_eras_that_overlap(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        eras = [
+            make_era(gallery, "Lisbon", thread="place", periods=["2024"]),
+            make_era(gallery, "University", thread="work", periods=["2023--2024"]),
+        ]
+
+        assert refresh_collections(gallery).success
+        assert [_load_metadata(era).albums for era in eras] == [[album], [album]]
+
+    def test_what_left_the_periods_leaves_the_era(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        refresh_collections(gallery)
+
+        album.rename(album.with_name("2025-07-14 - Hiking"))
+
+        assert refresh_collections(gallery).updated == ("Lisbon",)
+        assert _load_metadata(era).albums == []
+
+    @pytest.mark.skipif(
+        os.geteuid() == 0,
+        reason="root writes whatever the permissions",
+    )
+    def test_failed_write_reports_the_changes_made_before_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        make_event(gallery, "Trip", albums=[album])
+        make_era(gallery, "A", periods=["2024"])
+        stuck = make_era(gallery, "B", periods=["2024"])
+        metadata_dir = stuck / ".photree"
+        metadata_dir.chmod(0o500)
+        try:
+            result = refresh_collections(gallery)
+        finally:
+            metadata_dir.chmod(0o700)
+
+        assert result.renamed == (("Trip", "2024-07-14 - Trip"),)
+        assert result.updated == ("A",)
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.ERA_NOT_WRITTEN, stuck),
+        ]
+
+
 class TestDryRun:
     def test_reports_what_the_refresh_does_and_writes_nothing(
         self,
@@ -181,12 +264,14 @@ class TestDryRun:
         gallery = make_gallery(tmp_path)
         _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
         make_event(gallery, "Iceland", albums=[album])
+        make_era(gallery, "Lisbon", periods=["2024"])
         before = tree_snapshot(gallery)
 
         dry = _dry_run(gallery)
 
         assert tree_snapshot(gallery) == before
         assert dry.renamed == (("Iceland", "2024-07-14 - Iceland"),)
+        assert dry.updated == ("Lisbon",)
         assert refresh_collections(gallery) == dry
 
 
@@ -267,6 +352,14 @@ class TestRefusals:
         assert self._refused(gallery) == tuple(
             CollectionRefreshError(CollectionRefreshErrorKind.EVENT_CYCLE, path=path)
             for path in (first, second)
+        )
+
+    def test_era_without_settings(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era, _ = make_collection(gallery / COLLECTIONS_DIR / "eras", "Lisbon")
+
+        assert self._refused(gallery) == (
+            CollectionRefreshError(CollectionRefreshErrorKind.INCOMPLETE_ERA, path=era),
         )
 
     def test_name_taken_by_a_directory(self, tmp_path: Path) -> None:

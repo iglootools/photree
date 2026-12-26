@@ -36,12 +36,16 @@ class TestFormatCollectionChanges:
     def test_no_change_says_so(self) -> None:
         assert format_collection_changes(CollectionRefreshResult()) == ["no changes"]
 
-    def test_every_rename_is_listed(self) -> None:
-        result = CollectionRefreshResult(renamed=(("A", "B"), ("C", "D")))
+    def test_every_change_is_listed(self) -> None:
+        result = CollectionRefreshResult(
+            renamed=(("A", "B"), ("C", "D")),
+            updated=("E",),
+        )
 
         assert format_collection_changes(result) == [
             "renamed: A -> B",
             "renamed: C -> D",
+            "updated: E",
         ]
 
 
@@ -158,8 +162,9 @@ class TestFormatCollectionRefreshError:
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
             "collections/2024/2024 - Trip is in no directory of a collection "
-            "kind.\nMove it into collections/events/ or collections/selections/ "
-            "of the gallery.\nThen run 'photree gallery refresh'."
+            "kind.\nMove it into collections/events/, collections/eras/ or "
+            "collections/selections/ of the gallery.\nThen run "
+            "'photree gallery refresh'."
         )
 
     def test_name_too_long_asks_for_a_shorter_title(self) -> None:

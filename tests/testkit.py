@@ -13,7 +13,9 @@ from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.era_settings import build_era_settings
 from photree.collection.id import generate_collection_id
+from photree.collection.init import init_collection
 from photree.collection.naming import event_target_dir
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
@@ -23,6 +25,7 @@ from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_me
 from photree.foundation.layout import (
     ALBUMS_DIR,
     COLLECTIONS_DIR,
+    ERAS_DIR,
     GPS_TRACKS_DIR,
     SELECTIONS_DIR,
 )
@@ -259,6 +262,20 @@ def make_event(
 ) -> tuple[Path, str]:
     """:func:`make_collection` where the gallery keeps an event of that name."""
     return make_collection(event_target_dir(gallery, name).parent, name, **fields)
+
+
+def make_era(
+    gallery: Path,
+    name: str,
+    *,
+    periods: Sequence[str],
+    thread: str = "place",
+) -> Path:
+    """Create an era in ``collections/eras/``, with *periods* as ``--period`` takes."""
+    era_dir = gallery / COLLECTIONS_DIR / ERAS_DIR / name
+    era_dir.mkdir(parents=True)
+    init_collection(era_dir, era=build_era_settings(thread, periods))
+    return era_dir
 
 
 def make_selection(

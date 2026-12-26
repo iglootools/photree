@@ -1,0 +1,87 @@
+from pathlib import Path
+
+import pytest
+
+from photree.collection.store.metadata import load_collection_metadata
+from photree.collection.store.protocol import CollectionMetadata
+from tests.fakes import invoke_cli
+from tests.testkit import make_era, make_event, make_gallery, make_gallery_album
+
+
+def _load(collection_dir: Path) -> CollectionMetadata:
+    metadata = load_collection_metadata(collection_dir)
+    assert metadata is not None
+    return metadata
+
+
+def _periods(era: Path) -> list[str]:
+    return [period.dates for period in _load(era).periods or []]
+
+
+class TestCollectionMetadataSet:
+    def test_periods_replace_the_ones_there_and_the_era_follows(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        era = make_era(gallery, "Lisbon", periods=["2019", "2021"])
+
+        result = invoke_cli(
+            ["collection", "metadata", "set", "-c", str(era), "--period", "2024--"],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "periods: 2019, 2021 -> 2024--" in result.output
+        assert _periods(era) == ["2024--"]
+        assert _load(era).thread == "place"
+        assert _load(era).albums == [album]
+
+    def test_thread_alone_keeps_the_periods(self, tmp_path: Path) -> None:
+        era = make_era(make_gallery(tmp_path), "Lisbon", periods=["2019 - Flat"])
+        before = _load(era).periods
+
+        result = invoke_cli(
+            [
+                *("collection", "metadata", "set", "-c", str(era)),
+                *("--thread", "work", "--no-gallery-refresh"),
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "thread: place -> work" in result.output
+        assert _load(era).periods == before
+
+    def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
+        era = make_era(make_gallery(tmp_path), "Lisbon", periods=["2019"])
+        before = _load(era)
+
+        result = invoke_cli(
+            ["collection", "metadata", "set", "-c", str(era), "--thread", "x", "-n"],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "[dry-run] Would update" in result.output
+        assert _load(era) == before
+
+    @pytest.mark.parametrize(
+        ("options", "said"),
+        [
+            ((), "No fields specified"),
+            (("--thread", "x"), "are for eras"),
+        ],
+    )
+    def test_refused_on_an_event_or_without_a_field(
+        self,
+        tmp_path: Path,
+        options: tuple[str, ...],
+        said: str,
+    ) -> None:
+        event, _ = make_event(make_gallery(tmp_path), "Trip")
+
+        result = invoke_cli(
+            ["collection", "metadata", "set", "-c", str(event), *options],
+        )
+
+        assert result.exit_code == 2
+        assert said in result.output

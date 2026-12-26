@@ -17,6 +17,7 @@ from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
+from photree.collection.output import format_period
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
@@ -34,6 +35,8 @@ _CSV_HEADER = [
     "location",
     "tags",
     "kind",
+    "thread",
+    "periods",
     "albums",
     "collections",
     "images",
@@ -94,6 +97,11 @@ def _member_counts(meta: CollectionMetadata | None) -> list[str]:
     ]
 
 
+def _periods(meta: CollectionMetadata | None) -> list[str]:
+    periods = meta.periods if meta is not None else None
+    return [format_period(period) for period in periods or []]
+
+
 def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
     meta = load_collection_metadata(col_dir)
     parsed = parse_collection_name(col_dir.name)
@@ -105,6 +113,8 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
         parsed.location or "",
         "private" if parsed.private else "",
         find_collection_kind(col_dir) or "",
+        (meta.thread or "") if meta is not None else "",
+        ", ".join(_periods(meta)),
         *_member_counts(meta),
     ]
 
@@ -125,6 +135,8 @@ def _metadata_lines(col_dir: Path, meta: CollectionMetadata | None) -> list[str]
         [
             f"id: {format_collection_external_id(meta.id)}",
             f"kind: {find_collection_kind(col_dir) or '(none)'}",
+            *([f"thread: {meta.thread}"] if meta.thread is not None else []),
+            *(f"period: {period}" for period in _periods(meta)),
         ]
         if meta is not None
         else ["id: (missing)"]
