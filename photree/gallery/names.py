@@ -15,8 +15,8 @@ def plan_gallery_names(gallery_dir: Path) -> tuple[RenameAction, ...]:
     """
     Return the renames that normalize every name in the gallery.
 
-    Collections are renamed along with the albums: an implicit one is matched to
-    its albums by their series, so the two names must change together.
+    Collections are renamed along with the albums, so that an event and the
+    series of its albums stay written the same way.
     """
     rules = resolve_name_rules(gallery_dir)
     return (

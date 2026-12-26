@@ -227,13 +227,11 @@ side; output modules live next to the logic they render (`output.py` or
     `stats/`.
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery),
   `init.py`, `importer/` (`collection import`), `check.py`, `membership.py`
-  (the membership graph and its cycles), `settings.py` (`collection metadata
-  set`: the lifecycle conversion, and the update it writes),
-  `album_replacement.py` (the albums a collection lists, once some are split or
-  merged), `stats/`, and
-  `refresh/`: membership refresh with one module per phase (`scan`,
-  `title_sync`, `implicit` / `implicit_match` / `series`, `smart`),
-  orchestrated by `refresh_collections`. See
+  (the membership graph: its cycles, and which events list a member),
+  `event_dates.py` (an event's date, from its members'),
+  `album_replacement.py` (the albums an event lists, once some are split or
+  merged), `stats/`, and `refresh/` (`scan`, `events`, and `moves`, which
+  renames them), orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `reading/` (what a recording's file says, one module per family of formats),
@@ -260,5 +258,5 @@ side; output modules live next to the logic they render (`output.py` or
   (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
   metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
   suggesting better ones), `faces/` (clustering), `index.py`, `stats.py`.
-  `gallery refresh` delegates collection membership to
+  `gallery refresh` delegates the collections to
   `collection.refresh_collections`.

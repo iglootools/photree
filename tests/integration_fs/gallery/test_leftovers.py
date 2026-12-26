@@ -6,13 +6,13 @@ from photree.foundation.gallery_metadata import GALLERY_YAML
 from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.faces.manifest import gallery_faces_dir, manifest_path
 from photree.gallery.leftovers import find_gallery_temp_files
-from tests.testkit import make_gallery, make_gallery_collection, write_file
+from tests.testkit import make_event, make_gallery, write_file
 
 
 class TestFindGalleryTempFiles:
     def test_clean_gallery_has_none(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        make_gallery_collection(gallery, "2024-07 - Summer")
+        make_event(gallery, "2024-07 - Summer")
 
         assert find_gallery_temp_files(gallery) == ()
 
@@ -21,8 +21,8 @@ class TestFindGalleryTempFiles:
         tmp_path: Path,
     ) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(gallery, "2024-07 - Summer")
-        new_col_dir = gallery / "collections" / "2024" / "2024-08 - Beach"
+        col_dir, _ = make_event(gallery, "2024-07 - Summer")
+        new_col_dir = gallery / "collections" / "events" / "2024" / "2024-08 - Beach"
         temps = (
             temp_path(gallery / PHOTREE_DIR / GALLERY_YAML),
             gallery_faces_dir(gallery) / f"{manifest_path(gallery).name}.tmp",

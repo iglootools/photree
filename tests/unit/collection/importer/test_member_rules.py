@@ -11,24 +11,27 @@ from photree.collection.importer.resolve import (
     ScannedCollection,
     ScannedMedia,
 )
-from photree.collection.store.protocol import MemberId, MemberType
+from photree.collection.store.protocol import CollectionKind, MemberId, MemberType
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 
 _TRIP = AlbumId("trip")
+_TAKEN = AlbumId("taken")
+_MINE = AlbumId("mine")
 _SECRET = AlbumId("secret")
 _TARGET = CollectionId("target")
 _PARENT = CollectionId("parent")
 _GRANDPARENT = CollectionId("grandparent")
 _SIBLING = CollectionId("sibling")
+_BEST = CollectionId("best")
 _PHOTO = MediaId("photo-1")
 
-_HIDDEN = CollectionId("hidden")
 
 _PRIVATE_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, MediaKey("0001"))
 
 _INDEX = GalleryIndex(
     albums=(
         ScannedAlbum(_TRIP, "2024-07-14 - Trip", "2024-07-14", ()),
+        ScannedAlbum(_TAKEN, "2024-07-16 - Taken", "2024-07-16", ()),
         ScannedAlbum(
             _SECRET,
             "2024-07-15 - Secret [private]",
@@ -38,11 +41,22 @@ _INDEX = GalleryIndex(
         ),
     ),
     collections=(
-        ScannedCollection(_TARGET, "2024 - Target"),
-        ScannedCollection(_HIDDEN, "2024 - Hidden [private]", private=True),
-        ScannedCollection(_PARENT, "2024 - Parent", collections=(_TARGET,)),
-        ScannedCollection(_GRANDPARENT, "Grandparent", collections=(_PARENT,)),
-        ScannedCollection(_SIBLING, "2024 - Sibling"),
+        ScannedCollection(_TARGET, "2024 - Target", CollectionKind.EVENT, (_MINE,)),
+        ScannedCollection(
+            _PARENT,
+            "2024 - Parent",
+            CollectionKind.EVENT,
+            albums=(_TAKEN,),
+            collections=(_TARGET,),
+        ),
+        ScannedCollection(
+            _GRANDPARENT,
+            "Grandparent",
+            CollectionKind.EVENT,
+            collections=(_PARENT,),
+        ),
+        ScannedCollection(_SIBLING, "2024 - Sibling", CollectionKind.EVENT),
+        ScannedCollection(_BEST, "Best", CollectionKind.SELECTION),
     ),
 )
 
@@ -52,60 +66,92 @@ def _entry(member_type: MemberType, member_id: MemberId) -> ResolvedEntry:
 
 
 def _kinds(
+    collection_id: CollectionId,
+    kind: CollectionKind,
     *entries: ResolvedEntry,
     private: bool = False,
 ) -> list[tuple[str, MemberRuleErrorKind]]:
     return [
         (e.entry, e.kind)
-        for e in check_member_rules(_TARGET, entries, _INDEX, private=private)
+        for e in check_member_rules(
+            collection_id,
+            kind,
+            entries,
+            _INDEX,
+            private=private,
+        )
     ]
 
 
-class TestPrivateMembers:
-    def test_private_members_are_refused_in_a_non_private_collection(self) -> None:
-        assert _kinds(
-            _entry(MemberType.ALBUM, _SECRET),
-            _entry(MemberType.IMAGE, _PHOTO),
-            _entry(MemberType.COLLECTION, _HIDDEN),
-            _entry(MemberType.ALBUM, _TRIP),
-        ) == [
-            (_SECRET, MemberRuleErrorKind.PRIVATE_MEMBER),
-            (_PHOTO, MemberRuleErrorKind.PRIVATE_MEMBER),
-            (_HIDDEN, MemberRuleErrorKind.PRIVATE_MEMBER),
-        ]
-
-    def test_private_collection_takes_private_members(self) -> None:
+class TestEvents:
+    def test_albums_and_events_in_no_other_event_are_accepted(self) -> None:
         assert (
             _kinds(
+                _TARGET,
+                CollectionKind.EVENT,
+                _entry(MemberType.ALBUM, _TRIP),
+                _entry(MemberType.ALBUM, _MINE),
                 _entry(MemberType.ALBUM, _SECRET),
-                _entry(MemberType.IMAGE, _PHOTO),
-                private=True,
+                _entry(MemberType.COLLECTION, _SIBLING),
             )
             == []
         )
 
-
-class TestMembershipCycles:
-    def test_collection_containing_the_target_is_refused(self) -> None:
+    def test_media_and_selections_are_refused(self) -> None:
         assert _kinds(
-            _entry(MemberType.COLLECTION, _PARENT),
-            _entry(MemberType.COLLECTION, _GRANDPARENT),
-            _entry(MemberType.COLLECTION, _TARGET),
-            _entry(MemberType.COLLECTION, _SIBLING),
+            _TARGET,
+            CollectionKind.EVENT,
+            _entry(MemberType.IMAGE, _PHOTO),
+            _entry(MemberType.COLLECTION, _BEST),
         ) == [
-            (_PARENT, MemberRuleErrorKind.MEMBERSHIP_CYCLE),
-            (_GRANDPARENT, MemberRuleErrorKind.MEMBERSHIP_CYCLE),
-            (_TARGET, MemberRuleErrorKind.MEMBERSHIP_CYCLE),
+            (_PHOTO, MemberRuleErrorKind.NOT_ALLOWED),
+            (_BEST, MemberRuleErrorKind.NOT_ALLOWED),
         ]
 
-    def test_error_names_the_member(self) -> None:
-        entry = ResolvedEntry("2024 - Parent", None, MemberType.COLLECTION, _PARENT)
+    def test_album_of_another_event_is_refused_naming_it(self) -> None:
+        entry = _entry(MemberType.ALBUM, _TAKEN)
 
-        assert check_member_rules(_TARGET, (entry,), _INDEX, private=False) == (
+        assert check_member_rules(
+            _TARGET,
+            CollectionKind.EVENT,
+            (entry,),
+            _INDEX,
+            private=False,
+        ) == (
             MemberRuleError(
-                "2024 - Parent",
-                MemberRuleErrorKind.MEMBERSHIP_CYCLE,
-                MemberType.COLLECTION,
-                _PARENT,
+                _TAKEN,
+                MemberRuleErrorKind.IN_ANOTHER_EVENT,
+                MemberType.ALBUM,
+                _TAKEN,
+                collection_kind=CollectionKind.EVENT,
+                other_event="2024 - Parent",
             ),
         )
+
+    def test_event_containing_the_target_is_refused(self) -> None:
+        assert _kinds(
+            _TARGET,
+            CollectionKind.EVENT,
+            _entry(MemberType.COLLECTION, _GRANDPARENT),
+        ) == [(_GRANDPARENT, MemberRuleErrorKind.MEMBERSHIP_CYCLE)]
+
+
+class TestSelections:
+    def test_albums_and_events_are_refused(self) -> None:
+        assert _kinds(
+            _BEST,
+            CollectionKind.SELECTION,
+            _entry(MemberType.ALBUM, _TRIP),
+            _entry(MemberType.COLLECTION, _SIBLING),
+        ) == [
+            (_TRIP, MemberRuleErrorKind.NOT_ALLOWED),
+            (_SIBLING, MemberRuleErrorKind.NOT_ALLOWED),
+        ]
+
+    def test_media_of_a_private_album_needs_a_private_selection(self) -> None:
+        photo = _entry(MemberType.IMAGE, _PHOTO)
+
+        assert _kinds(_BEST, CollectionKind.SELECTION, photo) == [
+            (_PHOTO, MemberRuleErrorKind.PRIVATE_MEDIA),
+        ]
+        assert _kinds(_BEST, CollectionKind.SELECTION, photo, private=True) == []
