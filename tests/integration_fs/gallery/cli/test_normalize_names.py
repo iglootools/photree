@@ -6,11 +6,6 @@ from unicodedata import normalize
 
 import pytest
 
-from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionStrategy,
-)
 from photree.foundation.gallery_metadata import (
     GalleryMetadata,
     load_gallery_metadata,
@@ -19,9 +14,9 @@ from photree.foundation.gallery_metadata import (
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_album,
+    make_event,
     make_gallery,
     make_gallery_album,
-    make_gallery_collection,
     mark_album,
     tree_snapshot,
 )
@@ -45,7 +40,7 @@ def _gallery_with_rules(parent: Path) -> Path:
 
 
 class TestGalleryFixNormalizeNames:
-    def test_albums_and_their_implicit_collection_are_renamed_together(
+    def test_albums_and_their_event_are_renamed_together(
         self,
         tmp_path: Path,
     ) -> None:
@@ -55,12 +50,9 @@ class TestGalleryFixNormalizeNames:
             gallery,
             "2024-06-16 - Banff -> Jasper - Lake @ Jasper National Park, Alberta",
         )
-        make_gallery_collection(
+        make_event(
             gallery,
             "2024-06-15--2024-06-16 - Banff -> Jasper",
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
             albums=[first, second],
         )
 
@@ -73,7 +65,7 @@ class TestGalleryFixNormalizeNames:
             "2024-06-15 - Banff → Jasper - Hike",
             "2024-06-16 - Banff → Jasper - Lake @ Jasper NP, AB",
         ]
-        assert _names(gallery / "collections" / "2024") == [
+        assert _names(gallery / "collections" / "events" / "2024") == [
             "2024-06-15--2024-06-16 - Banff → Jasper",
         ]
 

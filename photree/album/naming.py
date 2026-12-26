@@ -465,9 +465,8 @@ def check_name_fields(
     a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
     a second `` @ ``, which the parser folds into a field. No field may hold a
     character that some filesystems refuse, once normalized: ``->`` is written
-    ``→``. A series ending with a ``[...]`` group is an issue too: the series
-    names its implicit collection, whose name would read that group as its tags.
-    Shared by the
+    ``→``. A series ending with a ``[...]`` group is an issue too: an event named
+    after the series would read that group as its tags. Shared by the
     album and collection name checks and by ``rename-from-csv``, which builds
     names from fields.
     """

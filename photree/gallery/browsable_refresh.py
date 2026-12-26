@@ -3,7 +3,7 @@ Render a browsable directory structure with symlinks.
 
 Creates ``<gallery-dir>/browsable/`` with a hierarchy of symlinks
 organized by visibility (public/private), type (albums/collections),
-and grouping (by-year, all-time, by-chapter).
+and grouping (by-year, all-time).
 
 Called by ``gallery refresh`` after album and collection refresh.
 """
@@ -28,12 +28,7 @@ from photree.album.store.metadata import load_album_metadata
 from photree.collection.naming import parse_collection_name, parse_collection_year
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import (
-    CollectionMetadata,
-    CollectionStrategy,
-    MemberId,
-    MemberType,
-)
+from photree.collection.store.protocol import CollectionMetadata, MemberId, MemberType
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.fs import is_system_file
@@ -167,7 +162,6 @@ class _CollectionEntry:
     name: str
     private: bool
     year: str | None
-    strategy: CollectionStrategy
     album_ids: tuple[AlbumId, ...]
     collection_ids: tuple[CollectionId, ...]
     image_ids: tuple[MediaId, ...]
@@ -308,7 +302,6 @@ def _collection_entry(col_dir: Path, meta: CollectionMetadata) -> _CollectionEnt
         name=col_dir.name,
         private=parse_collection_name(col_dir.name).private,
         year=parse_collection_year(col_dir.name),
-        strategy=meta.strategy,
         album_ids=tuple(meta.albums),
         collection_ids=tuple(meta.collections),
         image_ids=tuple(meta.images),
@@ -508,7 +501,11 @@ def _plan_collection(
     gallery: _Gallery,
     visited: frozenset[CollectionId],
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
-    """Plan a collection's links recursively. Returns (links, errors)."""
+    """
+    Plan a collection's links recursively. Returns (links, errors).
+
+    A public collection leaves out its private members.
+    """
     if collection.collection_id in visited:
         return [], (
             BrowsableRefreshError(
@@ -522,11 +519,16 @@ def _plan_collection(
         link
         for album_id in collection.album_ids
         for album in [gallery.albums.get(album_id)]
-        if album is not None
+        if album is not None and (collection.private or not album.private)
         for link in _plan_album(album, col_target / "albums")
     ]
     sub_links, sub_errors = _plan_collections(
-        [gallery.collections.get(cid) for cid in collection.collection_ids],
+        [
+            sub
+            for cid in collection.collection_ids
+            for sub in [gallery.collections.get(cid)]
+            if sub is not None and (collection.private or not sub.private)
+        ],
         lambda _: col_target / "collections",
         gallery,
         visited | {collection.collection_id},
@@ -569,11 +571,7 @@ def _plan_collections(
 
 
 def _collection_bucket(col: _CollectionEntry) -> tuple[str, str]:
-    match col.strategy:
-        case CollectionStrategy.CHAPTER:
-            return ("by-chapter", "")
-        case _:
-            return ("by-year", col.year) if col.year is not None else ("all-time", "")
+    return ("by-year", col.year) if col.year is not None else ("all-time", "")
 
 
 def _album_target_dir(browsable_dir: Path, album: _AlbumEntry) -> Path:
@@ -675,7 +673,7 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     Plan the browsable directory structure, writing nothing.
 
     1. Validate the existing browsable/ directory and scan the gallery
-    2. Plan the links: albums by year, collections by year/chapter/all-time,
+    2. Plan the links: albums by year, collections by year/all-time,
        each under public/private
 
     Unreadable albums or collections, albums or collections sharing an ID,

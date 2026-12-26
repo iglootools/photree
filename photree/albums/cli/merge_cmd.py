@@ -55,7 +55,7 @@ def merge_cmd(
     its date is extended to cover them all. Albums of one day keep a part number
     only while the day has other albums.
 
-    Media keep their IDs, and in a gallery the manual collections listing a merged
+    Media keep their IDs, and in a gallery the events listing a merged
     album list the first instead. Albums holding the same photo, or files that
     belong to no media source, are refused.
 
