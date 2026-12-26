@@ -29,16 +29,13 @@ from photree.collection.importer.selection import (
     SelectionError,
     SelectionErrorKind,
 )
+from photree.collection.output import format_not_allowed, format_without_kind
 from photree.common.fs import relative_path
 
 
 def format_import_error(exc: CollectionImportError, cwd: Path) -> str:
     """Problem description plus a copy-pasteable suggestion."""
     path = relative_path(exc.collection_dir, cwd)
-    to_manual = (
-        f'Run \'photree collection metadata set --collection-dir "{path}" '
-        "--members manual --lifecycle explicit --strategy import' to convert it first."
-    )
     match exc.kind:
         case CollectionImportErrorKind.NO_METADATA:
             return (
@@ -46,17 +43,8 @@ def format_import_error(exc: CollectionImportError, cwd: Path) -> str:
                 f"Run 'photree collection init --collection-dir \"{path}\"' "
                 "to initialize."
             )
-        case CollectionImportErrorKind.IMPLICIT_COLLECTION:
-            return (
-                f"Cannot import into implicit collection {path}: members are "
-                "managed by 'photree gallery refresh' via album series detection.\n"
-                f"{to_manual}"
-            )
-        case CollectionImportErrorKind.SMART_COLLECTION:
-            return (
-                f"Cannot import into smart collection {path}: members are managed "
-                f"automatically by 'photree gallery refresh'.\n{to_manual}"
-            )
+        case CollectionImportErrorKind.NO_KIND:
+            return format_without_kind(exc.collection_dir, cwd)
         case CollectionImportErrorKind.NO_SELECTION:
             return (
                 f"No selection entries found in {path}: add files to "
@@ -127,13 +115,20 @@ def format_selection_error(error: SelectionError, cwd: Path) -> str:
 def format_member_rule_error(error: MemberRuleError) -> str:
     """Return the one-line message for an entry the collection must not hold."""
     match error.kind:
-        case MemberRuleErrorKind.PRIVATE_MEMBER:
+        case MemberRuleErrorKind.NOT_ALLOWED:
+            reason = format_not_allowed(error.collection_kind, error.member_type)
+        case MemberRuleErrorKind.IN_ANOTHER_EVENT:
             reason = (
-                f"private {error.member_type}: a collection without the "
-                "[private] tag cannot hold private members"
+                f"already in the event '{error.other_event}': an album or an "
+                "event is in one event at most"
             )
         case MemberRuleErrorKind.MEMBERSHIP_CYCLE:
-            reason = "membership cycle: this collection would contain itself through it"
+            reason = "membership cycle: this event would contain itself through it"
+        case MemberRuleErrorKind.PRIVATE_MEDIA:
+            reason = (
+                f"{error.member_type} from a private album: a selection without "
+                "the [private] tag cannot hold it"
+            )
     dated = (
         f" (date {error.date_hint.isoformat()})" if error.date_hint is not None else ""
     )

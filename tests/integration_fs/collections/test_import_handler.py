@@ -16,11 +16,11 @@ from photree.collections.cmd_handler.import_members import (
     CollectionImportOutcome,
     batch_import,
 )
-from tests.testkit import make_gallery, make_gallery_album, make_gallery_collection
+from tests.testkit import make_event, make_gallery, make_gallery_album
 
 
 def _setup_collection(gallery: Path, name: str, entries: list[str] | None) -> Path:
-    col_dir, _ = make_gallery_collection(gallery, name)
+    col_dir, _ = make_event(gallery, name)
     if entries is not None:
         (col_dir / SELECTION_CSV).write_text(
             "\n".join(["entry,date", *(f"{e}," for e in entries)]) + "\n",
@@ -68,7 +68,7 @@ class TestBatchImport:
         assert loaded.albums == [album_id]
 
     @pytest.mark.parametrize("dry_run", [False, True])
-    def test_imports_that_together_close_a_cycle_refuse_the_second(
+    def test_each_import_sees_what_the_ones_before_it_added(
         self,
         tmp_path: Path,
         *,
@@ -77,19 +77,20 @@ class TestBatchImport:
         gallery = make_gallery(tmp_path)
         first = _setup_collection(gallery, "2024 - First", ["2024 - Second"])
         second = _setup_collection(gallery, "2024 - Second", ["2024 - First"])
-        third = _setup_collection(gallery, "2024 - Third", ["2024 - First"])
+        third = _setup_collection(gallery, "2024 - Third", ["2024 - Second"])
 
         result = batch_import([first, second, third], gallery, dry_run=dry_run)
 
-        assert [(o.collection_dir, o.success) for o in result.outcomes] == [
-            (first, True),
-            (second, False),
-            (third, True),
-        ]
-        [refused] = [o.result for o in result.outcomes if not o.success]
-        assert refused is not None
-        assert [(e.entry, e.kind) for e in refused.member_errors] == [
-            ("2024 - First", MemberRuleErrorKind.MEMBERSHIP_CYCLE),
+        assert [
+            (
+                o.collection_dir,
+                [e.kind for e in o.result.member_errors] if o.result else None,
+            )
+            for o in result.outcomes
+        ] == [
+            (first, []),
+            (second, [MemberRuleErrorKind.MEMBERSHIP_CYCLE]),
+            (third, [MemberRuleErrorKind.IN_ANOTHER_EVENT]),
         ]
         loaded = load_collection_metadata(second)
         assert loaded is not None
@@ -97,7 +98,9 @@ class TestBatchImport:
 
     def test_collection_level_error_is_captured(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir = gallery / "collections" / "2024" / "2024-07 - Uninitialized"
+        col_dir = (
+            gallery / "collections" / "events" / "2024" / "2024-07 - Uninitialized"
+        )
         col_dir.mkdir(parents=True)
         (col_dir / SELECTION_CSV).write_text("entry\nx\n", encoding="utf-8")
 
@@ -110,9 +113,10 @@ class TestBatchImport:
 
     def test_gallery_is_scanned_once_per_batch(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        make_gallery_album(gallery, "2024-07-14 - Trip")
+        for title in ("Trip", "Lake"):
+            make_gallery_album(gallery, f"2024-07-14 - {title}")
         first = _setup_collection(gallery, "2024-07 - One", ["2024-07-14 - Trip"])
-        second = _setup_collection(gallery, "2024-08 - Two", ["2024-07-14 - Trip"])
+        second = _setup_collection(gallery, "2024-08 - Two", ["2024-07-14 - Lake"])
         scanned: list[Path] = []
 
         def counting_scan(gallery_dir: Path) -> GalleryIndex:

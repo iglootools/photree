@@ -42,10 +42,14 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import COLLECTION_ID_PREFIX
 from photree.collection.importer.selection import SelectionEntry
-from photree.collection.naming import parse_collection_name
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, MemberType
+from photree.collection.store.protocol import (
+    CollectionKind,
+    CollectionMetadata,
+    MemberType,
+)
 from photree.common.fs import file_ext
 from photree.dates import is_valid_date, timestamp_in_range
 from photree.foundation.layout import COLLECTIONS_DIR
@@ -189,16 +193,17 @@ class ScannedAlbum:
 @dataclass(frozen=True)
 class ScannedCollection:
     """
-    A collection as seen by resolution: its ID, folder name and sub-collections.
+    A collection as seen by resolution: its ID and folder name.
 
-    ``private`` and ``collections`` are what the import rules need: a
-    non-private collection takes no private member, and a member must not
-    contain the collection back.
+    The other fields are what the import rules need: an event takes only
+    events, none of which contains it back, and no album or event that another
+    event lists.
     """
 
     collection_id: str
     dir_name: str
-    private: bool = False
+    kind: CollectionKind | None = None
+    albums: tuple[str, ...] = ()
     collections: tuple[str, ...] = ()
 
 
@@ -263,17 +268,22 @@ class GalleryIndex:
     unreadable_collections: tuple[Path, ...] = ()
 
 
-def with_collection_members(
+def with_members(
     index: GalleryIndex,
     collection_id: str,
-    collections: Iterable[str],
+    members: ResolvedMembers,
 ) -> GalleryIndex:
-    """Return *index* with *collections* added to *collection_id*'s sub-collections."""
-    added = tuple(collections)
+    """Return *index* with the albums and collections of *members* added."""
     return replace(
         index,
         collections=tuple(
-            replace(col, collections=tuple(dict.fromkeys((*col.collections, *added))))
+            replace(
+                col,
+                albums=tuple(dict.fromkeys((*col.albums, *members.albums))),
+                collections=tuple(
+                    dict.fromkeys((*col.collections, *members.collections)),
+                ),
+            )
             if col.collection_id == collection_id
             else col
             for col in index.collections
@@ -320,8 +330,8 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
     """
     Read the metadata of every album, its media and every collection of *gallery_dir*.
 
-    Importing into a collection changes only the sub-collections the index
-    holds (see :func:`with_collection_members`); everything else (IDs, names,
+    Importing into a collection changes only the albums and collections the index
+    holds for it (see :func:`with_members`); everything else (IDs, names,
     media keys, private tags) stays as scanned for every collection of a batch.
     An album or collection whose metadata cannot be read is left out and
     listed in ``unreadable_albums`` / ``unreadable_collections``.
@@ -340,7 +350,8 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
             ScannedCollection(
                 collection_id=meta.id,
                 dir_name=col_dir.name,
-                private=parse_collection_name(col_dir.name).private,
+                kind=find_collection_kind(col_dir),
+                albums=tuple(meta.albums),
                 collections=tuple(meta.collections),
             )
             for col_dir, meta in collections

@@ -24,46 +24,24 @@ from photree.gallery.cli.refresh_output import (
 
 CWD = Path("/gallery")
 ALBUM = CWD / "albums" / "2024" / "2024-07-14 - Trip"
-COLLECTION = CWD / "collections" / "2024" / "2024-07 - Summer"
+COLLECTION = CWD / "collections" / "events" / "2024" / "2024-07 - Summer"
 SOME_ID = "00000000-0000-0000-0000-000000000001"
 ALBUM_CHECK = "'photree album check --album-dir \"albums/2024/2024-07-14 - Trip\"'"
 COLLECTION_CHECK = (
-    "'photree collection check --dir \"collections/2024/2024-07 - Summer\"'"
+    "'photree collection check --dir \"collections/events/2024/2024-07 - Summer\"'"
 )
 
 
 class TestFormatCollectionChanges:
-    def test_deleted_collection_with_kept_directory_says_so(self) -> None:
-        result = CollectionRefreshResult(
-            deleted=("2024-07-14 - Gone", "2024-07-15 - Kept"),
-            kept_directories=("2024-07-15 - Kept",),
-        )
-
-        assert format_collection_changes(result) == [
-            "deleted: 2024-07-14 - Gone",
-            "deleted: 2024-07-15 - Kept (directory kept: it holds other files)",
-        ]
-
     def test_no_change_says_so(self) -> None:
-        assert format_collection_changes(CollectionRefreshResult()) == [
-            "no changes",
-        ]
+        assert format_collection_changes(CollectionRefreshResult()) == ["no changes"]
 
-    def test_every_change_and_album_rename_is_listed(self) -> None:
-        result = CollectionRefreshResult(
-            created=("A",),
-            updated=("B",),
-            renamed=(("C", "D"),),
-            album_renames=(("old", "new"),),
-        )
+    def test_every_rename_is_listed(self) -> None:
+        result = CollectionRefreshResult(renamed=(("A", "B"), ("C", "D")))
 
         assert format_collection_changes(result) == [
-            "created: A",
-            "updated: B",
+            "renamed: A -> B",
             "renamed: C -> D",
-            "",
-            "Album title sync:",
-            "old -> new",
         ]
 
 
@@ -84,7 +62,7 @@ class TestFormatCollectionRefreshError:
         )
 
     def test_collection_naming_lists_each_issue(self) -> None:
-        collection = CWD / "collections" / "2024" / "2024-13 - Foo"
+        collection = CWD / "collections" / "events" / "2024" / "2024-13 - Foo"
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_NAMING,
             path=collection,
@@ -95,8 +73,8 @@ class TestFormatCollectionRefreshError:
 
         assert message.splitlines()[:2] == [
             (
-                "collection collections/2024/2024-13 - Foo: name breaks the naming "
-                "convention"
+                "collection collections/events/2024/2024-13 - Foo: name breaks "
+                "the naming convention"
             ),
             (
                 '  date "2024-13" is not a valid calendar date or its range ends '
@@ -125,7 +103,7 @@ class TestFormatCollectionRefreshError:
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
-            "collection collections/2024/2024-07 - Summer: collection metadata "
+            "collection collections/events/2024/2024-07 - Summer: collection metadata "
             f"cannot be read\nRun {COLLECTION_CHECK} to investigate."
         )
 
@@ -142,72 +120,58 @@ class TestFormatCollectionRefreshError:
             "the full report."
         )
 
-    def test_album_rename_conflict_names_the_taken_target(self) -> None:
-        error = CollectionRefreshError(
-            CollectionRefreshErrorKind.ALBUM_RENAME_CONFLICT,
-            path=ALBUM,
-            target=CWD / "albums" / "2024" / "2024-07-14 - Hike",
-        )
-
-        assert format_collection_refresh_error(error, CWD, CWD) == (
-            "album albums/2024/2024-07-14 - Trip: cannot sync its title, "
-            "albums/2024/2024-07-14 - Hike is already taken\n"
-            "Rename one of the two albums, then run 'photree gallery refresh'."
-        )
-
-    def test_collection_target_exists_on_rename(self) -> None:
+    def test_name_taken_names_both(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,
             path=COLLECTION,
-            target=CWD / "collections" / "2024" / "2024-07 - Taken",
+            target=COLLECTION.with_name("2024-07 - Taken"),
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
-            "cannot rename collections/2024/2024-07 - Summer: "
-            "collections/2024/2024-07 - Taken already exists\n"
-            "Move the existing directory away, then run 'photree gallery refresh'."
+            "cannot rename collections/events/2024/2024-07 - Summer: "
+            "collections/events/2024/2024-07 - Taken is already taken\n"
+            "Rename one of the two events, then run 'photree gallery refresh'."
         )
 
-    def test_collection_target_exists_on_create(self) -> None:
+    def test_in_several_events_lists_them(self) -> None:
+        other = COLLECTION.with_name("2024-07 - Other")
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,
-            target=COLLECTION,
-        )
-
-        assert format_collection_refresh_error(error, CWD, CWD).startswith(
-            "cannot create implicit collection: "
-            "collections/2024/2024-07 - Summer already exists\n",
-        )
-
-    def test_series_name_conflict(self) -> None:
-        error = CollectionRefreshError(
-            CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
-            name="2024-07 - Trip",
+            CollectionRefreshErrorKind.IN_SEVERAL_EVENTS,
+            path=ALBUM,
+            events=(COLLECTION, other),
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
-            "implicit collection '2024-07 - Trip' is claimed by two separate "
-            "runs of the same series on the same dates\n"
-            "Give the runs distinct series names, then run "
+            "albums/2024/2024-07-14 - Trip is in several events:\n"
+            "  collections/events/2024/2024-07 - Summer\n"
+            "  collections/events/2024/2024-07 - Other\n"
+            "An album or an event is in one event at most: remove it from the "
+            ".photree/collection.yaml of the others, then run "
             "'photree gallery refresh'."
         )
 
-    def test_series_name_too_long_names_the_series_and_albums(self) -> None:
+    def test_collection_without_kind_says_where_it_goes(self) -> None:
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG,
-            name="Trip",
-            album_names=("2024-07-14 - Trip - A", "2024-07-15 - Trip - B"),
+            CollectionRefreshErrorKind.COLLECTION_WITHOUT_KIND,
+            path=CWD / "collections" / "2024" / "2024 - Trip",
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
-            "series 'Trip': its implicit collection name (the albums' date "
-            "range plus the series) would be over 255 bytes, in albums:\n"
-            "  2024-07-14 - Trip - A\n"
-            "  2024-07-15 - Trip - B\n"
-            "Shorten the series in these albums' names, e.g. edit the series "
-            "column of 'photree gallery list-albums --output csv --file "
-            "albums.csv' and apply it with 'photree gallery rename-from-csv "
-            "albums.csv', then run 'photree gallery refresh'."
+            "collections/2024/2024 - Trip is in no directory of a collection "
+            "kind.\nMove it into collections/events/ or collections/selections/ "
+            "of the gallery.\nThen run 'photree gallery refresh'."
+        )
+
+    def test_name_too_long_asks_for_a_shorter_title(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
+            path=COLLECTION,
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "event collections/events/2024/2024-07 - Summer: with the dates of "
+            "what it holds, its name would be over 255 bytes\n"
+            "Shorten its title, then run 'photree gallery refresh'."
         )
 
     def test_collection_move_failed_lists_what_is_stranded(self) -> None:
@@ -215,39 +179,22 @@ class TestFormatCollectionRefreshError:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED,
             path=COLLECTION,
-            target=CWD / "collections" / "2025" / "2025-07 - Summer",
+            target=CWD / "collections" / "events" / "2025" / "2025-07 - Summer",
             cause=FileExistsError(errno.EEXIST, "File exists"),
             stranded=((stranded, COLLECTION),),
         )
 
         failure = (
-            "cannot rename collections/2024/2024-07 - Summer to "
-            "collections/2025/2025-07 - Summer: File exists"
+            "cannot rename collections/events/2024/2024-07 - Summer to "
+            "collections/events/2025/2025-07 - Summer: File exists"
         )
         assert format_collection_refresh_error(error, CWD, CWD).split("\n")[:2] == [
             failure,
             (
                 "  not moved back: .photree/staging/moving/x/2024-07 - Summer -> "
-                "collections/2024/2024-07 - Summer"
+                "collections/events/2024/2024-07 - Summer"
             ),
         ]
-
-
-class TestFormatCollectionFilesystemError:
-    def test_names_both_paths_and_says_earlier_changes_were_applied(self) -> None:
-        error = CollectionRefreshError(
-            CollectionRefreshErrorKind.FILESYSTEM_ERROR,
-            path=ALBUM,
-            target=ALBUM.with_name("2024-07-14 - Hike"),
-            cause=PermissionError(errno.EACCES, "Permission denied"),
-        )
-
-        assert format_collection_refresh_error(error, CWD, CWD) == (
-            "cannot write albums/2024/2024-07-14 - Trip -> "
-            "albums/2024/2024-07-14 - Hike: Permission denied\n"
-            "The changes listed above were applied. Fix the cause, then run "
-            "'photree gallery refresh'."
-        )
 
 
 class TestFormatBrowsableError:
@@ -328,7 +275,7 @@ class TestFormatBrowsableError:
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
-            "collection collections/2024/2024-07 - Summer: collection metadata "
+            "collection collections/events/2024/2024-07 - Summer: collection metadata "
             f"cannot be read\nRun {COLLECTION_CHECK} to investigate."
         )
 
@@ -346,8 +293,8 @@ class TestFormatBrowsableError:
         assert format_browsable_error(error, CWD, CWD) == (
             "Duplicate collection IDs found:\n"
             f"  {format_collection_external_id(SOME_ID)}:\n"
-            "    collections/2024/2024-07 - Summer\n"
-            "    collections/2024/2024-07 - Summer copy\n"
+            "    collections/events/2024/2024-07 - Summer\n"
+            "    collections/events/2024/2024-07 - Summer copy\n"
             "A copied collection directory keeps its original's ID: keep one of "
             "them and remove the others, then run 'photree gallery refresh'."
         )
@@ -360,7 +307,7 @@ class TestFormatBrowsableError:
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
-            "cycle detected: collection collections/2024/2024-07 - Summer "
+            "cycle detected: collection collections/events/2024/2024-07 - Summer "
             f"({format_collection_external_id(SOME_ID)}) contains itself "
             f"through its members\nRun {COLLECTION_CHECK} to investigate."
         )
@@ -394,9 +341,9 @@ class TestFormatDanglingMembers:
 
         assert format_dangling_members(members, CWD, CWD) == (
             "2 collection member(s) not found in the gallery (skipped):\n"
-            "  collections/2024/2024-07 - Summer: album "
+            "  collections/events/2024/2024-07 - Summer: album "
             f"{format_album_external_id(SOME_ID)}\n"
-            "  collections/2024/2024-07 - Summer: image "
+            "  collections/events/2024/2024-07 - Summer: image "
             f"{format_image_external_id(SOME_ID)}\n"
             "To investigate, run:\n"
             f"  {COLLECTION_CHECK}"
@@ -414,14 +361,14 @@ class TestGalleryFlagInSuggestions:
 
         assert format_browsable_error(error, outside, CWD).endswith(
             "Run 'photree collection check --dir "
-            '"/gallery/collections/2024/2024-07 - Summer" '
+            '"/gallery/collections/events/2024/2024-07 - Summer" '
             '--gallery-dir "/gallery"\' to investigate.',
         )
 
     def test_refresh_suggestion_names_the_gallery_relative_to_cwd(self) -> None:
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
-            name="2024-07-14 - Trip",
+            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
+            path=COLLECTION,
         )
 
         assert format_collection_refresh_error(error, CWD.parent, CWD).endswith(
@@ -430,8 +377,8 @@ class TestGalleryFlagInSuggestions:
 
     def test_suggestions_omit_the_gallery_when_run_inside_it(self) -> None:
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.SERIES_NAME_CONFLICT,
-            name="2024-07-14 - Trip",
+            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
+            path=COLLECTION,
         )
 
         assert format_collection_refresh_error(error, CWD / "albums", CWD).endswith(

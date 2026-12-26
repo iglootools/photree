@@ -362,9 +362,7 @@ the job.
 | `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); rebuild marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
-| `gallery refresh`: album renames (phase 2) | command log; plan first | Undone |
-| `gallery refresh`: implicit collections (phase 3) | command log; plan first; staging area (`staging/moving/<id>/<name>`) | An error undoes the moves, lists the other writes done, and the next refresh finishes them. Killed, undone |
-| `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
+| `gallery refresh`: event renames | command log; plan first; staging area (`staging/moving/<id>/<name>`) | Undone |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
 | `album mv-media` | command log; plan first; move back | Undone |
@@ -407,9 +405,11 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
       2024-07-14 - 01 - Canada Trip - Hiking the Rockies/
       2024-07-15 - 02 - Canada Trip - Lake Louise/
   collections/
-    2024/
-      2024-07-14--2024-07-15 - Canada Trip/
-    Best of All Time/
+    events/
+      2024/
+        2024-07-14--2024-07-15 - Canada Trip/
+    selections/
+      Best of All Time/
   gps-tracks/
     2024/
       2024-07-14 - Hiking the Rockies/
@@ -421,10 +421,11 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
   `albums/2024/`). Discovery accepts an album at any depth under `albums/`, and
   nothing checks the year directory: the layout is what import produces, not a
   rule photree enforces.
-- **`collections/`** holds the collections. `gallery refresh` creates implicit
-  collections under the start year of their date range; explicit collections go
-  wherever the user creates them, by convention the same way, or directly under
-  `collections/` when dateless. Discovery is recursive here too.
+- **`collections/`** holds the collections, in a directory for each
+  [kind](./domain.md#collection), which is the only place the kind is recorded.
+  Discovery is recursive here too, and a collection found outside those
+  directories fails the checks and stops `gallery refresh`. The refresh files
+  events under the year they start; selections stay where they are.
 - **`gps-tracks/`** holds the GPS tracks, by convention under the year they
   started. Discovery is recursive, and finds a directory by its name before it
   has metadata.
@@ -520,7 +521,7 @@ left empty and unmarked.
 <collection>/
   .photree/
     collection.yaml         collection metadata
-  to-import/                selection for collection import (input)
+  to-import/                files naming what collection import adds (input)
   to-import.csv             the same, as a CSV; both are read and merged
 ```
 
@@ -632,9 +633,6 @@ album ID: keeping the per-item IDs out of `album.yaml` keeps that load small.
 
 ```yaml
 id: 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1
-members: smart
-lifecycle: implicit
-strategy: album-series
 albums:
 - 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e2
 collections: []
@@ -645,15 +643,12 @@ videos: []
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | UUID v7 identifying the collection |
-| `members` | string | `smart` or `manual` |
-| `lifecycle` | string | `implicit` or `explicit` |
-| `strategy` | string | `import`, `date-range`, `album-series` or `chapter` |
 | `albums` | list[string] | album IDs |
 | `collections` | list[string] | collection IDs |
 | `images` | list[string] | image IDs |
 | `videos` | list[string] | video IDs |
 
-What each combination means is in
+An event uses the first two lists and a selection the last two; see
 [domain.md — Collection](./domain.md#collection).
 
 #### `gallery.yaml`
@@ -703,7 +698,6 @@ browsable/
         images/<album> - <media source> - <file>.jpg
         videos/<album> - <media source> - <file>.mov
       all-time/<dateless collection>/…
-      by-chapter/<chapter collection>/…
   private/
     (the same)
 ```
@@ -718,11 +712,10 @@ browsable/
   media source, so two albums' `IMG_0001.jpg` do not collide. An ID that
   resolves to a key with no file links nothing.
 - **Buckets**: `by-year/<start year>` for dated albums and collections,
-  `all-time/` for dateless collections, `by-chapter/` for chapter collections
-  whatever their date.
+  `all-time/` for dateless collections.
 - **Visibility** is decided per entry by its `[private]` tag. A public
-  collection listing a private album renders that album's links under
-  `public/`.
+  collection leaves out its private members, which are rendered under
+  `private/` on their own. A private collection is rendered whole.
 
 ## Processes
 
@@ -1040,10 +1033,6 @@ come the gallery's own steps: face clustering, when the gallery has
   rewrites the originals in place, and the JPEG check compares names only.
 - **Nothing changed, nothing refreshed**: a fix that finds nothing to fix, and a
   dry run, which says what it would refresh.
-- **Not after `collection metadata set`**, nor `collection init --lifecycle
-  implicit`: a refresh can drop the members of a collection just converted, and
-  deletes an implicit collection no album series matches. The user runs it when
-  ready.
 - **Not after `gallery cluster-faces`**, which changes no album: the refresh
   would cluster again at the threshold of `gallery.yaml`, undoing `--threshold`.
   Nor after `gallery metadata set`: its settings apply at the next refresh.
@@ -1057,16 +1046,13 @@ come the gallery's own steps: face clustering, when the gallery has
 
 ### Collection refresh
 
-A gallery refresh updates collection membership after the album refresh and
-face clustering, in four phases (`photree/collection/refresh/`, one module per
-phase). Each phase works on the previous one's result in memory, so a dry run
-predicts the real run.
+After the album refresh and face clustering, a gallery refresh checks the
+collections and dates the events (`photree/collection/refresh/`). It never
+writes a `collection.yaml` nor renames an album: all it changes is the names of
+events. Everything is planned before the first rename, and a dry run reports the
+plan.
 
-A filesystem error while a phase applies its changes stops the refresh with
-that error, listing the changes already applied, album renames included. The
-`browsable/` step is then not run.
-
-#### Phase 1: scan
+#### Scan
 
 Reads every album and collection. The refresh stops before changing anything
 on:
@@ -1076,106 +1062,32 @@ on:
 - an album without a readable `album.yaml`, or a collection without a readable
   `collection.yaml`;
 - a collection name that breaks the
-  [naming rules](./domain.md#collection-naming).
+  [naming rules](./domain.md#collection-naming);
+- a collection outside the directories of the
+  [kinds](./domain.md#collection).
 
-#### Phase 2: album title sync
+#### Dating the events
 
-Renames albums to follow their collections' lifecycle; see
-[domain.md — Lifecycle](./domain.md#lifecycle) for examples.
+Each event is named after the narrowest date that covers its albums and its
+nested events, computed from the innermost events outwards
+(`collection/event_dates.py`). It moves when its start year changes, leaving the
+old year directory empty. An event without an album in the gallery keeps its
+name.
 
-- **An album with a series, listed by an explicit collection of that title**,
-  loses the series: the collection now owns the grouping. An explicit
-  collection never renames an album it does not list.
-- **An album without a series, in an implicit collection that was just
-  converted** from explicit, gains the collection's title as its series. An
-  implicit collection counts as just converted when none of its members carries
-  its title. Otherwise the user took the album out of the series, and phase 3
-  drops it from the collection.
+The refresh stops, with nothing renamed, on:
 
-All renames are planned and checked first: a target that exists, or two albums
-renaming to one name, is an error and nothing is renamed.
+- an album or an event that several events list;
+- an event that contains itself;
+- a name that would be over 255 bytes with its new date;
+- a new name that is taken, by a directory the plan does not itself move away or
+  by another event of the plan. Directories are compared rather than names, so
+  a case-only rename (`Trip` to `trip`) does not collide with itself on a
+  case-insensitive filesystem.
 
-The renames are made all or none: when one fails, those before it are undone.
-
-##### Why all or none
-
-Once one member carries the title again, the names alone read as "the user took
-the others out of the series", and phase 3 would drop them from the
-collection.
-
-#### Phase 3: implicit collections
-
-Creates, updates, renames and deletes the implicit collections that album series
-imply.
-
-1. **Group albums into runs.** Albums sorted by directory name; each contiguous
-   run sharing a series is one group (accents compare the same in either Unicode
-   form), so a series that reappears later forms a
-   second group. Private albums are then left out, since an implicit
-   collection's name carries no `[private]` tag; an all-private run makes no
-   collection. The date range comes from the public albums.
-
-2. **Match each run to an existing implicit collection**, keeping its ID:
-   - **same name**, date range included: nothing changed;
-   - **same title, sharing at least one album**: albums were added or removed.
-     The collection is renamed to the new range and its members updated (the one
-     sharing most albums wins);
-   - **same members, any title**: the series was renamed.
-
-   Each collection is claimed by one run at most. Two runs that would produce
-   one name (same date, parts 01/02/03 with series A, B, A) are a conflict, and
-   nothing is written. So is a run whose collection name would exceed 255 bytes
-   (a long series over a date range): the message names the series and its
-   albums, and how to shorten the series with `rename-from-csv`.
-
-3. **Create** a collection for each unmatched run, in `collections/<start
-   year>/`. An updated collection keeps its other fields; only `albums`,
-   `lifecycle` and `strategy` are rewritten.
-
-4. **Delete orphans**: implicit collections no run matched, whether the series
-   disappeared, became all-private, or lost every album it had. The
-   `collection.yaml` goes, then `.photree/` and the directory once nothing else
-   is in them (Finder's `.DS_Store` aside); a directory still holding notes or
-   a cover image stays as a plain directory, and is reported. An explicit
-   collection still listing an orphan's ID then reports a dangling member.
-
-The whole phase is planned and checked before anything is written. A rename or
-creation target that exists is an error, unless the plan itself moves that
-directory away; directories are compared rather than names, so a case-only
-rename (`Trip` to `trip`) does not collide with itself on a case-insensitive
-filesystem. Each move goes through the gallery's staging area,
-`.photree/staging/moving/<id>/<name>`, which makes case-only renames and one
-collection taking another's vacated name work; a failed move rolls back the
-moves already done and lists any directory it could not put back. A collection
-whose year changes moves to another `collections/YYYY/`, leaving the old year
-directory empty.
-
-**Limitation:** renaming a series and adding or removing albums before one
-refresh leaves no tier able to match, so the old collection is deleted and a new
-one created, with a new ID. Make the two changes in separate refreshes to keep
-it.
-
-#### Phase 4: smart collections
-
-Fills each smart collection with strategy `date-range` or `chapter`
-(`album-series` ones are phase 3's):
-
-- **Members are the albums and collections whose date range lies entirely
-  within the collection's**, bounds included. Overlap is not enough.
-- **Private ones list only private members**, public ones only public members.
-- **A collection never lists itself**, nor another date-derived smart
-  collection with exactly the same range, which would list it back, nor any
-  collection that already contains it, directly or through others: each would
-  close a cycle.
-- **Smart collections are settled widest range first** (then by start date,
-  then ID), each judging "contains it" on the manual and implicit lists and the
-  smart lists settled before it. Two smart collections cannot form a cycle on
-  their own, since containment between them is strict, so every cycle runs
-  through a manual or implicit list, and going widest first keeps the date
-  hierarchy between smart collections while dropping the link back up. The
-  result does not depend on the order collections are found in.
-- **The matched IDs replace `albums` and `collections`**; `images` and `videos`
-  are cleared.
+Each rename goes through the gallery's staging area,
+`.photree/staging/moving/<id>/<name>`, so two events can swap names. The renames
+are made all or none: a failed one rolls back those already done, and lists any
+directory it could not put back. The `browsable/` step is then not run.
 
 ### Refreshing the `browsable/` tree
 
@@ -1523,8 +1435,7 @@ refused):
   are kept from the current name. Fields are compared after NFC normalization,
   so macOS's decomposed names do not read as changes.
 - **The new name must parse back to the same fields**, or the row is refused: a
-  title `Paris @ Night` would read back as a location, and `A - B` as a series
-  that refresh would turn into a collection.
+  title `Paris @ Night` would read back as a location, and `A - B` as a series.
 - **The new name is [normalized](./domain.md#normalized-names)**, so a CSV
   edited in a spreadsheet, which likes curly quotes, gives names that pass the
   checks.
@@ -1541,8 +1452,7 @@ move done and lists any album it could not put back, with where it belongs.
 `gallery fix --normalize-names` renames the albums and the collections of a
 gallery to their [normalized names](./domain.md#normalized-names), in one run of
 the same machinery: all of them, or none when two would get one name or a name
-would be over 255 bytes. The collections are part of it because an implicit
-collection is matched to its albums by their series.
+would be over 255 bytes.
 
 `albums fix --normalize-names` renames only the albums it is given, each with
 the rules of its gallery. Neither combines with the other fixes, which work on
@@ -1559,11 +1469,12 @@ media filename is matched by key in every album of the gallery:
 - **Several**: the date hint keeps the candidates whose album date range
   contains it; without a hint the entry is ambiguous, and refused.
 - **Two entries resolving to one item** are a duplicate, and refused.
-- **A private member of a non-private collection**, and **a collection that
-  already contains the target** (or the target itself), are refused, all
-  before anything is written. In a `collections import` batch, each collection
-  sees the sub-collections the ones before it added, so two collections cannot
-  list each other in one run.
+- **What the collection may not hold** is refused, before anything is written:
+  a member its kind does not hold, one that another event lists, an event that
+  already contains the target (or the target itself), and media from a private
+  album in a public selection. In a `collections import` batch, each collection
+  sees what the ones before it added, so two events cannot take one album, nor
+  list each other, in one run.
 
 The date hint comes from the staged file's EXIF for `to-import/`, and from the
 `date` column for the CSV. Entries are deduplicated on the value and the date
@@ -1642,7 +1553,7 @@ its own, or has none while another does. Without the mark, `fix --rm-upstream`
 would take the missing files for
 [deletions](#carrying-deletions-back-to-the-archive) and delete their originals.
 
-Both commands also rewrite the manual collections that list the albums. They are
+Both commands also rewrite the events that list the albums. Every collection is
 read before the first change, so one that cannot be read stops the command.
 
 ### Carrying deletions back to the archive

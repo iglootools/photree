@@ -402,8 +402,8 @@ def check_name_fields(
     reserved for the `` @ `` between the title and the location, so
     a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
     a second `` @ ``, which the parser folds into a field. A series ending
-    with a ``[...]`` group is an issue too: the series names its implicit
-    collection, whose name would read that group as its tags. Shared by the
+    with a ``[...]`` group is an issue too: an event named after the
+    series would read that group as its tags. Shared by the
     album and collection name checks and by ``rename-from-csv``, which builds
     names from fields.
     """

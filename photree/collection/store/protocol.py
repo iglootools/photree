@@ -1,11 +1,11 @@
-"""The schema of a collection's ``.photree/collection.yaml`` and its enums."""
+"""The schema of a collection's ``.photree/collection.yaml``, and the kinds."""
 
 from enum import StrEnum, auto
-from typing import Annotated
 
 from pydantic import Field
 
-from photree.foundation.model import KebabValue, PhotreeModel
+from photree.foundation.layout import EVENTS_DIR, SELECTIONS_DIR
+from photree.foundation.model import PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
 
@@ -19,101 +19,33 @@ class MemberType(StrEnum):
     VIDEO = auto()
 
 
-class CollectionMembers(StrEnum):
-    """How members are selected."""
+class CollectionKind(StrEnum):
+    """What a collection is, set by the directory of ``collections/`` it is in."""
 
-    SMART = auto()
-    MANUAL = auto()
+    EVENT = auto()
+    """Something that happened: albums and smaller events, in no other event."""
 
-
-class CollectionLifecycle(StrEnum):
-    """How the collection is managed."""
-
-    IMPLICIT = auto()
-    EXPLICIT = auto()
+    SELECTION = auto()
+    """Photos and videos picked by hand."""
 
 
-class CollectionStrategy(StrEnum):
-    """Rule for member selection."""
-
-    IMPORT = auto()
-    DATE_RANGE = auto()
-    ALBUM_SERIES = auto()
-    CHAPTER = auto()
-
-
-_VALID_COMBINATIONS: set[
-    tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy]
-] = {
-    (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT, CollectionStrategy.IMPORT),
-    (
-        CollectionMembers.SMART,
-        CollectionLifecycle.EXPLICIT,
-        CollectionStrategy.DATE_RANGE,
-    ),
-    (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT, CollectionStrategy.CHAPTER),
-    (
-        CollectionMembers.SMART,
-        CollectionLifecycle.IMPLICIT,
-        CollectionStrategy.ALBUM_SERIES,
-    ),
+KIND_DIRS = {
+    CollectionKind.EVENT: EVENTS_DIR,
+    CollectionKind.SELECTION: SELECTIONS_DIR,
 }
+"""The directory of ``collections/`` that holds each kind."""
 
-
-def is_valid_collection_config(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-    strategy: CollectionStrategy,
-) -> bool:
-    """Tell whether the members/lifecycle/strategy combination is allowed."""
-    return (members, lifecycle, strategy) in _VALID_COMBINATIONS
-
-
-def default_members(lifecycle: CollectionLifecycle) -> CollectionMembers:
-    """
-    Return the members a collection converted to *lifecycle* takes by default.
-
-    Smart for an implicit collection, its only valid members; manual for an
-    explicit one, which keeps the members an implicit collection had as a
-    list the user then owns.
-    """
-    match lifecycle:
-        case CollectionLifecycle.IMPLICIT:
-            return CollectionMembers.SMART
-        case CollectionLifecycle.EXPLICIT:
-            return CollectionMembers.MANUAL
-
-
-def default_strategy(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-) -> CollectionStrategy:
-    """
-    Return the strategy a collection takes when none is asked for.
-
-    The one valid combination for an implicit collection (album-series),
-    date-range for a smart explicit one (chapter has to be asked for), and
-    import for a manual one.
-    """
-    match (members, lifecycle):
-        case (_, CollectionLifecycle.IMPLICIT):
-            return CollectionStrategy.ALBUM_SERIES
-        case (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT):
-            return CollectionStrategy.DATE_RANGE
-        case (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT):
-            return CollectionStrategy.IMPORT
+MEMBER_TYPES = {
+    CollectionKind.EVENT: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.SELECTION: frozenset({MemberType.IMAGE, MemberType.VIDEO}),
+}
+"""What a collection of each kind may list."""
 
 
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
     id: str = Field(description="UUID v7 identifying the collection.")
-    members: CollectionMembers = Field(description="How members are selected.")
-    lifecycle: CollectionLifecycle = Field(description="How the collection is managed.")
-    strategy: Annotated[CollectionStrategy, KebabValue()] = Field(
-        default=CollectionStrategy.IMPORT,
-        description="Rule for member selection.",
-    )
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
     collections: list[str] = Field(
         default_factory=list,
@@ -121,3 +53,12 @@ class CollectionMetadata(PhotreeModel):
     )
     images: list[str] = Field(default_factory=list, description="Image internal UUIDs.")
     videos: list[str] = Field(default_factory=list, description="Video internal UUIDs.")
+
+    def members(self) -> dict[MemberType, list[str]]:
+        """Return the member lists by the type of member each holds."""
+        return {
+            MemberType.ALBUM: self.albums,
+            MemberType.COLLECTION: self.collections,
+            MemberType.IMAGE: self.images,
+            MemberType.VIDEO: self.videos,
+        }

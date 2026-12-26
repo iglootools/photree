@@ -536,56 +536,56 @@ another command runs.
 
 ### Collections
 
-Collections group albums, media items, and other collections. Each collection
-is classified by its **members** (`manual` or `smart`), **lifecycle**
-(`explicit` or `implicit`), and **strategy** (`import`, `date-range`,
-`album-series`, or `chapter`). See
-[domain.md — Collection](./domain.md#collection) for what each means and which
-combinations are valid, and
-[internals.md — Collection Refresh](./internals.md#collection-refresh) for how
-`gallery refresh` maintains them.
+A collection is an **event** (the albums of a trip, a wedding, a week of skiing)
+or a **selection** (photos and videos picked by hand). The directory it is in
+says which. See [domain.md — Collection](./domain.md#collection) for what each
+may hold.
 
-**Initialize a collection:**
+**Make an event of a few albums:**
 
 ```bash
-# Manual collection (default): init takes an existing directory
-mkdir "2024-07 - July Highlights"
-photree collection init -c "2024-07 - July Highlights"
+cd ~/Pictures/gallery
+mkdir -p "collections/events/Iceland"
+photree collection init -c "collections/events/Iceland"
 
-# Smart collection (auto-populates by date range)
-mkdir "2024 - Best of 2024"
-photree collection init -c "2024 - Best of 2024" --members smart --strategy date-range
+# List the albums by name or ID, one per row. to-import.csv is UTF-8, with the
+# header row "entry,date"
+cat > "collections/events/Iceland/to-import.csv" <<'EOF'
+entry,date
+2024-07-14 - Hiking the Rockies,
+album_CGfDJFYCKgz6rNJ9eFo1i,
+EOF
+photree collection import -c "collections/events/Iceland"
 ```
 
-**Import members into a collection:**
+The gallery refresh that follows renames the event to the dates of its albums,
+such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
+list other events the same way, by name or ID. An album, or an event, is in one
+event at most.
+
+**Pick photos into a selection:**
 
 ```bash
-# Create a to-import.csv (UTF-8, header row "entry,date") with album names,
-# IDs, or media filenames; the optional date disambiguates a media filename,
-# so the same filename may appear on two rows with different dates
-echo "entry,date" > my-collection/to-import.csv
-echo "2024-07-14 - Hiking the Rockies," >> my-collection/to-import.csv
-echo "album_CGfDJFYCKgz6rNJ9eFo1i," >> my-collection/to-import.csv
+mkdir -p "collections/selections/Best of 2024"
+photree collection init -c "collections/selections/Best of 2024"
 
-# Import members
-photree collection import -c my-collection/
+# Media filenames; the date tells apart files of one name in several albums
+cat > "collections/selections/Best of 2024/to-import.csv" <<'EOF'
+entry,date
+IMG_0410.HEIC,2024-07-14
+IMG_0410.HEIC,2024-12-25
+EOF
+photree collection import -c "collections/selections/Best of 2024"
 ```
 
-**Implicit collections from album series:**
-
-Albums with a series component (e.g. `2024-07-14 - 01 - Canada Trip - Hiking`)
-automatically create implicit collections when `gallery refresh` runs.
-
-```bash
-# Refresh creates/updates/deletes implicit collections
-photree gallery refresh
-```
+To take a member out of a collection, delete its ID from the collection's
+`.photree/collection.yaml`, then run `photree gallery refresh`.
 
 **Check collections:**
 
 ```bash
 # Check a single collection
-photree collection check -c my-collection/ -g ~/Pictures/gallery
+photree collection check -c my-event/ -g ~/Pictures/gallery
 
 # Check all collections in the gallery
 photree collections check
@@ -593,34 +593,6 @@ photree collections check
 # Gallery check includes collection checks
 photree gallery check
 ```
-
-**Update collection settings:**
-
-```bash
-# Change kind or lifecycle
-photree collection metadata set -c my-collection/ --members smart --strategy date-range
-photree collection metadata set -c my-collection/ --lifecycle explicit
-```
-
-A smart collection holds only albums and collections, and `gallery refresh`
-drops its images and videos. Switching a collection that holds some to
-`--members smart` is refused unless you add `--force`.
-
-**Converting between lifecycles:**
-
-When you convert an implicit collection to explicit (or vice versa),
-`gallery refresh` syncs album titles on the next run:
-
-- **Implicit → explicit**: strips the series from the names of the
-  collection's member albums (the collection now owns the grouping)
-- **Explicit → implicit**: adds the collection title as series to the
-  contained albums' names
-
-Afterwards, removing the series from an album's name takes the album out of
-its implicit collection on the next refresh.
-
-See [domain.md — Lifecycle](./domain.md#lifecycle)
-for details.
 
 ### Export Albums
 

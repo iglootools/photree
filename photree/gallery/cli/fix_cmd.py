@@ -52,8 +52,8 @@ def fix_cmd(
     <album>'. A gallery-wide --new-id would orphan every collection and face
     reference.
 
-    --normalize-names renames the collections too, so each keeps the name of
-    its albums' series. Either every name is changed or none is.
+    --normalize-names renames the collections too, so an event keeps the name
+    of its albums' series. Either every name is changed or none is.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()

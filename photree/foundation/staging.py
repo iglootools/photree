@@ -22,7 +22,12 @@ from pathlib import Path
 
 from photree.dates import DatePrefixError, parse_year_prefix
 from photree.foundation.gallery_metadata import GALLERY_YAML
-from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, PHOTREE_DIR
+from photree.foundation.layout import (
+    ALBUMS_DIR,
+    COLLECTIONS_DIR,
+    EVENTS_DIR,
+    PHOTREE_DIR,
+)
 
 STAGING_DIR = "staging"
 
@@ -46,7 +51,7 @@ class StagingKind(StrEnum):
     """The album a reimport replaces, moved aside under its name during the swap."""
 
     MOVING = auto()
-    """A collection a refresh renames, under ``<id>/<its name>``."""
+    """An event a refresh renames, under ``<id>/<its name>``."""
 
     DERIVED = auto()
     """An album's browsable or JPEG directory a refresh rebuilds, under its name."""
@@ -149,7 +154,7 @@ def find_set_aside(root: Path) -> tuple[SetAside, ...]:
             for path in albums
         ),
         *(
-            SetAside(path, _under_year(root / COLLECTIONS_DIR, path.name))
+            SetAside(path, _under_year(root / COLLECTIONS_DIR / EVENTS_DIR, path.name))
             for path in staged_nested_dirs(root, StagingKind.MOVING)
         ),
     )

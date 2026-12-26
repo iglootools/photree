@@ -14,17 +14,18 @@ from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
+from photree.collection.naming import event_target_dir
 from photree.collection.store.metadata import save_collection_metadata
-from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionMetadata,
-    CollectionStrategy,
-)
+from photree.collection.store.protocol import CollectionMetadata
 from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.common.journal import Journal
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
-from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
+from photree.foundation.layout import (
+    ALBUMS_DIR,
+    COLLECTIONS_DIR,
+    GPS_TRACKS_DIR,
+    SELECTIONS_DIR,
+)
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
 from photree.gps_track.recordings import init_gps_track
@@ -213,11 +214,8 @@ def make_gallery_album(
 
 
 class CollectionFields(TypedDict, total=False):
-    """The :class:`CollectionMetadata` fields :func:`make_collection` takes."""
+    """The member lists of :class:`CollectionMetadata` :func:`make_collection` takes."""
 
-    members: CollectionMembers
-    lifecycle: CollectionLifecycle
-    strategy: CollectionStrategy
     albums: Sequence[str]
     collections: Sequence[str]
     images: Sequence[str]
@@ -228,18 +226,14 @@ def make_collection(
     parent: Path,
     name: str,
     *,
-    members: CollectionMembers = CollectionMembers.MANUAL,
-    lifecycle: CollectionLifecycle = CollectionLifecycle.EXPLICIT,
-    strategy: CollectionStrategy = CollectionStrategy.IMPORT,
     albums: Sequence[str] = (),
     collections: Sequence[str] = (),
     images: Sequence[str] = (),
     videos: Sequence[str] = (),
 ) -> tuple[Path, str]:
     """
-    Create collection *name* under *parent* with its ``collection.yaml``.
+    Create collection *name* under *parent*, holding the given member IDs.
 
-    A manual, explicit collection by default, holding the given member IDs.
     Returns the collection's directory and its new ID.
     """
     collection_dir = parent / name
@@ -249,9 +243,6 @@ def make_collection(
         collection_dir,
         CollectionMetadata(
             id=collection_id,
-            members=members,
-            lifecycle=lifecycle,
-            strategy=strategy,
             albums=list(albums),
             collections=list(collections),
             images=list(images),
@@ -261,13 +252,26 @@ def make_collection(
     return collection_dir, collection_id
 
 
-def make_gallery_collection(
+def make_event(
     gallery: Path,
     name: str,
     **fields: Unpack[CollectionFields],
 ) -> tuple[Path, str]:
-    """:func:`make_collection` in the gallery's ``collections/<year>/``."""
-    return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
+    """:func:`make_collection` where the gallery keeps an event of that name."""
+    return make_collection(event_target_dir(gallery, name).parent, name, **fields)
+
+
+def make_selection(
+    gallery: Path,
+    name: str,
+    **fields: Unpack[CollectionFields],
+) -> tuple[Path, str]:
+    """:func:`make_collection` in the gallery's ``collections/selections/``."""
+    return make_collection(
+        gallery / COLLECTIONS_DIR / SELECTIONS_DIR,
+        name,
+        **fields,
+    )
 
 
 def make_gps_track(

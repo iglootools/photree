@@ -19,14 +19,12 @@ from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.id import format_collection_external_id
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionStrategy,
+    KIND_DIRS,
+    CollectionKind,
     MemberType,
 )
 from photree.common.fs import relative_path
-from photree.common.kebab import kebab
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR
 from photree.foundation.output import format_metadata_problem
 
 
@@ -52,16 +50,33 @@ def format_unreadable_album(album_dir: Path, cwd: Path) -> str:
     )
 
 
-def format_invalid_collection_config(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-    strategy: CollectionStrategy,
-) -> str:
-    """Return the message for a members/lifecycle/strategy combination not allowed."""
+_WITH_ARTICLE = {
+    CollectionKind.EVENT: "an event",
+    CollectionKind.SELECTION: "a selection",
+}
+
+_MEMBERS_BY_KIND = {
+    CollectionKind.EVENT: "albums and other events",
+    CollectionKind.SELECTION: "images and videos",
+}
+
+
+def format_without_kind(collection_dir: Path, cwd: Path) -> str:
+    """Return the message for a collection in no kind's directory, and its fix."""
+    dirs = " or ".join(f"{COLLECTIONS_DIR}/{name}/" for name in KIND_DIRS.values())
     return (
-        f"invalid combination: members={members.value}, "
-        f"lifecycle={lifecycle.value}, strategy={kebab(strategy)}. "
-        "See 'photree collection init --help' for valid combinations."
+        f"{relative_path(collection_dir, cwd)} is in no directory of a collection "
+        f"kind.\nMove it into {dirs} of the gallery."
+    )
+
+
+def format_not_allowed(kind: CollectionKind | None, member: str) -> str:
+    """Return why a collection of *kind* does not hold *member*."""
+    return (
+        f"{member} cannot be in it: {_WITH_ARTICLE[kind]} holds only "
+        f"{_MEMBERS_BY_KIND[kind]}"
+        if kind is not None
+        else f"{member} cannot be in it"
     )
 
 
@@ -97,9 +112,6 @@ def _issue_member(issue: CollectionCheckIssue) -> str:
             return "member"
 
 
-_SMART_MEDIA = "smart collections can only contain albums and collections"
-
-
 def format_collection_issue(issue: CollectionCheckIssue) -> str:
     """Return the one-line message for a collection check issue."""
     member = _issue_member(issue)
@@ -116,12 +128,10 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             return (
                 f"invalid {PHOTREE_DIR}/{COLLECTION_YAML}: {_metadata_problem(issue)}"
             )
-        case CollectionIssueCode.INVALID_COLLECTION_CONFIG:
-            return (
-                format_invalid_collection_config(*issue.config)
-                if issue.config is not None
-                else "invalid combination of members, lifecycle and strategy"
-            )
+        case CollectionIssueCode.NO_KIND:
+            return "in no directory of a collection kind"
+        case CollectionIssueCode.MEMBER_NOT_ALLOWED:
+            return format_not_allowed(issue.collection_kind, member)
         case (
             CollectionIssueCode.MISSING_ALBUM
             | CollectionIssueCode.MISSING_COLLECTION
@@ -129,38 +139,22 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             | CollectionIssueCode.MISSING_VIDEO
         ):
             return f"{member} not found in gallery"
-        case CollectionIssueCode.DATE_NOT_COVERED:
-            return (
-                f"{member} date {issue.member_date} outside collection range "
-                f"{issue.collection_date}"
+        case CollectionIssueCode.IN_ANOTHER_EVENT:
+            return f"{member} is also in the event '{issue.other_event}'"
+        case CollectionIssueCode.EVENT_DATE_DIFFERS:
+            dated = (
+                f"is dated {issue.event_date}"
+                if issue.event_date is not None
+                else "has no date"
             )
-        case CollectionIssueCode.SMART_HAS_IMAGES:
-            return (
-                f"smart collection has {issue.count} image member(s) — {_SMART_MEDIA}"
-            )
-        case CollectionIssueCode.SMART_HAS_VIDEOS:
-            return (
-                f"smart collection has {issue.count} video member(s) — {_SMART_MEDIA}"
-            )
-        case CollectionIssueCode.CHAPTER_DATE_OVERLAP:
-            return (
-                f"chapter date range {issue.collection_date} overlaps with "
-                f"chapter '{issue.other_chapter}' ({issue.other_date})"
-            )
+            return f"the event {dated}, but what it holds is from {issue.members_date}"
         case CollectionIssueCode.MEMBERSHIP_CYCLE:
-            return f"{member} contains this collection back (membership cycle)"
-        case (
-            CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM
-            | CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION
-        ):
-            return f"private smart collection contains non-private {member}"
-        case (
-            CollectionIssueCode.NON_PRIVATE_HAS_PRIVATE_ALBUM
-            | CollectionIssueCode.NON_PRIVATE_HAS_PRIVATE_COLLECTION
-        ):
-            return f"non-private collection contains private {member}"
-        case CollectionIssueCode.NON_PRIVATE_HAS_PRIVATE_MEDIA:
-            return f"non-private collection contains {member} from private album"
+            return f"{member} contains this event back (membership cycle)"
+        case CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA:
+            return (
+                f"{member} is from a private album, but the selection has no "
+                "[private] tag"
+            )
 
 
 def format_issue_suggestions(
@@ -175,22 +169,19 @@ def format_issue_suggestions(
     corrupt metadata file) suggest nothing.
     """
     path = relative_path(collection_dir, cwd)
-    drop_media = (
-        "Run 'photree gallery refresh' to drop the images and videos of "
-        "smart collections."
-    )
     by_code = {
         CollectionIssueCode.NO_METADATA: (
             f"Run 'photree collection init --collection-dir \"{path}\"' "
             "to initialize the collection."
         ),
-        CollectionIssueCode.INVALID_COLLECTION_CONFIG: (
-            "Run 'photree collection metadata set --collection-dir "
-            f'"{path}" --members <members> --lifecycle <lifecycle> '
-            "--strategy <strategy>' with a valid combination."
+        CollectionIssueCode.NO_KIND: format_without_kind(collection_dir, cwd),
+        CollectionIssueCode.IN_ANOTHER_EVENT: (
+            "An album or an event is in one event at most: remove it from the "
+            f"others' {PHOTREE_DIR}/{COLLECTION_YAML}."
         ),
-        CollectionIssueCode.SMART_HAS_IMAGES: drop_media,
-        CollectionIssueCode.SMART_HAS_VIDEOS: drop_media,
+        CollectionIssueCode.EVENT_DATE_DIFFERS: (
+            "Run 'photree gallery refresh' to rename the event."
+        ),
     }
     normalize = (
         "Run 'photree gallery fix --normalize-names' to normalize every name in "
