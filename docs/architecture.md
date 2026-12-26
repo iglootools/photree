@@ -234,9 +234,10 @@ side; output modules live next to the logic they render (`output.py` or
   event's date, from its members'), `eras/members.py` (what an era holds, from
   its periods), `themes/` (their rules in `query/`, and loading), `settings.py`
   (the settings of each kind), `album_replacement.py` (the albums an event or a
-  selection lists, once some are split or merged), `stats/`, and `refresh/`
-  (`scan`; `events`, with `moves`, which renames them; `eras`; and `themes`),
-  orchestrated by `refresh_collections`. See
+  selection lists, once some are split or merged), `themes/declining.py` (the
+  suggestions a theme turns down), `stats/`, and `refresh/` (`scan`; `events`,
+  with `moves`, which renames them; `eras`; and `themes`), orchestrated by
+  `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `parsing/` (what a recording's file says, one module per family of formats),
@@ -262,7 +263,9 @@ side; output modules live next to the logic they render (`output.py` or
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable/refresh.py`
   (the `browsable/` tree), with `browsable/layout.py` (what goes where in it),
   `settings.py` (`gallery init` and `gallery metadata set`), `names.py` and
-  `name_suggestions.py` (normalizing names, and suggesting better ones),
-  `collection_renaming.py`, `faces/` (clustering), `gps_intake.py` (the
-  recordings staged in albums), `index.py`, `stats.py`. `gallery refresh`
-  delegates the collections to `collection.refresh_collections`.
+  `suggestions/names.py` (normalizing names, and suggesting better ones),
+  `collection_renaming.py`, `suggestions/events.py` (the event an album or
+  another event may belong to), `suggestions/themes.py` (what a theme may lack),
+  `faces/` (clustering), `gps_intake.py` (the recordings staged in albums),
+  `index.py`, `stats.py`. `gallery refresh` delegates the collections to
+  `collection.refresh_collections`.

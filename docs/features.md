@@ -171,6 +171,11 @@ Batch operations across multiple albums under a directory.
   albums and collections whose name is not normalized
 - **`gallery list-name-suggestions`**: List the names worth a look, such as a
   place spelled two ways, as text or as a CSV that `rename-from-csv` applies
+- **`gallery list-event-suggestions`**: List the albums and events that are in
+  no event but fall within the dates of one
+- **`gallery list-theme-suggestions`**: List the albums and events whose names
+  have a word of a theme; `collection decline-suggestions` turns one down for
+  good
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and

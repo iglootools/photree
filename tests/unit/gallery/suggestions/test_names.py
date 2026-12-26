@@ -2,7 +2,7 @@ from pathlib import Path
 
 from photree.album.naming import reconstruct_name
 from photree.foundation.name_rules import NameRules
-from photree.gallery.name_suggestions import NameSuggestionKind, suggest_names
+from photree.gallery.suggestions.names import NameSuggestionKind, suggest_names
 
 
 def _suggested(

@@ -23,7 +23,7 @@ from photree.common.kebab import kebab
 from photree.common.output.formatting import indent
 from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.gallery.cli.app import app
-from photree.gallery.name_suggestions import (
+from photree.gallery.suggestions.names import (
     NameSuggestion,
     NameSuggestionKind,
     suggest_names,

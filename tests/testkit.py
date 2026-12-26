@@ -317,13 +317,17 @@ def make_theme(
     *,
     category: ThemeCategory = ThemeCategory.OUTDOORS_AND_SPORTS,
     activities: Sequence[str] = ("knitting",),
+    suggestion_words: Sequence[str] = (),
 ) -> Path:
-    """Create a theme of that *category*, with that filter, not refreshed."""
+    """Create a theme of that *category* with those settings, not refreshed."""
     theme_dir = gallery / COLLECTIONS_DIR / THEMES_DIR / CATEGORY_DIRS[category] / name
     theme_dir.mkdir(parents=True)
     init_collection(
         theme_dir,
-        settings=GivenSettings(activities=tuple(map(Activity, activities))),
+        settings=GivenSettings(
+            activities=tuple(map(Activity, activities)),
+            suggestion_words=suggestion_words,
+        ),
     )
     return theme_dir
 

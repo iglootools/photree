@@ -17,6 +17,7 @@ from photree.collection.cli.options import (
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
+    SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
     settings_usage_error,
     to_activities,
@@ -33,6 +34,7 @@ from photree.collection.settings import (
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
     CollectionMetadata,
+    ThemeSuggestions,
 )
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
@@ -57,12 +59,14 @@ def _format_changes(
     updated: CollectionMetadata,
 ) -> list[str]:
     """Return a ``field: old -> new`` line (unindented) for each changed setting."""
+    suggestions = [m.suggestions or ThemeSuggestions() for m in (current, updated)]
     return [
         f"{field}: {old} -> {new}"
         for field, old, new in (
             ("thread", current.thread or "(none)", updated.thread or "(none)"),
             ("periods", _periods(current), _periods(updated)),
             ("activities", _activities(current), _activities(updated)),
+            ("suggestion words", *(_joined(s.words) for s in suggestions)),
             ("of", format_subject(current.of), format_subject(updated.of)),
         )
         if old != new
@@ -78,6 +82,7 @@ def set_cmd(
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
+    suggestion_word: SUGGESTION_WORD_OPTION = None,
     of: OF_OPTION = None,
     of_period: OF_PERIOD_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
@@ -87,9 +92,9 @@ def set_cmd(
     Set what an event, an era, a theme or a selection is about.
 
     That is the activities of an event, the thread and periods of an era, the
-    filter of a theme, and what a selection is of.
+    filter and suggestion words of a theme, and what a selection is of.
 
-    The periods or activities given replace all of those there. The
+    The periods, activities or words given replace all of those there. The
     gallery holding the collection is then refreshed, which works out what it
     holds.
     """
@@ -98,12 +103,15 @@ def set_cmd(
             thread=thread,
             periods=tuple(period or ()),
             activities=to_activities(activity),
+            suggestion_words=tuple(suggestion_word or ()),
             subject=load_subject(of, of_period),
         )
     except SettingsError as exc:
         raise settings_usage_error(exc) from exc
     if given == NO_SETTINGS:
-        raise no_fields_error(("--thread", "--period", "--activity", "--of"))
+        raise no_fields_error(
+            ("--thread", "--period", "--activity", "--suggestion-word", "--of"),
+        )
     runtime = runtime_of(ctx)
     try:
         update = (plan_settings_update if dry_run else update_settings)(
