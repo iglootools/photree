@@ -1,7 +1,8 @@
 """
 Set what a collection needs besides its members, which depends on its kind.
 
-An era has a thread and periods, a theme has a filter.
+An era has a thread and periods, a theme has a filter, and a selection may be of
+another collection.
 """
 
 from collections.abc import Sequence
@@ -18,6 +19,7 @@ from photree.collection.store.protocol import (
     CollectionKind,
     CollectionMetadata,
     EraPeriod,
+    SelectionSubject,
     ThemeFilter,
     find_overlapping_periods,
     is_directory_name,
@@ -36,6 +38,9 @@ class SettingsErrorKind(StrEnum):
     INVALID_PERIOD = auto()  # *value*
     OVERLAPPING_PERIODS = auto()  # *value* names the two
     EMPTY_FILTER_VALUE = auto()
+    SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
+    UNKNOWN_PERIOD = auto()  # *value*: no period of the subject has that title
+    PERIOD_WITHOUT_SUBJECT = auto()
 
 
 class SettingsError(ValueError):
@@ -57,11 +62,12 @@ class SettingsError(ValueError):
 
 @dataclass(frozen=True)
 class GivenSettings:
-    """The settings given on a command line, as text; what is not is empty."""
+    """The settings given on a command line; what is not is empty."""
 
     thread: str | None = None
     periods: Sequence[str] = ()
     activities: Sequence[str] = ()
+    subject: SelectionSubject | None = None
 
     @property
     def kinds(self) -> frozenset[CollectionKind]:
@@ -71,12 +77,47 @@ class GivenSettings:
             for kind, given in (
                 (CollectionKind.ERA, self.thread is not None or self.periods),
                 (CollectionKind.THEME, self.activities),
+                (CollectionKind.SELECTION, self.subject is not None),
             )
             if given
         )
 
 
 NO_SETTINGS = GivenSettings()
+
+
+def load_subject(
+    collection_dir: Path | None,
+    period: str | None = None,
+) -> SelectionSubject | None:
+    """
+    Return the collection at *collection_dir*, or its *period*, as a subject.
+
+    ``None`` when there is neither. Raises :class:`SettingsError` when the
+    directory is not an event, an era or a theme, or the era has no period of
+    that title.
+    """
+    if collection_dir is None:
+        if period is not None:
+            raise SettingsError(SettingsErrorKind.PERIOD_WITHOUT_SUBJECT)
+        return None
+    metadata = load_collection_metadata(collection_dir)
+    if metadata is None or find_collection_kind(collection_dir.resolve()) in (
+        None,
+        CollectionKind.SELECTION,
+    ):
+        raise SettingsError(
+            SettingsErrorKind.SUBJECT_NOT_USABLE,
+            collection_dir.name,
+        )
+    if period is not None and not has_period(metadata, period):
+        raise SettingsError(SettingsErrorKind.UNKNOWN_PERIOD, period)
+    return SelectionSubject(collection=metadata.id, period=period)
+
+
+def has_period(metadata: CollectionMetadata, title: str) -> bool:
+    """Whether the collection has a period of that *title*, as an era may."""
+    return any(p.title == title for p in metadata.periods or [])
 
 
 def parse_period(text: str) -> EraPeriod:
@@ -146,7 +187,13 @@ def with_settings(
             return _with_era_settings(metadata, given)
         case CollectionKind.THEME:
             return _with_theme_settings(metadata, given)
-        case CollectionKind.EVENT | CollectionKind.SELECTION:
+        case CollectionKind.SELECTION:
+            return (
+                metadata.model_copy(update={"of": given.subject})
+                if given.subject is not None
+                else metadata
+            )
+        case CollectionKind.EVENT:
             return metadata
 
 

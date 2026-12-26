@@ -24,6 +24,7 @@ from photree.collection.store.protocol import (
     CollectionKind,
     EraPeriod,
     MemberType,
+    SelectionSubject,
 )
 from photree.common.fs import relative_path
 from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR
@@ -87,6 +88,7 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 _SETTING_OPTIONS = {
     CollectionKind.ERA: ("--thread and --period", "eras"),
     CollectionKind.THEME: ("--activity", "themes"),
+    CollectionKind.SELECTION: ("--of and --of-period", "selections"),
 }
 
 
@@ -118,6 +120,15 @@ def format_settings_error(error: SettingsError) -> str:
             return f"the periods {error.value} overlap"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
             return "--activity takes some text"
+        case SettingsErrorKind.SUBJECT_NOT_USABLE:
+            return (
+                f"a selection cannot be of '{error.value}': it is not an event, an "
+                "era or a theme"
+            )
+        case SettingsErrorKind.UNKNOWN_PERIOD:
+            return f"no period of the era has the title '{error.value}'"
+        case SettingsErrorKind.PERIOD_WITHOUT_SUBJECT:
+            return "--of-period needs --of, the era of the period"
 
 
 def format_period(period: EraPeriod) -> str:
@@ -125,6 +136,17 @@ def format_period(period: EraPeriod) -> str:
     return (
         f"{period.dates} - {period.title}" if period.title is not None else period.dates
     )
+
+
+def format_subject(subject: SelectionSubject | None) -> str:
+    """Return what a selection is of: the collection's external ID, and the period."""
+    match subject:
+        case None:
+            return "(none)"
+        case SelectionSubject(collection=collection_id, period=None):
+            return _ID_FORMATTERS[MemberType.COLLECTION](collection_id)
+        case SelectionSubject(collection=collection_id, period=period):
+            return f"{_ID_FORMATTERS[MemberType.COLLECTION](collection_id)} - {period}"
 
 
 def format_not_allowed(kind: CollectionKind | None, member: str) -> str:
@@ -213,6 +235,10 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             return "the era does not list what starts during its periods"
         case CollectionIssueCode.THEME_OUT_OF_DATE:
             return "the theme does not list what its filter matches"
+        case CollectionIssueCode.MISSING_SUBJECT:
+            return "the collection it is a selection of is not in the gallery"
+        case CollectionIssueCode.MISSING_SUBJECT_PERIOD:
+            return "the era it is a selection of has no period of that title"
         case CollectionIssueCode.MEMBERSHIP_CYCLE:
             return f"{member} contains this event back (membership cycle)"
         case CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA:
@@ -255,6 +281,14 @@ def format_issue_suggestions(
         ),
         CollectionIssueCode.THEME_OUT_OF_DATE: (
             "Run 'photree gallery refresh' to update the theme."
+        ),
+        **dict.fromkeys(
+            (
+                CollectionIssueCode.MISSING_SUBJECT,
+                CollectionIssueCode.MISSING_SUBJECT_PERIOD,
+            ),
+            f'Run \'photree collection metadata set --collection-dir "{path}" '
+            "--of <collection-dir>' to set what it is a selection of.",
         ),
     }
     normalize = (

@@ -11,6 +11,7 @@ Validates:
   during them
 - A theme lists what its filter matches
 - An event has the date of what it holds, and never contains itself
+- A selection is of a collection of the gallery, if of any
 - A selection without the private tag holds no media from a private album
 """
 
@@ -36,6 +37,7 @@ from photree.collection.membership import (
     reachable_collections,
 )
 from photree.collection.naming import check_collection_naming, parse_collection_name
+from photree.collection.settings import has_period
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
@@ -74,6 +76,8 @@ class CollectionIssueCode(StrEnum):
     DATED_ERA = auto()
     ERA_OUT_OF_DATE = auto()
     THEME_OUT_OF_DATE = auto()
+    MISSING_SUBJECT = auto()
+    MISSING_SUBJECT_PERIOD = auto()
     PUBLIC_SELECTION_HAS_PRIVATE_MEDIA = auto()
 
 
@@ -140,7 +144,7 @@ class _CollectionEntry:
 class _GalleryLookup:
     album_ids: frozenset[str]
     private_albums: frozenset[str]
-    collection_ids: frozenset[str]
+    collections: Mapping[str, _CollectionEntry]
     events: Mapping[str, _CollectionEntry]
     # album or event ID → the events that list it
     event_holders: Mapping[str, tuple[str, ...]]
@@ -290,7 +294,7 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
         private_albums=frozenset(
             a.id for a in albums if a.parsed is not None and a.parsed.private
         ),
-        collection_ids=frozenset(c.meta.id for c in collections),
+        collections={c.meta.id: c for c in collections},
         events=events,
         event_holders=compute_holders(
             {
@@ -348,7 +352,7 @@ def _check_member_existence(
         ),
         *_check_missing_ids(
             metadata.collections,
-            lookup.collection_ids,
+            frozenset(lookup.collections),
             CollectionIssueCode.MISSING_COLLECTION,
             MemberType.COLLECTION,
         ),
@@ -386,7 +390,7 @@ def _check_member_types(
         # Only events nest, and only in events.
         or (
             member_type is MemberType.COLLECTION
-            and member_id in lookup.collection_ids
+            and member_id in lookup.collections
             and member_id not in lookup.events
         )
     ]
@@ -500,6 +504,24 @@ def _check_theme(
     )
 
 
+def _check_subject(
+    metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report a selection of a collection, or of a period, that is not there."""
+    if metadata.of is None:
+        return []
+    subject = lookup.collections.get(metadata.of.collection)
+    if subject is None or subject.kind in (None, CollectionKind.SELECTION):
+        return [CollectionCheckIssue(CollectionIssueCode.MISSING_SUBJECT)]
+    if metadata.of.period is not None and not has_period(
+        subject.meta,
+        metadata.of.period,
+    ):
+        return [CollectionCheckIssue(CollectionIssueCode.MISSING_SUBJECT_PERIOD)]
+    return []
+
+
 def _check_private_media(
     collection_dir: Path,
     metadata: CollectionMetadata,
@@ -573,6 +595,7 @@ def _kind_issues(
         case CollectionKind.SELECTION:
             return (
                 *_check_member_types(kind, metadata, lookup),
+                *_check_subject(metadata, lookup),
                 *_check_private_media(collection_dir, metadata, lookup),
             )
 

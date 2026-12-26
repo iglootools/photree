@@ -227,7 +227,7 @@ side; output modules live next to the logic they render (`output.py` or
   graph: its cycles, and which events list a member), `event_dates.py` (an
   event's date, from its members'), `era_members.py` (what an era holds, from
   its periods), `theme_matches.py` (what a theme's filter matches),
-  `settings.py` (the settings of an era or a theme), `album_replacement.py` (the
+  `settings.py` (the settings of each kind), `album_replacement.py` (the
   albums an event or theme lists, once some are split or merged), `stats/`, and
   `refresh/` (`scan`; `events`, with `moves`, which renames them; `eras`; and
   `themes`), orchestrated by `refresh_collections`. See

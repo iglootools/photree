@@ -610,6 +610,11 @@ as for an event.
 mkdir -p "collections/selections/Best of 2024"
 photree collection init -c "collections/selections/Best of 2024"
 
+# One that shows the best of an event, an era or a theme is shown inside it too;
+# --of-period is for one period of an era
+photree collection metadata set -c "collections/selections/Best of 2024" \
+  --of "collections/eras/Living in Lisbon" --of-period "First flat"
+
 # Media filenames; the date tells apart files of one name in several albums
 cat > "collections/selections/Best of 2024/to-import.csv" <<'EOF'
 entry,date

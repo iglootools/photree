@@ -63,6 +63,28 @@ ACTIVITY_OPTION = Annotated[
 ]
 
 
+OF_OPTION = Annotated[
+    Path | None,
+    typer.Option(
+        "--of",
+        help=(
+            "Directory of the event, era or theme the selection shows the best of. "
+            "The selection is shown inside it too. Selections only."
+        ),
+        file_okay=False,
+        callback=expand_user_path(exists=True, file_okay=False),
+    ),
+]
+
+OF_PERIOD_OPTION = Annotated[
+    str | None,
+    typer.Option(
+        "--of-period",
+        help="Title of the one period of the era given with --of. Selections only.",
+    ),
+]
+
+
 def settings_usage_error(error: SettingsError) -> typer.Exit:
     """Print why the settings given are refused, and return the exit to raise."""
     return usage_error(format_settings_error(error), markup=False)

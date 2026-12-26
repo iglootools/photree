@@ -19,6 +19,7 @@ from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
+from photree.collection.store.protocol import CollectionMetadata, SelectionSubject
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
@@ -226,6 +227,48 @@ class TestCheckTheme:
         )
 
         assert _codes(theme, gallery) == [CollectionIssueCode.THEME_OUT_OF_DATE]
+
+
+class TestCheckSubject:
+    @pytest.mark.parametrize(
+        ("period", "codes"),
+        [
+            (None, []),
+            ("Summer", []),
+            ("Winter", [CollectionIssueCode.MISSING_SUBJECT_PERIOD]),
+        ],
+    )
+    def test_selection_of_a_period_the_era_has(
+        self,
+        tmp_path: Path,
+        period: str | None,
+        codes: list[CollectionIssueCode],
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2024 - Summer"])
+        metadata = load_collection_metadata(era)
+        assert metadata is not None
+        selection = _selection_of(gallery, metadata.id, period)
+
+        assert _codes(selection, gallery) == codes
+
+    def test_selection_of_nothing_in_the_gallery(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        selection = _selection_of(gallery, "gone")
+
+        assert _codes(selection, gallery) == [CollectionIssueCode.MISSING_SUBJECT]
+
+
+def _selection_of(gallery: Path, subject: str, period: str | None = None) -> Path:
+    selection, selection_id = make_selection(gallery, "Best")
+    save_collection_metadata(
+        selection,
+        CollectionMetadata(
+            id=selection_id,
+            of=SelectionSubject(collection=subject, period=period),
+        ),
+    )
+    return selection
 
 
 class TestCheckKind:

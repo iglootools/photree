@@ -3,13 +3,18 @@ from pathlib import Path
 import pytest
 
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, ThemeMatches
+from photree.collection.store.protocol import (
+    CollectionMetadata,
+    SelectionSubject,
+    ThemeMatches,
+)
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_era,
     make_event,
     make_gallery,
     make_gallery_album,
+    make_selection,
     make_theme,
 )
 
@@ -77,6 +82,58 @@ class TestCollectionMetadataSet:
         assert result.exit_code == 0, result.output
         assert "activities: bike -> cycling" in result.output
         assert _load(theme).matched == ThemeMatches(albums=[album])
+
+    def test_what_a_selection_is_of(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        era = make_era(gallery, "Lisbon", periods=["2024 - Summer"])
+        selection, _ = make_selection(gallery, "Best")
+
+        result = invoke_cli(
+            [
+                *("collection", "metadata", "set", "-c", str(selection)),
+                *("--of", str(era), "--of-period", "Summer"),
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert _load(selection).of == SelectionSubject(
+            collection=_load(era).id,
+            period="Summer",
+        )
+
+    @pytest.mark.parametrize(
+        ("of", "period", "said"),
+        [
+            ("eras/Lisbon", "Winter", "no period of the era"),
+            ("selections/Best", None, "cannot be of 'Best'"),
+            (None, "Summer", "--of-period needs --of"),
+        ],
+    )
+    def test_refuses_what_a_selection_cannot_be_of(
+        self,
+        tmp_path: Path,
+        of: str | None,
+        period: str | None,
+        said: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_era(gallery, "Lisbon", periods=["2024 - Summer"])
+        selection, _ = make_selection(gallery, "Best")
+
+        result = invoke_cli(
+            [
+                *("collection", "metadata", "set", "-c", str(selection)),
+                *(
+                    ("--of", str(gallery / "collections" / of))
+                    if of is not None
+                    else ()
+                ),
+                *(("--of-period", period) if period is not None else ()),
+            ],
+        )
+
+        assert result.exit_code == 2
+        assert said in result.output
 
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         era = make_era(make_gallery(tmp_path), "Lisbon", periods=["2019"])

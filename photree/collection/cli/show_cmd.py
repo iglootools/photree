@@ -10,7 +10,7 @@ from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
-from photree.collection.output import format_period
+from photree.collection.output import format_period, format_subject
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
@@ -43,6 +43,7 @@ def format_collection_details(
             if metadata.filter is not None
             else []
         ),
+        *([f"of: {format_subject(metadata.of)}"] if metadata.of is not None else []),
         *([f"location: {parsed.location}"] if parsed.location is not None else []),
         *(["private: yes"] if parsed.private else []),
         f"albums: {len(metadata.albums)}",

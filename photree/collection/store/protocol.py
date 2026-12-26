@@ -164,6 +164,16 @@ class ThemeMatches(PhotreeModel):
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
 
 
+class SelectionSubject(PhotreeModel):
+    """What a selection shows the best of: a collection, or a period of an era."""
+
+    collection: str = Field(description="Collection internal UUID.")
+    period: str | None = Field(
+        default=None,
+        description="Title of the period, when the collection is an era.",
+    )
+
+
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
@@ -183,6 +193,10 @@ class CollectionMetadata(PhotreeModel):
     matched: ThemeMatches | None = Field(
         default=None,
         description="What the filter matched, written by a refresh. Themes only.",
+    )
+    of: SelectionSubject | None = Field(
+        default=None,
+        description="What a selection shows the best of. Selections only.",
     )
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
     collections: list[str] = Field(

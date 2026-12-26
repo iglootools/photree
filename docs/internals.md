@@ -671,6 +671,13 @@ A theme also has:
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml` |
 | `matched.albums` | list[string] | IDs of what the filter matched, written by `gallery refresh` |
 
+A selection may also have:
+
+| Field | Type | Description |
+|---|---|---|
+| `of.collection` | string | ID of the event, era or theme it is of |
+| `of.period` | string, optional | title of the one period of that era |
+
 The dates and names are checked when the file is read, so an era with a wrong
 date or overlapping periods is reported like any unreadable `collection.yaml`.
 
@@ -744,6 +751,9 @@ browsable/
   title. If two entries of the event would then have the same name, on a
   filesystem that ignores case, its albums all keep their full names: two links
   in one place refuse the whole refresh.
+- **A selection of a collection** is also in the collection's directory,
+  wherever that is: beside an event's albums, beside the years of an era or a
+  theme, or inside the directory of a period.
 - **Images and videos** of a selection are linked file by file from
   `<name>-jpg/` and `<name>-vid/`, matched by the media source's own key rule
   (image number for iOS, stem for std). The link name carries the album and the

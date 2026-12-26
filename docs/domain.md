@@ -709,6 +709,12 @@ a year, or the photos to print. It holds no album and no event, and a photo may
 be in any number of selections. Nothing changes its name or its members but the
 user.
 
+It may say what it is **of**: an event, an era, one period of an era, or a
+theme. It is then shown inside it too, so the best photos of a trip are beside
+the trip's albums, and those of a summer inside that summer. A selection of
+nothing in particular, such as the best photos of all time, is shown only with
+the other selections.
+
 ### Private Collections
 
 The `[private]` tag keeps an album or a collection out of `browsable/public/`.
@@ -766,7 +772,8 @@ several places, one for each way of looking for them:
 - **`themes/`**: each theme, by year.
 - **`events/`**, by length: one day, a few days, a week or more. A long trip is
   easy to find without knowing its year. Nested events are listed too.
-- **`selections/`**: the images and videos of each selection.
+- **`selections/`**: the images and videos of each selection, which are also
+  inside what the selection is of.
 
 The tree has two halves, `public/` and `private/`, and an album is in the
 private one when it, or an event it is in, is private. A private album of a

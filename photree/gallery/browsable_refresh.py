@@ -25,7 +25,6 @@ from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
-from photree.collection.naming import parse_collection_name
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
@@ -37,11 +36,11 @@ from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 from photree.gallery.browsable_layout import (
-    SELECTIONS_DIR,
     Contents,
     Layout,
     NamedCollection,
     ShownAlbum,
+    ShownSelection,
     plan_layout,
 )
 
@@ -471,15 +470,16 @@ def _plan_shown_albums(
 
 
 def _plan_selections(
-    selections: Iterable[_CollectionEntry],
+    shown_selections: Iterable[ShownSelection],
+    selections: Mapping[str, _CollectionEntry],
     media_locations: Mapping[str, _MediaLocation],
     private_ids: frozenset[str],
     browsable_dir: Path,
 ) -> list[_Link]:
     """
-    Plan links to the image and video files of *selections*.
+    Plan links to the image and video files of the selections shown.
 
-    A file is private when its selection or its album is: *private_ids*.
+    A file is private when its selection, there, or its album is: *private_ids*.
 
     Links are prefixed with the album name and media source to
     prevent collisions when multiple albums or sources contain files
@@ -491,23 +491,20 @@ def _plan_selections(
         _Link(
             f,
             _half_dir(browsable_dir, private=private)
-            / SELECTIONS_DIR
-            / selection.path.name
+            / shown.directory
             / subdir
             / f"{loc.album_path.name} - {loc.media_source.name} - {f.name}",
         )
-        for selection in selections
+        for shown in shown_selections
+        for selection in [selections[shown.selection_id].metadata]
         for subdir, media_ids, pick_dir in (
-            ("images", selection.metadata.images, _image_dir),
-            ("videos", selection.metadata.videos, _video_dir),
+            ("images", selection.images, _image_dir),
+            ("videos", selection.videos, _video_dir),
         )
         for media_id in media_ids
         for loc in [media_locations.get(media_id)]
         if loc is not None
-        for private in [
-            parse_collection_name(selection.path.name).private
-            or loc.album_id in private_ids,
-        ]
+        for private in [shown.private or loc.album_id in private_ids]
         for f in files.matching(loc, pick_dir)
     ]
 
@@ -569,6 +566,7 @@ def _plan_albums_layout(
             events=_of_kind(collections, CollectionKind.EVENT),
             eras=_of_kind(collections, CollectionKind.ERA),
             themes=_of_kind(collections, CollectionKind.THEME),
+            selections=_of_kind(collections, CollectionKind.SELECTION),
         ),
     )
 
@@ -629,7 +627,8 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     planned = [
         *_plan_shown_albums(layout.albums, albums, browsable_dir),
         *_plan_selections(
-            [c for c in collections.values() if c.kind == CollectionKind.SELECTION],
+            layout.selections,
+            collections,
             media_locations,
             layout.private_ids,
             browsable_dir,

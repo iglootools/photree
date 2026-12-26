@@ -1,5 +1,5 @@
 """
-Decide where each album goes in the ``browsable/`` tree, and what is private.
+Decide what goes where in the ``browsable/`` tree, and what is private.
 
 ``browsable/public/`` and ``browsable/private/`` have the same directories, and
 each album is in one of them only: see :attr:`Layout.private_ids`. The paths
@@ -52,7 +52,7 @@ class NamedCollection:
 
 @dataclass(frozen=True)
 class Contents:
-    """The albums of a gallery, by ID, and its events, eras and themes."""
+    """The albums of a gallery, by ID, and its collections of each kind."""
 
     albums: Mapping[str, str]
     """The directory name of each album."""
@@ -60,6 +60,7 @@ class Contents:
     events: Mapping[str, NamedCollection]
     eras: Mapping[str, NamedCollection]
     themes: Mapping[str, NamedCollection]
+    selections: Mapping[str, NamedCollection]
 
 
 @dataclass(frozen=True)
@@ -72,10 +73,28 @@ class ShownAlbum:
 
 
 @dataclass(frozen=True)
+class ShownSelection:
+    """
+    A selection at one of its places in the tree.
+
+    One that is not *private* may hold media that are: see
+    :attr:`Layout.private_ids`.
+    """
+
+    selection_id: str
+    directory: PurePath
+    private: bool
+
+
+type Shown = ShownAlbum | ShownSelection
+
+
+@dataclass(frozen=True)
 class Layout:
-    """Where the albums of a gallery go in the browsable tree."""
+    """Where the albums and selections of a gallery go in the browsable tree."""
 
     albums: tuple[ShownAlbum, ...]
+    selections: tuple[ShownSelection, ...]
 
     private_ids: frozenset[str]
     """The private albums and events, and all that a private event holds."""
@@ -130,19 +149,27 @@ def names_inside_event(
     return dict(album_names) if any(n > 1 for n in counts.values()) else short
 
 
-def _period_dir(periods: Sequence[EraPeriod], day: date | None) -> str | None:
+def _period_dir_name(period: EraPeriod) -> str | None:
     """
-    Return the directory of the titled one of *periods* that *day* falls in.
+    Return the directory of *period*, ``None`` when it has no title.
 
     It starts with the first date of the period, so the periods sort in order.
     """
+    return (
+        f"{period.dates.partition('--')[0]} - {period.title}"
+        if period.title is not None
+        else None
+    )
+
+
+def _period_dir(periods: Sequence[EraPeriod], day: date | None) -> str | None:
+    """Return the directory of the one of *periods* that *day* falls in, if titled."""
     return next(
         (
-            f"{period.dates.partition('--')[0]} - {period.title}"
+            directory
             for period in periods
-            if period.title is not None
-            and day is not None
-            and period.range[0] <= day <= period.range[1]
+            for directory in [_period_dir_name(period)]
+            if day is not None and period.range[0] <= day <= period.range[1]
         ),
         None,
     )
@@ -159,6 +186,37 @@ class _Planner:
 
     contents: Contents
     private_ids: frozenset[str]
+    subjects: Mapping[tuple[str, str | None], tuple[str, ...]]
+    """The selections of each collection, or of one of its periods."""
+
+    def selections_of(
+        self,
+        collection_id: str,
+        directory: PurePath,
+        *,
+        period: str | None = None,
+        private: bool,
+    ) -> list[Shown]:
+        """Show the selections of a collection, or of its *period*, in *directory*."""
+        return [
+            self.selection(selection_id, directory, private=private)
+            for selection_id in self.subjects.get((collection_id, period), ())
+        ]
+
+    def selection(
+        self,
+        selection_id: str,
+        parent: PurePath,
+        *,
+        private: bool = False,
+    ) -> ShownSelection:
+        """Show a selection in *parent*."""
+        name = self.contents.selections[selection_id].name
+        return ShownSelection(
+            selection_id,
+            parent / name,
+            private=private or parse_collection_name(name).private,
+        )
 
     def album(
         self,
@@ -180,8 +238,8 @@ class _Planner:
         parent: PurePath,
         *,
         private: bool = False,
-    ) -> list[ShownAlbum]:
-        """Show an event in *parent*: its albums and, inside it, nested events."""
+    ) -> list[Shown]:
+        """Show an event in *parent*: its albums, selections and nested events."""
         event = self.contents.events[event_id]
         directory = parent / event.name
         nested = [
@@ -201,6 +259,11 @@ class _Planner:
                 self.album(album_id, directory / name, private=private)
                 for album_id, name in names.items()
             ),
+            *self.selections_of(
+                event_id,
+                directory,
+                private=private or event_id in self.private_ids,
+            ),
             *(
                 shown
                 for cid in nested
@@ -208,7 +271,7 @@ class _Planner:
             ),
         ]
 
-    def timeline(self) -> list[ShownAlbum]:
+    def timeline(self) -> list[Shown]:
         """Show by year the events that are in no other, and the other albums."""
         holders = compute_holders(
             {
@@ -232,7 +295,7 @@ class _Planner:
             ),
         ]
 
-    def events_by_length(self) -> list[ShownAlbum]:
+    def events_by_length(self) -> list[Shown]:
         """Show every event, nested or not, by how long it lasted."""
         return [
             shown
@@ -243,22 +306,38 @@ class _Planner:
             )
         ]
 
-    def era(self, era: NamedCollection) -> list[ShownAlbum]:
+    def era(self, era: NamedCollection) -> list[Shown]:
         """Show an era's albums and events by period, or by year without one."""
         thread = era.metadata.thread
-        return self._members(
-            era,
-            PurePath(
-                ERAS_DIR,
-                *([thread] if thread is not None else []),
-                era.name,
-            ),
-            era.metadata.albums,
-            era.metadata.collections,
-            era.metadata.periods or [],
+        periods = era.metadata.periods or []
+        root = PurePath(
+            ERAS_DIR,
+            *([thread] if thread is not None else []),
+            era.name,
         )
+        return [
+            *self._members(
+                era,
+                root,
+                era.metadata.albums,
+                era.metadata.collections,
+                periods,
+            ),
+            *(
+                shown
+                for period in periods
+                for directory in [_period_dir_name(period)]
+                if directory is not None
+                for shown in self.selections_of(
+                    era.metadata.id,
+                    root / directory,
+                    period=period.title,
+                    private=parse_collection_name(era.name).private,
+                )
+            ),
+        ]
 
-    def theme(self, theme: NamedCollection) -> list[ShownAlbum]:
+    def theme(self, theme: NamedCollection) -> list[Shown]:
         """Show by year what a theme lists and what its filter matched."""
         matched = theme.metadata.matched or ThemeMatches()
         return self._members(
@@ -275,10 +354,15 @@ class _Planner:
         albums: Sequence[str],
         events: Sequence[str],
         periods: Sequence[EraPeriod] = (),
-    ) -> list[ShownAlbum]:
-        """Show *albums* and *events* in *root*, by titled period or by year."""
+    ) -> list[Shown]:
+        """
+        Show *albums* and *events* in *root*, by titled period or by year.
+
+        The selections of the collection are beside these directories.
+        """
         private = parse_collection_name(collection.name).private
         return [
+            *self.selections_of(collection.metadata.id, root, private=private),
             *(
                 self.album(album_id, root / group / name, private=private)
                 for album_id in albums
@@ -331,8 +415,22 @@ def _find_private_ids(contents: Contents) -> frozenset[str]:
     )
 
 
+def _selections_by_subject(
+    selections: Mapping[str, NamedCollection],
+) -> dict[tuple[str, str | None], tuple[str, ...]]:
+    subjects = {
+        selection_id: (selection.metadata.of.collection, selection.metadata.of.period)
+        for selection_id, selection in selections.items()
+        if selection.metadata.of is not None
+    }
+    return {
+        subject: tuple(s for s, of in subjects.items() if of == subject)
+        for subject in subjects.values()
+    }
+
+
 def plan_layout(contents: Contents) -> Layout:
-    """Return where each album of *contents* goes, at every place it is shown."""
+    """Return every place where the albums and selections of *contents* are shown."""
     nested = {cid: e.metadata.collections for cid, e in contents.events.items()}
     cyclic = tuple(
         event_id
@@ -346,14 +444,18 @@ def plan_layout(contents: Contents) -> Layout:
             events={k: e for k, e in contents.events.items() if k not in cyclic},
         ),
         private_ids,
+        _selections_by_subject(contents.selections),
     )
+    shown: list[Shown] = [
+        *planner.timeline(),
+        *planner.events_by_length(),
+        *(s for era in contents.eras.values() for s in planner.era(era)),
+        *(s for theme in contents.themes.values() for s in planner.theme(theme)),
+        *(planner.selection(s, PurePath(SELECTIONS_DIR)) for s in contents.selections),
+    ]
     return Layout(
-        albums=(
-            *planner.timeline(),
-            *planner.events_by_length(),
-            *(shown for era in contents.eras.values() for shown in planner.era(era)),
-            *(s for theme in contents.themes.values() for s in planner.theme(theme)),
-        ),
+        albums=tuple(s for s in shown if isinstance(s, ShownAlbum)),
+        selections=tuple(s for s in shown if isinstance(s, ShownSelection)),
         private_ids=private_ids,
         cyclic_events=cyclic,
     )

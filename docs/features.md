@@ -208,7 +208,7 @@ collection is in sets its kind.
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport,
   by the activities of the albums, or listed by hand
 - **Selections** (`collections/selections/`): photos and videos picked by hand,
-  from any album
+  from any album, and shown inside the event, era or theme they are the best of
 - **One browsable tree** (`browsable/`, made of links) shows the gallery as a
   timeline of events and single albums, by era, by theme, by length of event,
   and by selection

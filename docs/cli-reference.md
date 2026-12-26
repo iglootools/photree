@@ -976,8 +976,9 @@ Initialize collection metadata (.photree/collection.yaml).
 
 The directory the collection is in sets its kind: collections/events/,
 collections/eras/, collections/themes/ or collections/selections/. An era
-needs a thread and at least one period; a theme may have a filter. The
-gallery holding the collection is then refreshed.
+needs a thread and at least one period; a theme may have a filter, and a
+selection may be of another collection. The gallery holding the collection is
+then refreshed.
 
 **Usage**:
 
@@ -991,6 +992,8 @@ $ photree collection init [OPTIONS]
 * `--thread <str>`: What the era is about, such as place or work. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: Activity the theme&#x27;s albums have in their curated/activities.yaml, such as hiking. Repeat for several: one is enough. Themes only.
+* `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
+* `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
@@ -1026,11 +1029,14 @@ $ photree collection metadata [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
-* `set`: Set the thread and periods of an era, or...
+* `set`: Set what an era, a theme or a selection is...
 
 #### `photree collection metadata set`
 
-Set the thread and periods of an era, or the filter of a theme.
+Set what an era, a theme or a selection is about.
+
+That is the thread and periods of an era, the filter of a theme, and what a
+selection is of.
 
 The periods or activities given replace all of those there. The
 gallery holding the collection is then refreshed, which works out what it
@@ -1048,6 +1054,8 @@ $ photree collection metadata set [OPTIONS]
 * `--thread <str>`: What the era is about, such as place or work. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: Activity the theme&#x27;s albums have in their curated/activities.yaml, such as hiking. Repeat for several: one is enough. Themes only.
+* `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
+* `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.

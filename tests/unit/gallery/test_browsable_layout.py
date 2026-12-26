@@ -3,6 +3,7 @@ import pytest
 from photree.collection.store.protocol import (
     CollectionMetadata,
     EraPeriod,
+    SelectionSubject,
     ThemeMatches,
 )
 from photree.gallery.browsable_layout import (
@@ -109,6 +110,7 @@ class TestPlanLayout:
             },
             eras={},
             themes={},
+            selections={},
         )
 
         assert _paths(contents) == [
@@ -138,6 +140,7 @@ class TestPlanLayout:
                 ),
             },
             themes={},
+            selections={},
         )
         assert _paths(contents, "eras/") == [
             "eras/place/Oslo/2021-11 - First winter/2021-12-30 - A",
@@ -157,6 +160,7 @@ class TestPlanLayout:
             },
             eras={"oslo": _era("Oslo", [EraPeriod(dates="2024")], events=("secret",))},
             themes={},
+            selections={},
         )
 
         assert _paths(contents) == ["timeline/2024/2024-08-01 - Home"]
@@ -174,6 +178,7 @@ class TestPlanLayout:
                 ),
             },
             themes={},
+            selections={},
         )
 
         assert _paths(contents) == ["timeline/2024/2024-08-01 - Home"]
@@ -190,6 +195,7 @@ class TestPlanLayout:
             },
             eras={},
             themes={},
+            selections={},
         )
 
         assert plan_layout(contents).cyclic_events == ("a", "b")
@@ -210,9 +216,48 @@ class TestPlanLayout:
                     ),
                 ),
             },
+            selections={},
         )
 
         assert _paths(contents, "themes/") == [
             "themes/Hiking/2023/2023-07-14 - Trip/2023-07-14 - Lake",
             "themes/Hiking/2024/2024-08-01 - Home",
         ]
+
+    def test_selection_is_also_shown_in_what_it_is_of(self) -> None:
+        def selection(name: str, of: str, period: str | None = None) -> NamedCollection:
+            return NamedCollection(
+                name,
+                CollectionMetadata(
+                    id=name,
+                    of=SelectionSubject(collection=of, period=period),
+                ),
+            )
+
+        contents = Contents(
+            albums={"lake": "2024-07-14 - Lake"},
+            events={"trip": _event("2024-07-14 - Trip [private]", albums=("lake",))},
+            eras={
+                "Oslo": _era("Oslo", [EraPeriod(dates="2024-05--", title="Summer")]),
+            },
+            themes={},
+            selections={
+                "a": selection("Best of the trip", "trip"),
+                "b": selection("Best of Oslo", "Oslo"),
+                "c": selection("Best of the summer", "Oslo", "Summer"),
+            },
+        )
+
+        shown = {
+            (str(s.directory), s.private) for s in plan_layout(contents).selections
+        }
+
+        assert shown == {
+            ("selections/Best of the trip", False),
+            ("timeline/2024/2024-07-14 - Trip [private]/Best of the trip", True),
+            ("events/1-day/2024-07-14 - Trip [private]/Best of the trip", True),
+            ("selections/Best of Oslo", False),
+            ("eras/place/Oslo/Best of Oslo", False),
+            ("selections/Best of the summer", False),
+            ("eras/place/Oslo/2024-05 - Summer/Best of the summer", False),
+        }

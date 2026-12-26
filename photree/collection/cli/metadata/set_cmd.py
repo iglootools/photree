@@ -13,15 +13,18 @@ from photree.collection.cli.metadata.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
+    OF_OPTION,
+    OF_PERIOD_OPTION,
     PERIOD_OPTION,
     THREAD_OPTION,
     settings_usage_error,
 )
-from photree.collection.output import format_period
+from photree.collection.output import format_period, format_subject
 from photree.collection.settings import (
     NO_SETTINGS,
     GivenSettings,
     SettingsError,
+    load_subject,
     plan_settings_update,
     update_settings,
 )
@@ -55,6 +58,7 @@ def _format_changes(
             ("thread", current.thread or "(none)", updated.thread or "(none)"),
             ("periods", _periods(current), _periods(updated)),
             ("activities", *(_joined(m.activities) for m in filters)),
+            ("of", format_subject(current.of), format_subject(updated.of)),
         )
         if old != new
     ]
@@ -69,23 +73,32 @@ def set_cmd(
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
+    of: OF_OPTION = None,
+    of_period: OF_PERIOD_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
-    Set the thread and periods of an era, or the filter of a theme.
+    Set what an era, a theme or a selection is about.
+
+    That is the thread and periods of an era, the filter of a theme, and what a
+    selection is of.
 
     The periods or activities given replace all of those there. The
     gallery holding the collection is then refreshed, which works out what it
     holds.
     """
-    given = GivenSettings(
-        thread=thread,
-        periods=tuple(period or ()),
-        activities=tuple(activity or ()),
-    )
+    try:
+        given = GivenSettings(
+            thread=thread,
+            periods=tuple(period or ()),
+            activities=tuple(activity or ()),
+            subject=load_subject(of, of_period),
+        )
+    except SettingsError as exc:
+        raise settings_usage_error(exc) from exc
     if given == NO_SETTINGS:
-        raise no_fields_error(("--thread", "--period", "--activity"))
+        raise no_fields_error(("--thread", "--period", "--activity", "--of"))
     runtime = runtime_of(ctx)
     try:
         update = (plan_settings_update if dry_run else update_settings)(

@@ -14,6 +14,8 @@ from photree.collection.cli.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
+    OF_OPTION,
+    OF_PERIOD_OPTION,
     PERIOD_OPTION,
     THREAD_OPTION,
     settings_usage_error,
@@ -27,7 +29,7 @@ from photree.collection.init import (
     plan_collection_init,
 )
 from photree.collection.output import format_without_kind
-from photree.collection.settings import GivenSettings, SettingsError
+from photree.collection.settings import GivenSettings, SettingsError, load_subject
 from photree.collection.store.protocol import COLLECTION_YAML
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
@@ -44,6 +46,8 @@ def init_cmd(
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
+    of: OF_OPTION = None,
+    of_period: OF_PERIOD_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
@@ -52,8 +56,9 @@ def init_cmd(
 
     The directory the collection is in sets its kind: collections/events/,
     collections/eras/, collections/themes/ or collections/selections/. An era
-    needs a thread and at least one period; a theme may have a filter. The
-    gallery holding the collection is then refreshed.
+    needs a thread and at least one period; a theme may have a filter, and a
+    selection may be of another collection. The gallery holding the collection is
+    then refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -66,6 +71,7 @@ def init_cmd(
                 thread=thread,
                 periods=period or (),
                 activities=activity or (),
+                subject=load_subject(of, of_period),
             ),
             name_rules=resolve_name_rules(collection_dir),
         )
