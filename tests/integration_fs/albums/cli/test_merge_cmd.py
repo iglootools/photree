@@ -255,7 +255,7 @@ class TestMerge:
             in_era = load_collection_metadata(era)
             assert in_era is not None
             assert len(in_era.collections) == 1
-        shown = gallery.glob("browsable/public/albums/by-year/*/*")
+        shown = gallery.glob("browsable/public/timeline/*/*/*")
         assert [p.name for p in shown] == [merged.name]
 
 
