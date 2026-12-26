@@ -268,6 +268,17 @@ class TestBrowsableRefreshSafetyCheck:
             ),
         )
 
+    def test_replaces_a_tree_finder_wrote_in(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        shown = gallery / BROWSABLE_DIR / "public"
+        shown.mkdir(parents=True)
+        (shown / ".DS_Store").write_bytes(b"view settings")
+
+        result = refresh_browsable(gallery)
+
+        assert result.success
+        assert not (shown / ".DS_Store").exists()
+
     def test_allows_empty_dir(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         (gallery / BROWSABLE_DIR).mkdir()

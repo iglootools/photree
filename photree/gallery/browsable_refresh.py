@@ -31,6 +31,7 @@ from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
+from photree.common.fs import is_system_file
 from photree.common.replacement import replace_dir
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
@@ -125,7 +126,9 @@ def _validate_browsable_dir(browsable_dir: Path) -> BrowsableRefreshError | None
     """
     Validate that browsable/ only contains directories and symlinks.
 
-    Returns an error naming the first regular file found, else ``None``.
+    The files macOS writes in a directory shown in Finder are ignored, and go
+    with the tree the refresh replaces. Returns an error naming the first regular
+    file found, else ``None``.
     """
     regular_file = next(
         (
@@ -133,7 +136,9 @@ def _validate_browsable_dir(browsable_dir: Path) -> BrowsableRefreshError | None
             for path in (
                 browsable_dir.rglob("*") if browsable_dir.exists() else iter(())
             )
-            if path.is_file() and not path.is_symlink()
+            if path.is_file()
+            and not path.is_symlink()
+            and not is_system_file(path.name)
         ),
         None,
     )
