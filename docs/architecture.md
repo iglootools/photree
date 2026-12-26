@@ -229,9 +229,10 @@ side; output modules live next to the logic they render (`output.py` or
   its periods), `theme_matches.py` (what a theme's filter matches),
   `settings.py` (the settings of each kind), `album_replacement.py` (the albums
   an event or theme lists, once some are split or merged),
-  `suggestion_declining.py` (the suggestions a theme turns down), `stats/`, and
-  `refresh/` (`scan`; `events`, with `moves`, which renames them; `eras`; and
-  `themes`), orchestrated by `refresh_collections`. See
+  `suggestion_declining.py` (the suggestions a theme turns down),
+  `period_editing.py` (changing one period of an era), `stats/`, and `refresh/`
+  (`scan`; `events`, with `moves`, which renames them; `eras`; and `themes`),
+  orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),

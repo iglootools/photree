@@ -39,6 +39,7 @@ class SettingsErrorKind(StrEnum):
     INVALID_PERIOD = auto()  # *value*
     OVERLAPPING_PERIODS = auto()  # *value* names the two
     EMPTY_FILTER_VALUE = auto()
+    NOT_LISTED = auto()  # *value*: to remove from a list it is not in
     SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
     UNKNOWN_PERIOD = auto()  # *value*: no period of the subject has that title
     PERIOD_WITHOUT_SUBJECT = auto()
@@ -62,6 +63,30 @@ class SettingsError(ValueError):
 
 
 @dataclass(frozen=True)
+class ListEdit:
+    """Values to add to a list, and to remove from it, keeping the others."""
+
+    added: Sequence[str] = ()
+    removed: Sequence[str] = ()
+
+    def apply(self, values: Sequence[str]) -> list[str]:
+        """
+        Return *values* with this edit made.
+
+        Raises :class:`SettingsError` when one to remove is not there: it is
+        likely misspelled.
+        """
+        for value in self.removed:
+            if value not in values:
+                raise SettingsError(SettingsErrorKind.NOT_LISTED, value)
+        kept = [value for value in values if value not in self.removed]
+        return list(dict.fromkeys([*kept, *self.added]))
+
+
+NO_EDIT = ListEdit()
+
+
+@dataclass(frozen=True)
 class GivenSettings:
     """The settings given on a command line; what is not is empty."""
 
@@ -69,6 +94,8 @@ class GivenSettings:
     periods: Sequence[str] = ()
     activities: Sequence[str] = ()
     suggestion_words: Sequence[str] = ()
+    activity_edit: ListEdit = NO_EDIT
+    suggestion_word_edit: ListEdit = NO_EDIT
     subject: SelectionSubject | None = None
 
     @property
@@ -78,7 +105,13 @@ class GivenSettings:
             kind
             for kind, given in (
                 (CollectionKind.ERA, self.thread is not None or self.periods),
-                (CollectionKind.THEME, self.activities or self.suggestion_words),
+                (
+                    CollectionKind.THEME,
+                    self.activities
+                    or self.suggestion_words
+                    or self.activity_edit != NO_EDIT
+                    or self.suggestion_word_edit != NO_EDIT,
+                ),
                 (CollectionKind.SELECTION, self.subject is not None),
             )
             if given
@@ -157,15 +190,27 @@ def _with_theme_settings(
     metadata: CollectionMetadata,
     given: GivenSettings,
 ) -> CollectionMetadata:
-    if not all(v.strip() for v in (*given.activities, *given.suggestion_words)):
+    values = (
+        *given.activities,
+        *given.suggestion_words,
+        *given.activity_edit.added,
+        *given.suggestion_word_edit.added,
+    )
+    if not all(value.strip() for value in values):
         raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
     current = metadata.filter or ThemeFilter()
     updated = ThemeFilter(
-        activities=list(given.activities) or current.activities,
+        activities=given.activity_edit.apply(
+            given.activities or current.activities,
+        ),
     )
     suggestions = metadata.suggestions or ThemeSuggestions()
     updated_suggestions = suggestions.model_copy(
-        update={"words": list(given.suggestion_words) or suggestions.words},
+        update={
+            "words": given.suggestion_word_edit.apply(
+                given.suggestion_words or suggestions.words,
+            ),
+        },
     )
     return metadata.model_copy(
         update={

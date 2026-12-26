@@ -2,6 +2,7 @@ import pytest
 
 from photree.collection.settings import (
     GivenSettings,
+    ListEdit,
     SettingsError,
     SettingsErrorKind,
     parse_period,
@@ -12,6 +13,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     EraPeriod,
     ThemeFilter,
+    ThemeSuggestions,
     Thread,
 )
 
@@ -97,6 +99,28 @@ class TestThemeSettings:
 
         assert updated.filter == ThemeFilter(activities=activities)
 
+    def test_one_value_is_added_or_removed_and_the_others_kept(self) -> None:
+        theme = CollectionMetadata(
+            id="theme",
+            filter=ThemeFilter(activities=["hiking", "walk"]),
+            suggestions=ThemeSuggestions(words=["Lake"], declined_albums=["x"]),
+        )
+
+        updated = with_settings(
+            theme,
+            CollectionKind.THEME,
+            GivenSettings(
+                activity_edit=ListEdit(added=["climbing"], removed=["walk"]),
+                suggestion_word_edit=ListEdit(added=["Lake", "River"]),
+            ),
+        )
+
+        assert updated.filter == ThemeFilter(activities=["hiking", "climbing"])
+        assert updated.suggestions == ThemeSuggestions(
+            words=["Lake", "River"],
+            declined_albums=["x"],
+        )
+
     def test_theme_needs_no_filter(self) -> None:
         theme = CollectionMetadata(id="theme")
 
@@ -109,6 +133,11 @@ class TestThemeSettings:
                 CollectionKind.THEME,
                 GivenSettings(activities=(" ",)),
                 SettingsErrorKind.EMPTY_FILTER_VALUE,
+            ),
+            (
+                CollectionKind.THEME,
+                GivenSettings(activity_edit=ListEdit(removed=["hikking"])),
+                SettingsErrorKind.NOT_LISTED,
             ),
             (
                 CollectionKind.THEME,

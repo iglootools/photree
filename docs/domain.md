@@ -655,7 +655,8 @@ periods:
   not overlap.
 - **A period's dates** follow the album date grammar, or have no end
   (`2024-07--`) while the era lasts.
-- **A period may have a title**, which names it when the era is browsed.
+- **A period may have a title**, which names it when the era is browsed. Two
+  periods of an era cannot share one.
 - **An era's name has no date**: its dates are its periods.
 
 #### Why an era is computed and an event is not

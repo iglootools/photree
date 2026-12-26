@@ -116,6 +116,8 @@ def format_settings_error(error: SettingsError) -> str:
             )
         case SettingsErrorKind.OVERLAPPING_PERIODS:
             return f"the periods {error.value} overlap"
+        case SettingsErrorKind.NOT_LISTED:
+            return f"'{error.value}' cannot be removed: the theme does not have it"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
             return "--activity and --suggestion-word take some text"
         case SettingsErrorKind.SUBJECT_NOT_USABLE:

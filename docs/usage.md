@@ -578,6 +578,12 @@ mkdir -p "collections/eras/Living in Lisbon"
 photree collection init -c "collections/eras/Living in Lisbon" \
   --thread place --period 2019-09--2021-06 --period 2024-07--
 
+# Change one period, by its title or dates, or add one
+photree collection period set -c "collections/eras/Living in Lisbon" \
+  2024-07-- 2024-07--2025-01-15
+photree collection period add -c "collections/eras/Living in Lisbon" \
+  "2026-03-- - Second flat"
+
 # Change its thread, or all of its periods
 photree collection metadata set -c "collections/eras/Living in Lisbon" \
   --period "2019-09--2021-06 - First flat" --period 2024-07--2025-01-15
@@ -595,9 +601,9 @@ mkdir -p "collections/themes/Canoe camping"
 photree collection init -c "collections/themes/Canoe camping" \
   --activity canoeing --activity canoe-camping
 
-# Replace its activities
+# Add or remove one activity; --activity replaces them all
 photree collection metadata set -c "collections/themes/Canoe camping" \
-  --activity canoe-camping
+  --add-activity portage --remove-activity canoeing
 ```
 
 The gallery refresh that follows lists in it the albums with one of the

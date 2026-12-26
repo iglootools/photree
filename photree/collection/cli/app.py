@@ -2,7 +2,7 @@
 
 import typer
 
-from photree.collection.cli import metadata
+from photree.collection.cli import metadata, period
 
 app = typer.Typer(
     name="collection",
@@ -11,3 +11,4 @@ app = typer.Typer(
 )
 
 app.add_typer(metadata.app)
+app.add_typer(period.app)

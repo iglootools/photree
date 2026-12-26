@@ -210,7 +210,8 @@ collection is in sets its kind.
 - **Eras** (`collections/eras/`): parts of a life, such as the years in a city
   or a job, each with one or several periods and a thread (`place`,
   `occupation`, `lifestyle` or `relationship`).
-  `gallery refresh` lists in each era what starts during its periods
+  `gallery refresh` lists in each era what starts during its periods, and
+  `collection period` adds, changes or removes one of them
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport,
   by the activities of the albums, or listed by hand
 - **Selections** (`collections/selections/`): photos and videos picked by hand,
