@@ -1,10 +1,20 @@
 """The schema of a collection's ``.photree/collection.yaml``, and the kinds."""
 
+from collections.abc import Sequence
+from datetime import date
 from enum import StrEnum, auto
+from itertools import combinations
+from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
-from photree.foundation.layout import EVENTS_DIR, SELECTIONS_DIR
+from photree.dates import DateRange, InvalidDateError, period_range, ranges_overlap
+from photree.foundation.layout import (
+    ERAS_DIR,
+    EVENTS_DIR,
+    SELECTIONS_DIR,
+    THEMES_DIR,
+)
 from photree.foundation.model import PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
@@ -25,27 +35,188 @@ class CollectionKind(StrEnum):
     EVENT = auto()
     """Something that happened: albums and smaller events, in no other event."""
 
+    ERA = auto()
+    """A part of a life, whose members follow from its dates."""
+
+    THEME = auto()
+    """What keeps coming back: albums and events, found by a filter or by hand."""
+
     SELECTION = auto()
     """Photos and videos picked by hand."""
 
 
+class Thread(StrEnum):
+    """What an era is about. Eras of different threads overlap freely."""
+
+    PLACE = auto()
+    """Where the user lived, or stayed."""
+
+    OCCUPATION = auto()
+    """Studies, jobs, and the time between them."""
+
+    LIFESTYLE = auto()  # noqa: DC06 -- given on the command line
+    """How the user lived, such as on the road."""
+
+    RELATIONSHIP = auto()  # noqa: DC06 -- given on the command line
+    """Whom the user shared their life with."""
+
+
 KIND_DIRS = {
     CollectionKind.EVENT: EVENTS_DIR,
+    CollectionKind.ERA: ERAS_DIR,
+    CollectionKind.THEME: THEMES_DIR,
     CollectionKind.SELECTION: SELECTIONS_DIR,
 }
 """The directory of ``collections/`` that holds each kind."""
 
 MEMBER_TYPES = {
     CollectionKind.EVENT: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.ERA: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.THEME: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
     CollectionKind.SELECTION: frozenset({MemberType.IMAGE, MemberType.VIDEO}),
 }
 """What a collection of each kind may list."""
+
+
+def _as_text(value: object) -> object:
+    # YAML reads 2024 as a number, and 2024-07-14 as a date.
+    match value:
+        case bool():
+            return value
+        case int() | date():
+            return str(value)
+        case _:
+            return value
+
+
+def _check_period_dates(period: str) -> str:
+    if period_range(period) is None:
+        raise InvalidDateError(period)
+    return period
+
+
+def is_directory_name(text: str) -> bool:
+    """Whether *text* can name a directory of the browsable tree."""
+    return bool(text.strip()) and "/" not in text and not text.startswith(".")
+
+
+def _check_directory_name(text: str) -> str:
+    if not is_directory_name(text):
+        msg = f"{text!r} cannot name a directory"
+        raise ValueError(msg)
+    return text
+
+
+type PeriodDates = Annotated[
+    str,
+    BeforeValidator(_as_text),
+    AfterValidator(_check_period_dates),
+]
+type DirectoryName = Annotated[
+    str,
+    BeforeValidator(_as_text),
+    AfterValidator(_check_directory_name),
+]
+
+
+_THREAD_NAMES = ", ".join(f"`{thread}`" for thread in Thread)
+
+
+class EraPeriod(PhotreeModel):
+    """One of the stretches of time an era is made of."""
+
+    dates: PeriodDates = Field(
+        description="Dates as in a name, or `2024-07--` for a period without an end.",
+    )
+    title: DirectoryName | None = Field(
+        default=None,
+        description="Name of the period, when the era has several.",
+    )
+
+    @property
+    def range(self) -> DateRange:
+        """The first and last day of the period, both included."""
+        rng = period_range(self.dates)
+        if rng is None:
+            raise InvalidDateError(self.dates)
+        return rng
+
+
+def find_overlapping_periods(
+    periods: Sequence[EraPeriod],
+) -> tuple[EraPeriod, EraPeriod] | None:
+    """Return the first two of *periods* that share a day, if any do."""
+    return next(
+        (
+            (a, b)
+            for a, b in combinations(periods, 2)
+            if ranges_overlap(a.range, b.range)
+        ),
+        None,
+    )
+
+
+def _check_periods(periods: list[EraPeriod]) -> list[EraPeriod]:
+    match find_overlapping_periods(periods):
+        case None:
+            return periods
+        case (a, b):
+            msg = f"the periods {a.dates} and {b.dates} overlap"
+            raise ValueError(msg)
+
+
+class ThemeFilter(PhotreeModel):
+    """What the albums of a theme have in common."""
+
+    activities: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Activities, as the `type` of an entry of the album's "
+            "`curated/activities.yaml`. One is enough."
+        ),
+    )
+
+
+class ThemeMatches(PhotreeModel):
+    """What a theme's filter matched at the last refresh."""
+
+    albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
+
+
+class SelectionSubject(PhotreeModel):
+    """What a selection shows the best of: a collection, or a period of an era."""
+
+    collection: str = Field(description="Collection internal UUID.")
+    period: str | None = Field(
+        default=None,
+        description="Title of the period, when the collection is an era.",
+    )
 
 
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
     id: str = Field(description="UUID v7 identifying the collection.")
+    thread: Thread | None = Field(
+        default=None,
+        description=f"What an era is about: {_THREAD_NAMES}. Eras only.",
+    )
+    periods: Annotated[list[EraPeriod], AfterValidator(_check_periods)] | None = Field(
+        default=None,
+        description="When an era was. Eras only.",
+    )
+    filter: ThemeFilter | None = Field(
+        default=None,
+        description="What a theme looks for. Themes only.",
+    )
+    matched: ThemeMatches | None = Field(
+        default=None,
+        description="What the filter matched, written by a refresh. Themes only.",
+    )
+    of: SelectionSubject | None = Field(
+        default=None,
+        description="What a selection shows the best of. Selections only.",
+    )
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
     collections: list[str] = Field(
         default_factory=list,

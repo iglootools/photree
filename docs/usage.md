@@ -536,10 +536,11 @@ another command runs.
 
 ### Collections
 
-A collection is an **event** (the albums of a trip, a wedding, a week of skiing)
-or a **selection** (photos and videos picked by hand). The directory it is in
-says which. See [domain.md — Collection](./domain.md#collection) for what each
-may hold.
+A collection is an **event** (the albums of a trip, a wedding, a week of
+skiing), an **era** (the years in a city, a job), a **theme** (what keeps coming
+back, such as a sport) or a **selection** (photos and
+videos picked by hand). The directory it is in says which. See
+[domain.md — Collection](./domain.md#collection) for what each may hold.
 
 **Make an event of a few albums:**
 
@@ -563,11 +564,50 @@ such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
 
+**Make an era:**
+
+```bash
+mkdir -p "collections/eras/Living in Lisbon"
+photree collection init -c "collections/eras/Living in Lisbon" \
+  --thread place --period 2019-09--2021-06 --period 2024-07--
+
+# Change its thread, or all of its periods
+photree collection metadata set -c "collections/eras/Living in Lisbon" \
+  --period "2019-09--2021-06 - First flat" --period 2024-07--2025-01-15
+```
+
+The gallery refresh that follows lists in it every album and event that starts
+during one of its periods. A period without an end (`2024-07--`) is for an era
+that still lasts. Eras of one thread (`place`, `occupation`, `lifestyle` or
+`relationship`) are shown together.
+
+**Make a theme:**
+
+```bash
+mkdir -p "collections/themes/Canoe camping"
+photree collection init -c "collections/themes/Canoe camping" \
+  --activity canoeing --activity canoe-camping
+
+# Replace its activities
+photree collection metadata set -c "collections/themes/Canoe camping" \
+  --activity canoe-camping
+```
+
+The gallery refresh that follows lists in it the albums with one of the
+activities, which are those of the album's `.photree/curated/activities.yaml`. A
+theme may have no filter: list its albums and events with `collection import`,
+as for an event.
+
 **Pick photos into a selection:**
 
 ```bash
 mkdir -p "collections/selections/Best of 2024"
 photree collection init -c "collections/selections/Best of 2024"
+
+# One that shows the best of an event, an era or a theme is shown inside it too;
+# --of-period is for one period of an era
+photree collection metadata set -c "collections/selections/Best of 2024" \
+  --of "collections/eras/Living in Lisbon" --of-period "First flat"
 
 # Media filenames; the date tells apart files of one name in several albums
 cat > "collections/selections/Best of 2024/to-import.csv" <<'EOF'

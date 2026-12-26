@@ -363,6 +363,7 @@ the job.
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
 | `gallery refresh`: event renames | command log; plan first; staging area (`staging/moving/<id>/<name>`) | Undone |
+| `gallery refresh`: eras and themes | command log; temporary file, per collection | Converges. Killed, undone |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
 | `album mv-media` | command log; plan first; move back | Undone |
@@ -408,6 +409,10 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
     events/
       2024/
         2024-07-14--2024-07-15 - Canada Trip/
+    eras/
+      Living in Lisbon/
+    themes/
+      Hiking/
     selections/
       Best of All Time/
   gps-tracks/
@@ -425,7 +430,7 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
   [kind](./domain.md#collection), which is the only place the kind is recorded.
   Discovery is recursive here too, and a collection found outside those
   directories fails the checks and stops `gallery refresh`. The refresh files
-  events under the year they start; selections stay where they are.
+  events under the year they start; the others stay where they are.
 - **`gps-tracks/`** holds the GPS tracks, by convention under the year they
   started. Discovery is recursive, and finds a directory by its name before it
   has metadata.
@@ -648,8 +653,33 @@ videos: []
 | `images` | list[string] | image IDs |
 | `videos` | list[string] | video IDs |
 
-An event uses the first two lists and a selection the last two; see
-[domain.md — Collection](./domain.md#collection).
+An event, an era and a theme use the first two lists, and a selection the last
+two; see [domain.md — Collection](./domain.md#collection). The era's lists are
+written by `gallery refresh`. An era also has:
+
+| Field | Type | Description |
+|---|---|---|
+| `thread` | string | what the era is about: `place`, `occupation`, `lifestyle` or `relationship` |
+| `periods` | list | the periods, which may not share a day |
+| `periods[].dates` | string | a date as in a name, or a start without an end (`2024-07--`) |
+| `periods[].title` | string, optional | name of the period; names a directory too |
+
+A theme also has:
+
+| Field | Type | Description |
+|---|---|---|
+| `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml` |
+| `matched.albums` | list[string] | IDs of what the filter matched, written by `gallery refresh` |
+
+A selection may also have:
+
+| Field | Type | Description |
+|---|---|---|
+| `of.collection` | string | ID of the event, era or theme it is of |
+| `of.period` | string, optional | title of the one period of that era |
+
+The dates and names are checked when the file is read, so an era with a wrong
+date or overlapping periods is reported like any unreadable `collection.yaml`.
 
 #### `gallery.yaml`
 
@@ -939,12 +969,12 @@ new album is a normal import.
 The gallery copy's `album.yaml`, `media-ids/` and `curated/` are kept;
 everything else in its `.photree/` (`cache/`, `needs-rebuild/`) is dropped.
 `curated/` holds the files a person wrote about the album, which nothing can
-rebuild. photree does not read them yet, and copies every file there as it is,
-whatever its name. A file only the source has is kept too. The source's media is
-copied into the hidden `.photree/staging/reimport/<album>`, the kept metadata
-restored over it (the source's own, when the gallery copy has none), and derived
-data rebuilt: media IDs keep the UUID of every surviving key, drop removed keys,
-and give new keys fresh UUIDs. The result is swapped in.
+rebuild, so photree copies every file there as it is, whatever its name. A file
+only the source has is kept too. The source's media is copied into the hidden
+`.photree/staging/reimport/<album>`, the kept metadata restored over it (the
+source's own, when the gallery copy has none), and derived data rebuilt: media
+IDs keep the UUID of every surviving key, drop removed keys, and give new keys
+fresh UUIDs. The result is swapped in.
 
 Everything the gallery copy gained since the first import would go with it, so
 before anything is written, each file of the gallery copy is compared with the
@@ -1011,12 +1041,12 @@ Before step 1, the markers of directories no media source owns are dropped.
 
 ### Refreshing the gallery after a command
 
-The commands that change albums, and `collection init` and the collection
-imports, end by refreshing the gallery holding them
-(`photree/clihelpers/gallery_refresh.py`), with the cycle `gallery refresh` runs
-(`run_gallery_refresh`), limited to the albums that changed. After the albums
-come the gallery's own steps: face clustering, when the gallery has
-`faces-enabled`, collections, and `browsable/`.
+The commands that change albums, and `collection init`,
+`collection metadata set` and the collection imports, end by refreshing the
+gallery holding them (`photree/clihelpers/gallery_refresh.py`), with the cycle
+`gallery refresh` runs (`run_gallery_refresh`), limited to the albums that
+changed. After the albums come the gallery's own steps: face clustering, when
+the gallery has `faces-enabled`, collections, and `browsable/`.
 
 - **Which gallery**: the one found by walking up from each changed album or
   collection, when it is under the gallery's `albums/` or `collections/`. An
@@ -1047,10 +1077,10 @@ come the gallery's own steps: face clustering, when the gallery has
 ### Collection refresh
 
 After the album refresh and face clustering, a gallery refresh checks the
-collections and dates the events (`photree/collection/refresh/`). It never
-writes a `collection.yaml` nor renames an album: all it changes is the names of
-events. Everything is planned before the first rename, and a dry run reports the
-plan.
+collections, dates the events, and fills the eras and the themes
+(`photree/collection/refresh/`). It never changes what an event or a selection
+lists, nor renames an album. Everything is planned before the first change, and
+a dry run reports the plan.
 
 #### Scan
 
@@ -1087,7 +1117,37 @@ The refresh stops, with nothing renamed, on:
 Each rename goes through the gallery's staging area,
 `.photree/staging/moving/<id>/<name>`, so two events can swap names. The renames
 are made all or none: a failed one rolls back those already done, and lists any
-directory it could not put back. The `browsable/` step is then not run.
+directory it could not put back. The eras, the themes and the `browsable/` step
+are then not run.
+
+#### Filling the eras
+
+Each era lists the albums in no event and the events in no other event whose
+first day is in one of its periods, sorted by that day
+(`collection/era_members.py`). The events are taken with the dates the previous
+step gives them, so one refresh is enough. The `collection.yaml` of an era is
+written only when its lists change.
+
+An era without a thread or a period stops the refresh before anything changes.
+When an era cannot be saved, the refresh stops there, says what it changed, and
+the next one finishes.
+
+#### Filling the themes
+
+The filter of each theme is applied to the activities of every album
+(`collection/theme_matches.py`), and what it matches is saved in `matched`,
+apart from the lists the user fills. What the theme lists already, or shows
+inside an event, is left out of `matched`.
+
+The activities are read only when a theme has a filter, since that is one file
+per album. One that cannot be read counts as having none, and `gallery check`
+reports it.
+
+#### Why the lists are saved
+
+They could be computed each time they are read. Saved, they can be read without
+photree, and every command that counts, checks or renders the members of a
+collection treats an era or a theme as any other.
 
 ### Refreshing the `browsable/` tree
 
@@ -1472,7 +1532,8 @@ media filename is matched by key in every album of the gallery:
 - **What the collection may not hold** is refused, before anything is written:
   a member its kind does not hold, one that another event lists, an event that
   already contains the target (or the target itself), and media from a private
-  album in a public selection. In a `collections import` batch, each collection
+  album in a public selection. An era takes no import at all, since a refresh
+  would replace what it added. In a `collections import` batch, each collection
   sees what the ones before it added, so two events cannot take one album, nor
   list each other, in one run.
 
@@ -1553,8 +1614,9 @@ its own, or has none while another does. Without the mark, `fix --rm-upstream`
 would take the missing files for
 [deletions](#carrying-deletions-back-to-the-archive) and delete their originals.
 
-Both commands also rewrite the events that list the albums. Every collection is
-read before the first change, so one that cannot be read stops the command.
+Both commands also rewrite the events and themes that list the albums, and leave
+the eras to the refresh. Every collection is read before the first change, so
+one that cannot be read stops the command.
 
 ### Carrying deletions back to the archive
 

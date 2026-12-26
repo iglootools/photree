@@ -10,6 +10,7 @@ from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
+from photree.collection.output import format_period, format_subject
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
@@ -35,10 +36,23 @@ def format_collection_details(
         f"kind: {kind or '(none)'}",
         *([f"date: {parsed.date}"] if parsed.date is not None else []),
         f"title: {parsed.title}",
+        *([f"thread: {metadata.thread}"] if metadata.thread is not None else []),
+        *(f"period: {format_period(period)}" for period in metadata.periods or []),
+        *(
+            [f"activities: {', '.join(metadata.filter.activities)}"]
+            if metadata.filter is not None
+            else []
+        ),
+        *([f"of: {format_subject(metadata.of)}"] if metadata.of is not None else []),
         *([f"location: {parsed.location}"] if parsed.location is not None else []),
         *(["private: yes"] if parsed.private else []),
         f"albums: {len(metadata.albums)}",
         f"collections: {len(metadata.collections)}",
+        *(
+            [f"matched albums: {len(metadata.matched.albums)}"]
+            if metadata.matched is not None
+            else []
+        ),
         f"images: {len(metadata.images)}",
         f"videos: {len(metadata.videos)}",
     ]

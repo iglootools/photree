@@ -14,17 +14,21 @@ from photree.collection.check import (
     build_gallery_lookup,
     check_collection,
 )
+from photree.collection.refresh import refresh_collections
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
+from photree.collection.store.protocol import CollectionMetadata, SelectionSubject
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
+    make_era,
     make_event,
     make_gallery,
     make_gallery_album,
     make_selection,
+    make_theme,
     write_file,
 )
 
@@ -175,6 +179,96 @@ class TestCheckSelection:
         selection, _ = make_selection(gallery, name, images=[_add_image(album_dir)])
 
         assert _codes(selection, gallery) == codes
+
+
+class TestCheckEra:
+    def test_refreshed_era_passes_until_an_album_joins_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - One")
+        make_event(gallery, "2024-08 - Planned")
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        refresh_collections(gallery)
+        assert _codes(era, gallery) == []
+
+        make_gallery_album(gallery, "2024-07-15 - Two")
+
+        assert _codes(era, gallery) == [CollectionIssueCode.ERA_OUT_OF_DATE]
+
+    def test_era_without_settings(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era, _ = make_collection(gallery / "collections" / "eras", "Lisbon")
+
+        assert _codes(era, gallery) == [CollectionIssueCode.INCOMPLETE_ERA]
+
+    def test_era_with_a_date_in_its_name(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "2024 - Lisbon", periods=["2024"])
+
+        assert _codes(era, gallery) == [CollectionIssueCode.DATED_ERA]
+
+
+class TestCheckTheme:
+    def test_refreshed_theme_passes_until_an_album_matches(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        theme = make_theme(gallery, "Rides", activities=["cycling"])
+        refresh_collections(gallery)
+        assert _codes(theme, gallery) == []
+
+        make_gallery_album(
+            gallery,
+            "2024-07-14 - Night ride",
+            activities=["cycling"],
+        )
+
+        assert _codes(theme, gallery) == [CollectionIssueCode.THEME_OUT_OF_DATE]
+
+
+class TestCheckSubject:
+    @pytest.mark.parametrize(
+        ("period", "codes"),
+        [
+            (None, []),
+            ("Summer", []),
+            ("Winter", [CollectionIssueCode.MISSING_SUBJECT_PERIOD]),
+        ],
+    )
+    def test_selection_of_a_period_the_era_has(
+        self,
+        tmp_path: Path,
+        period: str | None,
+        codes: list[CollectionIssueCode],
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2024 - Summer"])
+        metadata = load_collection_metadata(era)
+        assert metadata is not None
+        selection = _selection_of(gallery, metadata.id, period)
+
+        assert _codes(selection, gallery) == codes
+
+    def test_selection_of_nothing_in_the_gallery(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        selection = _selection_of(gallery, "gone")
+
+        assert _codes(selection, gallery) == [CollectionIssueCode.MISSING_SUBJECT]
+
+
+def _selection_of(gallery: Path, subject: str, period: str | None = None) -> Path:
+    selection, selection_id = make_selection(gallery, "Best")
+    save_collection_metadata(
+        selection,
+        CollectionMetadata(
+            id=selection_id,
+            of=SelectionSubject(collection=subject, period=period),
+        ),
+    )
+    return selection
 
 
 class TestCheckKind:

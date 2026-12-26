@@ -9,22 +9,27 @@ import numpy as np
 
 from photree.album.id import generate_album_id
 from photree.album.refresh import refresh_album_derived_data
+from photree.album.store.curated import activities_path
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
+from photree.collection.init import init_collection
 from photree.collection.naming import event_target_dir
+from photree.collection.settings import GivenSettings
 from photree.collection.store.metadata import save_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionMetadata, Thread
 from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.common.journal import Journal
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
 from photree.foundation.layout import (
     ALBUMS_DIR,
     COLLECTIONS_DIR,
+    ERAS_DIR,
     GPS_TRACKS_DIR,
     SELECTIONS_DIR,
+    THEMES_DIR,
 )
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
@@ -208,9 +213,24 @@ def make_gallery_album(
     name: str,
     *,
     album_id: str | None = None,
+    activities: Sequence[str] = (),
 ) -> tuple[Path, str]:
-    """:func:`make_album` in the gallery's year directory, ``albums/<year>/``."""
-    return make_album(gallery / ALBUMS_DIR / name[:4], name, album_id=album_id)
+    """
+    :func:`make_album` in the gallery's year directory, ``albums/<year>/``.
+
+    With *activities*, it has a ``curated/activities.yaml`` that lists them.
+    """
+    album_dir, made_id = make_album(
+        gallery / ALBUMS_DIR / name[:4],
+        name,
+        album_id=album_id,
+    )
+    if activities:
+        write_file(
+            activities_path(album_dir),
+            "\n".join(["activities:", *(f"- type: {a}" for a in activities), ""]),
+        )
+    return album_dir, made_id
 
 
 class CollectionFields(TypedDict, total=False):
@@ -259,6 +279,36 @@ def make_event(
 ) -> tuple[Path, str]:
     """:func:`make_collection` where the gallery keeps an event of that name."""
     return make_collection(event_target_dir(gallery, name).parent, name, **fields)
+
+
+def make_era(
+    gallery: Path,
+    name: str,
+    *,
+    periods: Sequence[str],
+    thread: Thread = Thread.PLACE,
+) -> Path:
+    """Create an era in ``collections/eras/``, with *periods* as ``--period`` takes."""
+    era_dir = gallery / COLLECTIONS_DIR / ERAS_DIR / name
+    era_dir.mkdir(parents=True)
+    init_collection(era_dir, settings=GivenSettings(thread=thread, periods=periods))
+    return era_dir
+
+
+def make_theme(
+    gallery: Path,
+    name: str,
+    *,
+    activities: Sequence[str] = (),
+) -> Path:
+    """Create a theme in ``collections/themes/`` with that filter, not refreshed."""
+    theme_dir = gallery / COLLECTIONS_DIR / THEMES_DIR / name
+    theme_dir.mkdir(parents=True)
+    init_collection(
+        theme_dir,
+        settings=GivenSettings(activities=activities),
+    )
+    return theme_dir
 
 
 def make_selection(

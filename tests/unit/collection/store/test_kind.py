@@ -11,6 +11,7 @@ from photree.collection.store.protocol import CollectionKind
     [
         ("/g/collections/events/2024/2024-07 - Iceland", CollectionKind.EVENT),
         ("/g/collections/events/Someday", CollectionKind.EVENT),
+        ("/g/collections/themes/Hiking", CollectionKind.THEME),
         ("/g/collections/selections/Best", CollectionKind.SELECTION),
         ("/collections/g/collections/selections/Best", CollectionKind.SELECTION),
         ("/g/collections/2024/2024-07 - Iceland", None),

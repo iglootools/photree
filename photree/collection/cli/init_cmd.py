@@ -11,7 +11,15 @@ from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.runtime import runtime_of
 from photree.collection.cli.app import app
-from photree.collection.cli.options import COLLECTION_DIR_OPTION
+from photree.collection.cli.options import (
+    ACTIVITY_OPTION,
+    COLLECTION_DIR_OPTION,
+    OF_OPTION,
+    OF_PERIOD_OPTION,
+    PERIOD_OPTION,
+    THREAD_OPTION,
+    settings_usage_error,
+)
 from photree.collection.id import format_collection_external_id
 from photree.collection.init import (
     CollectionAlreadyInitializedError,
@@ -21,6 +29,7 @@ from photree.collection.init import (
     plan_collection_init,
 )
 from photree.collection.output import format_without_kind
+from photree.collection.settings import GivenSettings, SettingsError, load_subject
 from photree.collection.store.protocol import COLLECTION_YAML
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
@@ -34,14 +43,22 @@ def init_cmd(
     ctx: typer.Context,
     collection_dir: COLLECTION_DIR_OPTION = Path(),
     *,
+    thread: THREAD_OPTION = None,
+    period: PERIOD_OPTION = None,
+    activity: ACTIVITY_OPTION = None,
+    of: OF_OPTION = None,
+    of_period: OF_PERIOD_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
     Initialize collection metadata (.photree/collection.yaml).
 
-    The directory the collection is in sets its kind: collections/events/ or
-    collections/selections/. The gallery holding it is then refreshed.
+    The directory the collection is in sets its kind: collections/events/,
+    collections/eras/, collections/themes/ or collections/selections/. An era
+    needs a thread and at least one period; a theme may have a filter, and a
+    selection may be of another collection. The gallery holding the collection is
+    then refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -50,6 +67,12 @@ def init_cmd(
     try:
         metadata = (plan_collection_init if dry_run else init_collection)(
             collection_dir,
+            settings=GivenSettings(
+                thread=thread,
+                periods=period or (),
+                activities=activity or (),
+                subject=load_subject(of, of_period),
+            ),
             name_rules=resolve_name_rules(collection_dir),
         )
     except CollectionAlreadyInitializedError as exc:
@@ -78,7 +101,8 @@ def init_cmd(
             markup=False,
         )
         raise typer.Exit(code=1) from exc
-
+    except SettingsError as exc:
+        raise settings_usage_error(exc) from exc
     except CollectionWithoutKindError as exc:
         err_console.print(
             format_without_kind(exc.collection_dir, cwd),

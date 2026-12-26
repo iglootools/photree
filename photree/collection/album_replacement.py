@@ -1,7 +1,7 @@
 """
-Update the events that list an album when it is split or merged.
+Update the events and themes that list an album when it is split or merged.
 
-An event would otherwise lose the photos that left the album it lists, or keep
+One would otherwise lose the photos that left the album it lists, or keep
 the ID of an album that is gone.
 """
 
@@ -11,17 +11,18 @@ from itertools import accumulate
 from pathlib import Path
 
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionKind, CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
 
 
 @dataclass(frozen=True)
 class AlbumReplacementPlan:
-    """The collections to rewrite, each with its new metadata."""
+    """The events and themes to rewrite, each with its new metadata."""
 
     updates: tuple[tuple[Path, CollectionMetadata], ...]
 
@@ -64,22 +65,34 @@ def plan_album_replacement(
     replacements: Mapping[str, tuple[str, ...]],
 ) -> AlbumReplacementPlan:
     """
-    Find the collections of the gallery that list an album replaced.
+    Find the events and themes of the gallery that list an album replaced.
+
+    An era lists albums too, but the refresh that follows works them out again.
 
     *replacements* maps an album ID to those that take its place. Raises
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` when a
     collection cannot be read: it may be one of them.
     """
     loaded = [
-        (collection_dir, metadata)
+        (collection_dir, find_collection_kind(collection_dir.resolve()), metadata)
         for collection_dir in discover_collections(gallery_dir / COLLECTIONS_DIR)
         if (metadata := load_collection_metadata(collection_dir)) is not None
     ]
-    replaced = compute_replaced_lists([m.albums for _, m in loaded], replacements)
+    events = [(d, m) for d, kind, m in loaded if kind is CollectionKind.EVENT]
+    # An album may be in any number of themes, so each is replaced on its own.
+    themes = [(d, m) for d, kind, m in loaded if kind is CollectionKind.THEME]
+    replaced = [
+        *compute_replaced_lists([m.albums for _, m in events], replacements),
+        *(compute_replaced_albums(m.albums, replacements) for _, m in themes),
+    ]
     return AlbumReplacementPlan(
         tuple(
             (collection_dir, metadata.model_copy(update={"albums": albums}))
-            for (collection_dir, metadata), albums in zip(loaded, replaced, strict=True)
+            for (collection_dir, metadata), albums in zip(
+                [*events, *themes],
+                replaced,
+                strict=True,
+            )
             if albums != metadata.albums
         ),
     )

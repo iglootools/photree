@@ -6,6 +6,10 @@ from typing import Annotated
 import typer
 
 from photree.clihelpers.paths import expand_user_path
+from photree.clihelpers.usage import usage_error
+from photree.collection.output import format_settings_error
+from photree.collection.settings import SettingsError
+from photree.collection.store.protocol import Thread
 
 COLLECTION_DIR_OPTION = Annotated[
     Path,
@@ -23,3 +27,64 @@ COLLECTION_DIR_OPTION = Annotated[
         callback=expand_user_path(exists=True, file_okay=False),
     ),
 ]
+
+THREAD_OPTION = Annotated[
+    Thread | None,
+    typer.Option(
+        "--thread",
+        help=(
+            "What the era is about. Eras of one thread are shown together. Eras only."
+        ),
+    ),
+]
+
+PERIOD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--period",
+        help=(
+            "When the era was, as DATES or DATES - Title: 2024-07--2024-09, or "
+            "2024-07-- for one that has no end yet. Repeat for each period. Eras "
+            "only."
+        ),
+    ),
+]
+
+
+ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--activity",
+        help=(
+            "Activity the theme's albums have in their curated/activities.yaml, "
+            "such as hiking. Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+
+OF_OPTION = Annotated[
+    Path | None,
+    typer.Option(
+        "--of",
+        help=(
+            "Directory of the event, era or theme the selection shows the best of. "
+            "The selection is shown inside it too. Selections only."
+        ),
+        file_okay=False,
+        callback=expand_user_path(exists=True, file_okay=False),
+    ),
+]
+
+OF_PERIOD_OPTION = Annotated[
+    str | None,
+    typer.Option(
+        "--of-period",
+        help="Title of the one period of the era given with --of. Selections only.",
+    ),
+]
+
+
+def settings_usage_error(error: SettingsError) -> typer.Exit:
+    """Print why the settings given are refused, and return the exit to raise."""
+    return usage_error(format_settings_error(error), markup=False)

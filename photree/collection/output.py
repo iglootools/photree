@@ -17,11 +17,14 @@ from photree.album.naming import NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.id import format_collection_external_id
+from photree.collection.settings import SettingsError, SettingsErrorKind
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
     KIND_DIRS,
     CollectionKind,
+    EraPeriod,
     MemberType,
+    SelectionSubject,
 )
 from photree.common.fs import relative_path
 from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR
@@ -52,22 +55,96 @@ def format_unreadable_album(album_dir: Path, cwd: Path) -> str:
 
 _WITH_ARTICLE = {
     CollectionKind.EVENT: "an event",
+    CollectionKind.ERA: "an era",
+    CollectionKind.THEME: "a theme",
     CollectionKind.SELECTION: "a selection",
 }
 
 _MEMBERS_BY_KIND = {
     CollectionKind.EVENT: "albums and other events",
+    CollectionKind.ERA: "albums and events",
+    CollectionKind.THEME: "albums and events",
     CollectionKind.SELECTION: "images and videos",
 }
 
 
 def format_without_kind(collection_dir: Path, cwd: Path) -> str:
     """Return the message for a collection in no kind's directory, and its fix."""
-    dirs = " or ".join(f"{COLLECTIONS_DIR}/{name}/" for name in KIND_DIRS.values())
+    *others, last = (f"{COLLECTIONS_DIR}/{name}/" for name in KIND_DIRS.values())
     return (
         f"{relative_path(collection_dir, cwd)} is in no directory of a collection "
-        f"kind.\nMove it into {dirs} of the gallery."
+        f"kind.\nMove it into {', '.join(others)} or {last} of the gallery."
     )
+
+
+def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
+    """Return the command that sets the thread and the periods of an era."""
+    return (
+        "photree collection metadata set --collection-dir "
+        f'"{relative_path(collection_dir, cwd)}" --thread <thread> --period <dates>'
+    )
+
+
+_SETTING_OPTIONS = {
+    CollectionKind.ERA: ("--thread and --period", "eras"),
+    CollectionKind.THEME: ("--activity", "themes"),
+    CollectionKind.SELECTION: ("--of and --of-period", "selections"),
+}
+
+
+def format_settings_error(error: SettingsError) -> str:
+    """Return why the settings given on the command line are refused."""
+    match error.kind:
+        case SettingsErrorKind.NO_METADATA:
+            return (
+                "the collection is not initialized: run 'photree collection init' first"
+            )
+        case SettingsErrorKind.WRONG_KIND if error.needed_kind in _SETTING_OPTIONS:
+            options, kinds = _SETTING_OPTIONS[error.needed_kind]
+            return (
+                f"{options} are for {kinds}, which are in "
+                f"{COLLECTIONS_DIR}/{KIND_DIRS[error.needed_kind]}/"
+            )
+        case SettingsErrorKind.WRONG_KIND:
+            return "the collection has no settings to change"
+        case SettingsErrorKind.INCOMPLETE_ERA:
+            return "an era needs --thread and at least one --period"
+        case SettingsErrorKind.INVALID_PERIOD:
+            return (
+                f"invalid period '{error.value}' (expected DATES or DATES - Title, "
+                "such as 2024-07--2024-09, or 2024-07-- for one without an end)"
+            )
+        case SettingsErrorKind.OVERLAPPING_PERIODS:
+            return f"the periods {error.value} overlap"
+        case SettingsErrorKind.EMPTY_FILTER_VALUE:
+            return "--activity takes some text"
+        case SettingsErrorKind.SUBJECT_NOT_USABLE:
+            return (
+                f"a selection cannot be of '{error.value}': it is not an event, an "
+                "era or a theme"
+            )
+        case SettingsErrorKind.UNKNOWN_PERIOD:
+            return f"no period of the era has the title '{error.value}'"
+        case SettingsErrorKind.PERIOD_WITHOUT_SUBJECT:
+            return "--of-period needs --of, the era of the period"
+
+
+def format_period(period: EraPeriod) -> str:
+    """Return *period* as ``--period`` takes it: ``DATES`` or ``DATES - Title``."""
+    return (
+        f"{period.dates} - {period.title}" if period.title is not None else period.dates
+    )
+
+
+def format_subject(subject: SelectionSubject | None) -> str:
+    """Return what a selection is of: the collection's external ID, and the period."""
+    match subject:
+        case None:
+            return "(none)"
+        case SelectionSubject(collection=collection_id, period=None):
+            return _ID_FORMATTERS[MemberType.COLLECTION](collection_id)
+        case SelectionSubject(collection=collection_id, period=period):
+            return f"{_ID_FORMATTERS[MemberType.COLLECTION](collection_id)} - {period}"
 
 
 def format_not_allowed(kind: CollectionKind | None, member: str) -> str:
@@ -148,6 +225,18 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
                 else "has no date"
             )
             return f"the event {dated}, but what it holds is from {issue.members_date}"
+        case CollectionIssueCode.INCOMPLETE_ERA:
+            return "the era has no thread or no period"
+        case CollectionIssueCode.DATED_ERA:
+            return "the name has a date: an era's dates are its periods"
+        case CollectionIssueCode.ERA_OUT_OF_DATE:
+            return "the era does not list what starts during its periods"
+        case CollectionIssueCode.THEME_OUT_OF_DATE:
+            return "the theme does not list what its filter matches"
+        case CollectionIssueCode.MISSING_SUBJECT:
+            return "the collection it is a selection of is not in the gallery"
+        case CollectionIssueCode.MISSING_SUBJECT_PERIOD:
+            return "the era it is a selection of has no period of that title"
         case CollectionIssueCode.MEMBERSHIP_CYCLE:
             return f"{member} contains this event back (membership cycle)"
         case CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA:
@@ -181,6 +270,23 @@ def format_issue_suggestions(
         ),
         CollectionIssueCode.EVENT_DATE_DIFFERS: (
             "Run 'photree gallery refresh' to rename the event."
+        ),
+        CollectionIssueCode.INCOMPLETE_ERA: (
+            f"Run '{format_era_settings_command(collection_dir, cwd)}' to set them."
+        ),
+        CollectionIssueCode.ERA_OUT_OF_DATE: (
+            "Run 'photree gallery refresh' to update the era."
+        ),
+        CollectionIssueCode.THEME_OUT_OF_DATE: (
+            "Run 'photree gallery refresh' to update the theme."
+        ),
+        **dict.fromkeys(
+            (
+                CollectionIssueCode.MISSING_SUBJECT,
+                CollectionIssueCode.MISSING_SUBJECT_PERIOD,
+            ),
+            f'Run \'photree collection metadata set --collection-dir "{path}" '
+            "--of <collection-dir>' to set what it is a selection of.",
         ),
     }
     normalize = (

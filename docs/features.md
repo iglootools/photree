@@ -200,13 +200,20 @@ collection is in sets its kind.
   other thing that happened, and the smaller events within it. An album is in
   one event at most. `gallery refresh` keeps each event's date to that of its
   albums
+- **Eras** (`collections/eras/`): parts of a life, such as the years in a city
+  or a job, each with one or several periods and a thread (`place`,
+  `occupation`, `lifestyle` or `relationship`).
+  `gallery refresh` lists in each era what starts during its periods
+- **Themes** (`collections/themes/`): what keeps coming back, such as a sport,
+  by the activities of the albums, or listed by hand
 - **Selections** (`collections/selections/`): photos and videos picked by hand,
   from any album
-- **Private content stays private**: a private album in a public event is left
-  out of the public browsable tree, and a public selection refuses media from a
-  private album
+- **Private content stays private**: a private album in a public event or era is
+  left out of the public browsable tree, and a public selection refuses media
+  from a private album
 - CLI commands: `collection init`, `collection show`, `collection check`,
-  `collection import`. `init` and `import` refresh the gallery afterwards
+  `collection import`, `collection metadata set`. All but `show` and `check`
+  refresh the gallery afterwards
 
 ## GPS Tracks
 
