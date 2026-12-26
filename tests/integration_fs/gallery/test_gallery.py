@@ -313,10 +313,37 @@ class TestPlanRenamesFromCsv:
             (e.kind, [(i.code, i.field) for i in e.naming_issues]) for e in errors
         ] == [
             (
-                RenamePlanErrorKind.INVALID_FIELD,
+                RenamePlanErrorKind.INVALID_NAME,
                 [(NamingIssueCode.RESERVED_AT_SIGN, field)],
             ),
         ]
+
+    def test_fields_that_only_break_a_rule_together_are_an_error(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        index = self._make_index(tmp_path)
+        ext_id = format_album_external_id(next(iter(index)))
+        rows = [{"id": ext_id, "series": "", "title": "Party-", "location": "Paris"}]
+        actions, errors = plan_renames_from_csv(rows, index)
+        assert actions == ()
+        assert [(e.kind, [i.code for i in e.naming_issues]) for e in errors] == [
+            (
+                RenamePlanErrorKind.INVALID_NAME,
+                [NamingIssueCode.MALFORMED_SEPARATOR],
+            ),
+        ]
+
+    def test_issue_the_csv_cannot_fix_does_not_refuse_a_title(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        album, aid = make_album(tmp_path, "2024-06 - 01 - Trip")
+        ext_id = format_album_external_id(aid)
+        rows = [{"id": ext_id, "series": "", "title": "Hike", "location": ""}]
+        actions, errors = plan_renames_from_csv(rows, {aid: album})
+        assert [a.new_name for a in actions] == ["2024-06 - 01 - Hike"]
+        assert errors == ()
 
     def test_path_separator_in_a_field_is_an_error(self, tmp_path: Path) -> None:
         index = self._make_index(tmp_path)
