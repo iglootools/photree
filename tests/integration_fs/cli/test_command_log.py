@@ -33,9 +33,9 @@ from tests.fakes import (
 from tests.testkit import (
     add_consistent_ios_album,
     make_album,
+    make_event,
     make_gallery,
     make_gallery_album,
-    make_gallery_collection,
     make_timed_album,
     tree_snapshot,
     write_file,
@@ -411,7 +411,7 @@ class TestRegroupedAlbums:
         album = make_timed_album(parent / "2024-07-14 - Lake", {"std-main": photos})
         metadata = load_album_metadata(album)
         assert metadata is not None
-        make_gallery_collection(gallery, "2024 - Best", albums=[metadata.id])
+        make_event(gallery, "2024 - Best", albums=[metadata.id])
         before = tree_snapshot(gallery)
         args = ["album", "split", "-a", str(album), "--max-media", "1"]
         _kill(args, step="Replaced", count=1)
@@ -542,7 +542,6 @@ class TestSetAside:
         kind: str,
         command: list[str],
     ) -> None:
-        """Regression: a refresh deleted the collection the album alone backed."""
         album, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
         hidden = gallery / ".photree/staging" / kind / album.name
         hidden.parent.mkdir(parents=True)
@@ -553,7 +552,7 @@ class TestSetAside:
 
         assert result.exit_code == 1
         assert str(hidden) in result.output
-        place = "collections" if kind.startswith("moving") else "albums"
+        place = "collections/events" if kind.startswith("moving") else "albums"
         assert f"Move it to {gallery / place / '2024' / album.name}" in result.output
         assert tree_snapshot(gallery) == before
 

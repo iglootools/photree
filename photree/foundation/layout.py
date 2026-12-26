@@ -3,6 +3,8 @@
 PHOTREE_DIR = ".photree"
 ALBUMS_DIR = "albums"
 COLLECTIONS_DIR = "collections"
+EVENTS_DIR = "events"
+SELECTIONS_DIR = "selections"
 GPS_TRACKS_DIR = "gps-tracks"
 BROWSABLE_DIR = "browsable"
 SHARE_SENTINEL = ".photree-share"

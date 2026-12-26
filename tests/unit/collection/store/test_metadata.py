@@ -7,13 +7,7 @@ from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import (
-    COLLECTION_YAML,
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionMetadata,
-    CollectionStrategy,
-)
+from photree.collection.store.protocol import COLLECTION_YAML, CollectionMetadata
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 
@@ -24,15 +18,10 @@ class TestCollectionMetadata:
         collection_dir.mkdir()
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
         )
         save_collection_metadata(collection_dir, metadata)
         loaded = load_collection_metadata(collection_dir)
-        assert loaded is not None
-        assert loaded.id == metadata.id
-        assert loaded.members == CollectionMembers.MANUAL
-        assert loaded.lifecycle == CollectionLifecycle.EXPLICIT
+        assert loaded == metadata
 
     def test_load_returns_none_when_missing(self, tmp_path: Path) -> None:
         assert load_collection_metadata(tmp_path) is None
@@ -42,9 +31,6 @@ class TestCollectionMetadata:
         collection_dir.mkdir()
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
         )
         save_collection_metadata(collection_dir, metadata)
         loaded = load_collection_metadata(collection_dir)
@@ -61,8 +47,6 @@ class TestCollectionMetadata:
         image_id = "0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e2"
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
             albums=[album_id],
             images=[image_id],
         )
@@ -79,37 +63,17 @@ class TestCollectionMetadata:
         collection_dir.mkdir()
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
         )
         save_collection_metadata(collection_dir, metadata)
         assert (collection_dir / PHOTREE_DIR / COLLECTION_YAML).is_file()
 
-    def test_kebab_case_yaml_keys(self, tmp_path: Path) -> None:
-        collection_dir = tmp_path / "col"
-        collection_dir.mkdir()
+    def test_settings_of_an_older_version_are_ignored(self, tmp_path: Path) -> None:
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-        )
-        save_collection_metadata(collection_dir, metadata)
-        content = (collection_dir / PHOTREE_DIR / COLLECTION_YAML).read_text()
-        assert "members:" in content
-        assert "lifecycle:" in content
-        assert "strategy:" in content
-        assert "collection_" not in content
-
-    def test_mark_of_an_older_version_is_ignored(self, tmp_path: Path) -> None:
-        metadata = CollectionMetadata(
-            id=generate_collection_id(),
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
         )
         save_collection_metadata(tmp_path, metadata)
         path = tmp_path / PHOTREE_DIR / COLLECTION_YAML
-        path.write_text(path.read_text() + "restoring-series: true\n")
+        path.write_text(path.read_text() + "members: smart\nlifecycle: implicit\n")
 
         assert load_collection_metadata(tmp_path) == metadata
 
@@ -137,7 +101,7 @@ class TestCorruptCollectionMetadata:
         path = tmp_path / PHOTREE_DIR / COLLECTION_YAML
         path.parent.mkdir()
         path.write_text(
-            "id: x\nmembers: bogus\nlifecycle: explicit\n",
+            "id: x\nalbums: not-a-list\n",
             encoding="utf-8",
         )
 

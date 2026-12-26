@@ -5,12 +5,7 @@ from rich.table import Table
 from rich.text import Text
 
 from photree.collection.stats.models import GalleryCollectionStats
-from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionStrategy,
-)
-from photree.common.kebab import kebab
+from photree.collection.store.protocol import CollectionKind
 from photree.common.output.formatting import indent, markup_escape
 
 _TABLE_BOX = None  # borderless
@@ -20,22 +15,18 @@ def _format_count(n: int) -> str:
     return f"{n:,}"
 
 
-def _combination_label(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-    strategy: CollectionStrategy,
-) -> str:
-    return f"{members.value} / {lifecycle.value} / {kebab(strategy)}"
+def _kind_label(kind: CollectionKind | None) -> str:
+    return kind.value if kind is not None else "(none)"
 
 
 def format_collections_overview(stats: GalleryCollectionStats) -> Panel:
     """Format collection overview as a Rich Panel."""
-    combinations = sorted(stats.by_combination.items(), key=lambda kv: -kv[1])
+    kinds = sorted(stats.by_kind.items(), key=lambda kv: -kv[1])
     lines = [
         f"Collections: {_format_count(stats.total)}",
         *(
-            indent(f"{_combination_label(*combo)}: {_format_count(count)}")
-            for combo, count in combinations
+            indent(f"{_kind_label(kind)}: {_format_count(count)}")
+            for kind, count in kinds
         ),
         "",
         f"Album refs: {_format_count(stats.total_album_refs)}",
@@ -55,8 +46,7 @@ def format_collections_table(stats: GalleryCollectionStats) -> Table:
     """Return a table of every collection with its kind and member counts."""
     table = Table(title="Collections", box=_TABLE_BOX)
     table.add_column("Name")
-    table.add_column("Members")
-    table.add_column("Strategy")
+    table.add_column("Kind")
     table.add_column("Albums", justify="right")
     table.add_column("Collections", justify="right")
     table.add_column("Images", justify="right")
@@ -65,8 +55,7 @@ def format_collections_table(stats: GalleryCollectionStats) -> Table:
     for col in stats.collections:
         table.add_row(
             markup_escape(col.name),
-            col.members.value,
-            kebab(col.strategy),
+            _kind_label(col.kind),
             _format_count(col.album_count),
             _format_count(col.collection_count),
             _format_count(col.image_count),

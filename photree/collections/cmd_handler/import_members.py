@@ -14,7 +14,7 @@ from photree.collection.importer.import_members import (
 from photree.collection.importer.resolve import (
     GalleryIndex,
     scan_gallery,
-    with_collection_members,
+    with_members,
 )
 from photree.collection.importer.selection import has_selection
 from photree.common.exif import ExifTagReader
@@ -113,10 +113,11 @@ def batch_import(
     stops the batch.
 
     The gallery is scanned (*scan*) once, when the first collection gets
-    to resolution, and that index serves every collection. The
-    sub-collections each import adds (or would add, on a dry run) are added
-    to it for the collections after it, so two imports cannot together close
-    a membership cycle that neither closes alone.
+    to resolution, and that index serves every collection. The albums and
+    events each import adds (or would add, on a dry run) are added to it for
+    the collections after it, so two imports cannot together break a rule that
+    neither breaks alone: put one album in two events, or close a membership
+    cycle.
     """
     gallery_index = cache(partial(scan, gallery_dir))
     # has_selection is evaluated once per collection: it reads the CSV.
@@ -154,16 +155,16 @@ def _index_after(
     index: Callable[[], GalleryIndex],
     outcome: CollectionImportOutcome,
 ) -> Callable[[], GalleryIndex]:
-    """Return *index* with the sub-collections *outcome* imported, still lazy."""
+    """Return *index* with the members *outcome* imported, still lazy."""
     match outcome.result:
-        case CollectionImportResult(members=members) as result if (
-            outcome.success and members.collections
+        case CollectionImportResult(members=members) as result if outcome.success and (
+            members.albums or members.collections
         ):
             return cache(
-                lambda: with_collection_members(
+                lambda: with_members(
                     index(),
                     result.collection_id,
-                    members.collections,
+                    members,
                 ),
             )
         case _:
