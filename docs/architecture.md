@@ -263,6 +263,6 @@ side; output modules live next to the logic they render (`output.py` or
   (the `browsable/` tree), with `browsable/layout.py` (what goes where in it),
   `settings.py` (`gallery init` and `gallery metadata set`), `names.py` and
   `name_suggestions.py` (normalizing names, and suggesting better ones),
-  `faces/` (clustering), `gps_intake.py` (the recordings staged in albums),
-  `index.py`, `stats.py`. `gallery refresh` delegates the collections to
-  `collection.refresh_collections`.
+  `collection_renaming.py`, `faces/` (clustering), `gps_intake.py` (the
+  recordings staged in albums), `index.py`, `stats.py`. `gallery refresh`
+  delegates the collections to `collection.refresh_collections`.

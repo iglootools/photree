@@ -6,14 +6,12 @@ from pathlib import Path
 import typer
 
 from photree.album.naming import MAX_NAME_BYTES
-from photree.albums.batchcli.rename import format_rename_failure, print_renames
-from photree.albums.renamer import (
-    RenameAction,
-    RenameCollisionError,
-    RenameInterruptedError,
-    check_rename_collisions,
-    execute_renames,
+from photree.albums.batchcli.rename import (
+    print_renames,
+    rename_or_exit,
+    require_no_collision,
 )
+from photree.albums.renamer import RenameAction
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.runtime import Runtime
@@ -54,7 +52,7 @@ def run_normalize_names(
             ),
         )
     else:
-        _rename_or_exit(actions, staging_root_fn, cwd)
+        rename_or_exit(actions, staging_root_fn, cwd)
         typer.echo(f"Normalized {len(actions)} name(s).")
     GalleryRefresh(runtime, enabled=refresh_gallery, dry_run=dry_run).finish(
         [a.target for a in actions],
@@ -75,27 +73,4 @@ def _require_possible(actions: tuple[RenameAction, ...], cwd: Path) -> None:
             markup=False,
         )
         raise typer.Exit(code=1)
-    try:
-        check_rename_collisions(actions)
-    except RenameCollisionError as exc:
-        err_console.print(
-            f"{exc}\nNothing was renamed. Rename one of the two, then run the "
-            "command again.",
-            markup=False,
-        )
-        raise typer.Exit(code=1) from exc
-
-
-def _rename_or_exit(
-    actions: tuple[RenameAction, ...],
-    staging_root_fn: Callable[[Path], Path],
-    cwd: Path,
-) -> None:
-    try:
-        execution = execute_renames(actions, staging_root_fn=staging_root_fn)
-    except RenameInterruptedError as exc:
-        err_console.print(format_rename_failure(exc.failure, cwd), markup=False)
-        raise typer.Exit(code=1) from exc
-    if execution.failure is not None:
-        err_console.print(format_rename_failure(execution.failure, cwd), markup=False)
-        raise typer.Exit(code=1)
+    require_no_collision(actions)
