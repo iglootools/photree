@@ -110,7 +110,7 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 _SETTING_OPTIONS = {
     ERA_KINDS: "--thread and --period are for eras",
     ACTIVITY_KINDS: "--activity is for events and themes",
-    THEME_KINDS: "--discard-list is for themes",
+    THEME_KINDS: "--suggestion-word and --discard-list are for themes",
     SUBJECT_KINDS: "--of and --of-period are for selections",
 }
 
@@ -147,7 +147,7 @@ def format_settings_error(error: SettingsError) -> str:
         case SettingsErrorKind.OVERLAPPING_PERIODS:
             return f"the periods {error.value} overlap"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
-            return "--activity takes some text"
+            return "--activity and --suggestion-word take some text"
         case SettingsErrorKind.LISTED_MEMBERS:
             return (
                 "the theme lists albums or events by hand, and a theme has either a "

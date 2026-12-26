@@ -21,6 +21,7 @@ from photree.collection.store.protocol import (
     EraPeriod,
     SelectionSubject,
     ThemeFilter,
+    ThemeSuggestions,
     Thread,
     find_overlapping_periods,
     is_directory_name,
@@ -70,7 +71,7 @@ ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
 THEME_KINDS = frozenset({CollectionKind.THEME})
-"""What a list to discard for a filter is for."""
+"""What suggestion words, and a list to discard for a filter, are for."""
 
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
@@ -83,6 +84,7 @@ class GivenSettings:
     thread: Thread | None = None
     periods: Sequence[str] = ()
     activities: Sequence[Activity] = ()
+    suggestion_words: Sequence[str] = ()
     discard_list: bool = False
     """Whether a theme drops what it lists by hand, to be filled by its filter."""
     subject: SelectionSubject | None = None
@@ -95,7 +97,7 @@ class GivenSettings:
             for kinds, given in (
                 (ERA_KINDS, self.thread is not None or self.periods),
                 (ACTIVITY_KINDS, self.activities),
-                (THEME_KINDS, self.discard_list),
+                (THEME_KINDS, self.suggestion_words or self.discard_list),
                 (SUBJECT_KINDS, self.subject is not None),
             )
             if given
@@ -189,9 +191,20 @@ def _with_theme_settings(
     updated = ThemeFilter(
         activities=list(given.activities) or current.activities,
     )
+    suggestions = metadata.suggestions or ThemeSuggestions()
+    updated_suggestions = suggestions.model_copy(
+        update={"words": list(given.suggestion_words) or suggestions.words},
+    )
     return _without_mix(
         metadata.model_copy(
-            update={"filter": updated if updated != ThemeFilter() else None},
+            update={
+                "filter": updated if updated != ThemeFilter() else None,
+                "suggestions": (
+                    updated_suggestions
+                    if updated_suggestions != ThemeSuggestions()
+                    else None
+                ),
+            },
         ),
         discard_list=given.discard_list,
     )
@@ -234,7 +247,7 @@ def with_settings(
     for needed in given.needed_kinds:
         if kind not in needed:
             raise SettingsError(SettingsErrorKind.WRONG_KIND, needed_kinds=needed)
-    if not all(value.strip() for value in given.activities):
+    if not all(v.strip() for v in (*given.activities, *given.suggestion_words)):
         raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
     match kind:
         case CollectionKind.ERA:

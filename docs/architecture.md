@@ -235,7 +235,8 @@ side; output modules live next to the logic they render (`output.py` or
   its periods), `theme_matches.py` (what a theme's filter matches),
   `theme_list.py` (what a theme lists by hand that its filter would miss),
   `settings.py` (the settings of each kind), `album_replacement.py` (the albums
-  an event or theme lists, once some are split or merged), `stats/`, and
+  an event or theme lists, once some are split or merged),
+  `suggestion_declining.py` (the suggestions a theme turns down), `stats/`, and
   `refresh/` (`scan`; `events`, with `moves`, which renames them; `eras`; and
   `themes`), orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
@@ -265,7 +266,8 @@ side; output modules live next to the logic they render (`output.py` or
   `settings.py` (`gallery init` and
   `gallery metadata set`), `names.py` and `name_suggestions.py` (normalizing
   names, and suggesting better ones), `collection_renaming.py`,
-  `faces/` (clustering),
+  `event_suggestions.py` (the event an album or another event may belong to),
+  `theme_suggestions.py` (what a theme may lack), `faces/` (clustering),
   `index.py`, `stats.py`.
   `gallery refresh` delegates the collections to
   `collection.refresh_collections`.

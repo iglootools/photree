@@ -630,6 +630,14 @@ a weekend at the sea, which holds its own albums.
   `activities` of its `collection.yaml`: neither its length nor the activities
   of its albums tell a trip from a week of dinners.
 
+#### Suggested events
+
+`gallery list-event-suggestions` guesses from the dates: it lists the albums and
+events that are in no event but fall within one, each with the shortest such
+event. An event is only suggested for a longer one. An album can be taken during
+a trip and have nothing to do with it, so no check fails on them. Nothing is
+suggested for an event dated by a month or a year alone, whose days are unknown.
+
 #### Why one event at most
 
 An event answers "what was this part of?", which has one answer. The gallery can
@@ -764,6 +772,20 @@ and the [browsable tree](#browsable-tree) shows the themes by category too:
   it uses its ID.
 - **A theme's name is its own across all categories**, so a name is enough to
   tell which theme is meant. The checks report two of one name.
+
+#### Suggestions for a theme
+
+A theme may have **suggestion words**, for what names tell and activities do
+not, such as `Christmas`. `gallery list-theme-suggestions` lists the albums and
+events with one of them in their series, title or location. **It adds nothing**:
+the user gives those that belong an activity the theme looks for, or lists them
+with `collection import` when it has no filter. `collection decline-suggestions`
+turns down the others, which are then not suggested again for that theme.
+
+- **Words are whole**, in any case and with or without accents: `Cafe` finds
+  `Café`, and `Orange` does not find `Orangerie`.
+- **An event stands for all it holds**, so its albums are not suggested beside
+  it.
 
 #### Why a refresh does not look at names
 

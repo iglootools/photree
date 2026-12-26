@@ -555,6 +555,13 @@ such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
 
+**Find the albums an event may lack:**
+
+```bash
+# Albums and events in no event that fall within the dates of one
+photree gallery list-event-suggestions
+```
+
 **Make an era:**
 
 ```bash
@@ -610,6 +617,22 @@ photree collection metadata set -c "collections/themes/People/Paddling club" \
 # Once they have the activity, drops the list
 photree collection metadata set -c "collections/themes/People/Paddling club" \
   --activity canoeing --discard-list
+```
+
+**Find what a theme may lack:**
+
+```bash
+# Words that suggest members, and add none
+photree collection metadata set -c "collections/themes/Celebrations/Christmas" \
+  --suggestion-word Christmas --suggestion-word Xmas
+
+# Albums and events with one of the words in their names, by theme, with IDs
+photree gallery list-theme-suggestions
+
+# Give those that belong an activity the theme looks for or, when it has no
+# filter, add them with to-import.csv, as for an event; never see the others again
+photree collection decline-suggestions -c "collections/themes/Celebrations/Christmas" \
+  album_CGfDJFYCKgz6rNJ9eFo1i "2024-12-02 - Christmas tree farm"
 ```
 
 **Pick photos into a selection:**
