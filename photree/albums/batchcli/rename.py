@@ -19,6 +19,8 @@ from photree.albums.renamer import (
     RenamePhase,
     RenamePlanError,
     RenamePlanErrorKind,
+    check_rename_collisions,
+    execute_renames,
 )
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -154,6 +156,35 @@ def print_renames(actions: Iterable[RenameAction], cwd: Path) -> None:
             indent(f"{relative_path(action.album_path, cwd)}\n→ {action.new_name}"),
         )
         typer.echo()
+
+
+def require_no_collision(actions: tuple[RenameAction, ...]) -> None:
+    """Exit 1 when two directories would get one name, before renaming any."""
+    try:
+        check_rename_collisions(actions)
+    except RenameCollisionError as exc:
+        err_console.print(
+            f"{exc}\nNothing was renamed. Rename one of the two, then run the "
+            "command again.",
+            markup=False,
+        )
+        raise typer.Exit(code=1) from exc
+
+
+def rename_or_exit(
+    actions: tuple[RenameAction, ...],
+    staging_root_fn: Callable[[Path], Path],
+    cwd: Path,
+) -> None:
+    """Carry out *actions*, all or none, and exit 1 when they were not."""
+    try:
+        execution = execute_renames(actions, staging_root_fn=staging_root_fn)
+    except RenameInterruptedError as exc:
+        err_console.print(format_rename_failure(exc.failure, cwd), markup=False)
+        raise typer.Exit(code=1) from exc
+    if execution.failure is not None:
+        err_console.print(format_rename_failure(execution.failure, cwd), markup=False)
+        raise typer.Exit(code=1)
 
 
 def staging_root(album_dir: Path) -> Path:

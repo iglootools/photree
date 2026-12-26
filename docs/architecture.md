@@ -264,7 +264,8 @@ side; output modules live next to the logic they render (`output.py` or
   (the `browsable/` tree), with `browsable_layout.py` (what goes where in it),
   `settings.py` (`gallery init` and
   `gallery metadata set`), `names.py` and `name_suggestions.py` (normalizing
-  names, and suggesting better ones), `faces/` (clustering),
+  names, and suggesting better ones), `collection_renaming.py`,
+  `faces/` (clustering),
   `index.py`, `stats.py`.
   `gallery refresh` delegates the collections to
   `collection.refresh_collections`.

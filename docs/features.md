@@ -175,6 +175,8 @@ Batch operations across multiple albums under a directory.
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and
   location may be changed
+- **`gallery rename-collection`**: Give a collection another title and, with
+  `--rename-albums`, give an event's albums that title as their series
 - **`gallery export`**: Batch export to a shared directory
 - **`gallery curated export`** and **`gallery curated import`**: Copy the files
   you wrote about albums (`.photree/curated/`) out of the gallery, and back
