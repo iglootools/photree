@@ -20,6 +20,7 @@ from tests.fakes import (
 )
 from tests.testkit import (
     file_names,
+    make_era,
     make_event,
     make_gallery,
     make_timed_album,
@@ -230,6 +231,7 @@ class TestMerge:
         first = _album(gallery / "albums/2025", "2025-01-01 - Eve", "b")
         second = _album(gallery / "albums/2024", "2024-12-31 - Dusk", "a")
         kept, gone = _id(first), _id(second)
+        eras = [make_era(gallery, name, periods=["2024"]) for name in ("A", "B")]
         event, _ = make_event(gallery, "2024-12-31 - Trip", albums=[gone])
         make_event(gallery, "2025-01-01 - Year", albums=[kept])
 
@@ -249,6 +251,10 @@ class TestMerge:
             "2025-01-01 - Year": [],
         }
         assert event.name in output
+        for era in eras:
+            in_era = load_collection_metadata(era)
+            assert in_era is not None
+            assert len(in_era.collections) == 1
         shown = gallery.glob("browsable/public/albums/by-year/*/*")
         assert [p.name for p in shown] == [merged.name]
 

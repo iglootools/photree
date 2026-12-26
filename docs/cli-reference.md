@@ -932,6 +932,7 @@ $ photree collection [OPTIONS] COMMAND [ARGS]...
 * `import`: Import members into a collection from...
 * `init`: Initialize collection metadata...
 * `show`: Display collection metadata and parsed name.
+* `metadata`: Collection metadata management.
 
 ### `photree collection check`
 
@@ -973,8 +974,9 @@ $ photree collection import [OPTIONS]
 
 Initialize collection metadata (.photree/collection.yaml).
 
-The directory the collection is in sets its kind: collections/events/ or
-collections/selections/. The gallery holding it is then refreshed.
+The directory the collection is in sets its kind: collections/events/,
+collections/eras/ or collections/selections/. An era needs a thread and at
+least one period. The gallery holding the collection is then refreshed.
 
 **Usage**:
 
@@ -985,6 +987,8 @@ $ photree collection init [OPTIONS]
 **Options**:
 
 * `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `--thread <str>`: What the era is about, such as place or work. Eras of one thread are shown together. Eras only.
+* `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
@@ -1002,6 +1006,46 @@ $ photree collection show [OPTIONS]
 **Options**:
 
 * `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `--help`: Show this message and exit.
+
+### `photree collection metadata`
+
+Collection metadata management.
+
+**Usage**:
+
+```console
+$ photree collection metadata [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `set`: Set the thread and the periods of an era.
+
+#### `photree collection metadata set`
+
+Set the thread and the periods of an era.
+
+The periods given replace all of the era&#x27;s. The gallery holding it is then
+refreshed, which works out what the era holds.
+
+**Usage**:
+
+```console
+$ photree collection metadata set [OPTIONS]
+```
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `--thread <str>`: What the era is about, such as place or work. Eras of one thread are shown together. Eras only.
+* `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree command-log`

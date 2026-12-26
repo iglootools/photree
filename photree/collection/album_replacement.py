@@ -11,17 +11,18 @@ from itertools import accumulate
 from pathlib import Path
 
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionKind, CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
 
 
 @dataclass(frozen=True)
 class AlbumReplacementPlan:
-    """The collections to rewrite, each with its new metadata."""
+    """The events to rewrite, each with its new metadata."""
 
     updates: tuple[tuple[Path, CollectionMetadata], ...]
 
@@ -64,7 +65,9 @@ def plan_album_replacement(
     replacements: Mapping[str, tuple[str, ...]],
 ) -> AlbumReplacementPlan:
     """
-    Find the collections of the gallery that list an album replaced.
+    Find the events of the gallery that list an album replaced.
+
+    An era lists albums too, but the refresh that follows works them out again.
 
     *replacements* maps an album ID to those that take its place. Raises
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` when a
@@ -74,6 +77,7 @@ def plan_album_replacement(
         (collection_dir, metadata)
         for collection_dir in discover_collections(gallery_dir / COLLECTIONS_DIR)
         if (metadata := load_collection_metadata(collection_dir)) is not None
+        and find_collection_kind(collection_dir.resolve()) is CollectionKind.EVENT
     ]
     replaced = compute_replaced_lists([m.albums for _, m in loaded], replacements)
     return AlbumReplacementPlan(
@@ -86,6 +90,6 @@ def plan_album_replacement(
 
 
 def carry_out_album_replacement(plan: AlbumReplacementPlan) -> None:
-    """Write the collections of *plan*."""
+    """Write the events of *plan*."""
     for collection_dir, metadata in plan.updates:
         save_collection_metadata(collection_dir, metadata)

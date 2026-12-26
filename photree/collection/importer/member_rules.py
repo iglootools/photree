@@ -97,6 +97,9 @@ class _Rules:
         match self.kind:
             case _ if not self.allows(resolved):
                 return MemberRuleErrorKind.NOT_ALLOWED
+            case CollectionKind.ERA:
+                # The import refuses an era: nothing is added to one by hand.
+                return MemberRuleErrorKind.NOT_ALLOWED
             case CollectionKind.SELECTION:
                 return (
                     MemberRuleErrorKind.PRIVATE_MEDIA

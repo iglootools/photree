@@ -7,6 +7,8 @@ Validates:
   kind may hold
 - All member IDs (album, collection, image, video) exist in the gallery
 - An album or an event is in one event at most
+- An era has a thread and periods, no date in its name, and lists what starts
+  during them
 - An event has the date of what it holds, and never contains itself
 - A selection without the private tag holds no media from a private album
 """
@@ -21,6 +23,11 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.era_members import (
+    Timeline,
+    build_timeline,
+    compute_era_members,
+)
 from photree.collection.event_dates import compute_event_dates
 from photree.collection.membership import (
     closes_cycle,
@@ -58,6 +65,9 @@ class CollectionIssueCode(StrEnum):
     IN_ANOTHER_EVENT = auto()
     EVENT_DATE_DIFFERS = auto()
     MEMBERSHIP_CYCLE = auto()
+    INCOMPLETE_ERA = auto()
+    DATED_ERA = auto()
+    ERA_OUT_OF_DATE = auto()
     PUBLIC_SELECTION_HAS_PRIVATE_MEDIA = auto()
 
 
@@ -129,6 +139,7 @@ class _GalleryLookup:
     event_holders: Mapping[str, tuple[str, ...]]
     # event ID → the date its members give it, for the events outside any cycle
     event_dates: Mapping[str, str]
+    timeline: Timeline
     image_ids: frozenset[str]
     video_ids: frozenset[str]
     # media_id → album_id (for checking if media comes from a private album)
@@ -256,6 +267,12 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
     albums, unreadable_albums = _scan_albums(gallery_dir)
     collections = _scan_collections(gallery_dir)
     events = {c.meta.id: c for c in collections if c.kind is CollectionKind.EVENT}
+    album_dates = {
+        a.id: a.parsed.date
+        for a in albums
+        if a.parsed is not None and is_valid_date(a.parsed.date)
+    }
+    event_dates = compute_event_dates(_acyclic(events), album_dates)
     image_owners = _media_owners(albums, videos=False)
     video_owners = _media_owners(albums, videos=True)
     return _GalleryLookup(
@@ -271,12 +288,17 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
                 for event_id, e in events.items()
             },
         ),
-        event_dates=compute_event_dates(
-            _acyclic(events),
+        event_dates=event_dates,
+        timeline=build_timeline(
+            {event_id: e.meta for event_id, e in events.items()},
+            album_dates,
             {
-                a.id: a.parsed.date
-                for a in albums
-                if a.parsed is not None and is_valid_date(a.parsed.date)
+                event_id: event_date
+                for event_id, e in events.items()
+                for event_date in [
+                    event_dates.get(event_id, parse_collection_name(e.path.name).date),
+                ]
+                if event_date is not None
             },
         ),
         image_ids=frozenset(image_owners),
@@ -420,6 +442,33 @@ def _check_membership_cycle(
     ]
 
 
+def _check_era(
+    collection_dir: Path,
+    metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report the settings an era lacks, or the members its periods do not give it."""
+    members = compute_era_members(metadata.periods or [], lookup.timeline)
+    complete = metadata.thread is not None and bool(metadata.periods)
+    return [
+        CollectionCheckIssue(code)
+        for code, found in (
+            (
+                CollectionIssueCode.DATED_ERA,
+                parse_collection_name(collection_dir.name).date is not None,
+            ),
+            (CollectionIssueCode.INCOMPLETE_ERA, not complete),
+            (
+                CollectionIssueCode.ERA_OUT_OF_DATE,
+                complete
+                and (set(metadata.albums), set(metadata.collections))
+                != (set(members.albums), set(members.events)),
+            ),
+        )
+        if found
+    ]
+
+
 def _check_private_media(
     collection_dir: Path,
     metadata: CollectionMetadata,
@@ -479,6 +528,11 @@ def _kind_issues(
                 *_check_one_event_each(metadata, lookup),
                 *_check_membership_cycle(metadata, lookup),
                 *_check_event_date(collection_dir, metadata, lookup),
+            )
+        case CollectionKind.ERA:
+            return (
+                *_check_member_types(kind, metadata, lookup),
+                *_check_era(collection_dir, metadata, lookup),
             )
         case CollectionKind.SELECTION:
             return (

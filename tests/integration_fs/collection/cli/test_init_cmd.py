@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import pytest
+from typer.testing import Result
 
 from photree.collection.id import generate_collection_id
 from photree.collection.init import init_collection
@@ -8,7 +9,7 @@ from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionMetadata, EraPeriod
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import invoke_cli
 
@@ -40,7 +41,10 @@ class TestCollectionInit:
 
         assert result.exit_code == 1, result.output
         assert "is in no directory of a collection kind" in result.output
-        assert "collections/events/ or collections/selections/" in result.output
+        assert (
+            "collections/events/, collections/eras/ or collections/selections/"
+            in result.output
+        )
         assert load_collection_metadata(col) is None
 
     def test_creates_collection_yaml(self, tmp_path: Path) -> None:
@@ -113,6 +117,62 @@ class TestCollectionInit:
         assert isinstance(result.exception, InvalidMetadataError)
         assert result.exception.path == yaml_path
         assert yaml_path.read_text(encoding="utf-8") == "- truncated\n"
+
+
+class TestInitEra:
+    def _init(self, collection_dir: Path, *options: str) -> Result:
+        collection_dir.mkdir(parents=True)
+        return invoke_cli(["collection", "init", "-c", str(collection_dir), *options])
+
+    def test_saves_the_thread_and_periods(self, tmp_path: Path) -> None:
+        era = tmp_path / "collections" / "eras" / "Lisbon"
+
+        result = self._init(
+            era,
+            *("--thread", "place"),
+            *("--period", "2019--2020 - First flat", "--period", "2024-07--"),
+        )
+
+        assert result.exit_code == 0, result.output
+        metadata = load_collection_metadata(era)
+        assert metadata is not None
+        assert metadata.thread == "place"
+        assert metadata.periods == [
+            EraPeriod(dates="2019--2020", title="First flat"),
+            EraPeriod(dates="2024-07--"),
+        ]
+
+    @pytest.mark.parametrize(
+        ("kind", "options", "said"),
+        [
+            ("eras", (), "an era needs --thread and at least one --period"),
+            ("eras", ("--thread", "place"), "an era needs --thread"),
+            (
+                "eras",
+                ("--thread", "place", "--period", "soon"),
+                "invalid period 'soon'",
+            ),
+            (
+                "events",
+                ("--thread", "place", "--period", "2024"),
+                "are for eras, which are in collections/eras/",
+            ),
+        ],
+    )
+    def test_settings_that_do_not_fit_are_a_usage_error(
+        self,
+        tmp_path: Path,
+        kind: str,
+        options: tuple[str, ...],
+        said: str,
+    ) -> None:
+        collection = tmp_path / "collections" / kind / "Lisbon"
+
+        result = self._init(collection, *options)
+
+        assert result.exit_code == 2
+        assert said in result.output
+        assert load_collection_metadata(collection) is None
 
 
 class TestInitCollection:

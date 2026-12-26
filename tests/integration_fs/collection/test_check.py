@@ -14,6 +14,7 @@ from photree.collection.check import (
     build_gallery_lookup,
     check_collection,
 )
+from photree.collection.refresh import refresh_collections
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
@@ -21,6 +22,7 @@ from photree.collection.store.metadata import (
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
+    make_era,
     make_event,
     make_gallery,
     make_gallery_album,
@@ -175,6 +177,35 @@ class TestCheckSelection:
         selection, _ = make_selection(gallery, name, images=[_add_image(album_dir)])
 
         assert _codes(selection, gallery) == codes
+
+
+class TestCheckEra:
+    def test_refreshed_era_passes_until_an_album_joins_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-14 - One")
+        make_event(gallery, "2024-08 - Planned")
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        refresh_collections(gallery)
+        assert _codes(era, gallery) == []
+
+        make_gallery_album(gallery, "2024-07-15 - Two")
+
+        assert _codes(era, gallery) == [CollectionIssueCode.ERA_OUT_OF_DATE]
+
+    def test_era_without_settings(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era, _ = make_collection(gallery / "collections" / "eras", "Lisbon")
+
+        assert _codes(era, gallery) == [CollectionIssueCode.INCOMPLETE_ERA]
+
+    def test_era_with_a_date_in_its_name(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "2024 - Lisbon", periods=["2024"])
+
+        assert _codes(era, gallery) == [CollectionIssueCode.DATED_ERA]
 
 
 class TestCheckKind:
