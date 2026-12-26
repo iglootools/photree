@@ -16,7 +16,6 @@ rumdl = "0.4.2"
 # iglootools/common's mise.toml.
 "npm:renovate" = { version = "45.30.9", trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"], allow_builds = ["re2"] }
 node = "26.15.0"
-jq = "1.8.2"
 
 [env]
 # Pin uv to the interpreter mise installed, by absolute path: python-tooling.md in
