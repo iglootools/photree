@@ -227,6 +227,32 @@ def format_normalized_imports(plans: Sequence[AlbumPlan], cwd: Path) -> str:
     )
 
 
+def format_series_events(plans: Sequence[AlbumPlan]) -> str:
+    """List the events the albums of *plans* go into, each with its albums."""
+    events = dict.fromkeys(p.event for p in plans if p.event is not None)
+    return "\n".join(
+        [
+            "Events, from the series of the new albums:",
+            *(
+                indent(
+                    "\n".join(
+                        [
+                            markup_escape(event.path.name)
+                            + (" (new)" if event.is_new else ""),
+                            *(
+                                indent(markup_escape(p.target.name))
+                                for p in plans
+                                if p.event == event
+                            ),
+                        ],
+                    ),
+                )
+                for event in events
+            ),
+        ],
+    )
+
+
 def format_skipped(plans: list[AlbumPlan], cwd: Path, *, compared: bool) -> str:
     """Format the skipped albums, and whether they were *compared* with the source."""
     content = "with the same content" if compared else "content not compared"

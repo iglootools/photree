@@ -932,6 +932,10 @@ filled outside the gallery into `albums/YYYY/<album>/`.
    (`.photree/staging/import/<album>`); with `--reimport`, an imported one is
    [swapped](#swap-with-the-old-copy-moved-aside). Derived data is refreshed in
    the hidden copy, before the rename.
+   A new album with a series is then listed in its event, created if needed (see
+   [domain.md — From a Series to an Event](./domain.md#from-a-series-to-an-event)).
+   The events are chosen with the plan, so a dry run lists them. Listing the
+   album is part of importing it: a failure undoes both.
 4. **Check** each placed album with the full check, then
    [refresh the gallery](#refreshing-the-gallery-after-a-command), once
    for the batch.
