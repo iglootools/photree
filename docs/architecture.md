@@ -224,16 +224,16 @@ side; output modules live next to the logic they render (`output.py` or
     `stats/`.
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery), `init.py`,
   `importer/` (`collection import`), `check.py`, `membership.py` (the membership
-  graph: its cycles, and which events list a member), `event_dates.py` (an
-  event's date, from its members'), `era_members.py` (what an era holds, from
-  its periods), `theme_matches.py` (what a theme's filter matches),
-  `settings.py` (the settings of each kind), `album_replacement.py` (the albums
-  an event or theme lists, once some are split or merged),
-  `suggestion_declining.py` (the suggestions a theme turns down),
-  `period_editing.py` (changing one period of an era), `stats/`, and `refresh/`
-  (`scan`; `events`, with `moves`, which renames them; `eras`; and `themes`),
-  orchestrated by `refresh_collections`. See
-  [internals.md — Collection Refresh](./internals.md#collection-refresh).
+  graph: its cycles, and which events list a member), `event_joining.py` (the
+  event an imported album goes into), `event_dates.py` (an event's date, from
+  its members'), `era_members.py` (what an era holds, from its periods),
+  `theme_matches.py` (what a theme's filter matches), `settings.py` (the
+  settings of each kind), `album_replacement.py` (the albums an event or theme
+  lists, once some are split or merged), `suggestion_declining.py` (the
+  suggestions a theme turns down), `period_editing.py` (changing one period of
+  an era), `stats/`, and `refresh/` (`scan`; `events`, with `moves`, which
+  renames them; `eras`; and `themes`), orchestrated by `refresh_collections`.
+  See [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
   `importer.py` (`gps-track import`), `check.py`.

@@ -20,12 +20,14 @@ from photree.album.output import (
     format_jpeg_failure,
     format_naming_issue,
 )
+from photree.collection.event_joining import EventToJoin, NestedElsewhere
 from photree.collection.id import format_collection_external_id
 from photree.collection.store.protocol import MemberType
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
 from photree.gallery.import_plan import (
+    AlbumInEvent,
     AlbumPlan,
     ClobberConflict,
     GalleryDuplicate,
@@ -215,6 +217,7 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
         *(_gallery_duplicate_block(dup, cwd) for dup in plan.gallery_duplicate_ids),
         *(_refused_loss_block(loss, cwd) for loss in plan.refused_losses),
         *(_imported_difference_block(d, cwd) for d in plan.imported_differences),
+        [_event_conflict_block(c, cwd) for c in plan.event_conflicts],
     ]
     return "\n".join(line for block in blocks for line in block)
 
@@ -230,6 +233,51 @@ def format_normalized_imports(plans: Sequence[AlbumPlan], cwd: Path) -> str:
             ),
         ],
     )
+
+
+def _event_chain(event: EventToJoin) -> str:
+    """Return the name of *event*, after those of the events around it."""
+    name = markup_escape(event.path.name) + (" (new)" if event.is_new else "")
+    return name if event.within is None else f"{_event_chain(event.within)} / {name}"
+
+
+def format_joined_events(plans: Sequence[AlbumPlan]) -> str:
+    """List the events the albums of *plans* go into, each with its albums."""
+    events = dict.fromkeys(p.event for p in plans if p.event is not None)
+    return "\n".join(
+        [
+            "Events of the new albums:",
+            *(
+                indent(
+                    "\n".join(
+                        [
+                            _event_chain(event),
+                            *(
+                                indent(markup_escape(p.target.name))
+                                for p in plans
+                                if p.event == event
+                            ),
+                        ],
+                    ),
+                )
+                for event in events
+            ),
+        ],
+    )
+
+
+def _event_conflict_block(conflict: AlbumInEvent | NestedElsewhere, cwd: Path) -> str:
+    match conflict:
+        case AlbumInEvent(source, event):
+            return (
+                f"{CROSS} {_shown(source, cwd)} — already in the event "
+                f"{_shown(event, cwd)}: import it without --event"
+            )
+        case NestedElsewhere(event, holder):
+            return (
+                f"{CROSS} {_shown(event, cwd)} — already nested in "
+                f"{_shown(holder, cwd)}, so it cannot be where --event puts it"
+            )
 
 
 THEME_SUGGESTIONS_HINT = (

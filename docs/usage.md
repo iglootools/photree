@@ -240,6 +240,27 @@ error shows the normalized one; add `--normalize-names` to import under it:
 photree gallery import -a "2024-06-15 - Banff -> Jasper" --normalize-names
 ```
 
+**A series puts a new album in an event.** Importing
+`2024-07-14 - Trip to Lisbon - Old town` adds it to the event "Trip to Lisbon"
+of those days, or creates it. The import lists the events first, and so does
+`--dry-run`. See
+[domain.md — From a Series to an Event](./domain.md#from-a-series-to-an-event).
+
+**Say what the new albums belong to** as you import them:
+
+```bash
+# Into an event, made if needed, inside another one
+photree gallery import-all -d ~/Desktop/exports --event "Iceland/Glacier days"
+
+# Into a theme, and with an activity, which other themes look for
+photree gallery import -a "2024-06-15 - Bow Lake" \
+  --theme "Canoe camping" --activity canoeing
+```
+
+`--event` takes titles without a date, and wins over the series. The import then
+lists the themes whose words the new names have. See
+[domain.md — Saying It on Import](./domain.md#saying-it-on-import).
+
 **Already imported albums are skipped, if nothing changed.** An album is
 "already imported" when its ID is already in the gallery (the normal case —
 `album import` and `album init` assign an ID that import preserves), or, as a

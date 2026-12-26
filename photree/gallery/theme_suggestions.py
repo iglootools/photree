@@ -7,7 +7,7 @@ them by itself, and one that is wrong is declined, so that it does not come back
 
 import re
 import unicodedata
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -176,9 +176,16 @@ def _suggestions_of(
     )
 
 
-def suggest_theme_members(gallery_dir: Path) -> tuple[ThemeSuggestion, ...]:
+def suggest_theme_members(
+    gallery_dir: Path,
+    *,
+    about: Collection[str] | None = None,
+) -> tuple[ThemeSuggestion, ...]:
     """
     Return what each theme of the gallery may lack, by theme then by name.
+
+    With *about*, only the albums of these IDs, and the events that hold one,
+    directly or in a nested event.
 
     Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when an
     album or a collection cannot be read.
@@ -204,6 +211,20 @@ def suggest_theme_members(gallery_dir: Path) -> tuple[ThemeSuggestion, ...]:
         for d in (discover_gallery_albums(gallery_dir) if themes else ())
         if (metadata := load_album_metadata(d)) is not None
     }
+    nested = {m.id: m.collections for _, m in events}
+    listed = {m.id: m.albums for _, m in events}
+
+    def concerned(suggestion: ThemeSuggestion) -> bool:
+        return (
+            about is None
+            or suggestion.member_id in about
+            or any(
+                album_id in about
+                for event_id in reachable_collections(suggestion.member_id, nested)
+                for album_id in listed.get(event_id, ())
+            )
+        )
+
     return tuple(
         suggestion
         for theme_dir, theme in themes
@@ -214,4 +235,5 @@ def suggest_theme_members(gallery_dir: Path) -> tuple[ThemeSuggestion, ...]:
             {m.id: d for d, m in events},
             {m.id: NamedEvent(d.name, m) for d, m in events},
         )
+        if concerned(suggestion)
     )
