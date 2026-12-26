@@ -4,6 +4,7 @@
 # The redundant `x as x` alias tells ruff and ty the import is intentional.
 from photree.collection.cli import (
     check_cmd as check_cmd,
+    decline_suggestions_cmd as decline_suggestions_cmd,
     import_cmd as import_cmd,
     init_cmd as init_cmd,
     show_cmd as show_cmd,

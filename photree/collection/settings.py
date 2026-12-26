@@ -21,6 +21,7 @@ from photree.collection.store.protocol import (
     EraPeriod,
     SelectionSubject,
     ThemeFilter,
+    ThemeSuggestions,
     Thread,
     find_overlapping_periods,
     is_directory_name,
@@ -68,6 +69,9 @@ ERA_KINDS = frozenset({CollectionKind.ERA})
 ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
+THEME_KINDS = frozenset({CollectionKind.THEME})
+"""What suggestion words are for."""
+
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
 
@@ -79,6 +83,7 @@ class GivenSettings:
     thread: Thread | None = None
     periods: Sequence[str] = ()
     activities: Sequence[Activity] = ()
+    suggestion_words: Sequence[str] = ()
     subject: SelectionSubject | None = None
 
     @property
@@ -89,6 +94,7 @@ class GivenSettings:
             for kinds, given in (
                 (ERA_KINDS, self.thread is not None or self.periods),
                 (ACTIVITY_KINDS, self.activities),
+                (THEME_KINDS, self.suggestion_words),
                 (SUBJECT_KINDS, self.subject is not None),
             )
             if given
@@ -184,7 +190,20 @@ def _with_theme_settings(
     )
     if updated == ThemeFilter():
         raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)
-    return metadata.model_copy(update={"filter": updated})
+    suggestions = metadata.suggestions or ThemeSuggestions()
+    updated_suggestions = suggestions.model_copy(
+        update={"words": list(given.suggestion_words) or suggestions.words},
+    )
+    return metadata.model_copy(
+        update={
+            "filter": updated,
+            "suggestions": (
+                updated_suggestions
+                if updated_suggestions != ThemeSuggestions()
+                else None
+            ),
+        },
+    )
 
 
 def with_settings(
@@ -202,7 +221,7 @@ def with_settings(
     for needed in given.needed_kinds:
         if kind not in needed:
             raise SettingsError(SettingsErrorKind.WRONG_KIND, needed_kinds=needed)
-    if not all(value.strip() for value in given.activities):
+    if not all(v.strip() for v in (*given.activities, *given.suggestion_words)):
         raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
     match kind:
         case CollectionKind.ERA:

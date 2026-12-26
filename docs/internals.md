@@ -701,6 +701,8 @@ A theme lists nothing in `albums` and `collections`. It has:
 | Field | Type | Description |
 |---|---|---|
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
+| `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
+| `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
 | `matched.albums` | list[string] | IDs of the albums the filter matched, written by `gallery refresh` |
 | `matched.collections` | list[string] | IDs of the events the filter matched, written by `gallery refresh` |
 
