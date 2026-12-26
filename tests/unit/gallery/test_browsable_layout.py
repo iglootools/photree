@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from photree.collection.store.protocol import (
@@ -261,3 +263,25 @@ class TestPlanLayout:
             ("selections/Best of the summer", False),
             ("eras/place/Oslo/2024-05 - Summer/Best of the summer", False),
         }
+
+    def test_event_shows_the_gps_tracks_its_own_albums_link_to(self) -> None:
+        lake, home = Path("2024-07-14 - Lake"), Path("2024-08-01 - Home")
+        contents = Contents(
+            albums={"lake": "2024-07-14 - Lake", "home": "2024-08-01 - Home"},
+            events={
+                "trip": _event("2024-07-14 - Trip", events=("day",)),
+                "day": _event("2024-07-14 - Day out", albums=("lake",)),
+            },
+            eras={},
+            themes={},
+            selections={},
+            gps_tracks={"lake": [lake], "home": [home]},
+        )
+
+        shown = plan_layout(contents).gps_tracks
+
+        assert sorted(str(s.directory) for s in shown) == [
+            f"events/1-day/2024-07-14 - Day out/gps-tracks/{lake}",
+            f"events/1-day/2024-07-14 - Trip/2024-07-14 - Day out/gps-tracks/{lake}",
+            f"timeline/2024/2024-07-14 - Trip/2024-07-14 - Day out/gps-tracks/{lake}",
+        ]

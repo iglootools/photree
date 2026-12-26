@@ -8,9 +8,9 @@ here are those below either.
 
 from collections import Counter
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from datetime import date
-from pathlib import PurePath
+from pathlib import Path, PurePath
 
 from photree.album.naming import parse_album_name, reconstruct_name
 from photree.collection.membership import (
@@ -32,6 +32,9 @@ ERAS_DIR = "eras"
 THEMES_DIR = "themes"
 EVENTS_DIR = "events"
 SELECTIONS_DIR = "selections"
+
+GPS_TRACKS_DIR = "gps-tracks"
+"""Where the GPS tracks of an event go, inside it."""
 
 UNDATED_DIR = "undated"
 """Where an event without a date goes, instead of its year or its length."""
@@ -62,6 +65,9 @@ class Contents:
     themes: Mapping[str, NamedCollection]
     selections: Mapping[str, NamedCollection]
 
+    gps_tracks: Mapping[str, Sequence[Path]] = field(default_factory=dict)
+    """The directories of the GPS tracks each album links to."""
+
 
 @dataclass(frozen=True)
 class ShownAlbum:
@@ -86,15 +92,28 @@ class ShownSelection:
     private: bool
 
 
-type Shown = ShownAlbum | ShownSelection
+@dataclass(frozen=True)
+class ShownGpsTrack:
+    """
+    A GPS track at one of its places in the tree, always in the private half.
+
+    It shows where a person lives and goes, whatever the event is.
+    """
+
+    track: Path
+    directory: PurePath
+
+
+type Shown = ShownAlbum | ShownSelection | ShownGpsTrack
 
 
 @dataclass(frozen=True)
 class Layout:
-    """Where the albums and selections of a gallery go in the browsable tree."""
+    """Where what a gallery holds goes in the browsable tree."""
 
     albums: tuple[ShownAlbum, ...]
     selections: tuple[ShownSelection, ...]
+    gps_tracks: tuple[ShownGpsTrack, ...]
 
     private_ids: frozenset[str]
     """The private albums and events, and all that a private event holds."""
@@ -239,7 +258,7 @@ class _Planner:
         *,
         private: bool = False,
     ) -> list[Shown]:
-        """Show an event in *parent*: its albums, selections and nested events."""
+        """Show an event in *parent*: what it holds, and the events nested in it."""
         event = self.contents.events[event_id]
         directory = parent / event.name
         nested = [
@@ -263,6 +282,11 @@ class _Planner:
                 event_id,
                 directory,
                 private=private or event_id in self.private_ids,
+            ),
+            *(
+                ShownGpsTrack(track, directory / GPS_TRACKS_DIR / track.name)
+                for album_id in names
+                for track in self.contents.gps_tracks.get(album_id, ())
             ),
             *(
                 shown
@@ -430,7 +454,7 @@ def _selections_by_subject(
 
 
 def plan_layout(contents: Contents) -> Layout:
-    """Return every place where the albums and selections of *contents* are shown."""
+    """Return every place where what *contents* holds is shown."""
     nested = {cid: e.metadata.collections for cid, e in contents.events.items()}
     cyclic = tuple(
         event_id
@@ -456,6 +480,7 @@ def plan_layout(contents: Contents) -> Layout:
     return Layout(
         albums=tuple(s for s in shown if isinstance(s, ShownAlbum)),
         selections=tuple(s for s in shown if isinstance(s, ShownSelection)),
+        gps_tracks=tuple(s for s in shown if isinstance(s, ShownGpsTrack)),
         private_ids=private_ids,
         cyclic_events=cyclic,
     )

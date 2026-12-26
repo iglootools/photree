@@ -241,6 +241,8 @@ Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
   `gallery check` also checks the links from the albums
 - **`gps-track show`**, **`gallery list-gps-tracks`**: Show the IDs, as text or
   CSV
+- **Beside the trip**: `browsable/private/` shows, inside each event, the tracks
+  its albums link to
 
 ## Face Detection and Clustering
 

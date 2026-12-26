@@ -741,6 +741,7 @@ browsable/
         videos/<album> - <media source> - <file>.mov
   private/
     (the same)
+      <event>/gps-tracks/<track> -> …/gps-tracks/<YYYY>/<track>
 ```
 
 - **Albums** link each media source's `<name>-jpg/` and `<name>-vid/` that
@@ -755,6 +756,10 @@ browsable/
 - **A selection of a collection** is also in the collection's directory,
   wherever that is: beside an event's albums, beside the years of an era or a
   theme, or inside the directory of a period.
+- **The GPS tracks of an event** are those that the `recorded` list of its own
+  albums links to, by the ID of the track or of a recording; those of a nested
+  event are inside it. They are under `private/`, even for a public event. A
+  link that leads nowhere is left out: `gallery check` reports it.
 - **Images and videos** of a selection are linked file by file from
   `<name>-jpg/` and `<name>-vid/`, matched by the media source's own key rule
   (image number for iOS, stem for std). The link name carries the album and the

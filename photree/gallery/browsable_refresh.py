@@ -43,6 +43,7 @@ from photree.gallery.browsable_layout import (
     ShownSelection,
     plan_layout,
 )
+from photree.gallery.gps_links import load_linked_gps_tracks
 
 
 class BrowsableRefreshErrorKind(StrEnum):
@@ -559,6 +560,7 @@ def _of_kind(
 def _plan_albums_layout(
     albums: Mapping[str, _AlbumEntry],
     collections: Mapping[str, _CollectionEntry],
+    gps_tracks: Mapping[str, tuple[Path, ...]],
 ) -> Layout:
     return plan_layout(
         Contents(
@@ -567,6 +569,7 @@ def _plan_albums_layout(
             eras=_of_kind(collections, CollectionKind.ERA),
             themes=_of_kind(collections, CollectionKind.THEME),
             selections=_of_kind(collections, CollectionKind.SELECTION),
+            gps_tracks=gps_tracks,
         ),
     )
 
@@ -603,8 +606,8 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     Plan the browsable directory structure, writing nothing.
 
     1. Validate the existing browsable/ directory and scan the gallery
-    2. Plan the links of the albums and of the selections, each under
-       public/ or private/
+    2. Plan the links of the albums, the selections and the GPS tracks, each
+       under public/ or private/
 
     Unreadable albums or collections, albums or collections sharing an ID,
     and links two targets would claim, are returned as the refusal, a result
@@ -623,7 +626,14 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
         return BrowsableRefreshResult(errors=(*album_errors, *collection_errors))
 
     dangling = _dangling_members(collections, albums, media_locations)
-    layout = _plan_albums_layout(albums, collections)
+    layout = _plan_albums_layout(
+        albums,
+        collections,
+        load_linked_gps_tracks(
+            gallery_dir,
+            {album_id: album.path for album_id, album in albums.items()},
+        ),
+    )
     planned = [
         *_plan_shown_albums(layout.albums, albums, browsable_dir),
         *_plan_selections(
@@ -632,6 +642,13 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
             media_locations,
             layout.private_ids,
             browsable_dir,
+        ),
+        *(
+            _Link(
+                shown.track,
+                _half_dir(browsable_dir, private=True) / shown.directory,
+            )
+            for shown in layout.gps_tracks
         ),
     ]
     links, collisions = _dedupe_links(planned)

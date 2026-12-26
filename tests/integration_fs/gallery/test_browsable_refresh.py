@@ -30,7 +30,18 @@ from photree.gallery.browsable_refresh import (
     plan_browsable,
     refresh_browsable,
 )
-from tests.testkit import make_era, make_event, make_gallery, make_selection, write_file
+from photree.gps_track.id import (
+    format_gps_recording_external_id,
+    format_gps_track_external_id,
+)
+from tests.testkit import (
+    make_era,
+    make_event,
+    make_gallery,
+    make_gps_track,
+    make_selection,
+    write_file,
+)
 
 
 def _setup_album(
@@ -234,6 +245,40 @@ class TestBrowsableRefreshTree:
                 f"events/2-to-6-days/{event}/2024-07-15 - Party [private]",
                 f"timeline/2024/{event}/2024-07-15 - Party [private]",
             ],
+        }
+
+    def test_gps_tracks_of_a_public_event_are_only_in_the_private_half(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        lake, lake_track = make_gps_track(gallery, "2024-07-14 - Lake loop")
+        hills, hills_track = make_gps_track(gallery, "2024-07-14 - Hills")
+        [recording] = hills_track.recordings
+        album, album_id = _setup_album(gallery, "2024-07-14 - Day out")
+        links = (
+            format_gps_track_external_id(lake_track.id),
+            format_gps_recording_external_id(recording),
+            "gps-track_unknown",
+        )
+        write_file(
+            album / ".photree/curated/activities.yaml",
+            "recorded:\n" + "".join(f"  - gps-track: {link}\n" for link in links),
+        )
+        make_event(gallery, "2024-07-14 - Trip", albums=[album_id])
+
+        assert refresh_browsable(gallery).success
+
+        assert _tree(gallery, "private") == [
+            "events/1-day/2024-07-14 - Trip/gps-tracks",
+            "timeline/2024/2024-07-14 - Trip/gps-tracks",
+        ]
+        shown = (
+            gallery / BROWSABLE_DIR / "private" / "timeline/2024/2024-07-14 - Trip"
+        ) / "gps-tracks"
+        assert {p.name: p.resolve() for p in shown.iterdir()} == {
+            "2024-07-14 - Hills": hills.resolve(),
+            "2024-07-14 - Lake loop": lake.resolve(),
         }
 
     def test_selection_shows_media_of_a_private_event_in_the_private_half(

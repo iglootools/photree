@@ -758,7 +758,8 @@ outing may have several albums, or none.
   nowhere.
 - **photree reads no recording.** It keeps the files as they are, whatever their
   format, and does not compare their dates to the album's.
-- **No export includes them**: they show where a person lives and goes.
+- **They are private**: they show where a person lives and goes. No export
+  includes them, and `browsable/` shows those of an event only under `private/`.
 
 ## Derived Views
 
@@ -785,6 +786,10 @@ private one when it, or an event it is in, is private. A private album of a
 public trip is under the same trip in the private half, so nothing is out of
 reach, and `public/` can be shown to anyone. A private era hides itself, not its
 albums: they stay public at their other places.
+
+The private half also shows the **GPS tracks** of each event, public or not:
+those its albums link to. An event lists none itself, since its albums already
+say which outing they show.
 
 Inside an event, an album's name leaves out the series when it repeats the
 event's title. The tree is derived entirely, and rebuilt on every refresh. See
