@@ -92,6 +92,7 @@ graph TD
     gallery --> clihelpers
     gallery --> collection
     gallery --> common
+    gallery --> dates
     gallery --> foundation
     gallery --> gps_track
     gallery --> gps_tracks

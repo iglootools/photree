@@ -1,0 +1,327 @@
+"""
+Decide where each album goes in the ``browsable/`` tree, and what is private.
+
+``browsable/public/`` and ``browsable/private/`` have the same directories, and
+each album is in one of them only: see :attr:`Layout.private_ids`. The paths
+here are those below either.
+"""
+
+from collections import Counter
+from collections.abc import Iterable, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import date
+from pathlib import PurePath
+
+from photree.album.naming import parse_album_name, reconstruct_name
+from photree.collection.membership import (
+    closes_cycle,
+    compute_holders,
+    reachable_collections,
+)
+from photree.collection.naming import parse_collection_name, parse_collection_year
+from photree.collection.store.protocol import CollectionMetadata, EraPeriod
+from photree.dates import date_range
+from photree.foundation.name_rules import normalize_text
+
+TIMELINE_DIR = "timeline"
+ERAS_DIR = "eras"
+EVENTS_DIR = "events"
+SELECTIONS_DIR = "selections"
+
+UNDATED_DIR = "undated"
+"""Where an event without a date goes, instead of its year or its length."""
+
+_LENGTH_DIRS = ((1, "1-day"), (6, "2-to-6-days"))
+"""The most days of an event in each directory, but for the last one."""
+
+_LONGEST_DIR = "7-days-or-more"
+
+
+@dataclass(frozen=True)
+class NamedCollection:
+    """A collection's directory name and metadata."""
+
+    name: str
+    metadata: CollectionMetadata
+
+
+@dataclass(frozen=True)
+class Contents:
+    """The albums of a gallery, by ID, and its events and eras."""
+
+    albums: Mapping[str, str]
+    """The directory name of each album."""
+
+    events: Mapping[str, NamedCollection]
+    eras: Mapping[str, NamedCollection]
+
+
+@dataclass(frozen=True)
+class ShownAlbum:
+    """An album at one of its places in the tree."""
+
+    album_id: str
+    directory: PurePath
+    private: bool
+
+
+@dataclass(frozen=True)
+class Layout:
+    """Where the albums of a gallery go in the browsable tree."""
+
+    albums: tuple[ShownAlbum, ...]
+
+    private_ids: frozenset[str]
+    """The private albums and events, and all that a private event holds."""
+
+    cyclic_events: tuple[str, ...]
+    """Events that contain themselves; what they hold is shown without them."""
+
+
+def event_length_dir(name: str) -> str:
+    """Return the directory of ``events/`` for an event named *name*."""
+    spec = parse_collection_name(name).date
+    days = date_range(spec) if spec is not None else None
+    if days is None:
+        return UNDATED_DIR
+    length = (days[1] - days[0]).days + 1
+    return next(
+        (directory for most, directory in _LENGTH_DIRS if length <= most),
+        _LONGEST_DIR,
+    )
+
+
+def _name_without_series(album_name: str, event_title: str) -> str:
+    """Return *album_name* without its series, when that is *event_title*."""
+    parsed = parse_album_name(album_name)
+    return (
+        reconstruct_name(replace(parsed, series=None))
+        if parsed is not None
+        and parsed.series is not None
+        and normalize_text(parsed.series) == normalize_text(event_title)
+        else album_name
+    )
+
+
+def names_inside_event(
+    event_name: str,
+    album_names: Mapping[str, str],
+    nested_names: Iterable[str] = (),
+) -> dict[str, str]:
+    """
+    Return the name each album of an event is shown under, by album ID.
+
+    An album's series repeats the event's title, so it is left out. All the
+    albums keep their full names when two entries of the event would otherwise
+    have the same one, on a filesystem that ignores case.
+    """
+    title = parse_collection_name(event_name).title
+    short = {
+        album_id: _name_without_series(name, title)
+        for album_id, name in album_names.items()
+    }
+    counts = Counter(n.casefold() for n in (*short.values(), *nested_names))
+    return dict(album_names) if any(n > 1 for n in counts.values()) else short
+
+
+def _period_dir(periods: Sequence[EraPeriod], day: date | None) -> str | None:
+    """
+    Return the directory of the titled one of *periods* that *day* falls in.
+
+    It starts with the first date of the period, so the periods sort in order.
+    """
+    return next(
+        (
+            f"{period.dates.partition('--')[0]} - {period.title}"
+            for period in periods
+            if period.title is not None
+            and day is not None
+            and period.range[0] <= day <= period.range[1]
+        ),
+        None,
+    )
+
+
+def _first_day(spec: str | None) -> date | None:
+    days = date_range(spec) if spec is not None else None
+    return days[0] if days is not None else None
+
+
+@dataclass(frozen=True)
+class _Planner:
+    """The contents of a gallery, without cycles, and what is private in it."""
+
+    contents: Contents
+    private_ids: frozenset[str]
+
+    def album(
+        self,
+        album_id: str,
+        directory: PurePath,
+        *,
+        private: bool,
+    ) -> ShownAlbum:
+        """Show an album at *directory*."""
+        return ShownAlbum(
+            album_id,
+            directory,
+            private=private or album_id in self.private_ids,
+        )
+
+    def event(
+        self,
+        event_id: str,
+        parent: PurePath,
+        *,
+        private: bool = False,
+    ) -> list[ShownAlbum]:
+        """Show an event in *parent*: its albums and, inside it, nested events."""
+        event = self.contents.events[event_id]
+        directory = parent / event.name
+        nested = [
+            cid for cid in event.metadata.collections if cid in self.contents.events
+        ]
+        names = names_inside_event(
+            event.name,
+            {
+                album_id: self.contents.albums[album_id]
+                for album_id in event.metadata.albums
+                if album_id in self.contents.albums
+            },
+            (self.contents.events[cid].name for cid in dict.fromkeys(nested)),
+        )
+        return [
+            *(
+                self.album(album_id, directory / name, private=private)
+                for album_id, name in names.items()
+            ),
+            *(
+                shown
+                for cid in nested
+                for shown in self.event(cid, directory, private=private)
+            ),
+        ]
+
+    def timeline(self) -> list[ShownAlbum]:
+        """Show by year the events that are in no other, and the other albums."""
+        holders = compute_holders(
+            {
+                event_id: (*e.metadata.albums, *e.metadata.collections)
+                for event_id, e in self.contents.events.items()
+            },
+        )
+        root = PurePath(TIMELINE_DIR)
+        return [
+            *(
+                self.album(album_id, root / name[:4] / name, private=False)
+                for album_id, name in self.contents.albums.items()
+                if album_id not in holders
+            ),
+            *(
+                shown
+                for event_id, event in self.contents.events.items()
+                if event_id not in holders
+                for year in [parse_collection_year(event.name) or UNDATED_DIR]
+                for shown in self.event(event_id, root / year)
+            ),
+        ]
+
+    def events_by_length(self) -> list[ShownAlbum]:
+        """Show every event, nested or not, by how long it lasted."""
+        return [
+            shown
+            for event_id, event in self.contents.events.items()
+            for shown in self.event(
+                event_id,
+                PurePath(EVENTS_DIR, event_length_dir(event.name)),
+            )
+        ]
+
+    def era(self, era: NamedCollection) -> list[ShownAlbum]:
+        """Show an era's albums and events by period, or by year without one."""
+        private = parse_collection_name(era.name).private
+        thread = era.metadata.thread
+        periods = era.metadata.periods or []
+        root = PurePath(
+            ERAS_DIR,
+            *([thread] if thread is not None else []),
+            era.name,
+        )
+        return [
+            *(
+                self.album(album_id, root / group / name, private=private)
+                for album_id in era.metadata.albums
+                if album_id in self.contents.albums
+                for name in [self.contents.albums[album_id]]
+                for parsed in [parse_album_name(name)]
+                for day in [_first_day(parsed.date if parsed is not None else None)]
+                for group in [_period_dir(periods, day) or name[:4]]
+            ),
+            *(
+                shown
+                for event_id in era.metadata.collections
+                if event_id in self.contents.events
+                for name in [self.contents.events[event_id].name]
+                for day in [_first_day(parse_collection_name(name).date)]
+                for group in [
+                    _period_dir(periods, day)
+                    or parse_collection_year(name)
+                    or UNDATED_DIR,
+                ]
+                for shown in self.event(event_id, root / group, private=private)
+            ),
+        ]
+
+
+def _find_private_ids(contents: Contents) -> frozenset[str]:
+    nested = {cid: e.metadata.collections for cid, e in contents.events.items()}
+    private_events = {
+        reached
+        for event_id, event in contents.events.items()
+        if parse_collection_name(event.name).private
+        for reached in reachable_collections(event_id, nested)
+    }
+    return frozenset(
+        {
+            *private_events,
+            *(
+                album_id
+                for event_id in private_events
+                if event_id in contents.events
+                for album_id in contents.events[event_id].metadata.albums
+            ),
+            *(
+                album_id
+                for album_id, name in contents.albums.items()
+                for parsed in [parse_album_name(name)]
+                if parsed is not None and parsed.private
+            ),
+        },
+    )
+
+
+def plan_layout(contents: Contents) -> Layout:
+    """Return where each album of *contents* goes, at every place it is shown."""
+    nested = {cid: e.metadata.collections for cid, e in contents.events.items()}
+    cyclic = tuple(
+        event_id
+        for event_id, members in nested.items()
+        if any(closes_cycle(event_id, member, nested) for member in members)
+    )
+    private_ids = _find_private_ids(contents)
+    planner = _Planner(
+        replace(
+            contents,
+            events={k: e for k, e in contents.events.items() if k not in cyclic},
+        ),
+        private_ids,
+    )
+    return Layout(
+        albums=(
+            *planner.timeline(),
+            *planner.events_by_length(),
+            *(shown for era in contents.eras.values() for shown in planner.era(era)),
+        ),
+        private_ids=private_ids,
+        cyclic_events=cyclic,
+    )

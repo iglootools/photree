@@ -205,6 +205,9 @@ collection is in sets its kind.
   `gallery refresh` lists in each era what starts during its periods
 - **Selections** (`collections/selections/`): photos and videos picked by hand,
   from any album
+- **One browsable tree** (`browsable/`, made of links) shows the gallery as a
+  timeline of events and single albums, by era, by length of event, and by
+  selection
 - **Private content stays private**: a private album in a public event or era is
   left out of the public browsable tree, and a public selection refuses media
   from a private album

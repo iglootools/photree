@@ -660,7 +660,9 @@ The `[private]` tag keeps an album or a collection out of `browsable/public/`.
   out of it under `browsable/public/`.
 - **A public selection holds no media from a private album.** `collection
   import` refuses it, and the check reports it.
-- **A private collection** may hold public members, which stay public
+- **What a private event holds is private**, whatever its own name says, and
+  media picked from it is left out of a selection under `browsable/public/`.
+- **A private era** may hold public albums and events, which stay public
   themselves.
 
 **Why selections are stricter:** an album is private by its own name, so an
@@ -695,10 +697,27 @@ outing may have several albums, or none.
 ### Browsable Tree
 
 `gallery refresh` generates `browsable/` at the gallery root: a navigable view
-of the whole gallery, made of relative symlinks. It splits content into
-`public/` and `private/`, files albums and collections by year, or as all-time
-when dateless, and nests each collection's members inside it. It is derived
-entirely, and rebuilt on every refresh. See
+of the whole gallery, made of relative symlinks. It shows the same albums in
+several places, one for each way of looking for them:
+
+- **`timeline/`**, by year: every event, and every album that is in none. The
+  albums of an event are inside it, so a two-week trip is one entry among the
+  year's others.
+- **`eras/`**, by thread: the eras of one thread side by side, such as every
+  place lived in. An era's titled periods each have a directory; the rest of it
+  is by year.
+- **`events/`**, by length: one day, a few days, a week or more. A long trip is
+  easy to find without knowing its year. Nested events are listed too.
+- **`selections/`**: the images and videos of each selection.
+
+The tree has two halves, `public/` and `private/`, and an album is in the
+private one when it, or an event it is in, is private. A private album of a
+public trip is under the same trip in the private half, so nothing is out of
+reach, and `public/` can be shown to anyone. A private era hides itself, not its
+albums: they stay public at their other places.
+
+Inside an event, an album's name leaves out the series when it repeats the
+event's title. The tree is derived entirely, and rebuilt on every refresh. See
 [internals.md — The `browsable/` Tree](./internals.md#the-browsable-tree).
 
 ### Faces
