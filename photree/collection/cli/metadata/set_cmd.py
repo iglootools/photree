@@ -11,25 +11,36 @@ from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.usage import no_fields_error
 from photree.collection.cli.metadata.app import app
 from photree.collection.cli.options import (
+    ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
     PERIOD_OPTION,
     THREAD_OPTION,
-    era_settings_usage_error,
-)
-from photree.collection.era_settings import (
-    EraSettingsError,
-    plan_era_settings_update,
-    update_era_settings,
+    settings_usage_error,
 )
 from photree.collection.output import format_period
-from photree.collection.store.protocol import COLLECTION_YAML, CollectionMetadata
+from photree.collection.settings import (
+    NO_SETTINGS,
+    GivenSettings,
+    SettingsError,
+    plan_settings_update,
+    update_settings,
+)
+from photree.collection.store.protocol import (
+    COLLECTION_YAML,
+    CollectionMetadata,
+    ThemeFilter,
+)
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.layout import PHOTREE_DIR
 
 
+def _joined(values: list[str]) -> str:
+    return ", ".join(values) or "(none)"
+
+
 def _periods(metadata: CollectionMetadata) -> str:
-    return ", ".join(format_period(p) for p in metadata.periods or []) or "(none)"
+    return _joined([format_period(p) for p in metadata.periods or []])
 
 
 def _format_changes(
@@ -37,11 +48,13 @@ def _format_changes(
     updated: CollectionMetadata,
 ) -> list[str]:
     """Return a ``field: old -> new`` line (unindented) for each changed setting."""
+    filters = [m.filter or ThemeFilter() for m in (current, updated)]
     return [
         f"{field}: {old} -> {new}"
         for field, old, new in (
-            ("thread", current.thread or "(none)", updated.thread),
+            ("thread", current.thread or "(none)", updated.thread or "(none)"),
             ("periods", _periods(current), _periods(updated)),
+            ("activities", *(_joined(m.activities) for m in filters)),
         )
         if old != new
     ]
@@ -52,30 +65,35 @@ def _format_changes(
 def set_cmd(
     ctx: typer.Context,
     collection_dir: COLLECTION_DIR_OPTION = Path(),
+    *,
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
-    *,
+    activity: ACTIVITY_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
 ) -> None:
     """
-    Set the thread and the periods of an era.
+    Set the thread and periods of an era, or the filter of a theme.
 
-    The periods given replace all of the era's. The gallery holding it is then
-    refreshed, which works out what the era holds.
+    The periods or activities given replace all of those there. The
+    gallery holding the collection is then refreshed, which works out what it
+    holds.
     """
-    periods = period or []
-    if thread is None and not periods:
-        raise no_fields_error(("--thread", "--period"))
+    given = GivenSettings(
+        thread=thread,
+        periods=tuple(period or ()),
+        activities=tuple(activity or ()),
+    )
+    if given == NO_SETTINGS:
+        raise no_fields_error(("--thread", "--period", "--activity"))
     runtime = runtime_of(ctx)
     try:
-        update = (plan_era_settings_update if dry_run else update_era_settings)(
+        update = (plan_settings_update if dry_run else update_settings)(
             collection_dir,
-            thread=thread,
-            periods=periods,
+            given,
         )
-    except EraSettingsError as exc:
-        raise era_settings_usage_error(exc) from exc
+    except SettingsError as exc:
+        raise settings_usage_error(exc) from exc
     changes = _format_changes(update.current, update.updated)
     if not changes:
         typer.echo("No changes: the metadata is already up to date.")

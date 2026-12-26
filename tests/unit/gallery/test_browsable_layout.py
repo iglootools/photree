@@ -1,6 +1,10 @@
 import pytest
 
-from photree.collection.store.protocol import CollectionMetadata, EraPeriod
+from photree.collection.store.protocol import (
+    CollectionMetadata,
+    EraPeriod,
+    ThemeMatches,
+)
 from photree.gallery.browsable_layout import (
     Contents,
     NamedCollection,
@@ -104,6 +108,7 @@ class TestPlanLayout:
                 "day": _event("2024-07-14 - Day out", albums=("lake",)),
             },
             eras={},
+            themes={},
         )
 
         assert _paths(contents) == [
@@ -132,6 +137,7 @@ class TestPlanLayout:
                     events=("trip",),
                 ),
             },
+            themes={},
         )
         assert _paths(contents, "eras/") == [
             "eras/place/Oslo/2021-11 - First winter/2021-12-30 - A",
@@ -150,6 +156,7 @@ class TestPlanLayout:
                 "day": _event("2024-07-14 - Day out", albums=("lake",)),
             },
             eras={"oslo": _era("Oslo", [EraPeriod(dates="2024")], events=("secret",))},
+            themes={},
         )
 
         assert _paths(contents) == ["timeline/2024/2024-08-01 - Home"]
@@ -166,6 +173,7 @@ class TestPlanLayout:
                     albums=("home",),
                 ),
             },
+            themes={},
         )
 
         assert _paths(contents) == ["timeline/2024/2024-08-01 - Home"]
@@ -181,7 +189,30 @@ class TestPlanLayout:
                 "b": _event("2024 - B", events=("a",)),
             },
             eras={},
+            themes={},
         )
 
         assert plan_layout(contents).cyclic_events == ("a", "b")
         assert _paths(contents) == ["timeline/2024/2024-07-14 - Lake"]
+
+    def test_theme_shows_by_year_what_it_lists_and_what_it_matched(self) -> None:
+        contents = Contents(
+            albums={"lake": "2023-07-14 - Lake", "home": "2024-08-01 - Home"},
+            events={"trip": _event("2023-07-14 - Trip", albums=("lake",))},
+            eras={},
+            themes={
+                "best": NamedCollection(
+                    "Hiking",
+                    CollectionMetadata(
+                        id="best",
+                        collections=["trip"],
+                        matched=ThemeMatches(albums=["home"]),
+                    ),
+                ),
+            },
+        )
+
+        assert _paths(contents, "themes/") == [
+            "themes/Hiking/2023/2023-07-14 - Trip/2023-07-14 - Lake",
+            "themes/Hiking/2024/2024-08-01 - Home",
+        ]

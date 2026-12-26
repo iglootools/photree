@@ -4,15 +4,19 @@ from collections.abc import Callable
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
-from photree.collection.era_settings import EraSettings
 from photree.collection.id import generate_collection_id
 from photree.collection.naming import check_collection_naming
+from photree.collection.settings import (
+    NO_SETTINGS,
+    GivenSettings,
+    with_settings,
+)
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionKind, CollectionMetadata
+from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
@@ -45,20 +49,10 @@ class CollectionWithoutKindError(ValueError):
         super().__init__(f"Not in the directory of a collection kind: {collection_dir}")
 
 
-class EraSettingsMismatchError(ValueError):
-    """An era was given no thread and periods, or another collection was given some."""
-
-    def __init__(self, collection_dir: Path, kind: CollectionKind) -> None:
-        """Build the error from the collection's directory and its kind."""
-        self.collection_dir = collection_dir
-        self.kind = kind
-        super().__init__(f"Era settings do not fit a collection of kind {kind}")
-
-
 def plan_collection_init(
     collection_dir: Path,
     *,
-    era: EraSettings | None = None,
+    settings: GivenSettings = NO_SETTINGS,
     name_rules: NameRules = NO_REPLACEMENTS,
     new_id: Callable[[], str] = generate_collection_id,
 ) -> CollectionMetadata:
@@ -68,9 +62,9 @@ def plan_collection_init(
     Raises :class:`InvalidCollectionNameError` when the folder name breaks
     the naming convention, since every command reading the collection would
     then misread its date, title or private tag, and
-    :class:`CollectionWithoutKindError` when it is in no kind's directory. *era*
-    is for an era, which needs it: otherwise raises
-    :class:`EraSettingsMismatchError`. Raises
+    :class:`CollectionWithoutKindError` when it is in no kind's directory.
+    Raises :class:`~photree.collection.settings.SettingsError` when *settings*
+    do not make a collection of its kind, such as an era without any. Raises
     :class:`CollectionAlreadyInitializedError` when metadata exists,
     and :class:`~photree.foundation.metadata_io.InvalidMetadataError` when it exists but
     is corrupt: overwriting either would mint a new ID and orphan every
@@ -82,22 +76,16 @@ def plan_collection_init(
     kind = find_collection_kind(collection_dir.resolve())
     if kind is None:
         raise CollectionWithoutKindError(collection_dir)
-    if (kind is CollectionKind.ERA) != (era is not None):
-        raise EraSettingsMismatchError(collection_dir, kind)
     existing = load_collection_metadata(collection_dir)
     if existing is not None:
         raise CollectionAlreadyInitializedError(collection_dir, existing.id)
-    return CollectionMetadata(
-        id=new_id(),
-        thread=era.thread if era is not None else None,
-        periods=list(era.periods) if era is not None else None,
-    )
+    return with_settings(CollectionMetadata(id=new_id()), kind, settings)
 
 
 def init_collection(
     collection_dir: Path,
     *,
-    era: EraSettings | None = None,
+    settings: GivenSettings = NO_SETTINGS,
     name_rules: NameRules = NO_REPLACEMENTS,
     new_id: Callable[[], str] = generate_collection_id,
 ) -> CollectionMetadata:
@@ -108,7 +96,7 @@ def init_collection(
     """
     metadata = plan_collection_init(
         collection_dir,
-        era=era,
+        settings=settings,
         name_rules=name_rules,
         new_id=new_id,
     )

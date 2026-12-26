@@ -162,8 +162,8 @@ class TestFormatCollectionRefreshError:
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
             "collections/2024/2024 - Trip is in no directory of a collection "
-            "kind.\nMove it into collections/events/, collections/eras/ or "
-            "collections/selections/ of the gallery.\nThen run "
+            "kind.\nMove it into collections/events/, collections/eras/, "
+            "collections/themes/ or collections/selections/ of the gallery.\nThen run "
             "'photree gallery refresh'."
         )
 

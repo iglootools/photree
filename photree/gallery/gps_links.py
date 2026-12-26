@@ -9,11 +9,9 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.store.protocol import CURATED_DIR
-from photree.foundation.layout import PHOTREE_DIR
+from photree.album.store.curated import activities_path
 from photree.foundation.metadata_io import InvalidMetadataError, load_yaml_mapping
 
-ACTIVITIES_YAML = "activities.yaml"
 _RECORDED = "recorded"
 _GPS_TRACK = "gps-track"
 
@@ -46,7 +44,7 @@ def parse_gps_links(activities: dict[str, object]) -> tuple[str, ...]:
 
 
 def _check_album(album_dir: Path, known_ids: Collection[str]) -> list[GpsLinkIssue]:
-    path = album_dir / PHOTREE_DIR / CURATED_DIR / ACTIVITIES_YAML
+    path = activities_path(album_dir)
     try:
         activities = load_yaml_mapping(path)
     except InvalidMetadataError as exc:

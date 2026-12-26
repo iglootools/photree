@@ -3,9 +3,15 @@ from pathlib import Path
 import pytest
 
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionMetadata, ThemeMatches
 from tests.fakes import invoke_cli
-from tests.testkit import make_era, make_event, make_gallery, make_gallery_album
+from tests.testkit import (
+    make_era,
+    make_event,
+    make_gallery,
+    make_gallery_album,
+    make_theme,
+)
 
 
 def _load(collection_dir: Path) -> CollectionMetadata:
@@ -51,6 +57,26 @@ class TestCollectionMetadataSet:
         assert result.exit_code == 0, result.output
         assert "thread: place -> work" in result.output
         assert _load(era).periods == before
+
+    def test_filter_of_a_theme_and_the_theme_follows(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _, album = make_gallery_album(
+            gallery,
+            "2024-07-14 - Night ride",
+            activities=["cycling"],
+        )
+        theme = make_theme(gallery, "Rides", activities=["bike"])
+
+        result = invoke_cli(
+            [
+                *("collection", "metadata", "set", "-c", str(theme)),
+                *("--activity", "cycling"),
+            ],
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "activities: bike -> cycling" in result.output
+        assert _load(theme).matched == ThemeMatches(albums=[album])
 
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         era = make_era(make_gallery(tmp_path), "Lisbon", periods=["2019"])

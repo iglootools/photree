@@ -16,8 +16,8 @@ from photree.album.id import (
 from photree.album.naming import NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
-from photree.collection.era_settings import EraSettingsError, EraSettingsErrorKind
 from photree.collection.id import format_collection_external_id
+from photree.collection.settings import SettingsError, SettingsErrorKind
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
     KIND_DIRS,
@@ -55,12 +55,14 @@ def format_unreadable_album(album_dir: Path, cwd: Path) -> str:
 _WITH_ARTICLE = {
     CollectionKind.EVENT: "an event",
     CollectionKind.ERA: "an era",
+    CollectionKind.THEME: "a theme",
     CollectionKind.SELECTION: "a selection",
 }
 
 _MEMBERS_BY_KIND = {
     CollectionKind.EVENT: "albums and other events",
     CollectionKind.ERA: "albums and events",
+    CollectionKind.THEME: "albums and events",
     CollectionKind.SELECTION: "images and videos",
 }
 
@@ -82,27 +84,40 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
     )
 
 
-def format_era_settings_error(error: EraSettingsError) -> str:
-    """Return why a thread or periods given on the command line are refused."""
+_SETTING_OPTIONS = {
+    CollectionKind.ERA: ("--thread and --period", "eras"),
+    CollectionKind.THEME: ("--activity", "themes"),
+}
+
+
+def format_settings_error(error: SettingsError) -> str:
+    """Return why the settings given on the command line are refused."""
     match error.kind:
-        case EraSettingsErrorKind.NO_METADATA:
-            return "the era is not initialized: run 'photree collection init' first"
-        case EraSettingsErrorKind.NOT_AN_ERA:
+        case SettingsErrorKind.NO_METADATA:
             return (
-                "--thread and --period are for eras, which are in "
-                f"{COLLECTIONS_DIR}/{KIND_DIRS[CollectionKind.ERA]}/"
+                "the collection is not initialized: run 'photree collection init' first"
             )
-        case EraSettingsErrorKind.INCOMPLETE:
+        case SettingsErrorKind.WRONG_KIND if error.needed_kind in _SETTING_OPTIONS:
+            options, kinds = _SETTING_OPTIONS[error.needed_kind]
+            return (
+                f"{options} are for {kinds}, which are in "
+                f"{COLLECTIONS_DIR}/{KIND_DIRS[error.needed_kind]}/"
+            )
+        case SettingsErrorKind.WRONG_KIND:
+            return "the collection has no settings to change"
+        case SettingsErrorKind.INCOMPLETE_ERA:
             return "an era needs --thread and at least one --period"
-        case EraSettingsErrorKind.INVALID_THREAD:
+        case SettingsErrorKind.INVALID_THREAD:
             return f"invalid thread '{error.value}': it names a directory"
-        case EraSettingsErrorKind.INVALID_PERIOD:
+        case SettingsErrorKind.INVALID_PERIOD:
             return (
                 f"invalid period '{error.value}' (expected DATES or DATES - Title, "
                 "such as 2024-07--2024-09, or 2024-07-- for one without an end)"
             )
-        case EraSettingsErrorKind.OVERLAPPING_PERIODS:
+        case SettingsErrorKind.OVERLAPPING_PERIODS:
             return f"the periods {error.value} overlap"
+        case SettingsErrorKind.EMPTY_FILTER_VALUE:
+            return "--activity takes some text"
 
 
 def format_period(period: EraPeriod) -> str:
@@ -196,6 +211,8 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             return "the name has a date: an era's dates are its periods"
         case CollectionIssueCode.ERA_OUT_OF_DATE:
             return "the era does not list what starts during its periods"
+        case CollectionIssueCode.THEME_OUT_OF_DATE:
+            return "the theme does not list what its filter matches"
         case CollectionIssueCode.MEMBERSHIP_CYCLE:
             return f"{member} contains this event back (membership cycle)"
         case CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA:
@@ -235,6 +252,9 @@ def format_issue_suggestions(
         ),
         CollectionIssueCode.ERA_OUT_OF_DATE: (
             "Run 'photree gallery refresh' to update the era."
+        ),
+        CollectionIssueCode.THEME_OUT_OF_DATE: (
+            "Run 'photree gallery refresh' to update the theme."
         ),
     }
     normalize = (

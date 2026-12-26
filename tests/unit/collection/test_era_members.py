@@ -3,7 +3,7 @@ from photree.collection.era_members import (
     build_timeline,
     compute_era_members,
 )
-from photree.collection.era_settings import parse_period
+from photree.collection.settings import parse_period
 from photree.collection.store.protocol import CollectionMetadata
 
 _TIMELINE = build_timeline(

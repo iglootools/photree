@@ -9,7 +9,12 @@ from typing import Annotated
 from pydantic import AfterValidator, BeforeValidator, Field
 
 from photree.dates import DateRange, InvalidDateError, period_range, ranges_overlap
-from photree.foundation.layout import ERAS_DIR, EVENTS_DIR, SELECTIONS_DIR
+from photree.foundation.layout import (
+    ERAS_DIR,
+    EVENTS_DIR,
+    SELECTIONS_DIR,
+    THEMES_DIR,
+)
 from photree.foundation.model import PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
@@ -33,6 +38,9 @@ class CollectionKind(StrEnum):
     ERA = auto()
     """A part of a life, whose members follow from its dates."""
 
+    THEME = auto()
+    """What keeps coming back: albums and events, found by a filter or by hand."""
+
     SELECTION = auto()
     """Photos and videos picked by hand."""
 
@@ -40,6 +48,7 @@ class CollectionKind(StrEnum):
 KIND_DIRS = {
     CollectionKind.EVENT: EVENTS_DIR,
     CollectionKind.ERA: ERAS_DIR,
+    CollectionKind.THEME: THEMES_DIR,
     CollectionKind.SELECTION: SELECTIONS_DIR,
 }
 """The directory of ``collections/`` that holds each kind."""
@@ -47,6 +56,7 @@ KIND_DIRS = {
 MEMBER_TYPES = {
     CollectionKind.EVENT: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
     CollectionKind.ERA: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.THEME: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
     CollectionKind.SELECTION: frozenset({MemberType.IMAGE, MemberType.VIDEO}),
 }
 """What a collection of each kind may list."""
@@ -136,6 +146,24 @@ def _check_periods(periods: list[EraPeriod]) -> list[EraPeriod]:
             raise ValueError(msg)
 
 
+class ThemeFilter(PhotreeModel):
+    """What the albums of a theme have in common."""
+
+    activities: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Activities, as the `type` of an entry of the album's "
+            "`curated/activities.yaml`. One is enough."
+        ),
+    )
+
+
+class ThemeMatches(PhotreeModel):
+    """What a theme's filter matched at the last refresh."""
+
+    albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
+
+
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
@@ -147,6 +175,14 @@ class CollectionMetadata(PhotreeModel):
     periods: Annotated[list[EraPeriod], AfterValidator(_check_periods)] | None = Field(
         default=None,
         description="When an era was. Eras only.",
+    )
+    filter: ThemeFilter | None = Field(
+        default=None,
+        description="What a theme looks for. Themes only.",
+    )
+    matched: ThemeMatches | None = Field(
+        default=None,
+        description="What the filter matched, written by a refresh. Themes only.",
     )
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
     collections: list[str] = Field(

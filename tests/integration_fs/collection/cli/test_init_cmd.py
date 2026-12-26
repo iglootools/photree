@@ -42,7 +42,7 @@ class TestCollectionInit:
         assert result.exit_code == 1, result.output
         assert "is in no directory of a collection kind" in result.output
         assert (
-            "collections/events/, collections/eras/ or collections/selections/"
+            "collections/events/, collections/eras/, collections/themes/ or "
             in result.output
         )
         assert load_collection_metadata(col) is None

@@ -20,7 +20,7 @@ from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionMetadata, ThemeMatches
 from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR
 from tests.testkit import (
     make_collection,
@@ -29,6 +29,7 @@ from tests.testkit import (
     make_gallery,
     make_gallery_album,
     make_selection,
+    make_theme,
     tree_snapshot,
     write_file,
 )
@@ -252,8 +253,34 @@ class TestEras:
         assert result.renamed == (("Trip", "2024-07-14 - Trip"),)
         assert result.updated == ("A",)
         assert [(e.kind, e.path) for e in result.errors] == [
-            (CollectionRefreshErrorKind.ERA_NOT_WRITTEN, stuck),
+            (CollectionRefreshErrorKind.MEMBERS_NOT_WRITTEN, stuck),
         ]
+
+
+class TestThemes:
+    def test_fills_a_theme_and_leaves_what_was_added_by_hand(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _, ride = make_gallery_album(
+            gallery,
+            "2024-07-14 - Night ride",
+            activities=["cycling"],
+        )
+        _, added = make_gallery_album(gallery, "2024-07-16 - Repairs")
+        rides = make_theme(gallery, "Rides", activities=["cycling"])
+        save_collection_metadata(
+            rides,
+            _load_metadata(rides).model_copy(update={"albums": [added]}),
+        )
+
+        result = refresh_collections(gallery)
+
+        assert result.updated == ("Rides",)
+        assert _load_metadata(rides).albums == [added]
+        assert _load_metadata(rides).matched == ThemeMatches(albums=[ride])
+        assert refresh_collections(gallery).updated == ()
 
 
 class TestDryRun:

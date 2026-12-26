@@ -7,8 +7,8 @@ import typer
 
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.usage import usage_error
-from photree.collection.era_settings import EraSettingsError
-from photree.collection.output import format_era_settings_error
+from photree.collection.output import format_settings_error
+from photree.collection.settings import SettingsError
 
 COLLECTION_DIR_OPTION = Annotated[
     Path,
@@ -51,6 +51,18 @@ PERIOD_OPTION = Annotated[
 ]
 
 
-def era_settings_usage_error(error: EraSettingsError) -> typer.Exit:
-    """Print why the era settings given are refused, and return the exit to raise."""
-    return usage_error(format_era_settings_error(error), markup=False)
+ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--activity",
+        help=(
+            "Activity the theme's albums have in their curated/activities.yaml, "
+            "such as hiking. Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+
+def settings_usage_error(error: SettingsError) -> typer.Exit:
+    """Print why the settings given are refused, and return the exit to raise."""
+    return usage_error(format_settings_error(error), markup=False)

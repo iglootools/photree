@@ -36,6 +36,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Collection Naming](#collection-naming)
   - [Event](#event)
   - [Era](#era)
+  - [Theme](#theme)
   - [Selection](#selection)
   - [Private Collections](#private-collections)
 - [GPS Track](#gps-track)
@@ -136,7 +137,8 @@ subtrees:
 
 - `albums/YYYY/<album-name>/`: albums, under the year of their date.
 - `collections/events/YYYY/<event-name>/`: events, under the year they started;
-  `collections/eras/<era-name>/`: eras; and
+  `collections/eras/<era-name>/`: eras; `collections/themes/<theme-name>/`:
+  themes; and
   `collections/selections/<selection-name>/`: selections. The directory is what
   says which [kind](#collection) a collection is.
 - `gps-tracks/YYYY/<gps-track-name>/`: GPS tracks, under the year they started.
@@ -561,12 +563,13 @@ photos of a year. It refers to its members by ID, and never moves or copies
 them. The list is in the collection, not in the albums, so grouping albums
 changes none of them.
 
-There are three kinds, and the directory a collection is in sets its kind:
+There are four kinds, and the directory a collection is in sets its kind:
 
 | Kind | Directory | Holds | Example |
 |---|---|---|---|
 | [Event](#event) | `collections/events/YYYY/` | albums and other events | `2024-07-14--2024-07-28 - Iceland` |
 | [Era](#era) | `collections/eras/` | what starts during its periods | `Living in Lisbon` |
+| [Theme](#theme) | `collections/themes/` | what its filter matches, and what was added by hand | `Canoe camping` |
 | [Selection](#selection) | `collections/selections/` | images and videos | `Best of 2024` |
 
 **Why the directory:** the kind is then visible with `ls`, and cannot disagree
@@ -665,6 +668,40 @@ An era covers everything in its years, so its dates say all there is to know. An
 event does not: a dinner with friends may fall in the middle of a trip without
 being part of it. Only a person knows, so an event lists its albums.
 
+### Theme
+
+A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
+colleagues of one job. Dates cannot tell it apart, since other things happened
+in the same weeks. It is filled in two ways, and may use either or both:
+
+- **By a filter**, which `gallery refresh` applies to the whole gallery: the
+  `activities` it looks for, among those written in an album's
+  `curated/activities.yaml`.
+- **By hand**, with `collection import`, for what no activity tells, such as the
+  dinners with old colleagues, and for whole events.
+
+```yaml
+# collections/themes/Canoe camping/.photree/collection.yaml
+filter:
+  activities:
+  - canoeing
+  - canoe-camping
+```
+
+- **One of the activities is enough.**
+- **A filter matches albums, not events**: activities are not written about an
+  event. An album in an event the theme lists is shown there, and not twice.
+- **A refresh rewrites only what the filter matched**, and keeps what was added
+  by hand. To take out an album the filter matched, correct its activities.
+- An album or an event may be in **any number of themes**.
+
+#### Why a filter does not look at names
+
+An activity was written about the album on purpose, so an album either has it or
+does not. A word in a title is a guess: "Orange" may be a company, a town or a
+fruit. A refresh that acted on it would list albums that do not belong, and
+renaming an album would silently move it from one theme to another.
+
 ### Selection
 
 A selection holds images and videos picked by hand, from any album: the best of
@@ -676,14 +713,14 @@ user.
 
 The `[private]` tag keeps an album or a collection out of `browsable/public/`.
 
-- **A public event or era may hold private albums and events.** They are left
-  out of it under `browsable/public/`.
+- **A public event, era or theme may hold private albums and events.** They are
+  left out of it under `browsable/public/`.
 - **A public selection holds no media from a private album.** `collection
   import` refuses it, and the check reports it.
 - **What a private event holds is private**, whatever its own name says, and
   media picked from it is left out of a selection under `browsable/public/`.
-- **A private era** may hold public albums and events, which stay public
-  themselves.
+- **A private era or theme** may hold public albums and events, which stay
+  public themselves.
 
 **Why selections are stricter:** an album is private by its own name, so an
 event that lists it reveals nothing. A photo has no tag of its own, and is
@@ -726,6 +763,7 @@ several places, one for each way of looking for them:
 - **`eras/`**, by thread: the eras of one thread side by side, such as every
   place lived in. An era's titled periods each have a directory; the rest of it
   is by year.
+- **`themes/`**: each theme, by year.
 - **`events/`**, by length: one day, a few days, a week or more. A long trip is
   easy to find without knowing its year. Nested events are listed too.
 - **`selections/`**: the images and videos of each selection.

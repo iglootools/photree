@@ -18,6 +18,7 @@ from photree.collection.refresh import (
     STAGE_ERAS,
     STAGE_EVENTS,
     STAGE_SCAN,
+    STAGE_THEMES,
     CollectionRefreshPlan,
     plan_collection_refresh,
     planned_refresh_result,
@@ -84,14 +85,15 @@ def run_gallery_refresh(
 
 
 def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None:
-    """Date the events and fill the eras; exit 1 on any error."""
+    """Date the events and fill the eras and themes; exit 1 on any error."""
     typer.echo(format_dry_run("\nCollections:", dry_run=dry_run))
     with StageProgressBar(
-        total=3,
+        total=4,
         labels={
             STAGE_SCAN: "Scanning albums and collections",
             STAGE_EVENTS: "Refreshing events",
             STAGE_ERAS: "Refreshing eras",
+            STAGE_THEMES: "Refreshing themes",
         },
     ) as progress:
         result = (

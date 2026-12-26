@@ -2,7 +2,7 @@
 Render a browsable directory structure with symlinks.
 
 Creates ``<gallery-dir>/browsable/``, whose public and private halves each show
-the gallery along its timeline, by era, by event and by selection. Where each
+the gallery along its timeline, by era, event, theme and selection. Where each
 album goes is decided in :mod:`photree.gallery.browsable_layout`.
 
 Called by ``gallery refresh`` after album and collection refresh.
@@ -568,6 +568,7 @@ def _plan_albums_layout(
             albums={aid: album.path.name for aid, album in albums.items()},
             events=_of_kind(collections, CollectionKind.EVENT),
             eras=_of_kind(collections, CollectionKind.ERA),
+            themes=_of_kind(collections, CollectionKind.THEME),
         ),
     )
 

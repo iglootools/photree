@@ -51,8 +51,8 @@ class CollectionRefreshErrorKind(StrEnum):
     the directories that could not be put back, each with where it belongs.
     """
 
-    ERA_NOT_WRITTEN = auto()
-    """``path``: era whose members could not be saved; ``cause``."""
+    MEMBERS_NOT_WRITTEN = auto()
+    """``path``: era or theme whose members could not be saved; ``cause``."""
 
 
 @dataclass(frozen=True)
@@ -82,7 +82,7 @@ class CollectionRefreshResult:
     """What a collection refresh changed, by name, and the errors that stopped it."""
 
     renamed: tuple[tuple[str, str], ...] = ()  # events: old name, then new name
-    updated: tuple[str, ...] = ()  # eras whose members changed
+    updated: tuple[str, ...] = ()  # eras and themes whose members changed
     errors: tuple[CollectionRefreshError, ...] = ()
 
     @property

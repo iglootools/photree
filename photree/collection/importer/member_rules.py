@@ -100,6 +100,8 @@ class _Rules:
             case CollectionKind.ERA:
                 # The import refuses an era: nothing is added to one by hand.
                 return MemberRuleErrorKind.NOT_ALLOWED
+            case CollectionKind.THEME:
+                return None
             case CollectionKind.SELECTION:
                 return (
                     MemberRuleErrorKind.PRIVATE_MEDIA

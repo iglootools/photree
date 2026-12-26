@@ -543,7 +543,8 @@ another command runs.
 ### Collections
 
 A collection is an **event** (the albums of a trip, a wedding, a week of
-skiing), an **era** (the years in a city, a job) or a **selection** (photos and
+skiing), an **era** (the years in a city, a job), a **theme** (what keeps coming
+back, such as a sport) or a **selection** (photos and
 videos picked by hand). The directory it is in says which. See
 [domain.md — Collection](./domain.md#collection) for what each may hold.
 
@@ -585,6 +586,23 @@ The gallery refresh that follows lists in it every album and event that starts
 during one of its periods. A period without an end (`2024-07--`) is for an era
 that still lasts. Eras of one thread, a word of your choice such as `place` or
 `work`, are shown together.
+
+**Make a theme:**
+
+```bash
+mkdir -p "collections/themes/Canoe camping"
+photree collection init -c "collections/themes/Canoe camping" \
+  --activity canoeing --activity canoe-camping
+
+# Replace its activities
+photree collection metadata set -c "collections/themes/Canoe camping" \
+  --activity canoe-camping
+```
+
+The gallery refresh that follows lists in it the albums with one of the
+activities, which are those of the album's `.photree/curated/activities.yaml`. A
+theme may have no filter: list its albums and events with `collection import`,
+as for an event.
 
 **Pick photos into a selection:**
 

@@ -9,6 +9,7 @@ Validates:
 - An album or an event is in one event at most
 - An era has a thread and periods, no date in its name, and lists what starts
   during them
+- A theme lists what its filter matches
 - An event has the date of what it holds, and never contains itself
 - A selection without the private tag holds no media from a private album
 """
@@ -44,6 +45,10 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     MemberType,
 )
+from photree.collection.theme_matches import (
+    compute_theme_matches,
+    load_theme_activities,
+)
 from photree.dates import is_valid_date
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
@@ -68,6 +73,7 @@ class CollectionIssueCode(StrEnum):
     INCOMPLETE_ERA = auto()
     DATED_ERA = auto()
     ERA_OUT_OF_DATE = auto()
+    THEME_OUT_OF_DATE = auto()
     PUBLIC_SELECTION_HAS_PRIVATE_MEDIA = auto()
 
 
@@ -117,6 +123,7 @@ class CollectionCheckResult:
 
 @dataclass(frozen=True)
 class _AlbumEntry:
+    path: Path
     id: str
     parsed: ParsedAlbumName | None
     media: MediaMetadata | None
@@ -140,6 +147,8 @@ class _GalleryLookup:
     # event ID → the date its members give it, for the events outside any cycle
     event_dates: Mapping[str, str]
     timeline: Timeline
+    # The activities of each album, empty when no theme has a filter.
+    album_activities: Mapping[str, frozenset[str]]
     image_ids: frozenset[str]
     video_ids: frozenset[str]
     # media_id → album_id (for checking if media comes from a private album)
@@ -181,6 +190,7 @@ def _scan_album(album_dir: Path) -> _ScannedAlbum:
     return _ScannedAlbum(
         entry=(
             _AlbumEntry(
+                album_dir,
                 meta.id,
                 parse_album_name(album_dir.name),
                 media if isinstance(media, MediaMetadata) else None,
@@ -300,6 +310,10 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
                 ]
                 if event_date is not None
             },
+        ),
+        album_activities=load_theme_activities(
+            {a.id: a.path for a in albums},
+            [c.meta for c in collections if c.kind is CollectionKind.THEME],
         ),
         image_ids=frozenset(image_owners),
         video_ids=frozenset(video_owners),
@@ -469,6 +483,23 @@ def _check_era(
     ]
 
 
+def _check_theme(
+    metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report a theme that does not hold what its filter matches."""
+    matches = compute_theme_matches(
+        metadata,
+        lookup.album_activities,
+        {event_id: event.meta for event_id, event in lookup.events.items()},
+    )
+    return (
+        [CollectionCheckIssue(CollectionIssueCode.THEME_OUT_OF_DATE)]
+        if matches != metadata.matched
+        else []
+    )
+
+
 def _check_private_media(
     collection_dir: Path,
     metadata: CollectionMetadata,
@@ -533,6 +564,11 @@ def _kind_issues(
             return (
                 *_check_member_types(kind, metadata, lookup),
                 *_check_era(collection_dir, metadata, lookup),
+            )
+        case CollectionKind.THEME:
+            return (
+                *_check_member_types(kind, metadata, lookup),
+                *_check_theme(metadata, lookup),
             )
         case CollectionKind.SELECTION:
             return (

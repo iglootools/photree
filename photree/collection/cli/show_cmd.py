@@ -38,10 +38,20 @@ def format_collection_details(
         f"title: {parsed.title}",
         *([f"thread: {metadata.thread}"] if metadata.thread is not None else []),
         *(f"period: {format_period(period)}" for period in metadata.periods or []),
+        *(
+            [f"activities: {', '.join(metadata.filter.activities)}"]
+            if metadata.filter is not None
+            else []
+        ),
         *([f"location: {parsed.location}"] if parsed.location is not None else []),
         *(["private: yes"] if parsed.private else []),
         f"albums: {len(metadata.albums)}",
         f"collections: {len(metadata.collections)}",
+        *(
+            [f"matched albums: {len(metadata.matched.albums)}"]
+            if metadata.matched is not None
+            else []
+        ),
         f"images: {len(metadata.images)}",
         f"videos: {len(metadata.videos)}",
     ]

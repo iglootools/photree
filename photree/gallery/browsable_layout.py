@@ -19,12 +19,17 @@ from photree.collection.membership import (
     reachable_collections,
 )
 from photree.collection.naming import parse_collection_name, parse_collection_year
-from photree.collection.store.protocol import CollectionMetadata, EraPeriod
+from photree.collection.store.protocol import (
+    CollectionMetadata,
+    EraPeriod,
+    ThemeMatches,
+)
 from photree.dates import date_range
 from photree.foundation.name_rules import normalize_text
 
 TIMELINE_DIR = "timeline"
 ERAS_DIR = "eras"
+THEMES_DIR = "themes"
 EVENTS_DIR = "events"
 SELECTIONS_DIR = "selections"
 
@@ -47,13 +52,14 @@ class NamedCollection:
 
 @dataclass(frozen=True)
 class Contents:
-    """The albums of a gallery, by ID, and its events and eras."""
+    """The albums of a gallery, by ID, and its events, eras and themes."""
 
     albums: Mapping[str, str]
     """The directory name of each album."""
 
     events: Mapping[str, NamedCollection]
     eras: Mapping[str, NamedCollection]
+    themes: Mapping[str, NamedCollection]
 
 
 @dataclass(frozen=True)
@@ -239,18 +245,43 @@ class _Planner:
 
     def era(self, era: NamedCollection) -> list[ShownAlbum]:
         """Show an era's albums and events by period, or by year without one."""
-        private = parse_collection_name(era.name).private
         thread = era.metadata.thread
-        periods = era.metadata.periods or []
-        root = PurePath(
-            ERAS_DIR,
-            *([thread] if thread is not None else []),
-            era.name,
+        return self._members(
+            era,
+            PurePath(
+                ERAS_DIR,
+                *([thread] if thread is not None else []),
+                era.name,
+            ),
+            era.metadata.albums,
+            era.metadata.collections,
+            era.metadata.periods or [],
         )
+
+    def theme(self, theme: NamedCollection) -> list[ShownAlbum]:
+        """Show by year what a theme lists and what its filter matched."""
+        matched = theme.metadata.matched or ThemeMatches()
+        return self._members(
+            theme,
+            PurePath(THEMES_DIR, theme.name),
+            [*theme.metadata.albums, *matched.albums],
+            theme.metadata.collections,
+        )
+
+    def _members(
+        self,
+        collection: NamedCollection,
+        root: PurePath,
+        albums: Sequence[str],
+        events: Sequence[str],
+        periods: Sequence[EraPeriod] = (),
+    ) -> list[ShownAlbum]:
+        """Show *albums* and *events* in *root*, by titled period or by year."""
+        private = parse_collection_name(collection.name).private
         return [
             *(
                 self.album(album_id, root / group / name, private=private)
-                for album_id in era.metadata.albums
+                for album_id in albums
                 if album_id in self.contents.albums
                 for name in [self.contents.albums[album_id]]
                 for parsed in [parse_album_name(name)]
@@ -259,7 +290,7 @@ class _Planner:
             ),
             *(
                 shown
-                for event_id in era.metadata.collections
+                for event_id in events
                 if event_id in self.contents.events
                 for name in [self.contents.events[event_id].name]
                 for day in [_first_day(parse_collection_name(name).date)]
@@ -321,6 +352,7 @@ def plan_layout(contents: Contents) -> Layout:
             *planner.timeline(),
             *planner.events_by_length(),
             *(shown for era in contents.eras.values() for shown in planner.era(era)),
+            *(s for theme in contents.themes.values() for s in planner.theme(theme)),
         ),
         private_ids=private_ids,
         cyclic_events=cyclic,

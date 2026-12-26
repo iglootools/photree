@@ -27,6 +27,7 @@ from tests.testkit import (
     make_gallery,
     make_gallery_album,
     make_selection,
+    make_theme,
     write_file,
 )
 
@@ -206,6 +207,25 @@ class TestCheckEra:
         era = make_era(gallery, "2024 - Lisbon", periods=["2024"])
 
         assert _codes(era, gallery) == [CollectionIssueCode.DATED_ERA]
+
+
+class TestCheckTheme:
+    def test_refreshed_theme_passes_until_an_album_matches(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        theme = make_theme(gallery, "Rides", activities=["cycling"])
+        refresh_collections(gallery)
+        assert _codes(theme, gallery) == []
+
+        make_gallery_album(
+            gallery,
+            "2024-07-14 - Night ride",
+            activities=["cycling"],
+        )
+
+        assert _codes(theme, gallery) == [CollectionIssueCode.THEME_OUT_OF_DATE]
 
 
 class TestCheckKind:

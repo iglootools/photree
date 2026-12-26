@@ -172,9 +172,9 @@ def format_collection_refresh_error(
                 f"period\nRun {_era_settings(err.path, cwd)} to set them, then run "
                 f"{refresh}."
             )
-        case CollectionRefreshErrorKind.ERA_NOT_WRITTEN:
+        case CollectionRefreshErrorKind.MEMBERS_NOT_WRITTEN:
             return (
-                f"cannot write the members of era {_path(err.path, cwd)}: "
+                f"cannot write the members of {_path(err.path, cwd)}: "
                 f"{_cause(err.cause)}\n"
                 f"Fix the cause, then run {refresh}."
             )
