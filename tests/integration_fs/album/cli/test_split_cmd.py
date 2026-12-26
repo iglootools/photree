@@ -236,7 +236,7 @@ class TestAlbumOfSeveralDays:
 
         assert _photos(gallery / "albums/2024") == {"2024-12-31 - Eve": {"a"}}
         assert _photos(gallery / "albums/2025") == {"2025-01-01 - Eve": {"b"}}
-        shown = gallery.glob("browsable/public/albums/by-year/*/*")
+        shown = gallery.glob("browsable/public/timeline/*/*")
         assert {p.name for p in shown} == {"2024-12-31 - Eve", "2025-01-01 - Eve"}
 
 

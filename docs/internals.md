@@ -717,35 +717,64 @@ of the whole gallery, made of relative symlinks so the gallery can move.
 ```text
 browsable/
   public/
-    albums/
-      by-year/<YYYY>/<album>/
+    timeline/
+      <YYYY>/<album>/               an album that is in no event
         main-jpg -> ../../../../../albums/<YYYY>/<album>/main-jpg
         main-vid -> …
-    collections/
-      by-year/<YYYY>/<collection>/
-        albums/<album>/…            each album member, as above
-        collections/<collection>/…  each collection member, recursively
+      <YYYY>/<event>/               an event that is in no other
+        <album>/…                   each of its albums, as above
+        <nested event>/…            each of its events, recursively
+        gps-tracks/<track> -> …     the tracks its albums link to
+    eras/
+      <thread>/<era>/
+        <YYYY>/…                    its albums and events, as in the timeline
+        <first date> - <period>/…   those of a titled period, instead of by year
+    themes/
+      <theme>/<YYYY>/…              its albums and events, as in the timeline
+    events/
+      1-day/<event>/…               every event, nested ones included
+      2-to-6-days/<event>/…
+      7-days-or-more/<event>/…
+    selections/
+      <selection>/
         images/<album> - <media source> - <file>.jpg
         videos/<album> - <media source> - <file>.mov
-      all-time/<dateless collection>/…
   private/
     (the same)
 ```
 
 - **Albums** link each media source's `<name>-jpg/` and `<name>-vid/` that
   exists: JPEGs rather than `<name>-img/`, since every viewer opens them.
-- **Collections** render their members inside them, and every album and
-  collection also appears at the top of its bucket, sub-collections included.
-- **Images and videos** of a collection are linked file by file from
+- **Years and periods** go by the first day, as an era's members do, so an album
+  is never split. An event without a date, which is one without albums, would go
+  under `undated/`.
+- **Names inside an event** leave out the album's series when it is the event's
+  title. The albums left with the name of another entry, on a filesystem that
+  ignores case, get the next free part numbers of their day, or keep their full
+  name when they have a part: two links in one place refuse the whole refresh.
+- **A selection of a collection** is also in the collection's directory,
+  wherever that is: beside an event's albums, beside the years of an era or a
+  theme, or inside the directory of a period.
+- **The GPS tracks of an event** are those that the `recorded` list of its own
+  albums links to, by the ID of the track or of a recording; those of a nested
+  event are inside it. Each is in the half its album is in, and in both when a
+  public and a private album link to it. A link that leads nowhere is left out:
+  `gallery check` reports it.
+- **Images and videos** of a selection are linked file by file from
   `<name>-jpg/` and `<name>-vid/`, matched by the media source's own key rule
   (image number for iOS, stem for std). The link name carries the album and the
   media source, so two albums' `IMG_0001.jpg` do not collide. An ID that
   resolves to a key with no file links nothing.
-- **Buckets**: `by-year/<start year>` for dated albums and collections,
-  `all-time/` for dateless collections.
-- **Visibility** is decided per entry by its `[private]` tag. A public
-  collection leaves out its private members, which are rendered under
-  `private/` on their own. A private collection is rendered whole.
+- **Visibility** is decided for each album at each place: private when the album
+  or an event that holds it is, directly or not, or when the era or theme it is
+  shown in is. The private half has the same paths, so it holds only the private
+  albums of a public event. A selection's file goes by the selection and its
+  album.
+- **The albums of events that contain each other** are shown as if they were in
+  no event.
+
+`gallery/browsable_layout.py` decides the places from names and metadata alone;
+`gallery/browsable_refresh.py` reads the gallery and writes the links.
 
 ## Processes
 
@@ -1167,9 +1196,8 @@ The last step of a gallery refresh
    [swap it in](#keep-reads-working-during-a-write).** A write that fails leaves
    the old tree in place.
 
-A collection reached again while rendering its own members is a cycle: that
-branch is left out, the rest of the tree is built, and the command reports the
-cycle and exits 1. A dry run reports it the same way.
+Events that contain each other are left out, the rest of the tree is built, and
+the command reports them and exits 1. A dry run reports them the same way.
 
 ### Face detection
 

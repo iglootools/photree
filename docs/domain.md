@@ -678,7 +678,14 @@ filter:
 
 - **One of the activities is enough.**
 - **A filter matches albums, not events**: activities are not written about an
-  event. An album in an event the theme lists is shown there, and not twice.
+  event. So an album does not bring its event along: the one hike of a city trip
+  is in `Hiking` by itself, without the rest of the trip.
+- **An event the theme lists is shown whole**, with the albums and events in it
+  that have nothing to do with the theme. List one that fits as a whole, such as
+  a canoe camping trip in `Canoe camping`, and otherwise only the albums that
+  do.
+- **What a listed event holds is shown inside it only**, even when the theme
+  also lists it or its filter matches it.
 - **A refresh rewrites only what the filter matched**, and keeps what was added
   by hand. To take out an album the filter matched, correct its activities.
 - An album or an event may be in **any number of themes**.
@@ -711,8 +718,10 @@ The `[private]` tag keeps an album or a collection out of `browsable/public/`.
   left out of it under `browsable/public/`.
 - **A public selection holds no media from a private album.** `collection
   import` refuses it, and the check reports it.
-- **A private collection** may hold public members, which stay public
-  themselves.
+- **What a private event holds is private**, whatever its own name says, and
+  media picked from it is left out of a selection under `browsable/public/`.
+- **A private era or theme** may hold public albums and events, which stay
+  public themselves.
 
 **Why selections are stricter:** an album is private by its own name, so an
 event that lists it reveals nothing. A photo has no tag of its own, and is
@@ -739,17 +748,44 @@ outing may have several albums, or none.
   nowhere.
 - **photree reads no recording.** It keeps the files as they are, whatever their
   format, and does not compare their dates to the album's.
-- **No export includes them**: they show where a person lives and goes.
+- **They show where a person lives and goes**, so no export includes them. In
+  `browsable/`, a track is as private as the album that links to it: tag the
+  album `[private]` to keep it out of `public/`.
 
 ## Derived Views
 
 ### Browsable Tree
 
 `gallery refresh` generates `browsable/` at the gallery root: a navigable view
-of the whole gallery, made of relative symlinks. It splits content into
-`public/` and `private/`, files albums and collections by year, or as all-time
-when dateless, and nests each collection's members inside it. It is derived
-entirely, and rebuilt on every refresh. See
+of the whole gallery, made of relative symlinks. It shows the same albums in
+several places, one for each way of looking for them:
+
+- **`timeline/`**, by year: every event, and every album that is in none. The
+  albums of an event are inside it, so a two-week trip is one entry among the
+  year's others.
+- **`eras/`**, by thread: the eras of one thread side by side, such as every
+  place lived in. An era's titled periods each have a directory; the rest of it
+  is by year.
+- **`themes/`**: each theme, by year.
+- **`events/`**, by length: one day, a few days, a week or more. A long trip is
+  easy to find without knowing its year. Nested events are listed too. A month
+  or a year alone (`2024-07`) is a date known roughly, so it counts as one day.
+- **`selections/`**: the images and videos of each selection, which are also
+  inside what the selection is of.
+
+The tree has two halves, `public/` and `private/`, and an album is in the
+private one when it, or an event it is in, is private. A private album of a
+public trip is under the same trip in the private half, so nothing is out of
+reach, and `public/` can be shown to anyone. A private era hides itself, not its
+albums: they stay public at their other places.
+
+Each event also shows the **GPS tracks** its albums link to, in the same half as
+the album. An event lists none itself, since its albums already say which outing
+they show.
+
+Inside an event, an album's name leaves out the series when it repeats the
+event's title. Two albums left with one name are numbered `01`, `02` and so on.
+The tree is derived entirely, and rebuilt on every refresh. See
 [internals.md — The `browsable/` Tree](./internals.md#the-browsable-tree).
 
 ### Faces
