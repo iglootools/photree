@@ -29,7 +29,7 @@ def check_cmd(
     collection_dir: COLLECTION_DIR_OPTION = Path(),
     gallery_dir: GALLERY_DIR_OPTION = None,
 ) -> None:
-    """Check collection integrity (member existence, date coverage)."""
+    """Check collection integrity (its name, its members and their dates)."""
     cwd = runtime_of(ctx).cwd()
     resolved_gallery = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     lookup = build_gallery_lookup(resolved_gallery)

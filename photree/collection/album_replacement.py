@@ -1,27 +1,28 @@
 """
-Update the collections that list an album when it is split or merged.
+Update the events that list an album when it is split or merged.
 
-Only the manual ones: a gallery refresh fills the smart ones by itself, while a
-manual one would lose the photos that left the album it lists, or keep the ID of
-an album that is gone.
+An event would otherwise lose the photos that left the album it lists, or keep
+the ID of an album that is gone.
 """
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from itertools import accumulate
 from pathlib import Path
 
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionMembers, CollectionMetadata
+from photree.collection.store.protocol import CollectionKind, CollectionMetadata
 from photree.foundation.layout import COLLECTIONS_DIR
 
 
 @dataclass(frozen=True)
 class AlbumReplacementPlan:
-    """The collections to rewrite, each with its new metadata."""
+    """The events to rewrite, each with its new metadata."""
 
     updates: tuple[tuple[Path, CollectionMetadata], ...]
 
@@ -36,12 +37,37 @@ def compute_replaced_albums(
     )
 
 
+def compute_replaced_lists(
+    lists: Sequence[Sequence[str]],
+    replacements: Mapping[str, tuple[str, ...]],
+) -> list[list[str]]:
+    """
+    Return each of *lists* with its album IDs replaced.
+
+    An album is in one event at most, so when albums of several events are
+    merged, the first list keeps the merged album and the others lose it.
+    """
+    replaced = [compute_replaced_albums(albums, replacements) for albums in lists]
+    new = {album for albums in replacements.values() for album in albums}
+    seen = accumulate(
+        (new.intersection(albums) for albums in replaced),
+        set.union,
+        initial=set[str](),
+    )
+    return [
+        [album for album in albums if album not in earlier]
+        for albums, earlier in zip(replaced, seen, strict=False)
+    ]
+
+
 def plan_album_replacement(
     gallery_dir: Path,
     replacements: Mapping[str, tuple[str, ...]],
 ) -> AlbumReplacementPlan:
     """
-    Find the manual collections of the gallery that list an album replaced.
+    Find the events of the gallery that list an album replaced.
+
+    An era lists albums too, but the refresh that follows works them out again.
 
     *replacements* maps an album ID to those that take its place. Raises
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` when a
@@ -51,19 +77,19 @@ def plan_album_replacement(
         (collection_dir, metadata)
         for collection_dir in discover_collections(gallery_dir / COLLECTIONS_DIR)
         if (metadata := load_collection_metadata(collection_dir)) is not None
-        and metadata.members is CollectionMembers.MANUAL
+        and find_collection_kind(collection_dir.resolve()) is CollectionKind.EVENT
     ]
+    replaced = compute_replaced_lists([m.albums for _, m in loaded], replacements)
     return AlbumReplacementPlan(
         tuple(
             (collection_dir, metadata.model_copy(update={"albums": albums}))
-            for collection_dir, metadata in loaded
-            if (albums := compute_replaced_albums(metadata.albums, replacements))
-            != metadata.albums
+            for (collection_dir, metadata), albums in zip(loaded, replaced, strict=True)
+            if albums != metadata.albums
         ),
     )
 
 
 def carry_out_album_replacement(plan: AlbumReplacementPlan) -> None:
-    """Write the collections of *plan*."""
+    """Write the events of *plan*."""
     for collection_dir, metadata in plan.updates:
         save_collection_metadata(collection_dir, metadata)

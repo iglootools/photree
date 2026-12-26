@@ -15,10 +15,9 @@ from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import StageProgressBar, run_with_spinner
 from photree.clihelpers.runtime import Runtime
 from photree.collection.refresh import (
-    STAGE_IMPLICIT_REFRESH,
-    STAGE_SCAN_ALBUMS,
-    STAGE_SMART_REFRESH,
-    STAGE_TITLE_SYNC,
+    STAGE_ERAS,
+    STAGE_EVENTS,
+    STAGE_SCAN,
     CollectionRefreshPlan,
     plan_collection_refresh,
     planned_refresh_result,
@@ -85,15 +84,14 @@ def run_gallery_refresh(
 
 
 def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None:
-    """Implicit detection + smart materialization; exit 1 on any error."""
+    """Date the events and fill the eras; exit 1 on any error."""
     typer.echo(format_dry_run("\nCollections:", dry_run=dry_run))
     with StageProgressBar(
-        total=4,
+        total=3,
         labels={
-            STAGE_SCAN_ALBUMS: "Scanning albums",
-            STAGE_TITLE_SYNC: "Syncing album titles",
-            STAGE_IMPLICIT_REFRESH: "Refreshing implicit collections",
-            STAGE_SMART_REFRESH: "Refreshing smart collections",
+            STAGE_SCAN: "Scanning albums and collections",
+            STAGE_EVENTS: "Refreshing events",
+            STAGE_ERAS: "Refreshing eras",
         },
     ) as progress:
         result = (
@@ -106,9 +104,9 @@ def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None
             )
         )
 
-    # Report what was applied even on failure: a later stage's error does
-    # not undo an earlier stage's changes.
-    typer.echo(indent("\n".join(format_collection_changes(result))))
+    # What was changed before an error stays changed, so it is said too.
+    if result.success or result.renamed or result.updated:
+        typer.echo(indent("\n".join(format_collection_changes(result))))
     if not result.success:
         err_console.print(
             "\n".join(

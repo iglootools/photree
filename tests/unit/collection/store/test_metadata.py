@@ -9,10 +9,8 @@ from photree.collection.store.metadata import (
 )
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
-    CollectionStrategy,
+    EraPeriod,
 )
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
@@ -24,15 +22,10 @@ class TestCollectionMetadata:
         collection_dir.mkdir()
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
         )
         save_collection_metadata(collection_dir, metadata)
         loaded = load_collection_metadata(collection_dir)
-        assert loaded is not None
-        assert loaded.id == metadata.id
-        assert loaded.members == CollectionMembers.MANUAL
-        assert loaded.lifecycle == CollectionLifecycle.EXPLICIT
+        assert loaded == metadata
 
     def test_load_returns_none_when_missing(self, tmp_path: Path) -> None:
         assert load_collection_metadata(tmp_path) is None
@@ -42,9 +35,6 @@ class TestCollectionMetadata:
         collection_dir.mkdir()
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
         )
         save_collection_metadata(collection_dir, metadata)
         loaded = load_collection_metadata(collection_dir)
@@ -61,8 +51,6 @@ class TestCollectionMetadata:
         image_id = "0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e2"
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
             albums=[album_id],
             images=[image_id],
         )
@@ -79,39 +67,69 @@ class TestCollectionMetadata:
         collection_dir.mkdir()
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
         )
         save_collection_metadata(collection_dir, metadata)
         assert (collection_dir / PHOTREE_DIR / COLLECTION_YAML).is_file()
 
-    def test_kebab_case_yaml_keys(self, tmp_path: Path) -> None:
-        collection_dir = tmp_path / "col"
-        collection_dir.mkdir()
+    def test_settings_of_an_older_version_are_ignored(self, tmp_path: Path) -> None:
         metadata = CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-        )
-        save_collection_metadata(collection_dir, metadata)
-        content = (collection_dir / PHOTREE_DIR / COLLECTION_YAML).read_text()
-        assert "members:" in content
-        assert "lifecycle:" in content
-        assert "strategy:" in content
-        assert "collection_" not in content
-
-    def test_mark_of_an_older_version_is_ignored(self, tmp_path: Path) -> None:
-        metadata = CollectionMetadata(
-            id=generate_collection_id(),
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
         )
         save_collection_metadata(tmp_path, metadata)
         path = tmp_path / PHOTREE_DIR / COLLECTION_YAML
-        path.write_text(path.read_text() + "restoring-series: true\n")
+        path.write_text(path.read_text() + "members: smart\nlifecycle: implicit\n")
 
         assert load_collection_metadata(tmp_path) == metadata
+
+
+class TestEraMetadata:
+    def _write(self, collection_dir: Path, periods: str) -> None:
+        path = collection_dir / PHOTREE_DIR / COLLECTION_YAML
+        path.parent.mkdir()
+        path.write_text(f"id: x\nthread: place\nperiods:\n{periods}", encoding="utf-8")
+
+    def test_dates_yaml_reads_as_something_else_are_text(self, tmp_path: Path) -> None:
+        self._write(
+            tmp_path,
+            "- dates: 2019\n- dates: 2024-07-14\n- dates: 2025--\n  title: 2025\n",
+        )
+
+        loaded = load_collection_metadata(tmp_path)
+
+        assert loaded is not None
+        assert loaded.periods == [
+            EraPeriod(dates="2019"),
+            EraPeriod(dates="2024-07-14"),
+            EraPeriod(dates="2025--", title="2025"),
+        ]
+        save_collection_metadata(tmp_path, loaded)
+        assert load_collection_metadata(tmp_path) == loaded
+
+    @pytest.mark.parametrize(
+        "periods",
+        [
+            "- dates: 2024-13\n",
+            "- dates: true\n",
+            "- dates: 2024\n- dates: 2024-07--\n",
+            "- dates: 2024\n  title: a/b\n",
+        ],
+    )
+    def test_periods_that_make_no_era_raise(
+        self,
+        tmp_path: Path,
+        periods: str,
+    ) -> None:
+        self._write(tmp_path, periods)
+
+        with pytest.raises(InvalidMetadataError):
+            load_collection_metadata(tmp_path)
+
+    def test_other_collections_have_no_era_settings(self, tmp_path: Path) -> None:
+        save_collection_metadata(tmp_path, CollectionMetadata(id="x"))
+
+        content = (tmp_path / PHOTREE_DIR / COLLECTION_YAML).read_text()
+        assert "thread" not in content
+        assert "periods" not in content
 
 
 class TestCorruptCollectionMetadata:
@@ -137,7 +155,7 @@ class TestCorruptCollectionMetadata:
         path = tmp_path / PHOTREE_DIR / COLLECTION_YAML
         path.parent.mkdir()
         path.write_text(
-            "id: x\nmembers: bogus\nlifecycle: explicit\n",
+            "id: x\nalbums: not-a-list\n",
             encoding="utf-8",
         )
 

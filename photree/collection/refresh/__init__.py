@@ -1,60 +1,33 @@
 """
-Refresh implicit collections and smart collection members.
+Refresh the collections of a gallery.
 
 Called by ``gallery refresh`` to, in order:
-1. Scan and validate the albums and collections
-2. Sync album titles with collection lifecycle changes
-3. Detect album series → create/update/rename/delete implicit collections
-4. Materialize smart collection members by date range
 
-Every stage is planned, and its changes validated (target names free, no
-two groups claiming one name), before the filesystem is touched, each stage
-planned from what the earlier ones leave: a refresh that reports a planning
-error has written nothing. A write that fails part-way stops the refresh,
-which returns it as an error with the changes written before it. A dry run
+1. Scan and validate the albums and collections (``scan``)
+2. Check the events, and name each after its members' dates (``events``)
+3. Fill each era with what starts during its periods (``eras``)
+
+Everything is planned, and its changes validated, before the filesystem is
+touched: a refresh that reports a planning error has written nothing. A dry run
 plans only (:func:`plan_collection_refresh`, then
 :func:`planned_refresh_result`).
-
-Stages live in their own modules: ``scan`` (phase 1), ``title_sync``
-(phase 2), ``series`` / ``implicit_match`` / ``implicit`` (phase 3) and
-``smart`` (phase 4); ``result`` holds the result and error types. This
-module is the orchestrator.
 """
 
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.collection.id import generate_collection_id
-from photree.collection.refresh.implicit import (
-    ImplicitChanges,
-    ImplicitPlan,
-    carry_out_implicit_collections,
-    plan_implicit_collections,
-    planned_implicit_changes,
-)
+from photree.collection.refresh.eras import ErasPlan, plan_eras, write_eras
+from photree.collection.refresh.events import EventsPlan, plan_events
+from photree.collection.refresh.moves import move_events
 from photree.collection.refresh.result import CollectionRefreshResult
 from photree.collection.refresh.scan import scan_gallery
-from photree.collection.refresh.smart import (
-    SmartChanges,
-    SmartPlan,
-    carry_out_smart_collections,
-    plan_smart_collections,
-)
-from photree.collection.refresh.title_sync import (
-    TitleSync,
-    TitleSyncPlan,
-    carry_out_title_sync,
-    plan_title_sync,
-    planned_title_sync,
-)
 
 # Refresh stage names (for progress callbacks)
-STAGE_SCAN_ALBUMS = "scan-albums"
-STAGE_TITLE_SYNC = "title-sync"
-STAGE_IMPLICIT_REFRESH = "implicit-refresh"
-STAGE_SMART_REFRESH = "smart-refresh"
+STAGE_SCAN = "scan"
+STAGE_EVENTS = "events"
+STAGE_ERAS = "eras"
 
 
 @dataclass(frozen=True)
@@ -76,9 +49,8 @@ class CollectionRefreshPlan:
     """What each stage of a collection refresh does, decided before any writes."""
 
     gallery_dir: Path
-    title_sync: TitleSyncPlan
-    implicit: ImplicitPlan
-    smart: SmartPlan
+    events: EventsPlan
+    eras: ErasPlan
 
 
 def plan_collection_refresh(
@@ -86,67 +58,24 @@ def plan_collection_refresh(
     *,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
-    new_id: Callable[[], str] = generate_collection_id,
 ) -> CollectionRefreshPlan | CollectionRefreshResult:
     """
     Plan a refresh of all collections in the gallery, writing nothing.
 
-    1. Scan and validate album names (light check, no EXIF)
-    2. Plan the album title sync with collection lifecycle changes
-    3. Plan the implicit collections from album series, as the sync leaves them
-    4. Plan the smart collection members, as the implicit stage leaves them
-
     Returns the refusal instead, as a result holding the errors, when a stage
-    cannot be planned. The scan runs as the ``scan-albums`` stage.
+    cannot be planned. The scan runs as the ``scan`` stage.
     """
-    with _Notifier(on_stage_start, on_stage_end).stage(STAGE_SCAN_ALBUMS):
+    with _Notifier(on_stage_start, on_stage_end).stage(STAGE_SCAN):
         scan = scan_gallery(gallery_dir)
     if scan.errors:
         return CollectionRefreshResult(errors=scan.errors)
-    match plan_title_sync(scan.albums, scan.collections):
-        case tuple() as errors:
-            return CollectionRefreshResult(errors=errors)
-        case title_sync:
-            pass
-    synced = planned_title_sync(title_sync)
-    match plan_implicit_collections(
-        gallery_dir,
-        synced.albums,
-        synced.collections,
-        new_id=new_id,
-    ):
-        case tuple() as errors:
-            return CollectionRefreshResult(errors=errors)
-        case implicit:
-            pass
-    return CollectionRefreshPlan(
-        gallery_dir=gallery_dir,
-        title_sync=title_sync,
-        implicit=implicit,
-        smart=plan_smart_collections(
-            synced.albums,
-            planned_implicit_changes(implicit).collections,
-        ),
-    )
-
-
-def _result(
-    sync: TitleSync,
-    implicit: ImplicitChanges | None = None,
-    smart: SmartChanges | None = None,
-) -> CollectionRefreshResult:
-    """Return the result of the stages that ran, the last one's errors included."""
-    implicit = implicit or ImplicitChanges()
-    smart = smart or SmartChanges()
-    return CollectionRefreshResult(
-        created=implicit.created,
-        updated=(*implicit.updated, *smart.updated),
-        renamed=implicit.renamed,
-        deleted=implicit.deleted,
-        kept_directories=implicit.kept_directories,
-        album_renames=sync.renames,
-        errors=(*sync.errors, *implicit.errors, *smart.errors),
-    )
+    events = plan_events(gallery_dir, scan.albums, scan.collections)
+    if isinstance(events, tuple):
+        return CollectionRefreshResult(errors=events)
+    eras = plan_eras(scan.albums, events.collections)
+    if isinstance(eras, tuple):
+        return CollectionRefreshResult(errors=eras)
+    return CollectionRefreshPlan(gallery_dir=gallery_dir, events=events, eras=eras)
 
 
 def planned_refresh_result(
@@ -162,13 +91,12 @@ def planned_refresh_result(
     dry run's progress reads as the real run's.
     """
     notifier = _Notifier(on_stage_start, on_stage_end)
-    for stage in (STAGE_TITLE_SYNC, STAGE_IMPLICIT_REFRESH, STAGE_SMART_REFRESH):
+    for stage in (STAGE_EVENTS, STAGE_ERAS):
         with notifier.stage(stage):
             pass
-    return _result(
-        planned_title_sync(plan.title_sync),
-        planned_implicit_changes(plan.implicit),
-        plan.smart.result(),
+    return CollectionRefreshResult(
+        renamed=tuple((m.path.name, m.target.name) for m in plan.events.moves),
+        updated=tuple(era.name for era in plan.eras.updates),
     )
 
 
@@ -179,24 +107,25 @@ def carry_out_collection_refresh(
     on_stage_end: Callable[[str], None] | None = None,
 ) -> CollectionRefreshResult:
     """
-    Write each stage of *plan* in turn: title sync, implicit, then smart.
+    Write each stage of *plan*.
 
-    A write that fails stops the refresh, and is returned as a
-    ``FILESYSTEM_ERROR`` with the changes already applied; the later stages
-    do not run.
+    The events are renamed all or none: a rename that fails is returned as an
+    error, with none made. An era that cannot be saved is returned as one too,
+    beside the changes made before it, which the next refresh completes.
     """
     notifier = _Notifier(on_stage_start, on_stage_end)
-    with notifier.stage(STAGE_TITLE_SYNC):
-        sync = carry_out_title_sync(plan.title_sync)
-    if sync.errors:
-        return _result(sync)
-    with notifier.stage(STAGE_IMPLICIT_REFRESH):
-        implicit = carry_out_implicit_collections(plan.gallery_dir, plan.implicit)
-    if implicit.errors:
-        return _result(sync, implicit)
-    with notifier.stage(STAGE_SMART_REFRESH):
-        smart = carry_out_smart_collections(plan.smart)
-    return _result(sync, implicit, smart)
+    with notifier.stage(STAGE_EVENTS):
+        error = move_events(plan.gallery_dir, plan.events.moves)
+    if error is not None:
+        return CollectionRefreshResult(errors=(error,))
+    with notifier.stage(STAGE_ERAS):
+        written, error = write_eras(plan.eras.updates)
+    planned = planned_refresh_result(plan)
+    return replace(
+        planned,
+        updated=planned.updated[:written],
+        errors=(error,) if error is not None else (),
+    )
 
 
 def refresh_collections(
@@ -204,7 +133,6 @@ def refresh_collections(
     *,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
-    new_id: Callable[[], str] = generate_collection_id,
 ) -> CollectionRefreshResult:
     """
     Refresh all collections in the gallery: plan the refresh, then carry it out.
@@ -215,7 +143,6 @@ def refresh_collections(
         gallery_dir,
         on_stage_start=on_stage_start,
         on_stage_end=on_stage_end,
-        new_id=new_id,
     ):
         case CollectionRefreshPlan() as plan:
             return carry_out_collection_refresh(

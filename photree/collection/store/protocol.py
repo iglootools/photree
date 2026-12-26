@@ -1,11 +1,16 @@
-"""The schema of a collection's ``.photree/collection.yaml`` and its enums."""
+"""The schema of a collection's ``.photree/collection.yaml``, and the kinds."""
 
+from collections.abc import Sequence
+from datetime import date
 from enum import StrEnum, auto
+from itertools import combinations
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
-from photree.foundation.model import KebabValue, PhotreeModel
+from photree.dates import DateRange, InvalidDateError, period_range, ranges_overlap
+from photree.foundation.layout import ERAS_DIR, EVENTS_DIR, SELECTIONS_DIR
+from photree.foundation.model import PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
 
@@ -19,100 +24,129 @@ class MemberType(StrEnum):
     VIDEO = auto()
 
 
-class CollectionMembers(StrEnum):
-    """How members are selected."""
+class CollectionKind(StrEnum):
+    """What a collection is, set by the directory of ``collections/`` it is in."""
 
-    SMART = auto()
-    MANUAL = auto()
+    EVENT = auto()
+    """Something that happened: albums and smaller events, in no other event."""
 
+    ERA = auto()
+    """A part of a life, whose members follow from its dates."""
 
-class CollectionLifecycle(StrEnum):
-    """How the collection is managed."""
-
-    IMPLICIT = auto()
-    EXPLICIT = auto()
-
-
-class CollectionStrategy(StrEnum):
-    """Rule for member selection."""
-
-    IMPORT = auto()
-    DATE_RANGE = auto()
-    ALBUM_SERIES = auto()
-    CHAPTER = auto()
+    SELECTION = auto()
+    """Photos and videos picked by hand."""
 
 
-_VALID_COMBINATIONS: set[
-    tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy]
-] = {
-    (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT, CollectionStrategy.IMPORT),
-    (
-        CollectionMembers.SMART,
-        CollectionLifecycle.EXPLICIT,
-        CollectionStrategy.DATE_RANGE,
-    ),
-    (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT, CollectionStrategy.CHAPTER),
-    (
-        CollectionMembers.SMART,
-        CollectionLifecycle.IMPLICIT,
-        CollectionStrategy.ALBUM_SERIES,
-    ),
+KIND_DIRS = {
+    CollectionKind.EVENT: EVENTS_DIR,
+    CollectionKind.ERA: ERAS_DIR,
+    CollectionKind.SELECTION: SELECTIONS_DIR,
 }
+"""The directory of ``collections/`` that holds each kind."""
+
+MEMBER_TYPES = {
+    CollectionKind.EVENT: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.ERA: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.SELECTION: frozenset({MemberType.IMAGE, MemberType.VIDEO}),
+}
+"""What a collection of each kind may list."""
 
 
-def is_valid_collection_config(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-    strategy: CollectionStrategy,
-) -> bool:
-    """Tell whether the members/lifecycle/strategy combination is allowed."""
-    return (members, lifecycle, strategy) in _VALID_COMBINATIONS
+def _as_text(value: object) -> object:
+    # YAML reads 2024 as a number, and 2024-07-14 as a date.
+    match value:
+        case bool():
+            return value
+        case int() | date():
+            return str(value)
+        case _:
+            return value
 
 
-def default_members(lifecycle: CollectionLifecycle) -> CollectionMembers:
-    """
-    Return the members a collection converted to *lifecycle* takes by default.
-
-    Smart for an implicit collection, its only valid members; manual for an
-    explicit one, which keeps the members an implicit collection had as a
-    list the user then owns.
-    """
-    match lifecycle:
-        case CollectionLifecycle.IMPLICIT:
-            return CollectionMembers.SMART
-        case CollectionLifecycle.EXPLICIT:
-            return CollectionMembers.MANUAL
+def _check_period_dates(period: str) -> str:
+    if period_range(period) is None:
+        raise InvalidDateError(period)
+    return period
 
 
-def default_strategy(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-) -> CollectionStrategy:
-    """
-    Return the strategy a collection takes when none is asked for.
+def is_directory_name(text: str) -> bool:
+    """Whether *text* can name a directory of the browsable tree."""
+    return bool(text.strip()) and "/" not in text and not text.startswith(".")
 
-    The one valid combination for an implicit collection (album-series),
-    date-range for a smart explicit one (chapter has to be asked for), and
-    import for a manual one.
-    """
-    match (members, lifecycle):
-        case (_, CollectionLifecycle.IMPLICIT):
-            return CollectionStrategy.ALBUM_SERIES
-        case (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT):
-            return CollectionStrategy.DATE_RANGE
-        case (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT):
-            return CollectionStrategy.IMPORT
+
+def _check_directory_name(text: str) -> str:
+    if not is_directory_name(text):
+        msg = f"{text!r} cannot name a directory"
+        raise ValueError(msg)
+    return text
+
+
+type PeriodDates = Annotated[
+    str,
+    BeforeValidator(_as_text),
+    AfterValidator(_check_period_dates),
+]
+type DirectoryName = Annotated[
+    str,
+    BeforeValidator(_as_text),
+    AfterValidator(_check_directory_name),
+]
+
+
+class EraPeriod(PhotreeModel):
+    """One of the stretches of time an era is made of."""
+
+    dates: PeriodDates = Field(
+        description="Dates as in a name, or `2024-07--` for a period without an end.",
+    )
+    title: DirectoryName | None = Field(
+        default=None,
+        description="Name of the period, when the era has several.",
+    )
+
+    @property
+    def range(self) -> DateRange:
+        """The first and last day of the period, both included."""
+        rng = period_range(self.dates)
+        if rng is None:
+            raise InvalidDateError(self.dates)
+        return rng
+
+
+def find_overlapping_periods(
+    periods: Sequence[EraPeriod],
+) -> tuple[EraPeriod, EraPeriod] | None:
+    """Return the first two of *periods* that share a day, if any do."""
+    return next(
+        (
+            (a, b)
+            for a, b in combinations(periods, 2)
+            if ranges_overlap(a.range, b.range)
+        ),
+        None,
+    )
+
+
+def _check_periods(periods: list[EraPeriod]) -> list[EraPeriod]:
+    match find_overlapping_periods(periods):
+        case None:
+            return periods
+        case (a, b):
+            msg = f"the periods {a.dates} and {b.dates} overlap"
+            raise ValueError(msg)
 
 
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
     id: str = Field(description="UUID v7 identifying the collection.")
-    members: CollectionMembers = Field(description="How members are selected.")
-    lifecycle: CollectionLifecycle = Field(description="How the collection is managed.")
-    strategy: Annotated[CollectionStrategy, KebabValue()] = Field(
-        default=CollectionStrategy.IMPORT,
-        description="Rule for member selection.",
+    thread: DirectoryName | None = Field(
+        default=None,
+        description="What an era is about, such as `place` or `work`. Eras only.",
+    )
+    periods: Annotated[list[EraPeriod], AfterValidator(_check_periods)] | None = Field(
+        default=None,
+        description="When an era was. Eras only.",
     )
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
     collections: list[str] = Field(
@@ -121,3 +155,12 @@ class CollectionMetadata(PhotreeModel):
     )
     images: list[str] = Field(default_factory=list, description="Image internal UUIDs.")
     videos: list[str] = Field(default_factory=list, description="Video internal UUIDs.")
+
+    def members(self) -> dict[MemberType, list[str]]:
+        """Return the member lists by the type of member each holds."""
+        return {
+            MemberType.ALBUM: self.albums,
+            MemberType.COLLECTION: self.collections,
+            MemberType.IMAGE: self.images,
+            MemberType.VIDEO: self.videos,
+        }

@@ -7,8 +7,6 @@ from photree.collection.store.collection_discovery import (
 )
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
 )
 
@@ -19,8 +17,6 @@ def _init_collection(collection_dir: Path) -> None:
         collection_dir,
         CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
         ),
     )
 

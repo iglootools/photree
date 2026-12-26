@@ -3,7 +3,7 @@ Render a browsable directory structure with symlinks.
 
 Creates ``<gallery-dir>/browsable/`` with a hierarchy of symlinks
 organized by visibility (public/private), type (albums/collections),
-and grouping (by-year, all-time, by-chapter).
+and grouping (by-year, all-time).
 
 Called by ``gallery refresh`` after album and collection refresh.
 """
@@ -28,7 +28,7 @@ from photree.album.store.metadata import load_album_metadata
 from photree.collection.naming import parse_collection_name, parse_collection_year
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
+from photree.collection.store.protocol import CollectionMetadata
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.replacement import replace_dir
@@ -165,7 +165,6 @@ class _CollectionEntry:
     name: str
     private: bool
     year: str | None
-    strategy: CollectionStrategy
     album_ids: tuple[str, ...]
     collection_ids: tuple[str, ...]
     image_ids: tuple[str, ...]
@@ -177,6 +176,7 @@ class _MediaLocation:
     """Where a media item's browsable files live."""
 
     album_path: Path
+    private: bool
     media_source: MediaSource
     key: str
 
@@ -223,7 +223,12 @@ def _build_media_locations(album: _AlbumEntry) -> dict[str, _MediaLocation]:
     ms_by_name = {ms.name: ms for ms in album.media_sources}
     return (
         {
-            mid: _MediaLocation(album_path=album.path, media_source=ms, key=key)
+            mid: _MediaLocation(
+                album_path=album.path,
+                private=album.private,
+                media_source=ms,
+                key=key,
+            )
             for source_name, source in media_meta.media_sources.items()
             for ms in [ms_by_name.get(source_name)]
             if ms is not None
@@ -306,7 +311,6 @@ def _collection_entry(col_dir: Path, meta: CollectionMetadata) -> _CollectionEnt
         name=col_dir.name,
         private=parse_collection_name(col_dir.name).private,
         year=parse_collection_year(col_dir.name),
-        strategy=meta.strategy,
         album_ids=tuple(meta.albums),
         collection_ids=tuple(meta.collections),
         image_ids=tuple(meta.images),
@@ -468,9 +472,13 @@ def _plan_media_files(
     gallery: _Gallery,
     target_subdir: Path,
     pick_dir: _DirPicker,
+    *,
+    private: bool,
 ) -> list[_Link]:
     """
     Plan links to individual media files in target_subdir.
+
+    Those of private albums are left out unless *private*.
 
     Links are prefixed with the album name and media source to
     prevent collisions when multiple albums or sources contain files
@@ -485,7 +493,7 @@ def _plan_media_files(
         )
         for mid in media_ids
         for loc in [gallery.media_locations.get(mid)]
-        if loc is not None
+        if loc is not None and (private or not loc.private)
         for f in gallery.browsable_files.matching(loc, pick_dir)
     ]
 
@@ -505,8 +513,15 @@ def _plan_collection(
     target_dir: Path,
     gallery: _Gallery,
     visited: frozenset[str],
+    *,
+    private: bool,
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
-    """Plan a collection's links recursively. Returns (links, errors)."""
+    """
+    Plan a collection's links recursively. Returns (links, errors).
+
+    Its private members are left out unless *private*, whether it is rendered
+    in the private tree: a public event may hold a private album.
+    """
     if collection.collection_id in visited:
         return [], (
             BrowsableRefreshError(
@@ -520,45 +535,61 @@ def _plan_collection(
         link
         for album_id in collection.album_ids
         for album in [gallery.albums.get(album_id)]
-        if album is not None
+        if album is not None and (private or not album.private)
         for link in _plan_album(album, col_target / "albums")
     ]
     sub_links, sub_errors = _plan_collections(
-        [gallery.collections.get(cid) for cid in collection.collection_ids],
+        [
+            sub
+            for cid in collection.collection_ids
+            for sub in [gallery.collections.get(cid)]
+            if sub is not None and (private or not sub.private)
+        ],
         lambda _: col_target / "collections",
         gallery,
         visited | {collection.collection_id},
+        private=private,
     )
     image_links = _plan_media_files(
         collection.image_ids,
         gallery,
         col_target / "images",
         _image_dir,
+        private=private,
     )
     video_links = _plan_media_files(
         collection.video_ids,
         gallery,
         col_target / "videos",
         _video_dir,
+        private=private,
     )
     return [*album_links, *sub_links, *image_links, *video_links], sub_errors
 
 
 def _plan_collections(
-    collections: list[_CollectionEntry | None],
+    collections: Iterable[_CollectionEntry],
     target_for: Callable[[_CollectionEntry], Path],
     gallery: _Gallery,
     visited: frozenset[str],
+    *,
+    private: bool = False,
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
     """
     Plan several collections; concatenate their links and gather their errors.
 
-    ``None`` entries (dangling member IDs, reported separately) are skipped.
+    What is inside a private collection is rendered whole, and so is what is
+    inside any of them when *private*.
     """
     planned = [
-        _plan_collection(col, target_for(col), gallery, visited)
+        _plan_collection(
+            col,
+            target_for(col),
+            gallery,
+            visited,
+            private=private or col.private,
+        )
         for col in collections
-        if col is not None
     ]
     return (
         [link for links, _ in planned for link in links],
@@ -567,11 +598,7 @@ def _plan_collections(
 
 
 def _collection_bucket(col: _CollectionEntry) -> tuple[str, str]:
-    match col.strategy:
-        case CollectionStrategy.CHAPTER:
-            return ("by-chapter", "")
-        case _:
-            return ("by-year", col.year) if col.year is not None else ("all-time", "")
+    return ("by-year", col.year) if col.year is not None else ("all-time", "")
 
 
 def _album_target_dir(browsable_dir: Path, album: _AlbumEntry) -> Path:
@@ -673,7 +700,7 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     Plan the browsable directory structure, writing nothing.
 
     1. Validate the existing browsable/ directory and scan the gallery
-    2. Plan the links: albums by year, collections by year/chapter/all-time,
+    2. Plan the links: albums by year, collections by year/all-time,
        each under public/private
 
     Unreadable albums or collections, albums or collections sharing an ID,

@@ -2,7 +2,10 @@
 
 import pytest
 
-from photree.collection.album_replacement import compute_replaced_albums
+from photree.collection.album_replacement import (
+    compute_replaced_albums,
+    compute_replaced_lists,
+)
 
 
 class TestComputeReplacedAlbums:
@@ -21,3 +24,19 @@ class TestComputeReplacedAlbums:
         albums: list[str],
     ) -> None:
         assert compute_replaced_albums(["a", "b", "c"], replacements) == albums
+
+
+class TestComputeReplacedLists:
+    def test_albums_of_two_events_merged_stay_in_the_first(self) -> None:
+        lists = [["a", "b"], ["c", "d"]]
+
+        assert compute_replaced_lists(lists, {"b": ("m",), "c": ("m",)}) == [
+            ["a", "m"],
+            ["d"],
+        ]
+
+    def test_a_split_album_keeps_its_parts_in_its_event(self) -> None:
+        assert compute_replaced_lists([["a"], ["b"]], {"b": ("b", "x")}) == [
+            ["a"],
+            ["b", "x"],
+        ]

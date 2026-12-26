@@ -20,8 +20,9 @@ from tests.fakes import (
 )
 from tests.testkit import (
     file_names,
+    make_era,
+    make_event,
     make_gallery,
-    make_gallery_collection,
     make_timed_album,
     tree_snapshot,
     write_file,
@@ -230,17 +231,30 @@ class TestMerge:
         first = _album(gallery / "albums/2025", "2025-01-01 - Eve", "b")
         second = _album(gallery / "albums/2024", "2024-12-31 - Dusk", "a")
         kept, gone = _id(first), _id(second)
-        best, _ = make_gallery_collection(gallery, "2024 - Best", albums=[gone])
+        eras = [make_era(gallery, name, periods=["2024"]) for name in ("A", "B")]
+        event, _ = make_event(gallery, "2024-12-31 - Trip", albums=[gone])
+        make_event(gallery, "2025-01-01 - Year", albums=[kept])
 
         output = _merge(first, second)
 
         merged = gallery / "albums/2024/2024-12-31--2025-01-01 - Eve"
         assert _photos(merged) == {"a", "b"}
         assert not first.exists()
-        listed = load_collection_metadata(best)
-        assert listed is not None
-        assert listed.albums == [kept]
-        assert "2024 - Best" in output
+        # An album is in one event at most: the first keeps the merged one.
+        lists = {
+            event.name: metadata.albums
+            for event in gallery.glob("collections/events/*/*")
+            if (metadata := load_collection_metadata(event)) is not None
+        }
+        assert lists == {
+            "2024-12-31--2025-01-01 - Trip": [kept],
+            "2025-01-01 - Year": [],
+        }
+        assert event.name in output
+        for era in eras:
+            in_era = load_collection_metadata(era)
+            assert in_era is not None
+            assert len(in_era.collections) == 1
         shown = gallery.glob("browsable/public/albums/by-year/*/*")
         assert [p.name for p in shown] == [merged.name]
 

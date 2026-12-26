@@ -1,29 +1,39 @@
 """
 Refuse the resolved members a collection must not hold.
 
-Two collection invariants depend on the member, not on how the entry was
-written, so they are checked once the selection is resolved, before
-anything is written: a non-private collection holds no private member
-(private tag virality), and no member contains the collection back
-(no membership cycles). ``collection check`` reports the same violations
-on a collection already written; refusing them here keeps the import from
-writing one.
+These rules depend on the member, not on how the entry was written, so they are
+checked once the selection is resolved, before anything is written: a collection
+holds only what its kind allows, an album or an event is in one event at most,
+no event contains itself, and a public selection holds no media from a private
+album. ``collection check`` reports the same violations on a collection already
+written; refusing them here keeps the import from writing one.
 """
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum, auto
 
-from photree.collection.importer.resolve import GalleryIndex, ResolvedEntry
-from photree.collection.membership import closes_cycle
-from photree.collection.store.protocol import MemberType
+from photree.collection.importer.resolve import (
+    GalleryIndex,
+    ResolvedEntry,
+    ScannedCollection,
+)
+from photree.collection.membership import closes_cycle, compute_holders
+from photree.collection.store.protocol import (
+    MEMBER_TYPES,
+    CollectionKind,
+    MemberType,
+)
 
 
 class MemberRuleErrorKind(StrEnum):
     """Which collection invariant a resolved member would break."""
 
-    PRIVATE_MEMBER = auto()
+    NOT_ALLOWED = auto()
+    IN_ANOTHER_EVENT = auto()
     MEMBERSHIP_CYCLE = auto()
+    PRIVATE_MEDIA = auto()
 
 
 @dataclass(frozen=True)
@@ -31,10 +41,12 @@ class MemberRuleError:
     """
     A selection entry whose member the collection must not hold.
 
-    ``PRIVATE_MEMBER``: the member is private (a private album or
-    collection, or media from a private album) and the collection is not.
-    ``MEMBERSHIP_CYCLE``: the member is a collection that contains this one,
-    directly or through its sub-collections, or is this collection itself.
+    ``NOT_ALLOWED``: a collection of ``collection_kind`` holds no such member.
+    ``IN_ANOTHER_EVENT``: the event ``other_event``, a folder name, lists it.
+    ``MEMBERSHIP_CYCLE``: the member is an event that contains this one,
+    directly or through its nested events, or is this event itself.
+    ``PRIVATE_MEDIA``: the image or video is from a private album, and the
+    selection is not private.
     """
 
     entry: str
@@ -42,25 +54,73 @@ class MemberRuleError:
     member_type: MemberType
     member_id: str
     date_hint: datetime | None = None
+    collection_kind: CollectionKind | None = None
+    other_event: str | None = None
 
 
-def _private_member_ids(index: GalleryIndex) -> frozenset[str]:
-    """Return the IDs of the private albums, their media and the private collections."""
+def _private_media_ids(index: GalleryIndex) -> frozenset[str]:
     return frozenset(
-        {
-            *(
-                member_id
-                for album in index.albums
-                if album.private
-                for member_id in (album.album_id, *(m.media_id for m in album.media))
-            ),
-            *(col.collection_id for col in index.collections if col.private),
-        },
+        m.media_id for album in index.albums if album.private for m in album.media
     )
+
+
+@dataclass(frozen=True)
+class _Rules:
+    """What the rules of one import look up."""
+
+    collection_id: str
+    kind: CollectionKind
+    events: Mapping[str, ScannedCollection]
+    holders: Mapping[str, tuple[str, ...]]
+    private_media: frozenset[str]
+
+    def allows(self, resolved: ResolvedEntry) -> bool:
+        """Whether a collection of this kind may hold such a member."""
+        return resolved.member_type in MEMBER_TYPES[self.kind] and (
+            resolved.member_type is not MemberType.COLLECTION
+            or resolved.member_id in self.events
+        )
+
+    def other_event(self, resolved: ResolvedEntry) -> str | None:
+        """Return the folder name of another event that lists the member."""
+        return next(
+            (
+                self.events[event_id].dir_name
+                for event_id in self.holders.get(resolved.member_id, ())
+                if event_id != self.collection_id
+            ),
+            None,
+        )
+
+    def broken_by(self, resolved: ResolvedEntry) -> MemberRuleErrorKind | None:
+        """Return the first rule that holding the member breaks."""
+        match self.kind:
+            case _ if not self.allows(resolved):
+                return MemberRuleErrorKind.NOT_ALLOWED
+            case CollectionKind.ERA:
+                # The import refuses an era: nothing is added to one by hand.
+                return MemberRuleErrorKind.NOT_ALLOWED
+            case CollectionKind.SELECTION:
+                return (
+                    MemberRuleErrorKind.PRIVATE_MEDIA
+                    if resolved.member_id in self.private_media
+                    else None
+                )
+            case CollectionKind.EVENT if self.other_event(resolved) is not None:
+                return MemberRuleErrorKind.IN_ANOTHER_EVENT
+            case CollectionKind.EVENT if closes_cycle(
+                self.collection_id,
+                resolved.member_id,
+                {event_id: e.collections for event_id, e in self.events.items()},
+            ):
+                return MemberRuleErrorKind.MEMBERSHIP_CYCLE
+            case CollectionKind.EVENT:
+                return None
 
 
 def check_member_rules(
     collection_id: str,
+    kind: CollectionKind,
     resolved: tuple[ResolvedEntry, ...],
     index: GalleryIndex,
     *,
@@ -69,27 +129,37 @@ def check_member_rules(
     """
     Return an error for each resolved entry the collection must not hold.
 
-    *private* is whether the collection's own name carries the
-    ``[private]`` tag. Sub-collections are followed as *index* holds them.
+    *kind* is the collection's, and *private* whether its own name carries the
+    ``[private]`` tag. Events are followed as *index* holds them.
     """
-    private_ids: frozenset[str] = frozenset() if private else _private_member_ids(index)
-    sub_collections = {col.collection_id: col.collections for col in index.collections}
+    events = {
+        col.collection_id: col
+        for col in index.collections
+        if col.kind is CollectionKind.EVENT
+    }
+    rules = _Rules(
+        collection_id,
+        kind,
+        events,
+        compute_holders(
+            {
+                event_id: (*event.albums, *event.collections)
+                for event_id, event in events.items()
+            },
+        ),
+        frozenset() if private else _private_media_ids(index),
+    )
     return tuple(
         MemberRuleError(
             r.entry,
-            kind,
+            broken,
             r.member_type,
             r.member_id,
             date_hint=r.date_hint,
+            collection_kind=kind,
+            other_event=rules.other_event(r),
         )
         for r in resolved
-        for kind, broken in (
-            (MemberRuleErrorKind.PRIVATE_MEMBER, r.member_id in private_ids),
-            (
-                MemberRuleErrorKind.MEMBERSHIP_CYCLE,
-                r.member_type == MemberType.COLLECTION
-                and closes_cycle(collection_id, r.member_id, sub_collections),
-            ),
-        )
-        if broken
+        for broken in [rules.broken_by(r)]
+        if broken is not None
     )

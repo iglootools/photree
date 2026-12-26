@@ -22,35 +22,37 @@ class CollectionRefreshErrorKind(StrEnum):
     COLLECTION_UNREADABLE_METADATA = auto()
     """``path``: collection whose ``collection.yaml`` cannot be read."""
 
+    COLLECTION_WITHOUT_KIND = auto()
+    """``path``: collection outside the directories of the kinds."""
+
     DATE_COLLISION = auto()
     """``name``: the date; ``album_names``: the colliding albums."""
 
-    ALBUM_RENAME_CONFLICT = auto()
-    """``path``: album; ``target``: title-sync name already taken."""
+    IN_SEVERAL_EVENTS = auto()
+    """``path``: album or event that several events list, ``events``: those."""
+
+    EVENT_CYCLE = auto()
+    """``path``: event that contains itself, directly or through its events."""
+
+    EVENT_NAME_TOO_LONG = auto()
+    """``path``: event whose name, once dated, is over the filesystem's limit."""
+
+    INCOMPLETE_ERA = auto()
+    """``path``: era whose ``collection.yaml`` has no thread or no period."""
 
     COLLECTION_TARGET_EXISTS = auto()
-    """``path``: collection being renamed (``None`` on create); ``target``."""
-
-    SERIES_NAME_CONFLICT = auto()
-    """``name``: implicit collection name claimed by two album series runs."""
-
-    SERIES_NAME_TOO_LONG = auto()
-    """
-    ``name``: series whose implicit collection name, the run's date or date
-    range plus the series, is over the filesystem's name limit;
-    ``album_names``: the run's albums.
-    """
+    """``path``: event being renamed; ``target``: the name already taken."""
 
     COLLECTION_MOVE_FAILED = auto()
     """
-    ``path``: collection being renamed; ``target``; ``cause``.
+    ``path``: event being renamed; ``target``; ``cause``.
 
     The moves done before the failure are rolled back; ``stranded`` lists
     the directories that could not be put back, each with where it belongs.
     """
 
-    FILESYSTEM_ERROR = auto()
-    """``path`` (and ``target``): what a failed write named; ``cause``: the error."""
+    ERA_NOT_WRITTEN = auto()
+    """``path``: era whose members could not be saved; ``cause``."""
 
 
 @dataclass(frozen=True)
@@ -69,32 +71,18 @@ class CollectionRefreshError:
     name: str | None = None
     naming_issues: tuple[NamingIssue, ...] = ()
     album_names: tuple[str, ...] = ()
+    events: tuple[Path, ...] = ()
     cause: OSError | None = None
     stranded: tuple[tuple[Path, Path], ...] = ()
     """Each directory a failed move left out of place, then where it belongs."""
-
-
-def filesystem_error(exc: OSError) -> CollectionRefreshError:
-    """Return the refresh error for a write that failed with *exc*."""
-    return CollectionRefreshError(
-        CollectionRefreshErrorKind.FILESYSTEM_ERROR,
-        path=Path(exc.filename) if exc.filename is not None else None,
-        target=Path(exc.filename2) if exc.filename2 is not None else None,
-        cause=exc,
-    )
 
 
 @dataclass(frozen=True)
 class CollectionRefreshResult:
     """What a collection refresh changed, by name, and the errors that stopped it."""
 
-    created: tuple[str, ...] = ()
-    updated: tuple[str, ...] = ()
-    renamed: tuple[tuple[str, str], ...] = ()  # old name, then new name
-    deleted: tuple[str, ...] = ()
-    kept_directories: tuple[str, ...] = ()
-    """Deleted collections whose directory was kept: it holds other files."""
-    album_renames: tuple[tuple[str, str], ...] = ()  # old name, then new name
+    renamed: tuple[tuple[str, str], ...] = ()  # events: old name, then new name
+    updated: tuple[str, ...] = ()  # eras whose members changed
     errors: tuple[CollectionRefreshError, ...] = ()
 
     @property

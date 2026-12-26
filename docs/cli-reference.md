@@ -473,7 +473,7 @@ the days it holds. The media sources that are not counted follow the time
 ranges of the one that is.
 
 The first album keeps the ID, and media keep theirs. In a gallery, the
-manual collections listing the album list the new ones too.
+events listing the album list the new ones too.
 
 The new albums are then refreshed, in a gallery or not, unless
 --no-gallery-refresh is given.
@@ -787,7 +787,7 @@ scans no directory. The first keeps its ID, series, title and location, and
 its date is extended to cover them all. Albums of one day keep a part number
 only while the day has other albums.
 
-Media keep their IDs, and in a gallery the manual collections listing a merged
+Media keep their IDs, and in a gallery the events listing a merged
 album list the first instead. Albums holding the same photo, or files that
 belong to no media source, are refused.
 
@@ -928,7 +928,7 @@ $ photree collection [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
-* `check`: Check collection integrity (member...
+* `check`: Check collection integrity (its name, its...
 * `import`: Import members into a collection from...
 * `init`: Initialize collection metadata...
 * `show`: Display collection metadata and parsed name.
@@ -936,7 +936,7 @@ $ photree collection [OPTIONS] COMMAND [ARGS]...
 
 ### `photree collection check`
 
-Check collection integrity (member existence, date coverage).
+Check collection integrity (its name, its members and their dates).
 
 **Usage**:
 
@@ -974,9 +974,9 @@ $ photree collection import [OPTIONS]
 
 Initialize collection metadata (.photree/collection.yaml).
 
-The gallery holding the collection is then refreshed, which fills a smart
-collection. Not for an implicit one: a refresh deletes it when no album
-series matches it.
+The directory the collection is in sets its kind: collections/events/,
+collections/eras/ or collections/selections/. An era needs a thread and at
+least one period. The gallery holding the collection is then refreshed.
 
 **Usage**:
 
@@ -987,9 +987,8 @@ $ photree collection init [OPTIONS]
 **Options**:
 
 * `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
-* `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.  [default: manual]
-* `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series).  [default: explicit]
-* `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter. Default: import for manual members, date-range for smart ones, album-series for an implicit collection.
+* `--thread <str>`: What the era is about, such as place or work. Eras of one thread are shown together. Eras only.
+* `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
@@ -1025,11 +1024,14 @@ $ photree collection metadata [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
-* `set`: Update collection metadata fields.
+* `set`: Set the thread and the periods of an era.
 
 #### `photree collection metadata set`
 
-Update collection metadata fields.
+Set the thread and the periods of an era.
+
+The periods given replace all of the era&#x27;s. The gallery holding it is then
+refreshed, which works out what the era holds.
 
 **Usage**:
 
@@ -1040,11 +1042,10 @@ $ photree collection metadata set [OPTIONS]
 **Options**:
 
 * `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
-* `--members <smart|manual>`: How members are determined: smart (auto by date range) or manual.
-* `--lifecycle <implicit|explicit>`: How the collection is managed: explicit (user) or implicit (from album series). Converting infers the members and strategy not given: smart and album-series for implicit, manual and import for explicit, keeping the current members.
-* `--strategy <import|date-range|album-series|chapter>`: Rule for member selection: import, date-range, album-series, or chapter.
-* `--force`: Switch a collection holding images or videos to smart members, which the next &#x27;gallery refresh&#x27; drops.
+* `--thread <str>`: What the era is about, such as place or work. Eras of one thread are shown together. Eras only.
+* `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree command-log`
@@ -1366,8 +1367,8 @@ To give albums new IDs, name them: &#x27;photree albums fix --new-id --album-dir
 &lt;album&gt;&#x27;. A gallery-wide --new-id would orphan every collection and face
 reference.
 
---normalize-names renames the collections too, so each keeps the name of
-its albums&#x27; series. Either every name is changed or none is.
+--normalize-names renames the collections too, so an event keeps the name
+of its albums&#x27; series. Either every name is changed or none is.
 
 **Usage**:
 

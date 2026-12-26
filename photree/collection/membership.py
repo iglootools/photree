@@ -1,10 +1,11 @@
 """
-Walk the graph collections form through their ``collections`` lists.
+Questions about the lists collections keep of their members.
 
-A collection never contains itself, directly or through its
-sub-collections: the browsable tree nests each sub-collection inside its
-parent, which a cycle would make infinite. ``collection check``, the smart
-refresh and ``collection import`` all ask the same question of this graph.
+A collection never contains itself, directly or through its sub-collections:
+the browsable tree nests each event inside its parent, which a cycle would make
+infinite. And an album, or an event, is in one event at most, or the timeline
+would show it twice. ``collection check``, ``gallery refresh`` and
+``collection import`` all ask the same questions.
 """
 
 from collections.abc import Mapping, Sequence
@@ -43,3 +44,23 @@ def closes_cycle(
     IDs it lists), or is *collection_id* itself.
     """
     return collection_id in reachable_collections(member_id, members)
+
+
+def compute_holders(
+    members: Mapping[str, Sequence[str]],
+) -> dict[str, tuple[str, ...]]:
+    """
+    Map each member to the collections that list it, in the order of *members*.
+
+    *members* maps each collection ID to the IDs it lists. A collection that
+    lists a member twice holds it once.
+    """
+    pairs = [
+        (member_id, collection_id)
+        for collection_id, member_ids in members.items()
+        for member_id in dict.fromkeys(member_ids)
+    ]
+    holders: dict[str, list[str]] = {member_id: [] for member_id, _ in pairs}
+    for member_id, collection_id in pairs:
+        holders[member_id].append(collection_id)
+    return {member_id: tuple(ids) for member_id, ids in holders.items()}

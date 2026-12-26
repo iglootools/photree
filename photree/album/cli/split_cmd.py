@@ -99,7 +99,7 @@ def split_cmd(
     ranges of the one that is.
 
     The first album keeps the ID, and media keep theirs. In a gallery, the
-    manual collections listing the album list the new ones too.
+    events listing the album list the new ones too.
 
     The new albums are then refreshed, in a gallery or not, unless
     --no-gallery-refresh is given.

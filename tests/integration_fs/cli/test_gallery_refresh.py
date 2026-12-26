@@ -115,7 +115,6 @@ class TestCommands:
         _run("album", "import", "-a", album, "-f")
 
         assert _shown(gallery) == {album.name}
-        assert (gallery / "collections/2024/2024-07-14 - Trip").is_dir()
 
     def test_albums_import_refreshes_once(self, gallery: Path, tmp_path: Path) -> None:
         names = {"2024-07-14 - Lake", "2024-07-15 - Peak"}
@@ -140,17 +139,17 @@ class TestCommands:
         assert _shown(gallery) == {lake.name, peak.name}
 
     @pytest.mark.parametrize("group", [["album"], ["albums"]])
-    def test_new_id_keeps_the_implicit_collection_whole(
+    def test_new_id(
         self,
         gallery: Path,
         group: Sequence[str],
     ) -> None:
-        album = _album(gallery, "2024-07-14 - Trip - Lake", "a")
+        album = _album(gallery, "2024-07-14 - Lake", "a")
         _run("album", "refresh", "-a", album)
 
         output = _run(*group, "fix", "-a", album, "--new-id")
 
-        assert "updated: 2024-07-14 - Trip" in output
+        assert "Refreshing the gallery" in output
 
     def test_fix_that_finds_nothing_leaves_the_gallery_alone(
         self,
@@ -208,7 +207,7 @@ class TestCommands:
         assert (album / "main-jpg").is_dir()
         assert _shown(gallery) == {album.name}
 
-    def test_gallery_import_builds_collections_and_browsable(
+    def test_gallery_import_builds_browsable(
         self,
         gallery: Path,
         tmp_path: Path,
@@ -219,7 +218,6 @@ class TestCommands:
         _run("gallery", "import", "-a", source, "-g", gallery)
 
         assert _shown(gallery) == {source.name}
-        assert (gallery / "collections/2024/2024-07-14 - Trip").is_dir()
 
     @pytest.mark.skipif(
         shutil.which("exiftool") is None,
@@ -254,7 +252,7 @@ class TestCommands:
 
 class TestCollectionCommands:
     def _dir(self, gallery: Path, name: str) -> Path:
-        directory = gallery / "collections" / "2024" / name
+        directory = gallery / "collections" / "events" / "2024" / name
         directory.mkdir(parents=True)
         return directory
 
@@ -266,26 +264,13 @@ class TestCollectionCommands:
             )
         }
 
-    def test_init_fills_a_smart_collection(self, gallery: Path) -> None:
-        lake = _album(gallery, "2024-07-14 - Lake", "a")
-        _run("album", "refresh", "-a", lake)
-        best = self._dir(gallery, "2024 - Best")
-
-        _run("collection", "init", "-c", best, "--members", "smart")
-
-        assert self._shown_albums(gallery, best.name) == {lake.name}
-
-    def test_init_leaves_an_implicit_collection_for_later(self, gallery: Path) -> None:
-        """A refresh would delete it: no album series matches it yet."""
+    def test_init(self, gallery: Path) -> None:
         trip = self._dir(gallery, "2024-07-14 - Trip")
 
-        output = _run(
-            *("collection", "init", "-c", trip),
-            *("--members", "smart", "--lifecycle", "implicit"),
-        )
+        output = _run("collection", "init", "-c", trip)
 
-        assert "Gallery not refreshed." in output
         assert (trip / ".photree/collection.yaml").is_file()
+        assert "Refreshing the gallery" in output
 
     @pytest.mark.parametrize("group", ["collection", "collections"])
     def test_import(self, gallery: Path, group: str) -> None:
@@ -297,7 +282,7 @@ class TestCollectionCommands:
 
         _run(group, "import", "-c", best, "-g", gallery)
 
-        assert self._shown_albums(gallery, best.name) == {lake.name}
+        assert self._shown_albums(gallery, "2024-07-14 - Best") == {lake.name}
 
     def test_batch_import_refreshes_beside_a_failure(self, gallery: Path) -> None:
         lake = _album(gallery, "2024-07-14 - Lake", "a")
@@ -311,7 +296,7 @@ class TestCollectionCommands:
 
         assert result.exit_code == 1
         assert "1 collection(s) imported, 0 skipped, 1 failed." in result.output
-        assert self._shown_albums(gallery, good.name) == {lake.name}
+        assert self._shown_albums(gallery, "2024-07-14 - Good") == {lake.name}
 
 
 class TestFailures:
