@@ -49,6 +49,7 @@ in the [CLI reference](./cli-reference.md).
   - [Export](#export)
   - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
   - [Normalizing names](#normalizing-names)
+  - [Renaming a collection](#renaming-a-collection)
   - [Collection import](#collection-import)
   - [Moving and removing media](#moving-and-removing-media)
   - [Splitting an album](#splitting-an-album)
@@ -245,7 +246,7 @@ addressed at some point:
 - **A file can vanish between being listed and being read**, when a write
   replaces the directory holding it. Running the command again succeeds.
 - **Moves and renames show.** While `album mv-media`, `album split`,
-  `albums merge`, `rename-from-csv`,
+  `albums merge`, `rename-from-csv`, `gallery rename-collection`,
   `gallery refresh` renaming a collection, or an import adding files to an
   archive runs, an item can be missing, in two places or under its old name.
 - **A gallery reimport takes two renames**, so the album is missing between
@@ -373,7 +374,7 @@ the job.
 | `album fix --rm-upstream` | command log; plan first; refuses marked dirs | Undone |
 | `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | command log; temporary file | Undone, album by album. Resuming `--new-id` keeps the new IDs already given |
 | `album fix-exif` | command log (a copy of each file); one exiftool run, absolute per-file values | Undone when killed or interrupted. When exiftool fails on some files, the others stay written, and the command to run again on the failed ones is printed |
-| `rename-from-csv` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
+| `rename-from-csv`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
@@ -1545,6 +1546,16 @@ would be over 255 bytes.
 `albums fix --normalize-names` renames only the albums it is given, each with
 the rules of its gallery. Neither combines with the other fixes, which work on
 the paths the albums had before.
+
+### Renaming a collection
+
+`gallery rename-collection` changes the title of a collection and keeps the
+rest of its name. With `--rename-albums`, it also renames the albums that an
+event or its nested events list, when their series is the event's old title. An
+album with another series was not named after this event, and keeps it.
+
+The renames are one run of the machinery above: all of them, or none. A refresh
+never does this by itself, since it would edit the names of albums.
 
 ### Collection import
 

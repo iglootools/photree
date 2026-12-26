@@ -618,6 +618,18 @@ EOF
 photree collection import -c "collections/selections/Best of 2024"
 ```
 
+**Rename a collection:**
+
+```bash
+# The date, location and tags are kept
+photree gallery rename-collection -c "collections/events/2024/2024-07 - Iceland" \
+  "Around Iceland"
+
+# Also rename the event's albums whose series is its old title
+photree gallery rename-collection -c "collections/events/2024/2024-07 - Iceland" \
+  "Around Iceland" --rename-albums
+```
+
 To take a member out of a collection, delete its ID from the collection's
 `.photree/collection.yaml`, then run `photree gallery refresh`.
 
