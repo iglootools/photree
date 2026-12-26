@@ -3,19 +3,16 @@ Collection validation checks.
 
 Validates:
 - The collection's folder name follows the naming convention
-- The members/lifecycle/strategy combination is a valid one
+- The collection is in the directory of a kind, and lists only what one of its
+  kind may hold
 - All member IDs (album, collection, image, video) exist in the gallery
-- Date range covers the min/max dates of contained albums/collections
-- Smart collections hold no images or videos
-- Chapter collections do not overlap other chapters
-- No collection contains itself, directly or through its sub-collections
-- The private tag is viral: non-private collections hold no private
-  members, and private smart collections only private ones
+- An album or an event is in one event at most
+- An event has the date of what it holds, and never contains itself
+- A selection without the private tag holds no media from a private album
 """
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from datetime import date
 from enum import StrEnum, auto
 from pathlib import Path
 
@@ -24,23 +21,23 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.collection.membership import closes_cycle
-from photree.collection.naming import (
-    ParsedCollectionName,
-    check_collection_naming,
-    parse_collection_name,
+from photree.collection.event_dates import compute_event_dates
+from photree.collection.membership import (
+    closes_cycle,
+    compute_holders,
+    reachable_collections,
 )
+from photree.collection.naming import check_collection_naming, parse_collection_name
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
+    MEMBER_TYPES,
+    CollectionKind,
     CollectionMetadata,
-    CollectionStrategy,
     MemberType,
-    is_valid_collection_config,
 )
-from photree.dates import date_range, range_contains, ranges_overlap
+from photree.dates import is_valid_date
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
@@ -50,23 +47,18 @@ class CollectionIssueCode(StrEnum):
     """Kind of a collection check issue (a StrEnum, so it compares to str)."""
 
     NAMING = auto()
+    NO_KIND = auto()
     NO_METADATA = auto()
     INVALID_METADATA = auto()
-    INVALID_COLLECTION_CONFIG = auto()
+    MEMBER_NOT_ALLOWED = auto()
     MISSING_ALBUM = auto()
     MISSING_COLLECTION = auto()
     MISSING_IMAGE = auto()
     MISSING_VIDEO = auto()
-    DATE_NOT_COVERED = auto()
-    SMART_HAS_IMAGES = auto()
-    SMART_HAS_VIDEOS = auto()
-    CHAPTER_DATE_OVERLAP = auto()
+    IN_ANOTHER_EVENT = auto()
+    EVENT_DATE_DIFFERS = auto()
     MEMBERSHIP_CYCLE = auto()
-    PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM = auto()
-    PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION = auto()
-    NON_PRIVATE_HAS_PRIVATE_ALBUM = auto()
-    NON_PRIVATE_HAS_PRIVATE_COLLECTION = auto()
-    NON_PRIVATE_HAS_PRIVATE_MEDIA = auto()
+    PUBLIC_SELECTION_HAS_PRIVATE_MEDIA = auto()
 
 
 @dataclass(frozen=True)
@@ -77,14 +69,13 @@ class CollectionCheckIssue:
     Fields beyond ``code`` are only set for some codes:
 
     - ``member_type`` and ``member_id`` (internal ID) for the member a
-      MISSING_*, DATE_NOT_COVERED, MEMBERSHIP_CYCLE, PRIVATE_SMART_* or
-      NON_PRIVATE_* issue is about
-    - ``member_date`` and ``collection_date`` for DATE_NOT_COVERED
-    - ``collection_date``, ``other_chapter`` (its directory name) and
-      ``other_date`` for CHAPTER_DATE_OVERLAP
-    - ``count`` for SMART_HAS_IMAGES and SMART_HAS_VIDEOS
+      MISSING_*, MEMBER_NOT_ALLOWED, IN_ANOTHER_EVENT, MEMBERSHIP_CYCLE or
+      PUBLIC_SELECTION_HAS_PRIVATE_MEDIA issue is about
+    - ``collection_kind`` for MEMBER_NOT_ALLOWED
+    - ``other_event`` (its directory name) for IN_ANOTHER_EVENT
+    - ``event_date`` (``None`` when the name has none) and ``members_date`` for
+      EVENT_DATE_DIFFERS
     - ``metadata_error`` for INVALID_METADATA
-    - ``config`` (members, lifecycle, strategy) for INVALID_COLLECTION_CONFIG
     - ``naming_issue`` for NAMING, one issue per problem with the folder name
 
     The message is rendered by :mod:`photree.collection.output`.
@@ -93,15 +84,11 @@ class CollectionCheckIssue:
     code: CollectionIssueCode
     member_type: MemberType | None = None
     member_id: str | None = None
-    member_date: str | None = None
-    collection_date: str | None = None
-    other_chapter: str | None = None
-    other_date: str | None = None
-    count: int = 0
+    collection_kind: CollectionKind | None = None
+    other_event: str | None = None
+    event_date: str | None = None
+    members_date: str | None = None
     metadata_error: InvalidMetadataError | None = None
-    config: tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy] | None = (
-        None
-    )
     naming_issue: NamingIssue | None = None
 
 
@@ -119,39 +106,6 @@ class CollectionCheckResult:
 
 
 @dataclass(frozen=True)
-class _ChapterRange:
-    """Date range of a chapter collection, for the gallery-wide overlap check."""
-
-    dir_name: str
-    date: str
-    start: date
-    end: date  # inclusive
-
-
-@dataclass(frozen=True)
-class _GalleryLookup:
-    album_ids: frozenset[str]
-    album_dates: Mapping[str, str]  # album_id → date string
-    album_private: Mapping[str, bool]  # album_id → private flag
-    collection_ids: frozenset[str]
-    collection_dates: Mapping[str, str | None]  # collection_id → date or None
-    collection_private: Mapping[str, bool]  # collection_id → private flag
-    # collection_id → the IDs of its sub-collections, for the cycle check
-    collection_members: Mapping[str, tuple[str, ...]]
-    image_ids: frozenset[str]
-    video_ids: frozenset[str]
-    # media_id → album_id (for checking if media comes from a private album)
-    media_album: Mapping[str, str]
-    # collection_id → range, for every dated chapter in the gallery. Built
-    # gallery-wide (not per year directory) so chapters filed under different
-    # ``collections/YYYY/`` directories are still compared with each other.
-    chapters: Mapping[str, _ChapterRange]
-    # Albums whose album or media metadata cannot be read: what they hold is
-    # missing from the lookup, so a member they hold may read as missing.
-    unreadable_albums: tuple[Path, ...] = ()
-
-
-@dataclass(frozen=True)
 class _AlbumEntry:
     id: str
     parsed: ParsedAlbumName | None
@@ -160,9 +114,36 @@ class _AlbumEntry:
 
 @dataclass(frozen=True)
 class _CollectionEntry:
-    name: str
+    path: Path
+    kind: CollectionKind | None
     meta: CollectionMetadata
-    parsed: ParsedCollectionName
+
+
+@dataclass(frozen=True)
+class _GalleryLookup:
+    album_ids: frozenset[str]
+    private_albums: frozenset[str]
+    collection_ids: frozenset[str]
+    events: Mapping[str, _CollectionEntry]
+    # album or event ID → the events that list it
+    event_holders: Mapping[str, tuple[str, ...]]
+    # event ID → the date its members give it, for the events outside any cycle
+    event_dates: Mapping[str, str]
+    image_ids: frozenset[str]
+    video_ids: frozenset[str]
+    # media_id → album_id (for checking if media comes from a private album)
+    media_album: Mapping[str, str]
+    # Albums whose album or media metadata cannot be read: what they hold is
+    # missing from the lookup, so a member they hold may read as missing.
+    unreadable_albums: tuple[Path, ...] = ()
+
+    def closes_cycle(self, collection_id: str, member_id: str) -> bool:
+        """Whether *collection_id* contains itself through its member *member_id*."""
+        return closes_cycle(
+            collection_id,
+            member_id,
+            {event_id: e.meta.collections for event_id, e in self.events.items()},
+        )
 
 
 def _try_load[T](load: Callable[[Path], T | None], album_dir: Path) -> T | bool | None:
@@ -230,22 +211,11 @@ def _load_collection_or_none(collection_dir: Path) -> CollectionMetadata | None:
 
 def _scan_collections(gallery_dir: Path) -> list[_CollectionEntry]:
     return [
-        _CollectionEntry(col_dir.name, meta, parse_collection_name(col_dir.name))
+        _CollectionEntry(col_dir, find_collection_kind(col_dir), meta)
         for col_dir in discover_collections(gallery_dir / COLLECTIONS_DIR)
         for meta in [_load_collection_or_none(col_dir)]
         if meta is not None
     ]
-
-
-def _chapter_range(collection_name: str) -> _ChapterRange | None:
-    """Date range of a collection name, or ``None`` when dateless/unparseable."""
-    parsed_date = parse_collection_name(collection_name).date
-    rng = date_range(parsed_date) if parsed_date is not None else None
-    match (parsed_date, rng):
-        case (str(), (start, end)):
-            return _ChapterRange(collection_name, parsed_date, start, end)
-        case _:
-            return None
 
 
 def _media_owners(albums: list[_AlbumEntry], *, videos: bool) -> dict[str, str]:
@@ -256,6 +226,21 @@ def _media_owners(albums: list[_AlbumEntry], *, videos: bool) -> dict[str, str]:
         if album.media is not None
         for source in album.media.media_sources.values()
         for mid in (source.videos if videos else source.images)
+    }
+
+
+def _acyclic(events: Mapping[str, _CollectionEntry]) -> dict[str, CollectionMetadata]:
+    """Return the metadata of the events that reach no cycle, whose dates end."""
+    members = {event_id: e.meta.collections for event_id, e in events.items()}
+    looping = {
+        event_id
+        for event_id, subs in members.items()
+        if any(closes_cycle(event_id, sub, members) for sub in subs)
+    }
+    return {
+        event_id: e.meta
+        for event_id, e in events.items()
+        if not looping & reachable_collections(event_id, members)
     }
 
 
@@ -270,26 +255,33 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
     """
     albums, unreadable_albums = _scan_albums(gallery_dir)
     collections = _scan_collections(gallery_dir)
+    events = {c.meta.id: c for c in collections if c.kind is CollectionKind.EVENT}
     image_owners = _media_owners(albums, videos=False)
     video_owners = _media_owners(albums, videos=True)
     return _GalleryLookup(
         album_ids=frozenset(a.id for a in albums),
-        album_dates={a.id: a.parsed.date for a in albums if a.parsed is not None},
-        album_private={a.id: a.parsed.private for a in albums if a.parsed is not None},
+        private_albums=frozenset(
+            a.id for a in albums if a.parsed is not None and a.parsed.private
+        ),
         collection_ids=frozenset(c.meta.id for c in collections),
-        collection_dates={c.meta.id: c.parsed.date for c in collections},
-        collection_private={c.meta.id: c.parsed.private for c in collections},
-        collection_members={c.meta.id: tuple(c.meta.collections) for c in collections},
+        events=events,
+        event_holders=compute_holders(
+            {
+                event_id: (*e.meta.albums, *e.meta.collections)
+                for event_id, e in events.items()
+            },
+        ),
+        event_dates=compute_event_dates(
+            _acyclic(events),
+            {
+                a.id: a.parsed.date
+                for a in albums
+                if a.parsed is not None and is_valid_date(a.parsed.date)
+            },
+        ),
         image_ids=frozenset(image_owners),
         video_ids=frozenset(video_owners),
         media_album={**image_owners, **video_owners},
-        chapters={
-            c.meta.id: rng
-            for c in collections
-            if c.meta.strategy == CollectionStrategy.CHAPTER
-            for rng in [_chapter_range(c.name)]
-            if rng is not None
-        },
         unreadable_albums=unreadable_albums,
     )
 
@@ -339,127 +331,70 @@ def _check_member_existence(
     ]
 
 
-def _date_outside_range(member_date: str, col_start: date, col_end: date) -> bool:
-    rng = date_range(member_date)
-    return rng is not None and not range_contains((col_start, col_end), rng)
-
-
-def _check_date_coverage(
-    collection_dir: Path,
+def _check_member_types(
+    kind: CollectionKind,
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
 ) -> list[CollectionCheckIssue]:
-    parsed_date = parse_collection_name(collection_dir.name).date
-    # Dateless (or unparseable) collections have no range to check.
-    col_range = date_range(parsed_date) if parsed_date is not None else None
-    if parsed_date is None or col_range is None:
-        return []
-    member_dates = [
-        *(
-            (MemberType.ALBUM, aid, lookup.album_dates[aid])
-            for aid in metadata.albums
-            if aid in lookup.album_dates
-        ),
-        *(
-            (MemberType.COLLECTION, cid, sub_date)
-            for cid in metadata.collections
-            for sub_date in [lookup.collection_dates.get(cid)]
-            if sub_date is not None
-        ),
-    ]
+    """Report the members a collection of this kind may not hold."""
     return [
         CollectionCheckIssue(
-            CollectionIssueCode.DATE_NOT_COVERED,
+            CollectionIssueCode.MEMBER_NOT_ALLOWED,
             member_type=member_type,
             member_id=member_id,
-            member_date=member_date,
-            collection_date=parsed_date,
+            collection_kind=kind,
         )
-        for member_type, member_id, member_date in member_dates
-        if _date_outside_range(member_date, *col_range)
+        for member_type, member_ids in metadata.members().items()
+        for member_id in member_ids
+        if member_type not in MEMBER_TYPES[kind]
+        # Only events nest, and only in events.
+        or (
+            member_type is MemberType.COLLECTION
+            and member_id in lookup.collection_ids
+            and member_id not in lookup.events
+        )
     ]
 
 
-def _check_collection_config(
+def _check_one_event_each(
     metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
 ) -> list[CollectionCheckIssue]:
-    """Validate members + lifecycle + strategy combination."""
-    config = (metadata.members, metadata.lifecycle, metadata.strategy)
-    return (
-        []
-        if is_valid_collection_config(*config)
-        else [
-            CollectionCheckIssue(
-                CollectionIssueCode.INVALID_COLLECTION_CONFIG,
-                config=config,
-            ),
-        ]
-    )
-
-
-def _check_smart_no_media(
-    metadata: CollectionMetadata,
-) -> list[CollectionCheckIssue]:
-    """Smart collections cannot contain image or video members."""
-    if metadata.members != CollectionMembers.SMART:
-        return []
+    """Report the members of an event that another event lists too."""
     return [
-        *(
-            [
-                CollectionCheckIssue(
-                    CollectionIssueCode.SMART_HAS_IMAGES,
-                    count=len(metadata.images),
-                ),
-            ]
-            if metadata.images
-            else []
-        ),
-        *(
-            [
-                CollectionCheckIssue(
-                    CollectionIssueCode.SMART_HAS_VIDEOS,
-                    count=len(metadata.videos),
-                ),
-            ]
-            if metadata.videos
-            else []
-        ),
+        CollectionCheckIssue(
+            CollectionIssueCode.IN_ANOTHER_EVENT,
+            member_type=member_type,
+            member_id=member_id,
+            other_event=lookup.events[other].path.name,
+        )
+        for member_type, member_ids in (
+            (MemberType.ALBUM, metadata.albums),
+            (MemberType.COLLECTION, metadata.collections),
+        )
+        for member_id in dict.fromkeys(member_ids)
+        for other in lookup.event_holders.get(member_id, ())
+        if other != metadata.id
     ]
 
 
-def _check_chapter_no_overlap(
+def _check_event_date(
     collection_dir: Path,
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
 ) -> list[CollectionCheckIssue]:
-    """
-    Chapter collections must not overlap in date range with other chapters.
-
-    Compares against every chapter of the gallery (``lookup.chapters``), not
-    just the siblings in the same ``collections/YYYY/`` directory.
-    """
-    mine = (
-        _chapter_range(collection_dir.name)
-        if metadata.strategy == CollectionStrategy.CHAPTER
-        else None
-    )
+    """Report an event whose name does not have the date of its members."""
+    event_date = parse_collection_name(collection_dir.name).date
+    members_date = lookup.event_dates.get(metadata.id)
     return (
         [
             CollectionCheckIssue(
-                CollectionIssueCode.CHAPTER_DATE_OVERLAP,
-                collection_date=mine.date,
-                other_chapter=other.dir_name,
-                other_date=other.date,
-            )
-            for other_id, other in sorted(
-                lookup.chapters.items(),
-                key=lambda item: item[1].dir_name,
-            )
-            # Sharing a single boundary day (2019-06-30 in both) is an overlap.
-            if other_id != metadata.id
-            and ranges_overlap((mine.start, mine.end), (other.start, other.end))
+                CollectionIssueCode.EVENT_DATE_DIFFERS,
+                event_date=event_date,
+                members_date=members_date,
+            ),
         ]
-        if mine is not None
+        if members_date is not None and event_date != members_date
         else []
     )
 
@@ -469,7 +404,7 @@ def _check_membership_cycle(
     lookup: _GalleryLookup,
 ) -> list[CollectionCheckIssue]:
     """
-    Report each sub-collection through which this collection contains itself.
+    Report each nested event through which this event contains itself.
 
     A cycle cannot be rendered as nested directories, so ``gallery refresh``
     fails on it; reporting it here lets ``gallery check`` catch it first.
@@ -481,102 +416,33 @@ def _check_membership_cycle(
             member_id=cid,
         )
         for cid in dict.fromkeys(metadata.collections)
-        if closes_cycle(metadata.id, cid, lookup.collection_members)
+        if lookup.closes_cycle(metadata.id, cid)
     ]
 
 
-def _private_smart_issues(
-    metadata: CollectionMetadata,
-    lookup: _GalleryLookup,
-) -> list[CollectionCheckIssue]:
-    """Report private smart collection members that are not private."""
-    return [
-        *[
-            CollectionCheckIssue(
-                CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM,
-                member_type=MemberType.ALBUM,
-                member_id=aid,
-            )
-            for aid in metadata.albums
-            if aid in lookup.album_private and not lookup.album_private[aid]
-        ],
-        *[
-            CollectionCheckIssue(
-                CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION,
-                member_type=MemberType.COLLECTION,
-                member_id=cid,
-            )
-            for cid in metadata.collections
-            if cid in lookup.collection_private and not lookup.collection_private[cid]
-        ],
-    ]
-
-
-def _non_private_issues(
-    metadata: CollectionMetadata,
-    lookup: _GalleryLookup,
-) -> list[CollectionCheckIssue]:
-    """Report the private members of a non-private collection."""
-    return [
-        *[
-            CollectionCheckIssue(
-                CollectionIssueCode.NON_PRIVATE_HAS_PRIVATE_ALBUM,
-                member_type=MemberType.ALBUM,
-                member_id=aid,
-            )
-            for aid in metadata.albums
-            if lookup.album_private.get(aid, False)
-        ],
-        *[
-            CollectionCheckIssue(
-                CollectionIssueCode.NON_PRIVATE_HAS_PRIVATE_COLLECTION,
-                member_type=MemberType.COLLECTION,
-                member_id=cid,
-            )
-            for cid in metadata.collections
-            if lookup.collection_private.get(cid, False)
-        ],
-        *[
-            CollectionCheckIssue(
-                CollectionIssueCode.NON_PRIVATE_HAS_PRIVATE_MEDIA,
-                member_type=media_type,
-                member_id=mid,
-            )
-            for media_type, media_ids in [
-                (MemberType.IMAGE, metadata.images),
-                (MemberType.VIDEO, metadata.videos),
-            ]
-            for mid in media_ids
-            if mid in lookup.media_album
-            and lookup.album_private.get(lookup.media_album[mid], False)
-        ],
-    ]
-
-
-def _check_private_viral(
+def _check_private_media(
     collection_dir: Path,
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
 ) -> list[CollectionCheckIssue]:
-    """
-    Enforce private tag virality.
-
-    - Non-private collections cannot have private members (albums,
-      collections, or media from private albums).
-    - Smart private collections should only include private members
-      (validated here; enforced during smart refresh).
-    - Manual private collections may contain anything: the tag protects the
-      collection, not its contents.
-    """
-    is_private = parse_collection_name(collection_dir.name).private
-    is_smart = metadata.members == CollectionMembers.SMART
-    match (is_private, is_smart):
-        case (True, True):
-            return _private_smart_issues(metadata, lookup)
-        case (False, _):
-            return _non_private_issues(metadata, lookup)
-        case _:
-            return []
+    """Report the media from private albums that a public selection holds."""
+    return (
+        []
+        if parse_collection_name(collection_dir.name).private
+        else [
+            CollectionCheckIssue(
+                CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA,
+                member_type=media_type,
+                member_id=media_id,
+            )
+            for media_type, media_ids in (
+                (MemberType.IMAGE, metadata.images),
+                (MemberType.VIDEO, metadata.videos),
+            )
+            for media_id in media_ids
+            if lookup.media_album.get(media_id) in lookup.private_albums
+        ]
+    )
 
 
 def _load_for_check(
@@ -597,20 +463,28 @@ def _load_for_check(
     )
 
 
-def _metadata_issues(
+def _kind_issues(
     collection_dir: Path,
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
 ) -> tuple[CollectionCheckIssue, ...]:
-    return (
-        *_check_collection_config(metadata),
-        *_check_member_existence(metadata, lookup),
-        *_check_date_coverage(collection_dir, metadata, lookup),
-        *_check_smart_no_media(metadata),
-        *_check_chapter_no_overlap(collection_dir, metadata, lookup),
-        *_check_membership_cycle(metadata, lookup),
-        *_check_private_viral(collection_dir, metadata, lookup),
-    )
+    """Return what breaks the rules of the collection's kind."""
+    kind = find_collection_kind(collection_dir)
+    match kind:
+        case None:
+            return (CollectionCheckIssue(CollectionIssueCode.NO_KIND),)
+        case CollectionKind.EVENT:
+            return (
+                *_check_member_types(kind, metadata, lookup),
+                *_check_one_event_each(metadata, lookup),
+                *_check_membership_cycle(metadata, lookup),
+                *_check_event_date(collection_dir, metadata, lookup),
+            )
+        case CollectionKind.SELECTION:
+            return (
+                *_check_member_types(kind, metadata, lookup),
+                *_check_private_media(collection_dir, metadata, lookup),
+            )
 
 
 def check_collection(
@@ -624,15 +498,19 @@ def check_collection(
     A missing or unreadable metadata file is reported as an issue, not raised.
     The folder name is checked either way, against the gallery's *name_rules* too.
     """
+    resolved = collection_dir.resolve()
     naming = tuple(
         CollectionCheckIssue(CollectionIssueCode.NAMING, naming_issue=issue)
-        for issue in check_collection_naming(collection_dir.name, name_rules)
+        for issue in check_collection_naming(resolved.name, name_rules)
     )
     match _load_for_check(collection_dir):
         case CollectionCheckIssue() as issue:
             issues: tuple[CollectionCheckIssue, ...] = (issue,)
         case metadata:
-            issues = _metadata_issues(collection_dir, metadata, lookup)
+            issues = (
+                *_check_member_existence(metadata, lookup),
+                *_kind_issues(resolved, metadata, lookup),
+            )
     return CollectionCheckResult(
         collection_dir=collection_dir,
         issues=(*naming, *issues),

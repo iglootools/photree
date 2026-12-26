@@ -35,7 +35,7 @@ from photree.album.naming import (
     split_tags,
 )
 from photree.dates import DATE_PREFIX_RE, parse_year_prefix
-from photree.foundation.layout import COLLECTIONS_DIR
+from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
 
 
@@ -105,8 +105,8 @@ def normalize_collection_name(
     """
     Return *name* as the naming rules write it.
 
-    The album rules, so an implicit collection keeps the name of its series:
-    see :func:`~photree.album.naming.normalize_album_name`.
+    The album rules, so an event is written as the series of its albums is: see
+    :func:`~photree.album.naming.normalize_album_name`.
     """
     text = normalize_text(name)
     parsed = parse_collection_name(text)
@@ -129,20 +129,21 @@ def parse_collection_year(name: str) -> str | None:
     """
     Extract the start year from a collection name, or ``None`` for dateless.
 
-    Used for placing collections in ``collections/YYYY/`` directories.
+    Used for placing events in ``collections/events/YYYY/`` directories.
     """
     parsed = parse_collection_name(name)
     # A parsed date always matches the date grammar, so it starts with a year.
     return parse_year_prefix(parsed.date) if parsed.date is not None else None
 
 
-def collection_target_dir(gallery_dir: Path, name: str) -> Path:
-    """Return where a collection named *name* goes: under its start year, if any."""
+def event_target_dir(gallery_dir: Path, name: str) -> Path:
+    """Return where an event named *name* goes: under its start year, if dated."""
+    events_dir = gallery_dir / COLLECTIONS_DIR / EVENTS_DIR
     match parse_collection_year(name):
         case None:
-            return gallery_dir / COLLECTIONS_DIR / name
+            return events_dir / name
         case year:
-            return gallery_dir / COLLECTIONS_DIR / year / name
+            return events_dir / year / name
 
 
 def _date_issues(name: str, parsed: ParsedCollectionName) -> list[NamingIssue]:

@@ -17,9 +17,9 @@ from photree.common.sysdeps import SystemDependency
 from tests.fakes import ALL_DEPS_RUNTIME, fake_runtime
 from tests.testkit import (
     make_album,
+    make_event,
     make_gallery,
     make_gallery_album,
-    make_gallery_collection,
 )
 
 
@@ -48,7 +48,7 @@ class TestManagedGalleryOf:
 
     def test_collection_under_collections_is_managed(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        collection, _ = make_gallery_collection(gallery, "2024 - Best")
+        collection, _ = make_event(gallery, "2024 - Best")
 
         assert managed_gallery_of(collection) == gallery.resolve()
 

@@ -270,7 +270,7 @@ def _plan_rename(
     exist. A field holding a separator (`` - ``, `` @ ``) or a tag builds a
     name that parses back to other fields: ``Paris @ Night`` as a title
     reads back as title ``Paris`` at location ``Night``, and ``A - B`` as
-    series ``A``, which the next refresh turns into an implicit collection.
+    series ``A``.
     A field that reads back unchanged can still break a naming rule, such
     as a stray ``@`` in ``Paris@Night``.
     """

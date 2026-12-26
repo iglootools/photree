@@ -106,8 +106,8 @@ class TestFormatNamingIssue:
         issue = check_album_naming("2024-07-14 - Trip [x] - Hike")[0]
 
         assert format_naming_issue(issue) == (
-            'series "Trip [x]" ends with a "[...]" group, which its implicit '
-            "collection would read as tags: move or remove the brackets"
+            'series "Trip [x]" ends with a "[...]" group, which an event '
+            "of that name would read as tags: move or remove the brackets"
         )
 
     def test_separator_in_field_names_the_field(self) -> None:

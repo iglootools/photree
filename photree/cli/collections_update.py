@@ -20,7 +20,7 @@ def plan_collections_update(
     gallery_dir: Path,
     replacements: Mapping[str, tuple[str, ...]],
 ) -> CollectionsUpdate:
-    """Plan replacing album IDs in the manual collections of *gallery_dir*."""
+    """Plan replacing album IDs in the collections of *gallery_dir*."""
     plan = plan_album_replacement(gallery_dir, replacements)
     return CollectionsUpdate(
         collections=tuple(collection_dir for collection_dir, _ in plan.updates),

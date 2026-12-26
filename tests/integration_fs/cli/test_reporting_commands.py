@@ -19,8 +19,6 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
 )
 from photree.foundation.linking import LinkMode
@@ -134,14 +132,14 @@ def gallery(tmp_path: Path) -> _Gallery:
     album_id = generate_album_id()
     save_album_metadata(album, AlbumMetadata(id=album_id))
     refresh_album_derived_data(album, link_mode=LinkMode.HARDLINK)
-    collection = root / "collections" / "2024" / "2024-06 - Summer [x] Trip"
+    collection = (
+        root / "collections" / "events" / "2024" / "2024-06-15 - Summer [x] Trip"
+    )
     collection.mkdir(parents=True)
     save_collection_metadata(
         collection,
         CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
             albums=[album_id],
         ),
     )
@@ -270,7 +268,7 @@ class TestGalleryReports:
         )
 
         assert "Found 1 collection(s)." in result.output
-        assert "2024-06 - Summer [x] Trip" in result.output
+        assert "2024-06-15 - Summer [x] Trip" in result.output
         assert "members: albums=1" in result.output
 
 
@@ -308,8 +306,8 @@ class TestCollectionReports:
             str(gallery.collection),
         )
 
-        assert "directory: 2024-06 - Summer [x] Trip" in result.output
-        assert "lifecycle: explicit" in result.output
+        assert "directory: 2024-06-15 - Summer [x] Trip" in result.output
+        assert "kind: event" in result.output
         assert "albums: 1" in result.output
 
     def test_collections_check_passes_a_consistent_gallery(
@@ -318,5 +316,5 @@ class TestCollectionReports:
     ) -> None:
         result = _invoke("collections", "check", "--gallery-dir", str(gallery.root))
 
-        assert "2024-06 - Summer [x] Trip" in result.output
+        assert "2024-06-15 - Summer [x] Trip" in result.output
         assert "1 collection(s) checked, 0 with issues." in result.output

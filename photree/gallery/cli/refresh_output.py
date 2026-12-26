@@ -18,6 +18,7 @@ from photree.album.output import format_naming_issue
 from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
+from photree.collection.output import format_without_kind
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -123,64 +124,46 @@ def format_collection_refresh_error(
                 f"be read\nRun {_collection_check(err.path, cwd, gallery_dir)} to "
                 "investigate."
             )
+        case CollectionRefreshErrorKind.COLLECTION_WITHOUT_KIND:
+            return (
+                f"{format_without_kind(err.path or gallery_dir, cwd)}\n"
+                f"Then run {refresh}."
+            )
         case CollectionRefreshErrorKind.DATE_COLLISION:
             return (
                 f"date collision on {err.name}: {', '.join(err.album_names)}\n"
                 "Add part numbers to disambiguate; run "
                 f"{_gallery_command('check', cwd, gallery_dir)} for the full report."
             )
-        case CollectionRefreshErrorKind.ALBUM_RENAME_CONFLICT:
-            return (
-                f"album {_path(err.path, cwd)}: cannot sync its title, "
-                f"{_path(err.target, cwd)} is already taken\n"
-                f"Rename one of the two albums, then run {refresh}."
-            )
-        case CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS:
-            source = (
-                f"cannot rename {_path(err.path, cwd)}"
-                if err.path is not None
-                else "cannot create implicit collection"
-            )
-            return (
-                f"{source}: {_path(err.target, cwd)} already exists\n"
-                f"Move the existing directory away, then run {refresh}."
-            )
-        case CollectionRefreshErrorKind.FILESYSTEM_ERROR:
-            paths = " -> ".join(
-                _path(p, cwd) for p in (err.path, err.target) if p is not None
-            )
-            return (
-                f"cannot write {paths or '?'}: {_cause(err.cause)}\n"
-                "The changes listed above were applied. Fix the cause, then run "
-                f"{refresh}."
-            )
-        case CollectionRefreshErrorKind.SERIES_NAME_CONFLICT:
-            return (
-                f"implicit collection '{err.name}' is claimed by two separate "
-                "runs of the same series on the same dates\n"
-                f"Give the runs distinct series names, then run {refresh}."
-            )
-        case CollectionRefreshErrorKind.SERIES_NAME_TOO_LONG:
-            list_csv = _gallery_command(
-                "list-albums --output csv --file albums.csv",
-                cwd,
-                gallery_dir,
-            )
-            rename = _gallery_command("rename-from-csv albums.csv", cwd, gallery_dir)
+        case CollectionRefreshErrorKind.IN_SEVERAL_EVENTS:
             return "\n".join(
                 [
+                    f"{_path(err.path, cwd)} is in several events:",
+                    *(indent(_path(event, cwd)) for event in err.events),
                     (
-                        f"series '{err.name}': its implicit collection name (the "
-                        "albums' date range plus the series) would be over "
-                        f"{MAX_NAME_BYTES} bytes, in albums:"
-                    ),
-                    *(indent(name) for name in err.album_names),
-                    (
-                        "Shorten the series in these albums' names, e.g. edit the "
-                        f"series column of {list_csv} and apply it with {rename}, "
-                        f"then run {refresh}."
+                        "An album or an event is in one event at most: remove it "
+                        "from the .photree/collection.yaml of the others, then run "
+                        f"{refresh}."
                     ),
                 ],
+            )
+        case CollectionRefreshErrorKind.EVENT_CYCLE:
+            return (
+                f"event {_path(err.path, cwd)} contains itself through the events "
+                f"it lists\nRun {_collection_check(err.path, cwd, gallery_dir)} to "
+                "investigate."
+            )
+        case CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG:
+            return (
+                f"event {_path(err.path, cwd)}: with the dates of what it holds, "
+                f"its name would be over {MAX_NAME_BYTES} bytes\n"
+                f"Shorten its title, then run {refresh}."
+            )
+        case CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS:
+            return (
+                f"cannot rename {_path(err.path, cwd)}: {_path(err.target, cwd)} "
+                "is already taken\n"
+                f"Rename one of the two events, then run {refresh}."
             )
         case CollectionRefreshErrorKind.COLLECTION_MOVE_FAILED:
             failure = (
@@ -206,25 +189,9 @@ def format_collection_refresh_error(
 
 
 def format_collection_changes(result: CollectionRefreshResult) -> list[str]:
-    """One line per collection change (unindented), plus the album renames."""
-    changes = [
-        *(f"created: {name}" for name in result.created),
-        *(f"updated: {name}" for name in result.updated),
-        *(f"renamed: {old} -> {new}" for old, new in result.renamed),
-        *(
-            f"deleted: {name}"
-            + (
-                " (directory kept: it holds other files)"
-                if name in result.kept_directories
-                else ""
-            )
-            for name in result.deleted
-        ),
-    ]
-    renames = [f"{old} -> {new}" for old, new in result.album_renames]
-    return [
-        *(changes or ([] if renames else ["no changes"])),
-        *(["", "Album title sync:", *renames] if renames else []),
+    """One line per collection change (unindented)."""
+    return [f"renamed: {old} -> {new}" for old, new in result.renamed] or [
+        "no changes",
     ]
 
 

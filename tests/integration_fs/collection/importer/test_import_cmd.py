@@ -12,7 +12,6 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
-from photree.collection.id import generate_collection_id
 from photree.collection.importer.import_members import (
     CollectionImportError,
     CollectionImportErrorKind,
@@ -27,22 +26,17 @@ from photree.collection.importer.selection import (
     SelectionErrorKind,
     read_selection,
 )
-from photree.collection.store.metadata import (
-    load_collection_metadata,
-    save_collection_metadata,
-)
+from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
-    CollectionStrategy,
 )
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
+    make_event,
     make_gallery,
     make_gallery_album,
-    make_gallery_collection,
+    make_selection,
     write_file,
 )
 
@@ -62,7 +56,7 @@ class TestCollectionImportCmd:
     def test_import_from_csv(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
 
         ext_id = format_album_external_id(album_id)
         _write_csv(col_dir / SELECTION_CSV, [ext_id])
@@ -89,7 +83,7 @@ class TestCollectionImportCmd:
     def test_import_from_dir(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
 
         sel_dir = col_dir / SELECTION_DIR
         sel_dir.mkdir()
@@ -113,7 +107,7 @@ class TestCollectionImportCmd:
 
     def test_import_fails_on_unresolved(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
 
         _write_csv(col_dir / SELECTION_CSV, ["nonexistent-album"])
 
@@ -133,7 +127,7 @@ class TestCollectionImportCmd:
     def test_dry_run_no_changes(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
 
         ext_id = format_album_external_id(album_id)
         _write_csv(col_dir / SELECTION_CSV, [ext_id])
@@ -161,16 +155,10 @@ class TestCollectionImportCmd:
         gallery = make_gallery(tmp_path)
         _, album_id1 = make_gallery_album(gallery, "2024-07-14 - Trip A")
         _, album_id2 = make_gallery_album(gallery, "2024-07-15 - Trip B")
-        col_dir = tmp_path / "my-collection"
-        col_dir.mkdir()
-        save_collection_metadata(
-            col_dir,
-            CollectionMetadata(
-                id=generate_collection_id(),
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
-                albums=[album_id1],
-            ),
+        col_dir, _ = make_event(
+            gallery,
+            "2024-07-14--2024-07-15 - Trips",
+            albums=[album_id1],
         )
 
         ext_id2 = format_album_external_id(album_id2)
@@ -213,7 +201,7 @@ class TestCollectionImportCmd:
 
     def test_fails_without_selection(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
 
         result = invoke_cli(
             [
@@ -230,17 +218,15 @@ class TestCollectionImportCmd:
 
 
 class TestImportRefusesForbiddenMembers:
-    def test_private_album_is_refused_in_a_non_private_collection(
-        self,
-        tmp_path: Path,
-    ) -> None:
+    def test_album_of_another_event_is_refused(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         make_gallery_album(gallery, "2024-07-14 - Trip")
-        make_gallery_album(gallery, "2024-07-15 - Secret [private]")
-        col_dir, _ = make_gallery_collection(gallery, "2024 - Picks")
+        _, taken = make_gallery_album(gallery, "2024-07-15 - Lake")
+        make_event(gallery, "2024-07-15 - Weekend", albums=[taken])
+        col_dir, _ = make_event(gallery, "2024 - Summer")
         _write_csv(
             col_dir / SELECTION_CSV,
-            ["2024-07-14 - Trip", "2024-07-15 - Secret [private]"],
+            ["2024-07-14 - Trip", "2024-07-15 - Lake"],
         )
 
         result = invoke_cli(
@@ -248,30 +234,33 @@ class TestImportRefusesForbiddenMembers:
         )
 
         assert result.exit_code == 1
-        assert "[2024-07-15 - Secret [private]] private album" in result.output
+        assert (
+            "[2024-07-15 - Lake] already in the event '2024-07-15 - Weekend'"
+            in result.output
+        )
         assert _load(col_dir).albums == []
         assert (col_dir / SELECTION_CSV).exists()
 
-    def test_private_collection_takes_a_private_album(self, tmp_path: Path) -> None:
+    def test_selection_refuses_an_album(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-07-15 - Secret [private]")
-        col_dir, _ = make_gallery_collection(gallery, "2024 - Picks [private]")
-        _write_csv(col_dir / SELECTION_CSV, ["2024-07-15 - Secret [private]"])
+        make_gallery_album(gallery, "2024-07-14 - Trip")
+        col_dir, _ = make_selection(gallery, "Best")
+        _write_csv(col_dir / SELECTION_CSV, ["2024-07-14 - Trip"])
 
         result = invoke_cli(
             ["collection", "import", "-c", str(col_dir), "-g", str(gallery)],
         )
 
-        assert result.exit_code == 0, result.output
-        assert _load(col_dir).albums == [album_id]
+        assert result.exit_code == 1
+        assert "a selection holds only images and videos" in result.output
 
-    def test_collection_containing_the_target_is_refused(
+    def test_event_containing_the_target_is_refused(
         self,
         tmp_path: Path,
     ) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, col_id = make_gallery_collection(gallery, "2024 - Year")
-        make_gallery_collection(gallery, "2024 - Faves", collections=[col_id])
+        col_dir, col_id = make_event(gallery, "2024 - Year")
+        make_event(gallery, "2024 - Faves", collections=[col_id])
         _write_csv(col_dir / SELECTION_CSV, ["2024 - Faves"])
 
         result = invoke_cli(
@@ -285,7 +274,7 @@ class TestImportRefusesForbiddenMembers:
 
 class TestSelectionDateErrors:
     def test_invalid_date_is_reported_with_row_and_value(self, tmp_path: Path) -> None:
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(tmp_path, "2024-07-14 - Event")
         (col_dir / SELECTION_CSV).write_text(
             "entry,date\nIMG_0001.HEIC,2024-07-14\nIMG_0002.HEIC,14/07/2024\n",
             encoding="utf-8",
@@ -308,7 +297,7 @@ class TestSelectionDateErrors:
         # entry was resolved without the disambiguation the user asked for.
         gallery = make_gallery(tmp_path)
         make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
         (col_dir / SELECTION_CSV).write_text(
             "entry,date\n2024-07-14 - Trip,yesterday\n",
             encoding="utf-8",
@@ -336,7 +325,7 @@ class TestSelectionCsvErrors:
         # on to-import/ alone and then deleted the CSV with its rows.
         gallery = make_gallery(tmp_path)
         make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
         write_file(col_dir / SELECTION_DIR / "2024-07-14 - Trip", "")
         (col_dir / SELECTION_CSV).write_text(
             "2024-07-14 - Trip,\n",
@@ -357,7 +346,7 @@ class TestSelectionCsvErrors:
 
     def test_batch_import_reports_non_utf8_csv(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
         (col_dir / SELECTION_CSV).write_bytes("entry\nÉté\n".encode("latin-1"))
 
         result = invoke_cli(
@@ -373,7 +362,7 @@ class TestPlanCollectionImport:
     def test_plan_reports_what_the_import_does(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "2024-07-14 - Event")
         _write_csv(col_dir / SELECTION_CSV, [format_album_external_id(album_id)])
         before = _load(col_dir)
 
@@ -387,24 +376,18 @@ class TestPlanCollectionImport:
 
 
 class TestImportMembersErrors:
-    def test_smart_collection_raises_structured_error(self, tmp_path: Path) -> None:
+    def test_collection_without_a_kind_raises_structured_error(
+        self,
+        tmp_path: Path,
+    ) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir = tmp_path / "smart"
-        col_dir.mkdir()
-        save_collection_metadata(
-            col_dir,
-            CollectionMetadata(
-                id=generate_collection_id(),
-                members=CollectionMembers.SMART,
-                lifecycle=CollectionLifecycle.EXPLICIT,
-                strategy=CollectionStrategy.DATE_RANGE,
-            ),
-        )
+        col_dir, _ = make_collection(gallery / "collections", "Best")
+        _write_csv(col_dir / SELECTION_CSV, ["x"])
 
         with pytest.raises(CollectionImportError) as exc_info:
             import_collection_members(col_dir, lambda: scan_gallery(gallery))
 
-        assert exc_info.value.kind == CollectionImportErrorKind.SMART_COLLECTION
+        assert exc_info.value.kind == CollectionImportErrorKind.NO_KIND
         assert exc_info.value.collection_dir == col_dir
 
     def test_missing_metadata_raises_structured_error(self, tmp_path: Path) -> None:
@@ -419,7 +402,7 @@ class TestImportMembersErrors:
 class TestCollectionsImportCmd:
     def test_reports_each_failure_with_reason(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "my-event")
         _write_csv(col_dir / SELECTION_CSV, ["nonexistent-album"])
 
         result = invoke_cli(
@@ -446,7 +429,7 @@ class TestCollectionsImportCmd:
         suggested: str,
     ) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_event(gallery, "my-event")
         _write_csv(col_dir / SELECTION_CSV, ["nonexistent-album"])
         chdir(tmp_path)
 
@@ -455,7 +438,8 @@ class TestCollectionsImportCmd:
         )
 
         assert (
-            'photree collection import --collection-dir "my-collection" '
+            "photree collection import --collection-dir "
+            '"gallery/collections/events/my-event" '
             f'--gallery-dir "gallery"{suggested}\n'
         ) in result.output
 
@@ -472,7 +456,7 @@ class TestCollectionsImportCmd:
                 },
             ),
         )
-        col_dir, _ = make_collection(tmp_path, "my-collection")
+        col_dir, _ = make_selection(gallery, "Best")
         (col_dir / SELECTION_CSV).write_text(
             "entry,date\nIMG_0001.HEIC,2023-01-01\n",
             encoding="utf-8",
@@ -493,18 +477,19 @@ class TestCollectionsImportCmd:
         gallery = make_gallery(tmp_path)
         broken, _ = make_gallery_album(gallery, "2024-07-01 - Broken")
         (broken / ".photree" / "album.yaml").write_text("- nope\n", encoding="utf-8")
-        make_gallery_album(gallery, "2024-07-14 - Trip")
-        first, _ = make_collection(tmp_path, "my-collection")
-        second, _ = make_collection(tmp_path, "second")
-        for col_dir in (first, second):
-            _write_csv(col_dir / SELECTION_CSV, ["2024-07-14 - Trip"])
+        dirs = [
+            make_event(gallery, f"2024-07-14 - {title}")[0] for title in ("One", "Two")
+        ]
+        for col_dir in dirs:
+            make_gallery_album(gallery, f"{col_dir.name} album")
+            _write_csv(col_dir / SELECTION_CSV, [f"{col_dir.name} album"])
 
         result = invoke_cli(
             [
                 "collections",
                 "import",
-                *("-c", str(first), "-c", str(second)),
-                *("-g", str(gallery)),
+                *("-c", str(dirs[0]), "-c", str(dirs[1])),
+                *("-g", str(gallery), "--no-gallery-refresh"),
             ],
         )
 

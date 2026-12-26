@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from photree.album.id import format_album_external_id, generate_album_id
 from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
@@ -7,12 +9,7 @@ from photree.collection.output import (
     format_collection_issue,
     format_issue_suggestions,
 )
-from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionStrategy,
-    MemberType,
-)
+from photree.collection.store.protocol import CollectionKind, MemberType
 
 
 class TestFormatCollectionIssue:
@@ -37,17 +34,47 @@ class TestFormatCollectionIssue:
 
         assert format_collection_issue(issue) == "image not-a-uuid not found in gallery"
 
-    def test_date_not_covered_names_both_dates(self) -> None:
+    @pytest.mark.parametrize(
+        ("event_date", "said"),
+        [("2024", "is dated 2024"), (None, "has no date")],
+    )
+    def test_event_date_differing_names_both_dates(
+        self,
+        event_date: str | None,
+        said: str,
+    ) -> None:
         issue = CollectionCheckIssue(
-            CollectionIssueCode.DATE_NOT_COVERED,
-            member_type=MemberType.COLLECTION,
-            member_id="x",
-            member_date="2023-05",
-            collection_date="2024",
+            CollectionIssueCode.EVENT_DATE_DIFFERS,
+            event_date=event_date,
+            members_date="2023-05",
         )
 
         assert format_collection_issue(issue) == (
-            "collection x date 2023-05 outside collection range 2024"
+            f"the event {said}, but what it holds is from 2023-05"
+        )
+
+    def test_member_of_another_event_names_the_event(self) -> None:
+        issue = CollectionCheckIssue(
+            CollectionIssueCode.IN_ANOTHER_EVENT,
+            member_type=MemberType.ALBUM,
+            member_id="x",
+            other_event="2024-07 - Iceland",
+        )
+
+        assert format_collection_issue(issue) == (
+            "album x is also in the event '2024-07 - Iceland'"
+        )
+
+    def test_member_not_allowed_says_what_the_kind_holds(self) -> None:
+        issue = CollectionCheckIssue(
+            CollectionIssueCode.MEMBER_NOT_ALLOWED,
+            member_type=MemberType.ALBUM,
+            member_id="x",
+            collection_kind=CollectionKind.SELECTION,
+        )
+
+        assert format_collection_issue(issue) == (
+            "album x cannot be in it: a selection holds only images and videos"
         )
 
     def test_membership_cycle_names_the_member(self) -> None:
@@ -58,21 +85,7 @@ class TestFormatCollectionIssue:
         )
 
         assert format_collection_issue(issue) == (
-            "collection x contains this collection back (membership cycle)"
-        )
-
-    def test_invalid_config_names_the_combination(self) -> None:
-        issue = CollectionCheckIssue(
-            CollectionIssueCode.INVALID_COLLECTION_CONFIG,
-            config=(
-                CollectionMembers.MANUAL,
-                CollectionLifecycle.IMPLICIT,
-                CollectionStrategy.IMPORT,
-            ),
-        )
-
-        assert format_collection_issue(issue).startswith(
-            "invalid combination: members=manual, lifecycle=implicit, strategy=import.",
+            "collection x contains this event back (membership cycle)"
         )
 
     def test_naming_issue_is_rendered_after_name(self) -> None:
@@ -103,8 +116,13 @@ class TestFormatIssueSuggestions:
 
     def test_same_fix_is_suggested_once(self) -> None:
         issues = [
-            CollectionCheckIssue(CollectionIssueCode.SMART_HAS_IMAGES, count=2),
-            CollectionCheckIssue(CollectionIssueCode.SMART_HAS_VIDEOS, count=1),
+            CollectionCheckIssue(
+                CollectionIssueCode.IN_ANOTHER_EVENT,
+                member_type=MemberType.ALBUM,
+                member_id=member_id,
+                other_event="2024-07 - Iceland",
+            )
+            for member_id in ("x", "y")
         ]
 
         assert len(format_issue_suggestions(issues, Path("c"), Path())) == 1

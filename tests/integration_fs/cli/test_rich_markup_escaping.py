@@ -23,11 +23,7 @@ from photree.clihelpers.progress import (
 )
 from photree.collection.cli.stats_output import format_collections_table
 from photree.collection.stats.models import CollectionStatsEntry, GalleryCollectionStats
-from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
-    CollectionStrategy,
-)
+from photree.collection.store.protocol import CollectionKind
 from photree.common.output.formatting import CHECK, markup_escape
 from tests.fakes import invoke_cli
 from tests.testkit import make_album, make_gallery, make_gallery_album, write_file
@@ -176,7 +172,7 @@ class TestCollectionCheck:
         chdir: Callable[[Path], None],
     ) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
-        collection = gallery / "collections" / "Best of [private]"
+        collection = gallery / "collections" / "selections" / "Best of [private]"
         collection.mkdir(parents=True)
         assert invoke_cli(["collection", "init", "-c", str(collection)]).exit_code == 0
         chdir(gallery)
@@ -186,20 +182,14 @@ class TestCollectionCheck:
         )
 
         assert result.exit_code == 0, result.output
-        assert "collections/Best of [private]" in result.output
+        assert "collections/selections/Best of [private]" in result.output
 
 
 class TestStatsTable:
     def test_collection_row_keeps_private_tag(self) -> None:
         stats = GalleryCollectionStats(
             total=1,
-            by_combination={
-                (
-                    CollectionMembers.MANUAL,
-                    CollectionLifecycle.EXPLICIT,
-                    CollectionStrategy.IMPORT,
-                ): 1,
-            },
+            by_kind={CollectionKind.SELECTION: 1},
             total_album_refs=0,
             total_collection_refs=0,
             total_image_refs=0,
@@ -207,9 +197,7 @@ class TestStatsTable:
             collections=(
                 CollectionStatsEntry(
                     name="Best of [private]",
-                    members=CollectionMembers.MANUAL,
-                    lifecycle=CollectionLifecycle.EXPLICIT,
-                    strategy=CollectionStrategy.IMPORT,
+                    kind=CollectionKind.SELECTION,
                     album_count=0,
                     collection_count=0,
                     image_count=0,

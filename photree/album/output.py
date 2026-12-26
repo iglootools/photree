@@ -68,8 +68,8 @@ def format_naming_issue(issue: NamingIssue) -> str:
             )
         case NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP:
             return (
-                f'series "{issue.text}" ends with a "[...]" group, which its '
-                "implicit collection would read as tags: move or remove the "
+                f'series "{issue.text}" ends with a "[...]" group, which an '
+                "event of that name would read as tags: move or remove the "
                 "brackets"
             )
         case NamingIssueCode.SEPARATOR_IN_FIELD:

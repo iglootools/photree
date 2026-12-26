@@ -9,7 +9,7 @@ from photree.collection.store.metadata import (
 )
 from photree.foundation.layout import BROWSABLE_DIR, PHOTREE_DIR
 from tests.fakes import invoke_cli
-from tests.testkit import make_gallery, make_gallery_collection, write_file
+from tests.testkit import make_event, make_gallery, write_file
 
 
 def _setup_album(gallery: Path, name: str = "2024-07-14 - Trip") -> Path:
@@ -30,7 +30,7 @@ class TestGalleryRefreshWithoutAlbums:
     def test_collections_and_browsable_are_refreshed(self, tmp_path: Path) -> None:
         """Regression: "no albums" exited 0 before the gallery-level stages ran."""
         gallery = make_gallery(tmp_path, faces_enabled=False)
-        make_gallery_collection(gallery, "2024-07 - Summer")
+        make_event(gallery, "2024-07 - Summer")
 
         exit_code, output = _refresh(gallery)
 
@@ -71,11 +71,14 @@ class TestGalleryRefreshStages:
         assert "[dry-run] 1 album(s) would be refreshed, 0 failed." in output
         assert not (gallery / BROWSABLE_DIR).exists()
 
-    def test_dry_run_fails_on_a_browsable_render_error(self, tmp_path: Path) -> None:
+    def test_dry_run_fails_on_events_containing_each_other(
+        self,
+        tmp_path: Path,
+    ) -> None:
         """Regression: a dry run reported success where the real run exited 1."""
         gallery = make_gallery(tmp_path, faces_enabled=False)
-        col_a, cid_a = make_gallery_collection(gallery, "2024 - A")
-        _, cid_b = make_gallery_collection(gallery, "2024 - B", collections=[cid_a])
+        col_a, cid_a = make_event(gallery, "2024 - A")
+        _, cid_b = make_event(gallery, "2024 - B", collections=[cid_a])
         meta_a = load_collection_metadata(col_a)
         assert meta_a is not None
         save_collection_metadata(
@@ -86,13 +89,13 @@ class TestGalleryRefreshStages:
         exit_code, output = _refresh(gallery, "--dry-run")
 
         assert exit_code == 1
-        assert "cycle detected: collection" in output
-        assert "✓ browsable" not in output
+        assert "contains itself through the events it lists" in output
+        assert "Browsable:" not in output
 
     def test_collection_error_fails_before_browsable(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         _setup_album(gallery)
-        broken = gallery / "collections" / "Broken"
+        broken = gallery / "collections" / "events" / "Broken"
         (broken / PHOTREE_DIR).mkdir(parents=True)
         (broken / PHOTREE_DIR / "collection.yaml").write_text("", encoding="utf-8")
 

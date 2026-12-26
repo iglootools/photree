@@ -9,8 +9,6 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
 )
 from photree.foundation.gallery_metadata import (
@@ -31,14 +29,12 @@ def _setup_album(gallery: Path, name: str) -> Path:
 
 
 def _dangling_collection(gallery: Path) -> Path:
-    col_dir = gallery / "collections" / "2024" / "2024-07 - Summer"
+    col_dir = gallery / "collections" / "events" / "2024" / "2024-07 - Summer"
     col_dir.mkdir(parents=True)
     save_collection_metadata(
         col_dir,
         CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
             albums=[generate_album_id()],
         ),
     )
@@ -76,7 +72,8 @@ class TestGalleryCheckPhases:
         assert result.exit_code == 1
         assert (
             "'photree collection check --dir "
-            '"gallery/collections/2024/2024-07 - Summer" --gallery-dir "gallery"\''
+            '"gallery/collections/events/2024/2024-07 - Summer" '
+            '--gallery-dir "gallery"\''
         ) in result.output
 
     def test_temp_file_a_killed_write_left_is_reported(self, tmp_path: Path) -> None:

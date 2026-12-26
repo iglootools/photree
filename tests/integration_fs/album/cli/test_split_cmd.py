@@ -18,7 +18,6 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
 from photree.album.store.protocol import CURATED_DIR
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMembers
 from photree.common.exif import set_exif_date_time
 from photree.foundation.layout import PHOTREE_DIR
 from tests.fakes import (
@@ -29,8 +28,8 @@ from tests.fakes import (
 )
 from tests.testkit import (
     file_names,
+    make_event,
     make_gallery,
-    make_gallery_collection,
     make_timed_album,
     mark_album,
     tree_snapshot,
@@ -475,7 +474,7 @@ class TestFilesAndIds:
             "# by hand\n",
         ]
 
-    def test_manual_collection_lists_the_new_albums(self, tmp_path: Path) -> None:
+    def test_event_lists_the_new_albums(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         album = make_timed_album(
             gallery / "albums/2024/2024-07-14 - Lake",
@@ -483,21 +482,15 @@ class TestFilesAndIds:
         )
         metadata = load_album_metadata(album)
         assert metadata is not None
-        best, _ = make_gallery_collection(gallery, "2024 - Best", albums=[metadata.id])
-        smart, _ = make_gallery_collection(
-            gallery,
-            "2024 - Smart",
-            members=CollectionMembers.SMART,
-        )
+        event, _ = make_event(gallery, "2024-07-14 - Trip", albums=[metadata.id])
 
         output = _split(album, "--max-media", "2")
 
         parts = [album.parent / f"2024-07-14 - 0{n} - Lake" for n in (1, 2)]
         ids = [m.id for p in parts if (m := load_album_metadata(p)) is not None]
-        for collection in (best, smart):
-            listed = load_collection_metadata(collection)
-            assert listed is not None
-            assert sorted(listed.albums) == sorted(ids)
+        listed = load_collection_metadata(event)
+        assert listed is not None
+        assert sorted(listed.albums) == sorted(ids)
         assert "Updated the collections listing them:" in output
 
 
