@@ -16,6 +16,9 @@ dependencies = [
   "platformdirs>=4.11.0,<5.0",
   "pyexiftool>=0.5.0,<1.0.0",
   "pydantic>=2.12.5,<3.0.0",
+  # Imported directly for custom errors and schemas, which pydantic does not re-export.
+  # pydantic pins the exact version, so this range only declares it.
+  "pydantic-core>=2.41,<3.0",
   "pyyaml>=6.0,<7.0",
   "insightface>=2,<2.2",
   "onnxruntime>=1.28.0,<2.0",
@@ -43,7 +46,7 @@ dev = [
   "deadcode>=2.7.0,<3.0",
   # The shared build, docs and check commands (guidelines/project-setup/iglootools-cli.md in
   # iglootools/common). Pinned to the release tag; uv.lock records the commit it resolved to.
-  "iglootools @ git+https://github.com/iglootools/common@v6.10.1",
+  "iglootools @ git+https://github.com/iglootools/common@v6.11.0",
 ]
 
 [build-system]

@@ -223,8 +223,8 @@ wheels = [
 
 [[package]]
 name = "iglootools"
-version = "6.10.1"
-source = { git = "https://github.com/iglootools/common?rev=v6.10.1#713a960fad23cf6879158b83d29b4f9e3d3c33a0" }
+version = "6.11.0"
+source = { git = "https://github.com/iglootools/common?rev=v6.11.0#1efe332a2e052634175ab4067932c85db96d50ec" }
 dependencies = [
     { name = "mermaid-ascii-diagrams" },
     { name = "pydeps" },
@@ -494,6 +494,7 @@ dependencies = [
     { name = "opencv-python" },
     { name = "platformdirs" },
     { name = "pydantic" },
+    { name = "pydantic-core" },
     { name = "pyexiftool" },
     { name = "pyyaml" },
     { name = "rich" },
@@ -522,6 +523,7 @@ requires-dist = [
     { name = "opencv-python", specifier = ">=5.1.0.95,<5.2" },
     { name = "platformdirs", specifier = ">=4.11.0,<5.0" },
     { name = "pydantic", specifier = ">=2.12.5,<3.0.0" },
+    { name = "pydantic-core", specifier = ">=2.41,<3.0" },
     { name = "pyexiftool", specifier = ">=0.5.0,<1.0.0" },
     { name = "pyyaml", specifier = ">=6.0,<7.0" },
     { name = "rich", specifier = ">=15.0.0,<16.0" },
@@ -533,7 +535,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "deadcode", specifier = ">=2.7.0,<3.0" },
-    { name = "iglootools", git = "https://github.com/iglootools/common?rev=v6.10.1" },
+    { name = "iglootools", git = "https://github.com/iglootools/common?rev=v6.11.0" },
     { name = "import-linter", specifier = ">=2.15,<3.0" },
     { name = "pytest", specifier = ">=9.1.1,<10.0" },
     { name = "pytest-xdist", specifier = ">=3.8,<4.0" },
