@@ -30,8 +30,13 @@ from photree.gallery import cli as gallery_cli
 from tests.fakes import fake_runtime, invoke_cli
 from tests.testkit import make_gallery, mark_album, write_file
 
-_CHANGES_NO_ALBUM = {"export", "import-check"}
-"""Commands with a ``--dry-run`` that write outside the albums, if at all."""
+_CHANGES_NO_ALBUM = {"decline-suggestions", "export", "import-check"}
+"""
+Commands with a ``--dry-run`` that change nothing a refresh reads.
+
+``export`` writes outside the albums, ``import-check`` writes nothing, and what
+``decline-suggestions`` writes is only read to list suggestions.
+"""
 
 _GALLERY_OWN = {"init", "refresh", "cluster-faces"}
 """

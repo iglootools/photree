@@ -8,6 +8,8 @@ failure helpers at the bottom return plain text instead.
 """
 
 from collections.abc import Sequence
+from itertools import groupby
+from operator import attrgetter
 from pathlib import Path
 
 from photree.album.faces.output import format_face_failures
@@ -18,6 +20,8 @@ from photree.album.output import (
     format_jpeg_failure,
     format_naming_issue,
 )
+from photree.collection.id import format_collection_external_id
+from photree.collection.store.protocol import MemberType
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
@@ -30,6 +34,7 @@ from photree.gallery.import_plan import (
 )
 from photree.gallery.importer import TargetExistsError
 from photree.gallery.reimport_loss import ImportedDifference, ReimportLoss
+from photree.gallery.theme_suggestions import ThemeSuggestion
 
 
 def _shown(path: Path, cwd: Path) -> str:
@@ -225,6 +230,38 @@ def format_normalized_imports(plans: Sequence[AlbumPlan], cwd: Path) -> str:
             ),
         ],
     )
+
+
+THEME_SUGGESTIONS_HINT = (
+    "To add those that belong to a theme, list their IDs in its to-import.csv, then "
+    "run 'photree collection import -c <theme>'. To stop suggesting the others, run "
+    "'photree collection decline-suggestions -c <theme> <id>...'."
+)
+
+
+def format_member_id(suggestion: ThemeSuggestion) -> str:
+    """Return the external ID of the album or event suggested."""
+    return (
+        format_album_external_id(suggestion.member_id)
+        if suggestion.member_type is MemberType.ALBUM
+        else format_collection_external_id(suggestion.member_id)
+    )
+
+
+def format_theme_suggestions(
+    suggestions: tuple[ThemeSuggestion, ...],
+    gallery_dir: Path,
+) -> list[str]:
+    """Return a line for each theme, then one for each of its suggestions."""
+    # The ID too: an album and the event that holds it often have one name.
+    return [
+        line
+        for theme, group in groupby(suggestions, key=attrgetter("theme"))
+        for line in (
+            str(relative_path(theme, gallery_dir)),
+            *(indent(f"{format_member_id(s)}  {s.member.name}") for s in group),
+        )
+    ]
 
 
 def format_skipped(plans: list[AlbumPlan], cwd: Path, *, compared: bool) -> str:

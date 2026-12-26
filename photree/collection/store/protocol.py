@@ -183,6 +183,26 @@ class ThemeMatches(PhotreeModel):
     albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
 
 
+class ThemeSuggestions(PhotreeModel):
+    """What to suggest for a theme, and which suggestions were declined."""
+
+    words: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Whole words of a series, title or location, in any case and with or "
+            "without accents. They suggest albums and events, and add none."
+        ),
+    )
+    declined_albums: list[str] = Field(
+        default_factory=list,
+        description="Internal UUIDs of the albums not to suggest again.",
+    )
+    declined_collections: list[str] = Field(
+        default_factory=list,
+        description="Internal UUIDs of the events not to suggest again.",
+    )
+
+
 class SelectionSubject(PhotreeModel):
     """What a selection shows the best of: a collection, or a period of an era."""
 
@@ -212,6 +232,10 @@ class CollectionMetadata(PhotreeModel):
     matched: ThemeMatches | None = Field(
         default=None,
         description="What the filter matched, written by a refresh. Themes only.",
+    )
+    suggestions: ThemeSuggestions | None = Field(
+        default=None,
+        description="What to suggest for a theme. Themes only.",
     )
     of: SelectionSubject | None = Field(
         default=None,

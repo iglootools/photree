@@ -43,6 +43,11 @@ def format_collection_details(
             if metadata.filter is not None
             else []
         ),
+        *(
+            [f"suggestion words: {', '.join(metadata.suggestions.words)}"]
+            if metadata.suggestions is not None and metadata.suggestions.words
+            else []
+        ),
         *([f"of: {format_subject(metadata.of)}"] if metadata.of is not None else []),
         *([f"location: {parsed.location}"] if parsed.location is not None else []),
         *(["private: yes"] if parsed.private else []),

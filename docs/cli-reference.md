@@ -929,6 +929,7 @@ $ photree collection [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `check`: Check collection integrity (its name, its...
+* `decline-suggestions`: Stop suggesting albums and events for a...
 * `import`: Import members into a collection from...
 * `init`: Initialize collection metadata...
 * `show`: Display collection metadata and parsed name.
@@ -948,6 +949,30 @@ $ photree collection check [OPTIONS]
 
 * `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--help`: Show this message and exit.
+
+### `photree collection decline-suggestions`
+
+Stop suggesting albums and events for a theme.
+
+&#x27;photree gallery list-theme-suggestions&#x27; then leaves them out for this theme.
+What the theme holds does not change.
+
+**Usage**:
+
+```console
+$ photree collection decline-suggestions [OPTIONS] {members}...
+```
+
+**Arguments**:
+
+* `members... <list[str]>`: Albums and events to decline, by name or ID.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree collection import`
@@ -992,6 +1017,7 @@ $ photree collection init [OPTIONS]
 * `--thread <place|occupation|lifestyle|relationship>`: What the era is about. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: Activity the theme&#x27;s albums have in their curated/activities.yaml, such as hiking. Repeat for several: one is enough. Themes only.
+* `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
 * `-n, --dry-run`: Print what would happen without modifying files.
@@ -1035,10 +1061,10 @@ $ photree collection metadata [OPTIONS] COMMAND [ARGS]...
 
 Set what an era, a theme or a selection is about.
 
-That is the thread and periods of an era, the filter of a theme, and what a
-selection is of.
+That is the thread and periods of an era, the filter and suggestion words of
+a theme, and what a selection is of.
 
-The periods or activities given replace all of those there. The
+The periods, activities or words given replace all of those there. The
 gallery holding the collection is then refreshed, which works out what it
 holds.
 
@@ -1054,6 +1080,7 @@ $ photree collection metadata set [OPTIONS]
 * `--thread <place|occupation|lifestyle|relationship>`: What the era is about. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: Activity the theme&#x27;s albums have in their curated/activities.yaml, such as hiking. Repeat for several: one is enough. Themes only.
+* `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
 * `-n, --dry-run`: Print what would happen without modifying files.
@@ -1283,9 +1310,11 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `init`: Initialize gallery metadata...
 * `list-albums`: List all albums in the gallery.
 * `list-collections`: List all collections in the gallery.
+* `list-event-suggestions`: List the albums and events in no event...
 * `list-gps-tracks`: List all GPS tracks in the gallery, and...
 * `list-media`: List all media items across all albums in...
 * `list-name-suggestions`: List the album names worth a look, and...
+* `list-theme-suggestions`: List the albums and events whose names...
 * `refresh`: Refresh all derived data, face clusters,...
 * `rename-collection`: Give a collection another title, and keep...
 * `rename-from-csv`: Rename albums from a CSV file (from...
@@ -1536,6 +1565,28 @@ $ photree gallery list-collections [OPTIONS]
 * `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
+### `photree gallery list-event-suggestions`
+
+List the albums and events in no event that fall within the dates of one.
+
+Each is listed with the shortest event that holds its dates, a longer one
+for an event. These are
+guesses, which no check fails on: an album can be taken during a trip and
+have nothing to do with it.
+
+**Usage**:
+
+```console
+$ photree gallery list-event-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
 ### `photree gallery list-gps-tracks`
 
 List all GPS tracks in the gallery, and their recordings (one CSV row each).
@@ -1586,6 +1637,27 @@ rename-from-csv&#x27;.
 
 ```console
 $ photree gallery list-name-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-theme-suggestions`
+
+List the albums and events whose names have a suggestion word of a theme.
+
+What the theme holds already and what was declined for it are left out.
+These are guesses, which nothing adds by itself: a word in a title can mean
+something else.
+
+**Usage**:
+
+```console
+$ photree gallery list-theme-suggestions [OPTIONS]
 ```
 
 **Options**:

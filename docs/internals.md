@@ -670,6 +670,8 @@ A theme also has:
 | Field | Type | Description |
 |---|---|---|
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml` |
+| `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
+| `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
 | `matched.albums` | list[string] | IDs of what the filter matched, written by `gallery refresh` |
 
 A selection may also have:

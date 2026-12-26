@@ -21,6 +21,7 @@ from photree.collection.store.protocol import (
     EraPeriod,
     SelectionSubject,
     ThemeFilter,
+    ThemeSuggestions,
     Thread,
     find_overlapping_periods,
     is_directory_name,
@@ -67,6 +68,7 @@ class GivenSettings:
     thread: Thread | None = None
     periods: Sequence[str] = ()
     activities: Sequence[str] = ()
+    suggestion_words: Sequence[str] = ()
     subject: SelectionSubject | None = None
 
     @property
@@ -76,7 +78,7 @@ class GivenSettings:
             kind
             for kind, given in (
                 (CollectionKind.ERA, self.thread is not None or self.periods),
-                (CollectionKind.THEME, self.activities),
+                (CollectionKind.THEME, self.activities or self.suggestion_words),
                 (CollectionKind.SELECTION, self.subject is not None),
             )
             if given
@@ -155,14 +157,25 @@ def _with_theme_settings(
     metadata: CollectionMetadata,
     given: GivenSettings,
 ) -> CollectionMetadata:
-    if not all(value.strip() for value in given.activities):
+    if not all(v.strip() for v in (*given.activities, *given.suggestion_words)):
         raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
     current = metadata.filter or ThemeFilter()
     updated = ThemeFilter(
         activities=list(given.activities) or current.activities,
     )
+    suggestions = metadata.suggestions or ThemeSuggestions()
+    updated_suggestions = suggestions.model_copy(
+        update={"words": list(given.suggestion_words) or suggestions.words},
+    )
     return metadata.model_copy(
-        update={"filter": updated if updated != ThemeFilter() else None},
+        update={
+            "filter": updated if updated != ThemeFilter() else None,
+            "suggestions": (
+                updated_suggestions
+                if updated_suggestions != ThemeSuggestions()
+                else None
+            ),
+        },
     )
 
 

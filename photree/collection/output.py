@@ -87,7 +87,7 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 
 _SETTING_OPTIONS = {
     CollectionKind.ERA: ("--thread and --period", "eras"),
-    CollectionKind.THEME: ("--activity", "themes"),
+    CollectionKind.THEME: ("--activity and --suggestion-word", "themes"),
     CollectionKind.SELECTION: ("--of and --of-period", "selections"),
 }
 
@@ -117,7 +117,7 @@ def format_settings_error(error: SettingsError) -> str:
         case SettingsErrorKind.OVERLAPPING_PERIODS:
             return f"the periods {error.value} overlap"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
-            return "--activity takes some text"
+            return "--activity and --suggestion-word take some text"
         case SettingsErrorKind.SUBJECT_NOT_USABLE:
             return (
                 f"a selection cannot be of '{error.value}': it is not an event, an "

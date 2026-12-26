@@ -600,6 +600,14 @@ a weekend at the sea, which holds its own albums.
   the year it starts. So the date may be left out of a new event's name. An
   event that holds no album yet keeps the name it was given.
 
+#### Suggested events
+
+`gallery list-event-suggestions` guesses from the dates: it lists the albums and
+events that are in no event but fall within one, each with the shortest such
+event. An event is only suggested for a longer one. An album can be taken during
+a trip and have nothing to do with it, so no check fails on them. Nothing is
+suggested for an event dated by a month or a year alone, whose days are unknown.
+
 #### Why one event at most
 
 An event answers "what was this part of?", which has one answer. The gallery can
@@ -689,6 +697,20 @@ filter:
 - **A refresh rewrites only what the filter matched**, and keeps what was added
   by hand. To take out an album the filter matched, correct its activities.
 - An album or an event may be in **any number of themes**.
+
+#### Suggestions for a theme
+
+A theme may have **suggestion words**, for what names tell and activities do
+not, such as `Christmas`. `gallery list-theme-suggestions` lists the albums and
+events with one of them in their series, title or location. **It adds nothing**:
+the user lists those that belong with `collection import`, and turns down the
+others with `collection decline-suggestions`, after which they are not suggested
+again for that theme.
+
+- **Words are whole**, in any case and with or without accents: `Cafe` finds
+  `Café`, and `Orange` does not find `Orangerie`.
+- **An event stands for all it holds**, so its albums are not suggested beside
+  it.
 
 #### Why a refresh does not look at names
 

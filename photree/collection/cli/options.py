@@ -63,6 +63,19 @@ ACTIVITY_OPTION = Annotated[
 ]
 
 
+SUGGESTION_WORD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--suggestion-word",
+        help=(
+            "Word, or several in a row, of the names 'photree gallery "
+            "list-theme-suggestions' lists for the theme. It adds nothing to the "
+            "theme. Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+
 OF_OPTION = Annotated[
     Path | None,
     typer.Option(

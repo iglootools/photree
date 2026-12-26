@@ -300,13 +300,17 @@ def make_theme(
     name: str,
     *,
     activities: Sequence[str] = (),
+    suggestion_words: Sequence[str] = (),
 ) -> Path:
-    """Create a theme in ``collections/themes/`` with that filter, not refreshed."""
+    """Create a theme in ``collections/themes/`` with those settings, not refreshed."""
     theme_dir = gallery / COLLECTIONS_DIR / THEMES_DIR / name
     theme_dir.mkdir(parents=True)
     init_collection(
         theme_dir,
-        settings=GivenSettings(activities=activities),
+        settings=GivenSettings(
+            activities=activities,
+            suggestion_words=suggestion_words,
+        ),
     )
     return theme_dir
 

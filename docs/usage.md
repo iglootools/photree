@@ -564,6 +564,13 @@ such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
 
+**Find the albums an event may lack:**
+
+```bash
+# Albums and events in no event that fall within the dates of one
+photree gallery list-event-suggestions
+```
+
 **Make an era:**
 
 ```bash
@@ -597,6 +604,22 @@ The gallery refresh that follows lists in it the albums with one of the
 activities, which are those of the album's `.photree/curated/activities.yaml`. A
 theme may have no filter: list its albums and events with `collection import`,
 as for an event.
+
+**Find what a theme may lack:**
+
+```bash
+# Words that suggest members, and add none
+photree collection metadata set -c "collections/themes/Christmas" \
+  --suggestion-word Christmas --suggestion-word Xmas
+
+# Albums and events with one of the words in their names, by theme, with IDs
+photree gallery list-theme-suggestions
+
+# Add those that belong with to-import.csv, as for an event; never see the
+# others again
+photree collection decline-suggestions -c "collections/themes/Christmas" \
+  album_CGfDJFYCKgz6rNJ9eFo1i "2024-12-02 - Christmas tree farm"
+```
 
 **Pick photos into a selection:**
 
