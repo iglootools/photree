@@ -1287,6 +1287,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-media`: List all media items across all albums in...
 * `list-name-suggestions`: List the album names worth a look, and...
 * `refresh`: Refresh all derived data, face clusters,...
+* `rename-collection`: Give a collection another title, and keep...
 * `rename-from-csv`: Rename albums from a CSV file (from...
 * `show`: Display gallery metadata.
 * `stats`: Show disk usage and content statistics...
@@ -1615,6 +1616,32 @@ $ photree gallery refresh [OPTIONS]
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
 * `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
 * `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--help`: Show this message and exit.
+
+### `photree gallery rename-collection`
+
+Give a collection another title, and keep its date, location and tags.
+
+With --rename-albums, the albums of an event that have its old title as
+their series, those of its nested events included, get the new title. Either
+every name is changed or none is. The gallery is then refreshed.
+
+**Usage**:
+
+```console
+$ photree gallery rename-collection [OPTIONS] {title}
+```
+
+**Arguments**:
+
+* `title <str>`: New title, without the date, location or tags.  [required]
+
+**Options**:
+
+* `-c, --collection-dir <dir>`: Collection directory, in a gallery.  [required]
+* `--rename-albums`: Also rename the event&#x27;s albums whose series is its old title. Events only.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree gallery rename-from-csv`
