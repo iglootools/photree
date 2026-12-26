@@ -1581,6 +1581,10 @@ $ photree gallery import-all [OPTIONS]
 * `-a, --album-dir <list[Path]>`: Album directory to import (repeatable).
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--event <str>`: Title or ID of the event to put every new album in, instead of the one of its series. &#x27;Iceland/Glacier days&#x27; nests the second in the first. An event of that title at most a week away is used, else one is created. An ID, from &#x27;photree gallery list-collections&#x27;, is that event whatever its dates.
+* `--event-activity <list[str]>`: Activity to give the event of --event, the first of nested ones, such as trip (repeatable). The themes of that activity show the event.
+* `--theme <list[str]>`: Name or ID of an existing theme without a filter, to add every new album to (repeatable). For one with a filter, use --activity.
+* `--activity <list[str]>`: Activity to add to the curated/activities.yaml of every new album, such as hiking (repeatable). The themes of that activity show it.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
@@ -1610,6 +1614,10 @@ $ photree gallery import [OPTIONS]
 * `-a, --album-dir <dir>`: Album directory to import into the gallery.  [required]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--event <str>`: Title or ID of the event to put every new album in, instead of the one of its series. &#x27;Iceland/Glacier days&#x27; nests the second in the first. An event of that title at most a week away is used, else one is created. An ID, from &#x27;photree gallery list-collections&#x27;, is that event whatever its dates.
+* `--event-activity <list[str]>`: Activity to give the event of --event, the first of nested ones, such as trip (repeatable). The themes of that activity show the event.
+* `--theme <list[str]>`: Name or ID of an existing theme without a filter, to add every new album to (repeatable). For one with a filter, use --activity.
+* `--activity <list[str]>`: Activity to add to the curated/activities.yaml of every new album, such as hiking (repeatable). The themes of that activity show it.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
