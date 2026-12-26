@@ -1283,6 +1283,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `init`: Initialize gallery metadata...
 * `list-albums`: List all albums in the gallery.
 * `list-collections`: List all collections in the gallery.
+* `list-event-suggestions`: List the albums that are in no event but...
 * `list-gps-tracks`: List all GPS tracks in the gallery, and...
 * `list-media`: List all media items across all albums in...
 * `list-name-suggestions`: List the album names worth a look, and...
@@ -1532,6 +1533,27 @@ $ photree gallery list-collections [OPTIONS]
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--metadata / --no-metadata`: Show parsed collection metadata (default: enabled).  [default: metadata]
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-event-suggestions`
+
+List the albums that are in no event but fall within the dates of one.
+
+Each is listed with the shortest event that holds its dates. These are
+guesses, which no check fails on: an album can be taken during a trip and
+have nothing to do with it.
+
+**Usage**:
+
+```console
+$ photree gallery list-event-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-o, --output <human|csv>`: Output format.  [default: human]
 * `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.

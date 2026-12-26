@@ -620,6 +620,11 @@ out of, nor edits its name. A reimport changes no event either.
 each time is another event. Days without a photo in the middle of a trip are
 not.
 
+**What the series does not say**, `gallery list-event-suggestions` guesses from
+the dates: it lists the albums that are in no event but fall within one, each
+with the shortest such event. An album can be taken during a trip and have
+nothing to do with it, so no check fails on them.
+
 #### Why one event at most
 
 An event answers "what was this part of?", which has one answer. The gallery can

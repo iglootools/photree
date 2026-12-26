@@ -570,6 +570,13 @@ such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
 
+**Find the albums an event may lack:**
+
+```bash
+# Albums in no event that fall within the dates of one, by event
+photree gallery list-event-suggestions
+```
+
 **Make an era:**
 
 ```bash

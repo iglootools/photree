@@ -252,9 +252,10 @@ side; output modules live next to the logic they render (`output.py` or
   of a gallery; `cli/` the `gps-tracks` commands.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
-  (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
-  metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
-  suggesting better ones), `faces/` (clustering), `gps_links.py` (the links from
-  albums to GPS tracks), `index.py`, `stats.py`.
-  `gallery refresh` delegates the collections to
+  (the `browsable/` tree), `settings.py` (`gallery init` and
+  `gallery metadata set`), `names.py` and `name_suggestions.py` (normalizing
+  names, and suggesting better ones), `collection_renaming.py`,
+  `event_suggestions.py` (the event an album may belong to), `faces/`
+  (clustering), `gps_links.py` (the links from albums to GPS tracks),
+  `index.py`, `stats.py`. `gallery refresh` delegates the collections to
   `collection.refresh_collections`.
