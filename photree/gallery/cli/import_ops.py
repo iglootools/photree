@@ -25,6 +25,7 @@ from photree.clihelpers.progress import (
     run_with_spinner,
 )
 from photree.clihelpers.usage import requires_option_error
+from photree.collection.series import read_events
 from photree.common.exif import exiftool_session
 from photree.common.fs import relative_path
 from photree.common.journal import undone_on_failure
@@ -54,6 +55,7 @@ from photree.gallery.output import (
     format_import_errors,
     format_import_failure_labels,
     format_normalized_imports,
+    format_series_events,
     format_skipped,
 )
 
@@ -77,7 +79,8 @@ def plan_imports_or_exit(
     A reimport that would lose files of the gallery fails it, unless *force*:
     those files are then listed as a warning. *force* without *reimport* is a
     usage error. With *normalize_names*, the albums whose name is not normalized
-    are planned under the one that is, and listed.
+    are planned under the one that is, and listed. So are the events the new
+    albums go into, by their series.
     """
     if force and not reimport:
         raise requires_option_error(("--force", "--reimport"))
@@ -93,6 +96,7 @@ def plan_imports_or_exit(
             compare_imported=compare_imported,
             name_rules=resolve_name_rules(gallery_dir),
             normalize_names=normalize_names,
+            events=read_events(gallery_dir),
         ),
     )
     if plan.has_errors:
@@ -102,6 +106,8 @@ def plan_imports_or_exit(
         err_console.print(format_forced_losses(plan.reimport_losses, cwd) + "\n")
     if renamed := [p for p in plan.to_import if p.renamed]:
         console.print(format_normalized_imports(renamed, cwd) + "\n")
+    if joining := [p for p in plan.to_import if p.event is not None]:
+        console.print(format_series_events(joining) + "\n")
     return plan
 
 

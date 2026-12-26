@@ -23,13 +23,14 @@ from photree.album.refresh import (
     RefreshFn,
     refresh_album_derived_data,
 )
-from photree.album.store.metadata import save_album_metadata
+from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.series import read_events
 from photree.common.exif import ExifTagReader
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
 from tests.fakes import copy_convert_single, fake_album_runtime, invoke_cli
-from tests.testkit import make_gallery, write_file
+from tests.testkit import make_event, make_gallery, write_file
 
 
 def _copy_refresh(
@@ -688,3 +689,85 @@ class TestFaceDetection:
 
         assert len(passed) == 1
         assert passed[0] is not None
+
+
+class TestSeries:
+    """The series of a new album puts it in an event."""
+
+    @staticmethod
+    def _import(gallery: Path, base: Path, *args: str) -> str:
+        result = invoke_cli(
+            ["gallery", "import-all", "-d", str(base), "-g", str(gallery), *args],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+        assert result.exit_code == 0, result.output
+        return result.output
+
+    @staticmethod
+    def _events(gallery: Path) -> dict[str, set[str]]:
+        """Return the names of the albums each event lists."""
+        names = {
+            metadata.id: album.name
+            for album in gallery.glob("albums/*/*")
+            if (metadata := load_album_metadata(album)) is not None
+        }
+        return {
+            event.path.name: {names[album_id] for album_id in event.albums}
+            for event in read_events(gallery)
+        }
+
+    def test_import_creates_the_event_and_a_later_one_joins_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        town = "2024-07-14 - Trip to Lisbon - Old town"
+        beach = "2024-07-15 - Trip to Lisbon - Beach [private]"
+        hills = "2024-07-18 - Trip to Lisbon - Hills"
+        for name in (town, beach, "2024-07-20 - Picnic"):
+            _make_source(tmp_path / "first", name)
+        _make_source(tmp_path / "second", hills)
+
+        output = self._import(gallery, tmp_path / "first")
+
+        assert "2024-07-14--2024-07-15 - Trip to Lisbon (new)" in output
+        assert self._events(gallery) == {
+            "2024-07-14--2024-07-15 - Trip to Lisbon": {town, beach},
+        }
+
+        self._import(gallery, tmp_path / "second")
+
+        assert self._events(gallery) == {
+            "2024-07-14--2024-07-18 - Trip to Lisbon": {town, beach, hills},
+        }
+
+    def test_reimport_leaves_an_album_out_of_the_event(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name = "2024-07-14 - Trip to Lisbon - Old town"
+        album_id = generate_album_id()
+        _place_gallery_album(gallery, name, album_id=album_id)
+        _make_source(tmp_path / "incoming", name, album_id=album_id)
+
+        self._import(gallery, tmp_path / "incoming", "--reimport")
+
+        assert self._events(gallery) == {}
+
+    def test_album_an_event_still_lists_stays_there(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name = "2024-07-14 - Trip to Lisbon - Old town"
+        album_id = generate_album_id()
+        make_event(gallery, "2024-07-14 - Weekend", albums=[album_id])
+        _make_source(tmp_path / "incoming", name, album_id=album_id)
+
+        self._import(gallery, tmp_path / "incoming")
+
+        assert self._events(gallery) == {"2024-07-14 - Weekend": {name}}
+
+    def test_dry_run_lists_the_event_and_creates_nothing(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _make_source(tmp_path / "incoming", "2024-07-14 - Trip to Lisbon - Old town")
+
+        output = self._import(gallery, tmp_path / "incoming", "--dry-run")
+
+        assert "2024-07-14 - Trip to Lisbon (new)" in output
+        assert self._events(gallery) == {}

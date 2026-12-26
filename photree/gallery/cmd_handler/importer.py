@@ -7,6 +7,8 @@ from pathlib import Path
 
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
+from photree.album.store.metadata import load_album_metadata
+from photree.collection.series import join_event
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.journal import item_done, undone_on_failure
 from photree.common.sysdeps import WhichFn
@@ -53,6 +55,8 @@ def _execute_plan(
     """
     Decide the steps of a single plan, then carry them out, unless *dry_run*.
 
+    An imported album is then listed in the event of its plan, if any.
+
     A dry run reports each stage through the callbacks, as the real run does,
     and returns what the steps lead to.
     """
@@ -71,7 +75,13 @@ def _execute_plan(
             with pipeline.stage(stage):
                 pass
         return planned_import_result(steps)
-    return carry_out_album_import(steps, gallery_dir, pipeline)
+    result = carry_out_album_import(steps, gallery_dir, pipeline)
+    # As part of importing the album: what undoes one undoes the other.
+    if plan.event is not None:
+        metadata = load_album_metadata(result.target_dir)
+        if metadata is not None:
+            join_event(plan.event, metadata.id)
+    return result
 
 
 def _plan_steps(plan: AlbumPlan, gallery_dir: Path) -> AlbumImportSteps:

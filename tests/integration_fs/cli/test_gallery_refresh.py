@@ -217,7 +217,8 @@ class TestCommands:
 
         _run("gallery", "import", "-a", source, "-g", gallery)
 
-        assert _shown(gallery) == {source.name}
+        event = gallery / "browsable/public/timeline/2024/2024-07-14 - Trip"
+        assert [p.name for p in event.iterdir()] == ["2024-07-14 - Lake"]
 
     @pytest.mark.skipif(
         shutil.which("exiftool") is None,

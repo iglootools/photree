@@ -215,8 +215,9 @@ length right after the date (`1`, `001`) is rejected rather than read as a
 series.
 
 **Series** (optional): what the album is part of, such as a trip, so that its
-name says so wherever it is read. It is only text: what groups the albums of a
-trip is an [event](#event).
+name says so wherever it is read. What groups the albums of a trip is an
+[event](#event); the series only [says which one](#from-a-series-to-an-event)
+when the album is imported.
 
 **Title** (required): free text, not empty.
 
@@ -596,6 +597,25 @@ a weekend at the sea, which holds its own albums.
   the narrowest date covering its albums and nested events, and files it under
   the year it starts. So the date may be left out of a new event's name. An
   event that holds no album yet keeps the name it was given.
+
+#### From a series to an event
+
+`gallery import` puts each new album that has a series in the event of the same
+title:
+
+- **An event of that title, at most a week away**, gets the album; the nearest
+  one when there are several. An event that has no date yet is taken when no
+  other fits, so an event may be made before its albums.
+- **Without one, an event is created** for the albums of the import that have
+  that series, as long as each is at most a week from the one before.
+
+**This happens once, when the album enters the gallery.** Nothing reads the
+series afterwards: a refresh neither puts an album back in an event it was taken
+out of, nor edits its name. A reimport changes no event either.
+
+**Why a week:** a title comes back, such as Christmas or a favorite hike, and
+each time is another event. Days without a photo in the middle of a trip are
+not.
 
 #### Why one event at most
 
