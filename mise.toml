@@ -330,4 +330,8 @@ run = "uv run --no-sync iglootools repo test unit"
 description = "Run the integration-fs tests: tests/integration_fs/"
 run = "uv run --no-sync iglootools repo test integration-fs"
 
+[tasks.renovate-dry-run]
+description = "List the updates Renovate would propose, from this checkout, without writing anything"
+run = "uv run --no-sync iglootools repo renovate-dry-run"
+
 # END IGLOOTOOLS TASKS
