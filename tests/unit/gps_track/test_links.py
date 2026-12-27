@@ -2,7 +2,7 @@ from pathlib import Path
 
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import write_yaml
-from photree.gallery.gps_links import check_gps_links, parse_gps_links
+from photree.gps_track.links import check_gps_links, parse_gps_links
 
 _KNOWN = "gps-track_known"
 

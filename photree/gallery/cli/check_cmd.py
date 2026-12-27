@@ -43,11 +43,11 @@ from photree.gallery.faces.check import (
     FaceIndexSizeMismatch,
     check_face_clusters,
 )
-from photree.gallery.gps_links import GpsLinkIssue, check_gps_links
 from photree.gallery.leftovers import find_gallery_temp_files
 from photree.gallery.name_suggestions import suggest_names
 from photree.gallery.names import plan_gallery_names
 from photree.gps_track.check import check_gps_tracks
+from photree.gps_track.links import GpsLinkIssue, check_gps_links
 from photree.gps_track.output import (
     format_gps_track_result,
     format_gps_track_suggestions,

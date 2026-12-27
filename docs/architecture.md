@@ -235,7 +235,7 @@ side; output modules live next to the logic they render (`output.py` or
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `reading/` (what a recording's file says, one module per family of formats),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
-  `check.py`.
+  `links.py` (the links from albums to GPS tracks), `check.py`.
 - **`albums/`** — `cmd_handler/` holds the pure batch logic, one module per
   operation, including the batch import (`importer.py`) and export
   (`exporter.py`) that `albums import`, `albums export` and `gallery export`
@@ -256,7 +256,6 @@ side; output modules live next to the logic they render (`output.py` or
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
   (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
   metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
-  suggesting better ones), `faces/` (clustering), `gps_links.py` (the links from
-  albums to GPS tracks), `index.py`, `stats.py`.
+  suggesting better ones), `faces/` (clustering), `index.py`, `stats.py`.
   `gallery refresh` delegates collection membership to
   `collection.refresh_collections`.
