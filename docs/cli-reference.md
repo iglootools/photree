@@ -1449,7 +1449,8 @@ An album already imported is skipped when its content is the same as in the
 gallery, and refused when it is not, unless --reimport is given.
 
 The refresh covers what the gallery derives from its albums: face
-clusters, collections and browsable/.
+clusters, collections and browsable/. It also files the recordings in the album&#x27;s
+to-import-gps-tracks/ among the GPS tracks.
 
 **Usage**:
 
@@ -1585,8 +1586,9 @@ $ photree gallery list-name-suggestions [OPTIONS]
 
 Refresh all derived data, face clusters, and collections for the gallery.
 
-The files added to its GPS tracks get an ID too, and each track is named after
-them.
+The recordings in the to-import-gps-tracks/ of an album become GPS tracks, linked
+to it and to the albums of its series on the same day. The files added to the GPS
+tracks get an ID too, and each track is named after them.
 
 **Usage**:
 

@@ -92,6 +92,7 @@ graph TD
     gallery --> clihelpers
     gallery --> collection
     gallery --> common
+    gallery --> dates
     gallery --> foundation
     gallery --> gps_track
     gallery --> gps_tracks
@@ -259,6 +260,7 @@ side; output modules live next to the logic they render (`output.py` or
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
   (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
   metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
-  suggesting better ones), `faces/` (clustering), `index.py`, `stats.py`.
+  suggesting better ones), `faces/` (clustering), `gps_intake.py` (the
+  recordings staged in albums), `index.py`, `stats.py`.
   `gallery refresh` delegates collection membership to
   `collection.refresh_collections`.

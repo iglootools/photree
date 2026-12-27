@@ -730,6 +730,11 @@ outing may have several albums, or none: every outing can be kept.
   once and keeps the answer beside the recording's ID, so nothing has to be
   copied into an album. It reads FIT, GPX, TCX, KML and KMZ. When a watch had
   the wrong activity, the `activities` of the track correct it.
+- **Where a file is put says which albums it is of**, never its time. The
+  recordings in the `to-import-gps-tracks/` of an album are linked to it, and to
+  the albums of the same series on the same day: a bike ride to the trailhead
+  and the hike that follows may be two recordings and three albums. An album
+  without a series gets its own only. A link the user removes stays removed.
 - **No export includes them**: they show where a person lives and goes.
 
 ## Derived Views
@@ -872,7 +877,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Smart collection | Collection whose members `gallery refresh` computes |
 | Split | Cutting an album into several by capture time (`album split`) |
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
-| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
+| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import`. `to-import-gps-tracks`: recordings for the gallery's GPS tracks |
 | Strategy | The rule that selects a collection's members |
 | Stranded | An album or collection left hidden in the staging area by a command that was discarded |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |

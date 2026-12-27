@@ -445,8 +445,24 @@ title: Hiking the Rockies
 activities: [hiking]
 ```
 
-To say that an album shows an outing, write the ID in the `recorded` list of the
-album's `.photree/curated/activities.yaml`:
+To import the recordings of an outing with its albums, put them in a
+`to-import-gps-tracks/` directory of one of them, before
+`photree gallery import`:
+
+```text
+2024-07-14 - 02 - Lake trip - Hike/
+  ios-main/
+  to-import-gps-tracks/
+    ride.fit
+    hike.fit
+```
+
+They become GPS tracks, linked to that album and to those of the same series on
+the same day. For an album in the gallery already, put the directory in the
+gallery's album, then run `photree gallery refresh`.
+
+To link an album to an outing by hand, write the ID in the `recorded` list of
+its `.photree/curated/activities.yaml`:
 
 ```yaml
 recorded:
