@@ -4,8 +4,9 @@ The files a person wrote about an album, in its ``.photree/curated/``.
 Nothing can rebuild one, so a command that replaces or deletes an album's
 ``.photree/`` carries over every file of the directory, or refuses. It never
 lists them by name: a new kind of curated file is kept with no change here.
-photree reads three things in them: the kind of an album, its activities, for the
-themes, and its links to GPS tracks. It writes the first two when told to.
+photree reads four things in them: the kind of an album, its activities and its
+places, for the themes, and its links to GPS tracks. It writes the first two when
+told to.
 They are handled as bytes, since a rewrite would lose the comments of a file
 edited by hand.
 """
@@ -22,6 +23,7 @@ from pydantic import Field
 from photree.album.store.protocol import CURATED_DIR
 from photree.common.filechanges import make_dirs, replacing
 from photree.common.fs import is_system_file
+from photree.common.geo import Box
 from photree.common.replacement import replaced_file
 from photree.foundation.activity import Activity
 from photree.foundation.layout import PHOTREE_DIR
@@ -34,6 +36,7 @@ from photree.foundation.model import PhotreeModel
 
 ACTIVITIES_YAML = "activities.yaml"
 METADATA_YAML = "metadata.yaml"
+LOCATION_YAML = "location.yaml"
 
 
 class AlbumKind(StrEnum):
@@ -79,13 +82,48 @@ def load_curated_metadata(album_dir: Path) -> CuratedMetadata:
     )
 
 
-def find_curated_problem(album_dir: Path) -> InvalidMetadataError | None:
-    """Return why the ``metadata.yaml`` of *album_dir* cannot be read, if so."""
-    try:
-        load_curated_metadata(album_dir)
-    except InvalidMetadataError as exc:
-        return exc
-    return None
+class CuratedArea(PhotreeModel):
+    """One of the places in ``.photree/curated/location.yaml``, as a box."""
+
+    south: float
+    west: float
+    north: float
+    east: float
+
+
+class CuratedLocation(PhotreeModel):
+    """What photree reads of ``.photree/curated/location.yaml``."""
+
+    areas: list[CuratedArea] = Field(default_factory=list)
+
+
+def location_path(album_dir: Path) -> Path:
+    """Return where the places of *album_dir* are written, if they are."""
+    return album_dir / PHOTREE_DIR / CURATED_DIR / LOCATION_YAML
+
+
+def load_curated_boxes(album_dir: Path) -> tuple[Box, ...]:
+    """
+    Return the places the user wrote for *album_dir*, as boxes.
+
+    Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when the
+    file cannot be read, or an area is no box.
+    """
+    path = location_path(album_dir)
+    raw = load_yaml_mapping(path)
+    location = validate_metadata(path, CuratedLocation, raw or {})
+    return tuple(Box(a.south, a.west, a.north, a.east) for a in location.areas)
+
+
+def find_curated_problems(album_dir: Path) -> tuple[InvalidMetadataError, ...]:
+    """Return why the kind or the places of *album_dir* cannot be read, if so."""
+    problems = []
+    for load in (load_curated_metadata, load_curated_boxes):
+        try:
+            load(album_dir)
+        except InvalidMetadataError as exc:
+            problems.append(exc)
+    return tuple(problems)
 
 
 def activities_path(album_dir: Path) -> Path:

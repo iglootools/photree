@@ -468,6 +468,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
+      bounds.yaml           the box around the located files (see Album bounds)
       faces/main.npz        face data (see Face Detection)
       faces/main.yaml
       faces/main-thumbs/
@@ -1563,6 +1564,27 @@ do not collide, and store the album-relative path.
 - **A cache directory without a file for some media source** fails the check:
   the cache is stale.
 - A cache file that exists but cannot be read is an error, never read as absent.
+
+#### Album bounds
+
+Asking where every album of a gallery was would mean reading every EXIF cache,
+which is one entry per photo. So once a refresh has brought that cache up to
+date, it saves the box around the located files in `.photree/cache/bounds.yaml`
+(`album/bounds.py`):
+
+```yaml
+south: 51.31813              # decimal degrees, null when nothing is located
+west: -116.2261              # above east when the box crosses the 180th meridian
+north: 51.36402
+east: -116.15549
+```
+
+One position in twenty is left out at each end of both axes: a phone just
+switched on may believe that it is still elsewhere. The file is written again
+only when the EXIF cache changes, or when it is missing or cannot be read.
+
+The `areas` of the album's `curated/location.yaml`, when it has any, are used in
+its place: each has a `south`, `west`, `north` and `east`.
 
 ### Export
 
