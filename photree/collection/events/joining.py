@@ -13,7 +13,11 @@ from itertools import accumulate, groupby
 from operator import itemgetter
 from pathlib import Path
 
-from photree.album.naming import ParsedAlbumName, parse_album_name
+from photree.album.naming import (
+    ParsedAlbumName,
+    interrupts_series,
+    parse_album_name,
+)
 from photree.collection.id import generate_collection_id
 from photree.collection.membership import closes_cycle, reachable_collections
 from photree.collection.naming import (
@@ -39,7 +43,6 @@ from photree.dates import (
     DateRange,
     compute_covering_date,
     date_range,
-    is_day_precision,
     ranges_overlap,
 )
 from photree.foundation.activity import Activity
@@ -110,14 +113,9 @@ class _Listed:
 
     @property
     def interrupts(self) -> bool:
-        """
-        Whether it ends the series before it.
-
-        One that covers several days does not: it is named after the first of
-        them, and the series goes on during the others.
-        """
+        """Whether it ends the series before it."""
         return (
-            not self.belongs and self.date is not None and is_day_precision(self.date)
+            not self.belongs and self.date is not None and interrupts_series(self.date)
         )
 
 

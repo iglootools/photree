@@ -16,6 +16,8 @@ from photree.album.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.album.output import (
+    LONE_SERIES,
+    LONE_SERIES_FIX,
     format_album_error,
     format_jpeg_failure,
     format_naming_issue,
@@ -206,6 +208,16 @@ def format_forced_losses(losses: Sequence[ReimportLoss], cwd: Path) -> str:
             ),
             *_loss_lines(loss),
         )
+    )
+
+
+def format_lone_series(names: Sequence[str]) -> str:
+    """Warn about the new albums alone in their series."""
+    return "\n".join(
+        [
+            *(f"{WARNING} {markup_escape(name)}: {LONE_SERIES}" for name in names),
+            indent(LONE_SERIES_FIX, 2),
+        ],
     )
 
 

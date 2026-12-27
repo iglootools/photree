@@ -19,8 +19,10 @@ from pathlib import Path
 
 from photree.album.naming import (
     NamingIssue,
+    ParsedAlbumName,
     check_album_naming,
     check_batch_date_collisions,
+    find_lone_series,
     normalize_album_name,
     parse_album_name,
 )
@@ -184,6 +186,8 @@ class GalleryImportPlan:
     naming_errors: tuple[tuple[Path, tuple[NamingIssue, ...]], ...] = ()
     structure_errors: tuple[Path, ...] = ()
     date_collisions: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    lone_series: tuple[str, ...] = ()
+    """The new albums alone in their series: a warning, as others may follow."""
     source_duplicate_ids: tuple[SourceDuplicate, ...] = ()
     clobber_conflicts: tuple[ClobberConflict, ...] = ()
     gallery_duplicate_ids: tuple[GalleryDuplicate, ...] = ()
@@ -242,12 +246,12 @@ def _find_source_duplicate_ids(
     )
 
 
-def _detect_collisions(
+def _names_after_import(
     plans: list[AlbumPlan],
     index: AlbumIndex,
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
+) -> list[tuple[str, ParsedAlbumName]]:
     """
-    Detect date collisions over the gallery's *post-import* album names.
+    Return the album names the gallery will hold, for checks across albums.
 
     Reflects the final state: NEW/REIMPORT albums contribute their target
     name; existing gallery albums contribute their current name unless they
@@ -266,12 +270,31 @@ def _detect_collisions(
         ),
         *(gpath.name for gpath in index.id_to_path.values() if gpath not in replaced),
     ]
-    inputs = [
+    return [
         (name, parsed)
         for name in final_names
         if (parsed := parse_album_name(name)) is not None
     ]
-    return check_batch_date_collisions(inputs).date_collisions
+
+
+def _find_new_lone_series(
+    plans: Sequence[AlbumPlan],
+    final_names: Sequence[tuple[str, ParsedAlbumName]],
+) -> tuple[str, ...]:
+    """
+    Return the names of the new albums alone in their series.
+
+    One that joins an event of the gallery is not: that event may hold albums of
+    the series whose name dropped it.
+    """
+    alone = set(find_lone_series(final_names))
+    return tuple(
+        plan.target.name
+        for plan in plans
+        if plan.action is ImportAction.NEW
+        and plan.target.name in alone
+        and (plan.event is None or plan.event.is_new)
+    )
 
 
 def _clobber_conflict(
@@ -513,13 +536,14 @@ def plan_imports(
     )
     clobber_conflicts = [c for c in classified if isinstance(c, ClobberConflict)]
 
-    date_collisions = _detect_collisions(plans, index)
+    final_names = _names_after_import(plans, index)
 
     return GalleryImportPlan(
         plans=tuple(_with_gps_links(plan, index) for plan in plans),
         naming_errors=naming_errors,
         structure_errors=structure_errors,
-        date_collisions=date_collisions,
+        date_collisions=check_batch_date_collisions(final_names).date_collisions,
+        lone_series=_find_new_lone_series(plans, final_names),
         source_duplicate_ids=source_duplicate_ids,
         clobber_conflicts=tuple(clobber_conflicts),
         gallery_duplicate_ids=tuple(

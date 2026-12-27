@@ -92,6 +92,27 @@ class TestGalleryCheckPhases:
         ) in result.output
 
     @pytest.mark.parametrize(
+        ("options", "mark"),
+        [([], "⚠"), (["--fatal-warnings"], "✗")],
+    )
+    def test_series_of_one_album_is_a_warning(
+        self,
+        tmp_path: Path,
+        options: list[str],
+        mark: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _setup_album(gallery, "2024-07-13 - Lake")
+        _setup_album(gallery, "2024-07-14 - Canmore - Banff")
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery), *options])
+
+        _, _, series = result.output.partition("\nSeries:")
+        assert f"{mark} " in series.splitlines()[1]
+        assert "2024-07-14 - Canmore - Banff: its series groups no other" in series
+        assert "2024-07-13 - Lake: its series" not in series
+
+    @pytest.mark.parametrize(
         ("field", "member"),
         [
             ("albums", "album"),

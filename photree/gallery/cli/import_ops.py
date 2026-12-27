@@ -58,6 +58,7 @@ from photree.gallery.output import (
     format_import_error,
     format_import_errors,
     format_import_failure_labels,
+    format_lone_series,
     format_normalized_imports,
     format_skipped,
 )
@@ -109,6 +110,8 @@ def plan_imports_or_exit(
         raise typer.Exit(code=1)
     if plan.reimport_losses:
         err_console.print(format_forced_losses(plan.reimport_losses, cwd) + "\n")
+    if plan.lone_series:
+        err_console.print(format_lone_series(plan.lone_series) + "\n")
     if renamed := [p for p in plan.to_import if p.renamed]:
         console.print(format_normalized_imports(renamed, cwd) + "\n")
     print_assignment(plan.to_import, gallery_dir, index.id_to_path.values())

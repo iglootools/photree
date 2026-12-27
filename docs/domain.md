@@ -24,6 +24,8 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Normalized Names](#normalized-names)
   - [Portable Names](#portable-names)
   - [Date Collisions](#date-collisions)
+  - [Series of One Album](#series-of-one-album)
+  - [Keeping or Dropping a Series](#keeping-or-dropping-a-series)
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
 - [Identity](#identity)
@@ -221,7 +223,10 @@ series.
 **Series** (optional): what the album is part of, such as a trip, so that its
 name says so wherever it is read. What groups the albums of a trip is an
 [event](#event); the series only [says which one](#from-a-series-to-an-event)
-when the album is imported.
+when the album is imported. It is
+meant for [at least two albums](#series-of-one-album).
+[Whether it stays](#keeping-or-dropping-a-series) in the name afterwards is up
+to the user.
 
 **Title** (required): free text, not empty.
 
@@ -307,8 +312,8 @@ under its normalized name.
 
 **Name suggestions** (`gallery list-name-suggestions`) go further, by comparing
 the names of a gallery with each other: a title or a place spelled two ways, a
-place whose location ends differently from one album to the next, a series or a
-location the title repeats. They are guesses, so no check fails on them.
+place whose location ends differently from one album to the next, a location the
+title repeats. They are guesses, so no check fails on them.
 
 ### Portable Names
 
@@ -343,6 +348,56 @@ albums beside the one being imported.
 **Why:** photree orders albums by name. Part numbers give a day's albums their
 order; without them, two albums of one day sort by whatever text follows the
 date.
+
+### Series of One Album
+
+A series groups the albums that [follow each other](#from-a-series-to-an-event).
+One that groups a single album is a warning, of `gallery import` for the new
+albums and of `gallery check` for all: others may still have to be imported, but
+the name may also be mistaken. `gallery check --fatal-warnings` fails on it. An
+album that joins an event of the gallery is not alone, so its import says
+nothing.
+
+Renaming an album already imported leaves its event as it is: rename that one
+too, with `gallery rename-collection`, or delete it.
+
+**Why:** ` - ` separates the series from the title, so a name with one dash too
+many reads as a series. What looks like one is then:
+
+- **a route**: `2024-07-14 - Canmore - Banff`, better written
+  `2024-07-14 - Canmore → Banff`;
+- **a place**: `2024-07-14 - Jasper - Foggy day`, better written
+  `2024-07-14 - Foggy day @ Jasper, AB, CA`;
+- **half a title**: `2024-07-14 - Farewell party - Everyone came`, better
+  written `2024-07-14 - Farewell party, everyone came`.
+
+### Keeping or Dropping a Series
+
+Once an album is in its event, its series says nothing more to photree. **There
+is no rule yet for which album names keep it: the user judges**, album by album.
+photree neither drops a series by itself nor suggests to.
+
+The question to ask is whether the title and the location can be understood
+alone, for an album is also seen outside its event: in a theme, or in an export.
+
+| Album | Series | Because |
+|---|---|---|
+| `Mount Example - Descent @ Banff NP, AB, CA` | kept | `Descent` alone could be any hike's |
+| `Office party - The speeches` | kept | the title only makes sense within the occasion |
+| `Lisbon - Tram 28 @ Lisbon, PT` | dropped | the location says it already |
+| `Iceland - Gullfoss waterfall @ Haukadalur, IS` | dropped | the title is a place of its own |
+
+**Why there is no rule:** those that come to mind each fail on some albums.
+
+- **One day or several** does not tell: the parts of a hike need their series,
+  whether it lasts a day (`Ascent`, `Descent`) or five (`Foggy day`,
+  `Lake to pass`), while a week in a city does not.
+- **An event of the same name** does not either: every series has one, since the
+  import creates it.
+- **A location that repeats the series** only covers some: `Foggy day` keeps
+  nothing of its hike when the location is the park.
+- **Whether a title is clear** is a matter of meaning: `Summit` is vague and
+  `Eiffel Tower` is not, though nothing in their form says so.
 
 ### Splitting and Merging
 

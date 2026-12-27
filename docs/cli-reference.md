@@ -1736,8 +1736,8 @@ $ photree gallery list-media [OPTIONS]
 List the album names worth a look, and what they could become.
 
 The names are compared with each other: a place or a title spelled two ways,
-a place followed by different endings, a series or a location that the title
-repeats. These are guesses, which no check fails on.
+a place followed by different endings, a location that the title repeats.
+These are guesses, which no check fails on.
 
 The CSV holds the suggested series, title and location: remove the rows you
 disagree with, edit the others, and apply it with &#x27;photree gallery

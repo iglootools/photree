@@ -841,6 +841,19 @@ class TestSeries:
         assert "2024-07-14 - Iceland (new) / 2024-07-14 - Glacier days (new)" in output
         assert self._events(gallery) == {}
 
+    def test_an_album_alone_in_its_series_is_imported_with_a_warning(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name = "2024-07-14 - Canmore - Banff"
+        _make_source(tmp_path / "incoming", name)
+
+        output = self._import(gallery, tmp_path / "incoming")
+
+        assert f"{name}: its series groups no other album" in output
+        assert self._events(gallery) == {"2024-07-14 - Canmore": {name}}
+
     def test_dry_run_lists_the_event_and_creates_nothing(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         _make_source(tmp_path / "incoming", "2024-07-14 - Trip to Lisbon - Old town")

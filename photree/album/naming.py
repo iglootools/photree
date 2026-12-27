@@ -19,9 +19,10 @@ matching lives in :mod:`.check.exif_date`.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum, auto
-from itertools import groupby
+from itertools import accumulate, groupby, pairwise
 
 from photree.common.unicode import nfc
 from photree.dates import DATE_PREFIX_RE, is_day_precision, is_valid_date
@@ -601,3 +602,45 @@ def check_batch_date_collisions(
     )
 
     return BatchNamingResult(date_collisions=collisions)
+
+
+def interrupts_series(date: str) -> bool:
+    """
+    Whether an album of *date* ends the series of the albums before it.
+
+    One that covers several days does not: it is named after the first of them,
+    and the series goes on during the others.
+    """
+    return is_day_precision(date)
+
+
+def find_lone_series(
+    albums: Sequence[tuple[str, ParsedAlbumName]],
+) -> tuple[str, ...]:
+    """
+    Return the names of the albums whose series groups no other of *albums*.
+
+    Another album counts when no album of something else comes between the two, in
+    the order of the names, which is what puts both in one event on import.
+
+    *albums* is a list of ``(album_name, parsed)`` tuples.
+    """
+    by_name = sorted(albums, key=lambda album: nfc(album[0]))
+    # Those of a series are counted too: two in a row are then one apart.
+    counts = accumulate(interrupts_series(parsed.date) for _, parsed in by_name)
+    in_series = sorted(
+        (
+            (normalize_text(parsed.series), i, count, parsed.date, name)
+            for i, ((name, parsed), count) in enumerate(
+                zip(by_name, counts, strict=True),
+            )
+            if parsed.series is not None
+        ),
+    )
+    grouped = {
+        album[1]
+        for one, other in pairwise(in_series)
+        if one[0] == other[0] and other[2] - interrupts_series(other[3]) == one[2]
+        for album in (one, other)
+    }
+    return tuple(sorted(name for _, i, _, _, name in in_series if i not in grouped))

@@ -85,6 +85,8 @@ Enforce and validate a structured naming convention for album directories.
   gallery
 - Cross-album date collision detection (warns when unrelated albums share the
   same date)
+- A [series of one album](./domain.md#series-of-one-album) is a warning in a
+  gallery: often a route or a title with one dash too many
 - EXIF timestamp validation: checks that media file timestamps match the album
   date. Timestamps and GPS positions are cached in `.photree/cache/exif/` during
   `album refresh` to speed up subsequent checks. Use `--refresh-exif-cache` to

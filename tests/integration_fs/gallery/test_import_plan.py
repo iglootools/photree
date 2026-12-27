@@ -4,6 +4,8 @@ from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
+from photree.collection.events.joining import ExistingEvent
+from photree.collection.id import generate_collection_id
 from photree.gallery.import_plan import (
     ClobberConflict,
     GalleryDuplicate,
@@ -196,6 +198,50 @@ class TestPlanImportsErrors:
 
         assert result.has_errors
         assert result.date_collisions
+
+    def test_series_of_one_new_album_is_a_warning(self, tmp_path: Path) -> None:
+        gallery = tmp_path / "gallery"
+        alone = gallery / "albums" / "2023" / "2023-07-14 - Hill - Ascent"
+        index = AlbumIndex(id_to_path={generate_album_id(): alone}, duplicates={})
+        source = _make_source(tmp_path / "src", "2024-07-14 - Peak - Ascent")
+
+        result = plan_imports([source], index, gallery, reimport=False)
+
+        assert not result.has_errors
+        assert result.lone_series == ("2024-07-14 - Peak - Ascent",)
+
+    def test_series_continued_in_the_gallery_is_fine(self, tmp_path: Path) -> None:
+        gallery = tmp_path / "gallery"
+        existing = gallery / "albums" / "2024" / "2024-07-14 - Peak - Ascent"
+        index = AlbumIndex(id_to_path={generate_album_id(): existing}, duplicates={})
+        source = _make_source(tmp_path / "src", "2024-07-15 - Peak - Descent")
+
+        result = plan_imports([source], index, gallery, reimport=False)
+
+        assert result.lone_series == ()
+
+    def test_joining_an_event_is_not_alone(self, tmp_path: Path) -> None:
+        # The album of the event does not say the series anymore.
+        gallery = tmp_path / "gallery"
+        first = generate_album_id()
+        existing = gallery / "albums" / "2024" / "2024-07-14 - Ascent"
+        source = _make_source(tmp_path / "src", "2024-07-15 - Peak - Descent")
+
+        result = plan_imports(
+            [source],
+            AlbumIndex(id_to_path={first: existing}, duplicates={}),
+            gallery,
+            reimport=False,
+            events=[
+                ExistingEvent(
+                    gallery / "collections/events/2024/2024-07-14 - Peak",
+                    generate_collection_id(),
+                    (first,),
+                ),
+            ],
+        )
+
+        assert result.lone_series == ()
 
     def test_no_collision_with_distinct_parts(self, tmp_path: Path) -> None:
         gallery = tmp_path / "gallery"
