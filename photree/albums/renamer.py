@@ -11,6 +11,7 @@ from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_exte
 from photree.album.naming import (
     NamingIssue,
     ParsedAlbumName,
+    check_album_naming,
     check_name_fields,
     normalize_album_name,
     parse_album_name,
@@ -54,7 +55,7 @@ class RenamePlanErrorKind(StrEnum):
     DUPLICATE_ID = auto()
     PATH_SEPARATOR = auto()
     AMBIGUOUS_NAME = auto()
-    INVALID_FIELD = auto()
+    INVALID_NAME = auto()
 
 
 @dataclass(frozen=True)
@@ -66,7 +67,7 @@ class RenamePlanError:
     ``album_name`` is set when the row's album was found, and ``new_name``
     when the name the row asks for was built but cannot be used.
     ``naming_issues`` holds what is wrong with the fields of an
-    INVALID_FIELD row.
+    INVALID_NAME row.
     """
 
     kind: RenamePlanErrorKind
@@ -254,6 +255,30 @@ def plan_normalized_names(
     )
 
 
+def _find_new_issues(
+    current_name: str,
+    new_name: str,
+    wanted: ParsedAlbumName,
+    rules: NameRules,
+) -> tuple[NamingIssue, ...]:
+    """
+    Return the naming rules *new_name* breaks, less those the CSV cannot fix.
+
+    The date, the part and the tags are not the CSV's to change, so an issue
+    the album already had with them does not refuse a better title.
+    """
+    field_issues = check_name_fields(
+        title=wanted.title,
+        series=wanted.series,
+        location=wanted.location,
+    )
+    known = {*check_album_naming(current_name, rules), *field_issues}
+    return (
+        *field_issues,
+        *(i for i in check_album_naming(new_name, rules) if i not in known),
+    )
+
+
 def _plan_rename(
     row_number: int,
     external_id: str,
@@ -272,30 +297,28 @@ def _plan_rename(
     reads back as title ``Paris`` at location ``Night``, and ``A - B`` as
     series ``A``, which the next refresh turns into an implicit collection.
     A field that reads back unchanged can still break a naming rule, such
-    as a stray ``@`` in ``Paris@Night``.
+    as a stray ``@`` in ``Paris@Night``, or a title ending with ``-``, which
+    makes ``- @`` of the start of the location.
     """
     new_name = reconstruct_name(wanted)
-    field_issues = check_name_fields(
-        title=wanted.title,
-        series=wanted.series,
-        location=wanted.location,
-    )
+    normalized = normalize_album_name(new_name, rules)
+    naming_issues = _find_new_issues(album_path.name, normalized, wanted, rules)
     match new_name:
         case _ if "/" in new_name:
             kind = RenamePlanErrorKind.PATH_SEPARATOR
         case _ if parse_album_name(new_name) != wanted:
             kind = RenamePlanErrorKind.AMBIGUOUS_NAME
-        case _ if field_issues:
-            kind = RenamePlanErrorKind.INVALID_FIELD
+        case _ if naming_issues:
+            kind = RenamePlanErrorKind.INVALID_NAME
         case _:
-            return _rename_to(album_path, normalize_album_name(new_name, rules))
+            return _rename_to(album_path, normalized)
     return RenamePlanError(
         kind,
         row_number,
         external_id,
         album_path.name,
         new_name,
-        field_issues if kind is RenamePlanErrorKind.INVALID_FIELD else (),
+        naming_issues if kind is RenamePlanErrorKind.INVALID_NAME else (),
     )
 
 

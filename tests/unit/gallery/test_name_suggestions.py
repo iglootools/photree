@@ -62,6 +62,16 @@ class TestSuggestNames:
             == []
         )
 
+    def test_region_and_country_sharing_a_name_keep_their_endings(self) -> None:
+        assert (
+            _suggested(
+                "2024-01-01 - A @ Toronto, ON, CA",
+                "2024-01-02 - B @ Vancouver, BC, CA",
+                "2024-01-03 - C @ Los Angeles, CA, USA",
+            )
+            == []
+        )
+
     def test_detail_in_the_middle_of_a_location_is_kept(self) -> None:
         assert (
             _suggested(

@@ -59,7 +59,7 @@ def format_rename_plan_error(error: RenamePlanError) -> str:
                 " another series, title or location; remove ' - ', ' @ '"
                 " and '[...]' from the fields"
             )
-        case RenamePlanErrorKind.INVALID_FIELD:
+        case RenamePlanErrorKind.INVALID_NAME:
             issues = "; ".join(format_naming_issue(i) for i in error.naming_issues)
             reason = f"{error.external_id}: {issues}"
     return f"row {error.row}: {reason}"

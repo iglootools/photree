@@ -91,23 +91,43 @@ def _is_within(short: _Place, long: _Place) -> bool:
     return all(place in remaining for place in short)
 
 
+def _is_one_place(befores: Iterable[frozenset[str]]) -> bool:
+    """
+    Return whether the endings of a name share what comes before it.
+
+    *befores* holds, for each ending, the places written just before the name,
+    ``""`` where the location starts with it. ``CA`` ends ``Toronto, ON, CA`` and
+    is followed by ``USA`` in ``Los Angeles, CA, USA``: nothing comes before both,
+    so it is the name of two places.
+    """
+    groups = tuple(befores)
+    return len(frozenset().union(*groups)) < sum(len(group) for group in groups)
+
+
 def _common_endings(locations: Iterable[_Place]) -> dict[str, _Place]:
     """
     Map each place to the ending most albums give it, where they do not agree.
 
     A place whose endings contradict each other is left out: it is the name of
-    several places, such as San Pedro in Bolivia and in Chile.
+    several places, such as San Pedro in Bolivia and in Chile. So is one that
+    :func:`_is_one_place` tells apart.
     """
     endings: defaultdict[str, Counter[_Place]] = defaultdict(Counter)
+    befores: defaultdict[str, defaultdict[_Place, set[str]]] = defaultdict(
+        lambda: defaultdict(set),
+    )
     for location in locations:
         for i, place in enumerate(location):
-            endings[place][location[i + 1 :]] += 1
+            ending = location[i + 1 :]
+            endings[place][ending] += 1
+            befores[place][ending].add(location[i - 1] if i > 0 else "")
     return {
         place: min(counts, key=lambda ending: (-counts[ending], len(ending), ending))
         for place, counts in endings.items()
         if len(counts) > 1
         for longest in [max(counts, key=len)]
         if all(_is_within(ending, longest) for ending in counts)
+        and _is_one_place(frozenset(group) for group in befores[place].values())
     }
 
 
