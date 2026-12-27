@@ -11,7 +11,7 @@ from photree.album.output import (
     LONE_SERIES_FIX,
     format_naming_issue,
 )
-from photree.album.store.curated import find_curated_problem
+from photree.album.store.curated import find_curated_problems
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
@@ -193,13 +193,8 @@ def _check_series(albums: list[Path], cwd: Path) -> bool:
 
 
 def _check_curated(albums: list[Path], cwd: Path) -> bool:
-    """Report the albums whose kind cannot be read. Returns whether there is none."""
-    problems = [
-        problem
-        for album in albums
-        for problem in [find_curated_problem(album)]
-        if problem is not None
-    ]
+    """Report the kinds and places that cannot be read. Returns whether all can."""
+    problems = [p for album in albums for p in find_curated_problems(album)]
     if problems:
         typer.echo("\nCurated metadata:")
         console.print(

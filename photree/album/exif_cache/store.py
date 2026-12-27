@@ -59,8 +59,12 @@ def save_exif_cache(
 def drop_stale_exif_caches(
     album_dir: Path,
     media_sources: Iterable[MediaSourceName],
-) -> None:
-    """Delete the EXIF cache of every media source but *media_sources*, by name."""
+) -> bool:
+    """
+    Delete the EXIF cache of every media source but *media_sources*, by name.
+
+    Returns whether there was any.
+    """
     keep = frozenset(cache_path(album_dir, name) for name in media_sources)
     directory = exif_cache_dir(album_dir)
     stale = [path for path in directory.glob("*.yaml") if path not in keep]
@@ -68,3 +72,4 @@ def drop_stale_exif_caches(
         derived_change(directory)
     for path in stale:
         path.unlink()
+    return bool(stale)

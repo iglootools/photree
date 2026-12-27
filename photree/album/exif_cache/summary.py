@@ -11,10 +11,9 @@ from photree.album.exif_cache.protocol import ExifCacheEntry
 from photree.album.exif_cache.store import load_exif_cache
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.exif import GpsPosition
+from photree.common.geo import unwrap_longitudes, wrap_longitude
 
 _EARTH_RADIUS_KM = 6371.0
-_HALF_TURN = 180
-_FULL_TURN = 360
 
 
 @dataclass(frozen=True)
@@ -76,17 +75,37 @@ def summarize_captures(entries: Iterable[ExifCacheEntry]) -> CaptureSummary:
         for e in files
         if e.timestamp is not None
     ]
-    positions = [
-        GpsPosition(latitude=e.latitude, longitude=e.longitude)
-        for e in files
-        if e.latitude is not None and e.longitude is not None
-    ]
+    positions = _positions(files)
     return CaptureSummary(
         file_count=len(files),
         first=min(timestamps, default=None),
         last=max(timestamps, default=None),
         located_count=len(positions),
         position=_compute_album_position(positions) if positions else None,
+    )
+
+
+def _positions(entries: Iterable[ExifCacheEntry]) -> list[GpsPosition]:
+    return [
+        GpsPosition(latitude=e.latitude, longitude=e.longitude)
+        for e in entries
+        if e.latitude is not None and e.longitude is not None
+    ]
+
+
+def load_positions(album_dir: Path) -> list[GpsPosition]:
+    """
+    Return where the located files of *album_dir* are, by its EXIF cache.
+
+    Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` for a
+    corrupt cache file.
+    """
+    return _positions(
+        entry
+        for ms in discover_media_sources(album_dir)
+        for cache in [load_exif_cache(album_dir, ms.name)]
+        if cache is not None and cache.is_current
+        for entry in cache.files.values()
     )
 
 
@@ -103,13 +122,7 @@ def _compute_album_position(positions: list[GpsPosition]) -> AlbumPosition:
 
 def _median_longitude(longitudes: list[float]) -> float:
     """Return the median longitude, also for files on both sides of the 180th."""
-    crosses = max(longitudes) - min(longitudes) > _HALF_TURN
-    value = (
-        median(lon % _FULL_TURN for lon in longitudes)
-        if crosses
-        else median(longitudes)
-    )
-    return value - _FULL_TURN if value > _HALF_TURN else value
+    return wrap_longitude(median(unwrap_longitudes(longitudes)))
 
 
 def _distance_km(a: GpsPosition, b: GpsPosition) -> float:
