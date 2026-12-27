@@ -320,6 +320,48 @@ def remove_activities(album_dir: Path, types: Sequence[Activity]) -> None:
         _write_text(activities_path(album_dir), updated)
 
 
+def plan_activity_rename(album_dir: Path, old: Activity, new: Activity) -> str | None:
+    """
+    Return the ``activities.yaml`` of *album_dir* once its activity *old* is *new*.
+
+    What else the entry says stays as it is. An album that has *new* already only
+    loses the entry of *old*; ``None`` when it has no *old*. Raises
+    :class:`CuratedLayoutError` when the file has to be edited by hand.
+    """
+    path = activities_path(album_dir)
+    before = load_yaml_mapping(path) or {}
+    types = parse_activity_types(before)
+    if old not in types:
+        return None
+    if new in types:
+        return plan_activities_removal(album_dir, [old])
+    text = path.read_text(encoding="utf-8")
+    marks = [
+        (value.start_mark.index, value.end_mark.index)
+        for entry in _entry_nodes(text, "activities")
+        if isinstance(entry, yaml.MappingNode)
+        for name, value in entry.value
+        if name.value == "type" and value.value == old
+    ]
+    updated = text
+    # From the last, so that the positions of the others stay right.
+    for start, end in reversed(marks):
+        updated = f"{updated[:start]}{json.dumps(new)}{updated[end:]}"
+    listed = before["activities"]
+    renamed = [
+        {**e, "type": new} if isinstance(e, dict) and e.get("type") == old else e
+        for e in (listed if isinstance(listed, list) else [])
+    ]
+    return _checked(path, updated, {**before, "activities": renamed})
+
+
+def rename_activity(album_dir: Path, old: Activity, new: Activity) -> None:
+    """Make the change :func:`plan_activity_rename` plans."""
+    updated = plan_activity_rename(album_dir, old, new)
+    if updated is not None:
+        _write_text(activities_path(album_dir), updated)
+
+
 def plan_album_kind(album_dir: Path, kind: AlbumKind) -> str | None:
     """
     Return the ``metadata.yaml`` of *album_dir* once it says *kind*.
