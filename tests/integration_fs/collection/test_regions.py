@@ -174,6 +174,20 @@ class TestThemes:
         assert code == 0, output
         assert "regions: sintra -> north" in output
 
+    def test_needs_a_second_activity(self, gallery: Path) -> None:
+        theme = make_theme(gallery, "Sintra")
+
+        assert _set(theme, "--region", "sintra", "--and-activity", "meal")[0] == 2
+        code, output = _set(theme, "--activity", "hiking", "--and-activity", "meal")
+
+        assert code == 0, output
+        assert "and activities: (none) -> meal" in output
+        assert "and activities: meal" in (
+            invoke_cli(["collection", "show", "-c", str(theme)]).output
+        )
+        code, output = _set(theme, "--remove-and-activity", "meal")
+        assert "and activities: meal -> (none)" in output
+
     def test_excludes_an_activity(self, gallery: Path) -> None:
         theme = make_theme(gallery, "Sintra")
 

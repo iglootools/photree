@@ -99,7 +99,11 @@ def _load_gps_tracks(gallery_dir: Path) -> dict[Path, GpsTrackMetadata]:
 
 def _filter_activities(wanted: ThemeFilter | None) -> set[Activity]:
     return (
-        {*wanted.activities, *wanted.excluded_activities}
+        {
+            *wanted.activities,
+            *wanted.and_activities,
+            *wanted.excluded_activities,
+        }
         if wanted is not None
         else set()
     )
@@ -161,6 +165,7 @@ def _rename_in_collection(
                     "filter": wanted.model_copy(
                         update={
                             "activities": _renamed(wanted.activities, old, new),
+                            "and_activities": _renamed(wanted.and_activities, old, new),
                             "excluded_activities": _renamed(
                                 wanted.excluded_activities,
                                 old,
@@ -177,9 +182,10 @@ def _rename_in_collection(
 
 
 def _is_contradictory(wanted: ThemeFilter | None) -> bool:
-    return wanted is not None and not set(wanted.activities).isdisjoint(
-        wanted.excluded_activities,
-    )
+    return wanted is not None and not {
+        *wanted.activities,
+        *wanted.and_activities,
+    }.isdisjoint(wanted.excluded_activities)
 
 
 def plan_activity_rename_everywhere(

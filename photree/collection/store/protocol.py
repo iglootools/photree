@@ -222,6 +222,13 @@ class ThemeFilter(PhotreeModel):
             "needed."
         ),
     )
+    and_activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities of which an album or an event needs one too, beside one of "
+            "``activities``."
+        ),
+    )
     excluded_activities: list[Activity] = Field(
         default_factory=list,
         description=(

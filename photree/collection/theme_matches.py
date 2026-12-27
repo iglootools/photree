@@ -59,11 +59,14 @@ def _find_excluded(
     )
 
 
+def _activity_lists(wanted: ThemeFilter) -> tuple[list[Activity], ...]:
+    """Return the lists of which one activity each is needed."""
+    return tuple(a for a in (wanted.activities, wanted.and_activities) if a)
+
+
 def _album_matches(album_id: AlbumId, wanted: ThemeFilter, facts: AlbumFacts) -> bool:
-    return (
-        not wanted.activities
-        or not facts.activities.get(album_id, frozenset()).isdisjoint(wanted.activities)
-    ) and (
+    found = facts.activities.get(album_id, frozenset())
+    return all(not found.isdisjoint(one_of) for one_of in _activity_lists(wanted)) and (
         not wanted.regions
         or is_in_regions(facts.region_shares.get(album_id, {}), wanted.regions)
     )
@@ -72,15 +75,14 @@ def _album_matches(album_id: AlbumId, wanted: ThemeFilter, facts: AlbumFacts) ->
 def _event_has_activity(
     event: CollectionMetadata,
     albums: Sequence[AlbumId],
-    wanted: ThemeFilter,
+    one_of: Sequence[Activity],
     facts: AlbumFacts,
 ) -> bool:
-    """Whether *event*, or else each of the *albums* it holds, has one of them."""
-    return not set(event.activities or ()).isdisjoint(wanted.activities) or (
+    """Whether *event*, or else each of the *albums* in it, has one of *one_of*."""
+    return not set(event.activities or ()).isdisjoint(one_of) or (
         bool(albums)
         and all(
-            not facts.activities[album_id].isdisjoint(wanted.activities)
-            for album_id in albums
+            not facts.activities[album_id].isdisjoint(one_of) for album_id in albums
         )
     )
 
@@ -93,7 +95,10 @@ def _event_matches(
 ) -> bool:
     held = compute_held([event.id], events)
     albums = [album_id for album_id in facts.activities if album_id in held]
-    if wanted.activities and not _event_has_activity(event, albums, wanted, facts):
+    if not all(
+        _event_has_activity(event, albums, one_of, facts)
+        for one_of in _activity_lists(wanted)
+    ):
         return False
     if not wanted.regions:
         return True
@@ -114,13 +119,13 @@ def compute_theme_matches(
     """
     Return what the filter of *theme* matches, ``None`` when it has no filter.
 
-    An album matches when it has one of the filter's activities, and is in its
-    regions, as far as the filter has any. An event has its own activities, or
-    matches when each album in it has one that is looked for, and is where at
-    least half of its located albums are; the one a refresh keeps for an album is
-    left to the album. What the filter excludes is then left out. So is what the
-    theme lists already, and what is in an event that it lists or that matches: it
-    is shown there.
+    An album matches when it has one of the filter's activities, one of its *and*
+    activities too, and is in its regions, as far as the filter has any. An event
+    has its own activities, or matches when each album in it has one that is looked
+    for, and is where at least half of its located albums are; the one a refresh
+    keeps for an album is left to the album. What the filter excludes is then left
+    out. So is what the theme lists already, and what is in an event that it lists
+    or that matches: it is shown there.
     """
     wanted = theme.filter
     if wanted is None:

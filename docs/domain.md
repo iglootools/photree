@@ -879,6 +879,9 @@ filter:
 - **An activity counts for what it is written about.** The one hike of a city
   trip is in `Hiking` by itself, without the rest of the trip, and a theme that
   looks for `trip` shows the trip, not each of its albums on its own.
+- **A second activity may be needed too**: `meal`, and `family-gathering` or
+  `social-gathering`, is the theme of the meals with family and friends. An
+  event may have one itself and the other from all its albums.
 - **An activity may be excluded**: `hiking` without `backpacking` is the theme
   of the day hikes. It leaves out what has it, and all that is in an event that
   has it, so the first day of a backpacking trip is no day hike.

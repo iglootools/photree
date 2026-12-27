@@ -97,6 +97,25 @@ REMOVE_REGION_OPTION = Annotated[
     ),
 ]
 
+AND_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--and-activity",
+        help=(
+            "Activity an album or an event needs too, beside one of --activity. "
+            "Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+REMOVE_AND_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-and-activity",
+        help="Activity that --and-activity gave, to remove (repeatable).",
+    ),
+]
+
 EXCLUDE_ACTIVITY_OPTION = Annotated[
     list[str] | None,
     typer.Option(

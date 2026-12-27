@@ -54,6 +54,11 @@ def format_collection_details(
             else []
         ),
         *(
+            [f"and activities: {', '.join(metadata.filter.and_activities)}"]
+            if metadata.filter is not None and metadata.filter.and_activities
+            else []
+        ),
+        *(
             [f"excluded activities: {', '.join(metadata.filter.excluded_activities)}"]
             if metadata.filter is not None and metadata.filter.excluded_activities
             else []

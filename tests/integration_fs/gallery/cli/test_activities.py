@@ -167,6 +167,20 @@ class TestRenameActivity:
         assert track.name in output
         assert tree_snapshot(gallery) == before
 
+    def test_renames_a_second_activity_of_a_theme(self, gallery: Path) -> None:
+        theme = make_theme(gallery, "Shared meals", activities=["meal"])
+        metadata = _collection(theme)
+        assert metadata.filter is not None
+        wanted = metadata.filter.model_copy(update={"and_activities": ["freinds"]})
+        save_collection_metadata(theme, metadata.model_copy(update={"filter": wanted}))
+
+        code, output = _rename(gallery, "freinds", "friends")
+
+        assert code == 0, output
+        renamed = _collection(theme).filter
+        assert renamed is not None
+        assert renamed.and_activities == ["friends"]
+
     def test_refuses_a_theme_that_would_exclude_what_it_wants(
         self,
         gallery: Path,

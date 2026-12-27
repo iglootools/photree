@@ -18,6 +18,7 @@ _DAY = CollectionId("day")
 _PARTY = CollectionId("party")
 _CLIMB = CollectionId("climb")
 _TREK = CollectionId("trek")
+_OUTING = CollectionId("outing")
 _MIXED = CollectionId("mixed")
 _ALPS = RegionId("alps")
 _COAST = RegionId("coast")
@@ -47,6 +48,7 @@ _FACTS = AlbumFacts(
 def _theme(
     activities: list[Activity],
     *,
+    also: tuple[Activity, ...] = (),
     regions: tuple[RegionId, ...] = (),
     excluded: tuple[Activity, ...] = (),
     albums: tuple[AlbumId, ...] = (),
@@ -56,6 +58,7 @@ def _theme(
         id="theme",
         filter=ThemeFilter(
             activities=activities,
+            and_activities=list(also),
             regions=list(regions),
             excluded_activities=list(excluded),
         ),
@@ -148,6 +151,25 @@ class TestComputeThemeMatches:
         matches = compute_theme_matches(_theme([_HIKING]), _FACTS, events)
 
         assert matches == expected
+
+    def test_one_of_the_and_activities_is_needed_too(self) -> None:
+        events = {
+            # A walk by itself, and all its albums are hikes.
+            _TREK: CollectionMetadata(id=_TREK, activities=[_WALK], albums=[_LAKE]),
+            _OUTING: CollectionMetadata(
+                id=_OUTING,
+                activities=[_WALK],
+                albums=[_HOME],
+            ),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_HIKING], also=(_MEAL, _WALK)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(albums=[_HILLS], collections=[_TREK])
 
     def test_excluded_activity_leaves_out_albums_and_their_events(self) -> None:
         events = {

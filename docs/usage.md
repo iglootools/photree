@@ -716,6 +716,10 @@ photree collection init -c "collections/themes/Outdoors and sports/Hikes in Sint
 # The day hikes: those that are no part of a backpacking trip
 photree collection init -c "collections/themes/Outdoors and sports/Day hikes" \
   --activity hiking --exclude-activity backpacking
+
+# The meals with family or friends: a meal, and one of the two others
+photree collection init -c "collections/themes/Food and parties/Shared meals" \
+  --activity meal --and-activity family-gathering --and-activity social-gathering
 ```
 
 A theme has either a filter or a list. Without a filter, list its albums and

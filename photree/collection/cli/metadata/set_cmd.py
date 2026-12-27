@@ -17,6 +17,7 @@ from photree.collection.cli.options import (
     ADD_ACTIVITY_OPTION,
     ADD_REGION_OPTION,
     ADD_SUGGESTION_WORD_OPTION,
+    AND_ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
     DISCARD_LIST_OPTION,
     EXCLUDE_ACTIVITY_OPTION,
@@ -25,6 +26,7 @@ from photree.collection.cli.options import (
     PERIOD_OPTION,
     REGION_OPTION,
     REMOVE_ACTIVITY_OPTION,
+    REMOVE_AND_ACTIVITY_OPTION,
     REMOVE_REGION_OPTION,
     REMOVE_SUGGESTION_WORD_OPTION,
     SUGGESTION_WORD_OPTION,
@@ -99,6 +101,12 @@ def _regions(metadata: CollectionMetadata) -> str:
     return _joined(metadata.filter.regions if metadata.filter is not None else [])
 
 
+def _and_activities(metadata: CollectionMetadata) -> str:
+    return _joined(
+        metadata.filter.and_activities if metadata.filter is not None else [],
+    )
+
+
 def _excluded(metadata: CollectionMetadata) -> str:
     return _joined(
         metadata.filter.excluded_activities if metadata.filter is not None else [],
@@ -117,6 +125,7 @@ def _format_changes(
             ("thread", current.thread or "(none)", updated.thread or "(none)"),
             ("periods", _periods(current), _periods(updated)),
             ("activities", _activities(current), _activities(updated)),
+            ("and activities", _and_activities(current), _and_activities(updated)),
             ("regions", _regions(current), _regions(updated)),
             ("excluded activities", _excluded(current), _excluded(updated)),
             ("suggestion words", *(_joined(s.words) for s in suggestions)),
@@ -141,6 +150,8 @@ def set_cmd(
     region: REGION_OPTION = None,
     add_region: ADD_REGION_OPTION = None,
     remove_region: REMOVE_REGION_OPTION = None,
+    and_activity: AND_ACTIVITY_OPTION = None,
+    remove_and_activity: REMOVE_AND_ACTIVITY_OPTION = None,
     exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
     unexclude_activity: UNEXCLUDE_ACTIVITY_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
@@ -182,6 +193,10 @@ def set_cmd(
                 to_region_ids(add_region),
                 to_region_ids(remove_region),
             ),
+            and_activity_edit=ListEdit(
+                to_activities(and_activity),
+                to_activities(remove_and_activity),
+            ),
             excluded_activity_edit=ListEdit(
                 to_activities(exclude_activity),
                 to_activities(unexclude_activity),
@@ -202,6 +217,7 @@ def set_cmd(
                 "--period",
                 "--activity",
                 "--region",
+                "--and-activity",
                 "--exclude-activity",
                 "--suggestion-word",
                 "--of",

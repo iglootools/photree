@@ -13,6 +13,7 @@ from photree.clihelpers.runtime import runtime_of
 from photree.collection.cli.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
+    AND_ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
     EXCLUDE_ACTIVITY_OPTION,
     OF_OPTION,
@@ -60,6 +61,7 @@ def init_cmd(
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
     region: REGION_OPTION = None,
+    and_activity: AND_ACTIVITY_OPTION = None,
     exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     of: OF_OPTION = None,
@@ -91,6 +93,7 @@ def init_cmd(
                 periods=period or (),
                 activities=to_activities(activity),
                 regions=to_region_ids(region),
+                and_activity_edit=ListEdit(to_activities(and_activity)),
                 excluded_activity_edit=ListEdit(to_activities(exclude_activity)),
                 suggestion_words=suggestion_word or (),
                 subject=load_subject(of, of_period),

@@ -43,6 +43,7 @@ class SettingsErrorKind(StrEnum):
     EMPTY_FILTER_VALUE = auto()
     LISTED_MEMBERS = auto()  # a theme with a filter lists nothing by hand
     DISCARD_WITHOUT_FILTER = auto()  # the theme would be left empty
+    AND_ALONE = auto()  # a second activity is needed beside no first one
     EXCLUSION_ALONE = auto()  # nothing is looked for, so nothing can be excluded
     NOT_LISTED = auto()  # *value*: to remove from a list it is not in
     SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
@@ -115,6 +116,7 @@ class GivenSettings:
     suggestion_words: Sequence[str] = ()
     activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
     region_edit: ListEdit[RegionId] = field(default_factory=ListEdit)
+    and_activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
     excluded_activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
     suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
     discard_list: bool = False
@@ -130,6 +132,7 @@ class GivenSettings:
                 (ERA_KINDS, self.thread is not None or self.periods),
                 (ACTIVITY_KINDS, self.activities or self.activity_edit != NO_EDIT),
                 (THEME_KINDS, self.regions or self.region_edit != NO_EDIT),
+                (THEME_KINDS, self.and_activity_edit != NO_EDIT),
                 (THEME_KINDS, self.excluded_activity_edit != NO_EDIT),
                 (
                     THEME_KINDS,
@@ -230,10 +233,13 @@ def _with_theme_settings(
             given.activities or current.activities,
         ),
         regions=given.region_edit.apply(given.regions or current.regions),
+        and_activities=given.and_activity_edit.apply(current.and_activities),
         excluded_activities=given.excluded_activity_edit.apply(
             current.excluded_activities,
         ),
     )
+    if updated.and_activities and not updated.activities:
+        raise SettingsError(SettingsErrorKind.AND_ALONE)
     if updated.excluded_activities and not (updated.activities or updated.regions):
         raise SettingsError(SettingsErrorKind.EXCLUSION_ALONE)
     suggestions = metadata.suggestions or ThemeSuggestions()
@@ -302,6 +308,7 @@ def with_settings(
         *given.suggestion_words,
         *given.activity_edit.added,
         *given.region_edit.added,
+        *given.and_activity_edit.added,
         *given.excluded_activity_edit.added,
         *given.suggestion_word_edit.added,
     )
