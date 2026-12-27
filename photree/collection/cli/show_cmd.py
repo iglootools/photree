@@ -49,6 +49,11 @@ def format_collection_details(
             else []
         ),
         *(
+            [f"regions: {', '.join(metadata.filter.regions)}"]
+            if metadata.filter is not None and metadata.filter.regions
+            else []
+        ),
+        *(
             [f"suggestion words: {', '.join(metadata.suggestions.words)}"]
             if metadata.suggestions is not None and metadata.suggestions.words
             else []

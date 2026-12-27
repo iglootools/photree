@@ -297,10 +297,11 @@ def _event_conflict_block(conflict: AlbumInEvent | NestedElsewhere, cwd: Path) -
 
 
 THEME_SUGGESTIONS_HINT = (
-    "To add those that belong to a theme with a filter, give them an activity it "
-    "looks for. To add them to another, list their IDs in its to-import.csv, then "
-    "run 'photree collection import -c <theme>'. To stop suggesting the others, run "
-    "'photree collection decline-suggestions -c <theme> <id>...'."
+    "To add those that belong to a theme with a filter, give them the activity or "
+    "the location it looks for. To add them to another, list their IDs in its "
+    "to-import.csv, then run 'photree collection import -c <theme>'. To stop "
+    "suggesting the others, run 'photree collection decline-suggestions -c <theme> "
+    "<id>...'."
 )
 
 

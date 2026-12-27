@@ -18,6 +18,7 @@ from photree.gallery.cli import (
     list_media_cmd as list_media_cmd,
     list_metadata_suggestions_cmd as list_metadata_suggestions_cmd,
     list_name_suggestions_cmd as list_name_suggestions_cmd,
+    list_regions_cmd as list_regions_cmd,
     list_theme_suggestions_cmd as list_theme_suggestions_cmd,
     refresh_cmd as refresh_cmd,
     rename_collection_cmd as rename_collection_cmd,

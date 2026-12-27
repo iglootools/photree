@@ -17,10 +17,13 @@ from photree.collection.cli.options import (
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
+    REGION_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
+    require_known_regions,
     settings_usage_error,
     to_activities,
+    to_region_ids,
 )
 from photree.collection.id import format_collection_external_id
 from photree.collection.init import (
@@ -49,6 +52,7 @@ def init_cmd(
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
+    region: REGION_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     of: OF_OPTION = None,
     of_period: OF_PERIOD_OPTION = None,
@@ -69,6 +73,7 @@ def init_cmd(
     cwd = runtime.cwd()
     collection_yaml = relative_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
 
+    require_known_regions(collection_dir, to_region_ids(region))
     try:
         metadata = (plan_collection_init if dry_run else init_collection)(
             collection_dir,
@@ -76,6 +81,7 @@ def init_cmd(
                 thread=thread,
                 periods=period or (),
                 activities=to_activities(activity),
+                regions=to_region_ids(region),
                 suggestion_words=suggestion_word or (),
                 subject=load_subject(of, of_period),
             ),

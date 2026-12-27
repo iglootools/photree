@@ -29,6 +29,7 @@ from photree.collection.store.protocol import (
 from photree.common.kebab import kebab
 from photree.dates import period_range
 from photree.foundation.activity import Activity
+from photree.foundation.ids import RegionId
 
 
 class SettingsErrorKind(StrEnum):
@@ -72,7 +73,7 @@ ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
 THEME_KINDS = frozenset({CollectionKind.THEME})
-"""What suggestion words, and a list to discard for a filter, are for."""
+"""What regions, suggestion words, and a list to discard for a filter are for."""
 
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
@@ -109,8 +110,10 @@ class GivenSettings:
     thread: Thread | None = None
     periods: Sequence[str] = ()
     activities: Sequence[Activity] = ()
+    regions: Sequence[RegionId] = ()
     suggestion_words: Sequence[str] = ()
     activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
+    region_edit: ListEdit[RegionId] = field(default_factory=ListEdit)
     suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
     discard_list: bool = False
     """Whether a theme drops what it lists by hand, to be filled by its filter."""
@@ -124,6 +127,7 @@ class GivenSettings:
             for kinds, given in (
                 (ERA_KINDS, self.thread is not None or self.periods),
                 (ACTIVITY_KINDS, self.activities or self.activity_edit != NO_EDIT),
+                (THEME_KINDS, self.regions or self.region_edit != NO_EDIT),
                 (
                     THEME_KINDS,
                     self.suggestion_words or self.suggestion_word_edit != NO_EDIT,
@@ -222,6 +226,7 @@ def _with_theme_settings(
         activities=given.activity_edit.apply(
             given.activities or current.activities,
         ),
+        regions=given.region_edit.apply(given.regions or current.regions),
     )
     suggestions = metadata.suggestions or ThemeSuggestions()
     updated_suggestions = suggestions.model_copy(
@@ -285,8 +290,10 @@ def with_settings(
             raise SettingsError(SettingsErrorKind.WRONG_KIND, needed_kinds=needed)
     values = (
         *given.activities,
+        *given.regions,
         *given.suggestion_words,
         *given.activity_edit.added,
+        *given.region_edit.added,
         *given.suggestion_word_edit.added,
     )
     if not all(value.strip() for value in values):

@@ -674,6 +674,37 @@ photree collection metadata set \
   -c "collections/events/2024/2024-07-14--2024-07-28 - Iceland" --activity trip
 ```
 
+**Make a theme for a part of the world:** draw it in any map editor that saves
+GeoJSON, and save it in the gallery as `.photree/curated/regions.geojson`. A
+rough polygon does:
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "sintra", "title": "Sintra hills" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[-9.6, 38.7], [-9.3, 38.7], [-9.3, 38.9], [-9.6, 38.9], [-9.6, 38.7]]
+        ]
+      }
+    }
+  ]
+}
+```
+
+```bash
+# The regions, and how many albums are in each
+photree gallery list-regions
+
+# The hikes there: with an activity and a region, both are needed
+photree collection init -c "collections/themes/Outdoors and sports/Hikes in Sintra" \
+  --activity hiking --region sintra
+```
+
 A theme has either a filter or a list. Without a filter, list its albums and
 events with `collection import`, as for an event. To give it a filter later:
 

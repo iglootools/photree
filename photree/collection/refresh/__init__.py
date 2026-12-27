@@ -102,11 +102,14 @@ def plan_collection_refresh(
     eras = plan_eras(scan.albums, events.collections)
     if isinstance(eras, tuple):
         return CollectionRefreshResult(errors=eras)
+    themes = plan_themes(gallery_dir, scan.albums, events.collections)
+    if isinstance(themes, tuple):
+        return CollectionRefreshResult(errors=themes)
     return CollectionRefreshPlan(
         gallery_dir=gallery_dir,
         events=events,
         eras=eras,
-        themes=plan_themes(gallery_dir, scan.albums, events.collections),
+        themes=themes.updates,
         category_dirs=plan_category_dirs(gallery_dir),
     )
 

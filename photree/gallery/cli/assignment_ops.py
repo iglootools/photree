@@ -187,9 +187,9 @@ def _resolve_theme_or_exit(given: str, gallery_dir: Path) -> Path:
 
 def _filtered_theme_error(name: str, theme_filter: ThemeFilter) -> typer.Exit:
     return usage_error(
-        f"--theme does not take '{name}', a theme with a filter: it holds what has "
-        f"{format_theme_filter(theme_filter)}.\n"
-        "Give that to the new albums with --activity, or to their event with "
+        f"--theme does not take '{name}', a theme with a filter: it holds what the "
+        f"filter matches: {format_theme_filter(theme_filter)}.\n"
+        "Give the activity to the new albums with --activity, or to their event with "
         "--event-activity.",
         markup=False,
     )

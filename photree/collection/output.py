@@ -110,7 +110,7 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 _SETTING_OPTIONS = {
     ERA_KINDS: "--thread and --period are for eras",
     ACTIVITY_KINDS: "--activity is for events and themes",
-    THEME_KINDS: "--suggestion-word and --discard-list are for themes",
+    THEME_KINDS: "--region, --suggestion-word and --discard-list are for themes",
     SUBJECT_KINDS: "--of and --of-period are for selections",
 }
 
@@ -149,14 +149,17 @@ def format_settings_error(error: SettingsError) -> str:
         case SettingsErrorKind.NOT_LISTED:
             return f"'{error.value}' cannot be removed: it is not there"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
-            return "--activity and --suggestion-word take some text"
+            return "--activity, --region and --suggestion-word take some text"
         case SettingsErrorKind.LISTED_MEMBERS:
             return (
                 "the theme lists albums or events by hand, and a theme has either a "
                 "list or a filter"
             )
         case SettingsErrorKind.DISCARD_WITHOUT_FILTER:
-            return "--discard-list needs a filter to fill the theme: --activity"
+            return (
+                "--discard-list needs a filter to fill the theme: --activity or "
+                "--region"
+            )
         case SettingsErrorKind.SUBJECT_NOT_USABLE:
             return (
                 f"a selection cannot be of '{error.value}': it is not an event, an "
@@ -188,7 +191,7 @@ def format_listed_members(left_out: tuple[Path, ...] | None, cwd: Path) -> str:
             return (
                 f"{reason}.\nThe filter does not match these, which it lists:\n"
                 f"{indent(format_left_out(left_out, cwd))}\n"
-                "Give those that belong an activity the filter looks for, then add "
+                "Correct the activities or the location of those that belong, then add "
                 "--discard-list to drop the list."
             )
 
@@ -199,17 +202,25 @@ def format_left_out(left_out: tuple[Path, ...], cwd: Path) -> str:
 
 
 def format_theme_filter(theme_filter: ThemeFilter) -> str:
-    """Return what the filter of a theme looks for, as ``the activity a or b``."""
-    return f"the activity {' or '.join(theme_filter.activities) or '(none)'}"
+    """Return what a theme looks for: ``the activity a or b, in the region c``."""
+    return ", ".join(
+        f"{what} {' or '.join(values)}"
+        for what, values in (
+            ("the activity", theme_filter.activities),
+            ("in the region", theme_filter.regions),
+        )
+        if values
+    )
 
 
 def format_filtered_theme(theme: str, theme_filter: ThemeFilter) -> str:
     """Return why nothing is added by hand to *theme*, and what to do instead."""
     return (
-        f"{theme} is a theme with a filter: it holds what has "
-        f"{format_theme_filter(theme_filter)}\n"
-        "Add that to the album's .photree/curated/activities.yaml, or to the event "
-        "with 'photree collection metadata set --add-activity'."
+        f"{theme} is a theme with a filter: it holds what the "
+        f"filter matches: {format_theme_filter(theme_filter)}\n"
+        "Correct the activities or the location in the album's .photree/curated/, or "
+        "the activities of the event with 'photree collection metadata set "
+        "--add-activity'."
     )
 
 
@@ -325,6 +336,11 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             return "the theme does not list what its filter matches"
         case CollectionIssueCode.THEME_LIST_AND_FILTER:
             return "the theme has a filter, and lists albums or events by hand too"
+        case CollectionIssueCode.UNKNOWN_REGION:
+            return (
+                f"the theme looks for the region '{issue.region}', which is not in "
+                "the gallery's .photree/curated/regions.geojson"
+            )
         case CollectionIssueCode.MISSING_SUBJECT:
             return "the collection it is a selection of is not in the gallery"
         case CollectionIssueCode.MISSING_SUBJECT_PERIOD:

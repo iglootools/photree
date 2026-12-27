@@ -29,6 +29,9 @@ GpsTrackId = NewType("GpsTrackId", str)
 GpsRecordingId = NewType("GpsRecordingId", str)
 """The internal ID of a recording of a GPS track."""
 
+RegionId = NewType("RegionId", str)
+"""The ID of a region: the word the user gave it in the gallery's regions."""
+
 FaceClusterId = NewType("FaceClusterId", str)
 """The internal ID of a cluster of faces, kept when the faces are clustered again."""
 

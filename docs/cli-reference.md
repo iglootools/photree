@@ -1083,6 +1083,7 @@ $ photree collection init [OPTIONS]
 * `--thread <place|occupation|lifestyle|relationship>`: What the era is about. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: What the event was as a whole, such as trip, or an activity the theme looks for among those of the albums and events. Repeat for several: one is enough for a theme. Events and themes only.
+* `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
@@ -1134,10 +1135,10 @@ A theme has either a filter or a list made by hand. One that has a list gets
 a filter only with --discard-list; without it, this shows which albums and
 events of the list the filter does not match.
 
-The periods, activities or words given replace all of those there. To change
-one, use the --add and --remove options, or &#x27;photree collection period&#x27;. The
-gallery holding the collection is then refreshed, which works out what it
-holds.
+The periods, activities, regions or words given replace all of those there. To
+change one, use the --add and --remove options, or &#x27;photree collection
+period&#x27;. The gallery holding the collection is then refreshed, which works
+out what it holds.
 
 **Usage**:
 
@@ -1153,6 +1154,9 @@ $ photree collection metadata set [OPTIONS]
 * `--activity <list[str]>`: What the event was as a whole, such as trip, or an activity the theme looks for among those of the albums and events. Repeat for several: one is enough for a theme. Events and themes only.
 * `--add-activity <list[str]>`: Activity to add to those there (repeatable). Events and themes only.
 * `--remove-activity <list[str]>`: Activity to remove from those there (repeatable). Events and themes only.
+* `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
+* `--add-region <list[str]>`: Region to add to those there (repeatable). Themes only.
+* `--remove-region <list[str]>`: Region to remove from those there (repeatable). Themes only.
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
 * `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.
@@ -1484,6 +1488,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-media`: List all media items across all albums in...
 * `list-metadata-suggestions`: List the albums whose activities or kind...
 * `list-name-suggestions`: List the album names worth a look, and...
+* `list-regions`: List the regions a theme can look for,...
 * `list-theme-suggestions`: List the albums and events whose names...
 * `refresh`: Refresh all derived data, face clusters,...
 * `rename-collection`: Give a collection another title, and keep...
@@ -1836,6 +1841,25 @@ rename-from-csv&#x27;.
 
 ```console
 $ photree gallery list-name-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-regions`
+
+List the regions a theme can look for, with how many albums are in each.
+
+They are the features of the gallery&#x27;s .photree/curated/regions.geojson.
+
+**Usage**:
+
+```console
+$ photree gallery list-regions [OPTIONS]
 ```
 
 **Options**:

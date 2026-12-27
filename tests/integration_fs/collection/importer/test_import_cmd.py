@@ -417,8 +417,8 @@ class TestImportMembersErrors:
         )
 
         assert result.exit_code == 1
-        assert "has the activity canoeing or kayaking" in result.output
-        assert "curated/activities.yaml" in result.output
+        assert "the activity canoeing or kayaking" in result.output
+        assert ".photree/curated/" in result.output
         metadata = load_collection_metadata(theme)
         assert metadata is not None
         assert album not in metadata.albums

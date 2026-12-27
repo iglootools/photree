@@ -4,11 +4,12 @@ from pathlib import Path
 
 from photree.collection.membership import compute_held
 from photree.collection.refresh.scan import scan_gallery
+from photree.collection.regions import load_regions
 from photree.collection.settings import SettingsUpdate
 from photree.collection.store.protocol import CollectionKind
 from photree.collection.theme_matches import (
     compute_theme_matches,
-    load_theme_activities,
+    load_album_facts,
 )
 from photree.foundation.gallery_metadata import find_gallery_dir
 from photree.foundation.ids import CollectionId
@@ -31,9 +32,15 @@ def find_left_out(theme_dir: Path, update: SettingsUpdate) -> tuple[Path, ...] |
         c.metadata.id: c for c in gallery.collections if c.kind is CollectionKind.EVENT
     }
     members = {event_id: event.metadata for event_id, event in events.items()}
+    wanted = update.updated.filter
     matches = compute_theme_matches(
         update.updated,
-        load_theme_activities(gallery_dir, albums, [update.updated]),
+        load_album_facts(
+            gallery_dir,
+            albums,
+            [update.updated],
+            load_regions(gallery_dir) if wanted is not None and wanted.regions else {},
+        ),
         members,
     )
     if matches is None:

@@ -5,9 +5,9 @@ from photree.collection.store.protocol import (
     ThemeFilter,
     ThemeMatches,
 )
-from photree.collection.theme_matches import compute_theme_matches
+from photree.collection.theme_matches import AlbumFacts, compute_theme_matches
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, RegionId
 
 _LAKE = AlbumId("lake")
 _HILLS = AlbumId("hills")
@@ -17,6 +17,8 @@ _TRIP = CollectionId("trip")
 _DAY = CollectionId("day")
 _PARTY = CollectionId("party")
 _CLIMB = CollectionId("climb")
+_ALPS = RegionId("alps")
+_COAST = RegionId("coast")
 _HIKING = Activity("hiking")
 _MEAL = Activity("meal")
 _WALK = Activity("walk")
@@ -24,23 +26,31 @@ _SKIING = Activity("skiing")
 _BIRTHDAY = Activity("birthday")
 _TRAVEL = Activity("travel")
 
-_ACTIVITIES = {
-    _LAKE: frozenset({_HIKING}),
-    _HILLS: frozenset({_HIKING, _MEAL}),
-    _TOWN: frozenset({_WALK}),
-    _HOME: frozenset[Activity](),
-}
+_FACTS = AlbumFacts(
+    activities={
+        _LAKE: frozenset({_HIKING}),
+        _HILLS: frozenset({_HIKING, _MEAL}),
+        _TOWN: frozenset({_WALK}),
+        _HOME: frozenset[Activity](),
+    },
+    region_shares={
+        _LAKE: {_ALPS: 1.0},
+        _HILLS: {_ALPS: 0.3, _COAST: 0.3},
+        _TOWN: {_COAST: 0.4},
+    },
+)
 
 
 def _theme(
     activities: list[Activity],
     *,
+    regions: tuple[RegionId, ...] = (),
     albums: tuple[AlbumId, ...] = (),
     events: tuple[CollectionId, ...] = (),
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id="theme",
-        filter=ThemeFilter(activities=activities),
+        filter=ThemeFilter(activities=activities, regions=list(regions)),
         albums=list(albums),
         collections=list(events),
     )
@@ -62,14 +72,14 @@ class TestComputeThemeMatches:
         activities: list[Activity],
         albums: list[AlbumId],
     ) -> None:
-        matches = compute_theme_matches(_theme(activities), _ACTIVITIES, {})
+        matches = compute_theme_matches(_theme(activities), _FACTS, {})
 
         assert matches == ThemeMatches(albums=albums)
 
     def test_theme_without_a_filter_matches_nothing(self) -> None:
         theme = CollectionMetadata(id="theme")
 
-        assert compute_theme_matches(theme, _ACTIVITIES, {}) is None
+        assert compute_theme_matches(theme, _FACTS, {}) is None
 
     def test_leaves_out_what_the_theme_lists_and_what_its_events_hold(self) -> None:
         events = {
@@ -79,7 +89,7 @@ class TestComputeThemeMatches:
 
         matches = compute_theme_matches(
             _theme([_HIKING, _WALK], albums=(_LAKE,), events=(_TRIP,)),
-            _ACTIVITIES,
+            _FACTS,
             events,
         )
 
@@ -100,7 +110,7 @@ class TestComputeThemeMatches:
 
         matches = compute_theme_matches(
             _theme([_TRAVEL, _HIKING, _WALK]),
-            _ACTIVITIES,
+            _FACTS,
             events,
         )
 
@@ -127,7 +137,7 @@ class TestComputeThemeMatches:
             _DAY: CollectionMetadata(id=_DAY, albums=held),
         }
 
-        matches = compute_theme_matches(_theme([_HIKING]), _ACTIVITIES, events)
+        matches = compute_theme_matches(_theme([_HIKING]), _FACTS, events)
 
         assert matches == expected
 
@@ -141,7 +151,11 @@ class TestComputeThemeMatches:
             _DAY: CollectionMetadata(id=_DAY, activities=[_TRAVEL]),
         }
 
-        matches = compute_theme_matches(_theme([_TRAVEL], events=(_TRIP,)), {}, events)
+        matches = compute_theme_matches(
+            _theme([_TRAVEL], events=(_TRIP,)),
+            AlbumFacts(),
+            events,
+        )
 
         assert matches == ThemeMatches()
 
@@ -154,15 +168,67 @@ class TestComputeThemeMatches:
             ),
         }
 
-        matches = compute_theme_matches(_theme([_TRAVEL, _WALK]), _ACTIVITIES, events)
+        matches = compute_theme_matches(_theme([_TRAVEL, _WALK]), _FACTS, events)
 
         assert matches == ThemeMatches(albums=[_TOWN], collections=[_TRIP])
+
+    @pytest.mark.parametrize(
+        ("activities", "regions", "albums"),
+        [
+            ([], (_ALPS,), [_LAKE]),
+            ([], (_ALPS, _COAST), [_LAKE, _HILLS]),
+            ([_MEAL], (_ALPS, _COAST), [_HILLS]),
+            ([_WALK], (_ALPS,), []),
+        ],
+        ids=["one", "in-several-together", "and-an-activity", "one-of-the-two-only"],
+    )
+    def test_album_is_mostly_in_the_regions(
+        self,
+        activities: list[Activity],
+        regions: tuple[RegionId, ...],
+        albums: list[AlbumId],
+    ) -> None:
+        matches = compute_theme_matches(_theme(activities, regions=regions), _FACTS, {})
+
+        assert matches == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("held", "matched"),
+        [
+            ([_LAKE, _TOWN], [_TRIP]),
+            ([_LAKE, _HOME], [_TRIP]),
+            ([_TOWN, _HOME], []),
+            ([_HOME], []),
+        ],
+        ids=["half", "others-located-nowhere", "elsewhere", "nowhere"],
+    )
+    def test_event_is_where_half_of_its_albums_are(
+        self,
+        held: list[AlbumId],
+        matched: list[CollectionId],
+    ) -> None:
+        events = {
+            _TRIP: CollectionMetadata(
+                id=_TRIP,
+                activities=[_TRAVEL],
+                collections=[_DAY],
+            ),
+            _DAY: CollectionMetadata(id=_DAY, albums=held),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_TRAVEL], regions=(_ALPS,)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(collections=matched)
 
     def test_event_kept_for_an_album_is_left_to_the_album(self) -> None:
         events = {
             _DAY: CollectionMetadata(id=_DAY, albums=[_LAKE], automatic=True),
         }
 
-        matches = compute_theme_matches(_theme([_HIKING]), _ACTIVITIES, events)
+        matches = compute_theme_matches(_theme([], regions=(_ALPS,)), _FACTS, events)
 
-        assert matches == ThemeMatches(albums=[_LAKE, _HILLS])
+        assert matches == ThemeMatches(albums=[_LAKE])
