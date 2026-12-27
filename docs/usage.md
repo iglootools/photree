@@ -14,6 +14,7 @@
   - [Check Albums](#check-albums)
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
+  - [Say What an Album Is Of](#say-what-an-album-is-of)
   - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
   - [Keep GPS Tracks](#keep-gps-tracks)
   - [One Command at a Time](#one-command-at-a-time)
@@ -423,6 +424,36 @@ rules on dates, parts and IDs.
 
 Both commands then refresh the albums, and the gallery when they are in one.
 `--no-gallery-refresh` skips it all, and prints the commands to run later.
+
+### Say What an Album Is Of
+
+Give an album activities, for the themes to find it, and say when it is only
+pictures kept together and nothing that happened:
+
+```bash
+cd "albums/2024/2024-07-14 - 01 - Canada Trip - Hiking the Rockies"
+
+# Answer one question at a time
+photree album metadata edit
+
+# Or say it in one command
+photree album metadata set --add-activity hiking
+photree album metadata set --kind miscellaneous
+
+# See it
+photree album show
+```
+
+To find the albums where something may be missing, and to see what every album
+has:
+
+```bash
+photree gallery list-metadata-suggestions
+photree gallery list-albums --output csv --output-file albums.csv
+```
+
+See [domain.md — What the User Says of an
+Album](./domain.md#what-the-user-says-of-an-album) for the kinds.
 
 ### Edit and Back Up Curated Files
 
