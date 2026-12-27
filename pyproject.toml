@@ -30,6 +30,12 @@ dependencies = [
   "faiss-cpu>=1.15.0,<2.0",
   "scikit-learn>=1.9.0,<2.0",
   "scipy>=1.18.0,<2.0",
+  # Reads FIT. Garmin's own SDK is not under an open-source license.
+  "fitdecode>=0.11.0,<1.0",
+  # The time zone of a place: GPX, TCX and KML give times in UTC only.
+  "tzfpy>=2.0,<3.0",
+  # The XML formats come from anywhere, and the standard parser expands entities.
+  "defusedxml>=0.7.1,<1.0",
 ]
 dynamic = ["version"]
 
