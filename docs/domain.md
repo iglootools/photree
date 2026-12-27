@@ -24,6 +24,8 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Normalized Names](#normalized-names)
   - [Portable Names](#portable-names)
   - [Date Collisions](#date-collisions)
+  - [Series of One Album](#series-of-one-album)
+  - [Keeping or Dropping a Series](#keeping-or-dropping-a-series)
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
 - [Identity](#identity)
@@ -221,7 +223,10 @@ series.
 **Series** (optional): what the album is part of, such as a trip, so that its
 name says so wherever it is read. What groups the albums of a trip is an
 [event](#event); the series only [says which one](#from-a-series-to-an-event)
-when the album is imported.
+when the album is imported. It groups
+[at least two albums](#series-of-one-album).
+[Whether it stays](#keeping-or-dropping-a-series) in the name afterwards is up
+to the user.
 
 **Title** (required): free text, not empty.
 
@@ -307,8 +312,8 @@ under its normalized name.
 
 **Name suggestions** (`gallery list-name-suggestions`) go further, by comparing
 the names of a gallery with each other: a title or a place spelled two ways, a
-place whose location ends differently from one album to the next, a series or a
-location the title repeats. They are guesses, so no check fails on them.
+place whose location ends differently from one album to the next, a location the
+title repeats. They are guesses, so no check fails on them.
 
 ### Portable Names
 
@@ -343,6 +348,52 @@ albums beside the one being imported.
 **Why:** photree orders albums by name. Part numbers give a day's albums their
 order; without them, two albums of one day sort by whatever text follows the
 date.
+
+### Series of One Album
+
+A series groups at least two albums, at most a week apart, as it does
+[on import](#from-a-series-to-an-event). An album alone in its series is an
+error, which blocks `gallery refresh` and `gallery import` and fails
+`gallery check`. The import looks at the gallery as it will be, so the parts of
+a hike go in together, with `gallery import-all`.
+
+**Why:** ` - ` separates the series from the title, so a name with one dash too
+many reads as a series. What looks like one is then:
+
+- **a route**: `2024-07-14 - Canmore - Banff`, better written
+  `2024-07-14 - Canmore → Banff`;
+- **a place**: `2024-07-14 - Jasper - Foggy day`, better written
+  `2024-07-14 - Foggy day @ Jasper, AB, CA`;
+- **half a title**: `2024-07-14 - Farewell party - Everyone came`, better
+  written `2024-07-14 - Farewell party, everyone came`.
+
+### Keeping or Dropping a Series
+
+Once an album is in its event, its series says nothing more to photree. **There
+is no rule yet for which album names keep it: the user judges**, album by album.
+photree neither drops a series by itself nor suggests to.
+
+The question to ask is whether the title and the location can be understood
+alone, for an album is also seen outside its event: in a theme, or in an export.
+
+| Album | Series | Because |
+|---|---|---|
+| `Mount Example - Descent @ Banff NP, AB, CA` | kept | `Descent` alone could be any hike's |
+| `Office party - The speeches` | kept | the title only makes sense within the occasion |
+| `Lisbon - Tram 28 @ Lisbon, PT` | dropped | the location says it already |
+| `Iceland - Gullfoss waterfall @ Haukadalur, IS` | dropped | the title is a place of its own |
+
+**Why there is no rule:** those that come to mind each fail on some albums.
+
+- **One day or several** does not tell: the parts of a hike need their series,
+  whether it lasts a day (`Ascent`, `Descent`) or five (`Foggy day`,
+  `Lake to pass`), while a week in a city does not.
+- **An event of the same name** does not either: every series has one, since the
+  import creates it.
+- **A location that repeats the series** only covers some: `Foggy day` keeps
+  nothing of its hike when the location is the park.
+- **Whether a title is clear** is a matter of meaning: `Summit` is vague and
+  `Eiffel Tower` is not, though nothing in their form says so.
 
 ### Splitting and Merging
 
@@ -961,9 +1012,10 @@ A gallery can turn both off (`faces-enabled`) for its refreshes and imports;
 
 photree checks at two levels:
 
-- **The light check**: names only, the naming rules and date collisions. Fast
-  enough to gate anything that reorganizes the gallery (`gallery refresh`,
-  `gallery import`) or fills an album (`album import`, `albums import`).
+- **The light check**: names only, the naming rules and date collisions, and in
+  a gallery the series of one album. Fast enough to gate anything that
+  reorganizes the gallery (`gallery refresh`, `gallery import`) or fills an
+  album (`album import`, `albums import`).
 - **The full check**: the light check, plus the structure, the metadata, the
   archive against its views, the capture dates, the caches, and what an
   interrupted run left. Run by `album check`, `albums check` and
@@ -1054,7 +1106,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Internal ID | UUID v7 form of an ID, stored in the YAML files |
 | Key | Identifier of a media item within its source: image number or filename stem |
 | Kind | What a collection is, an event, an era or a selection, set by the directory it is in |
-| Light check | Naming rules and date collisions only |
+| Light check | Naming rules, date collisions and series of one album only |
 | Link mode | How a browsable file refers to its archive file: hardlink, symlink or copy |
 | Live Photo | iOS image plus a companion video sharing its image number |
 | Media item | One image or video, identified by its key |
@@ -1067,7 +1119,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
 | Selection | Collection of photos and videos picked by hand |
 | Selection list | List of filenames picking iOS items from the Image Capture folder |
-| Series | Album name field naming what the album is part of |
+| Series | Album name field naming what the album is part of, with at least one other |
 | Share directory | Export destination, marked by a `.photree-share` file |
 | Share layout / album layout | How an export arranges albums / what of each album it copies |
 | Sidecar | `.AAE` file describing iOS edits |

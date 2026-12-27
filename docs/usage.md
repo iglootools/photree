@@ -231,7 +231,9 @@ The gallery directory is resolved in this order:
 2. Walk up from cwd looking for `.photree/gallery.yaml`
 
 **Validation gate.** Before anything is copied, every album is validated
-(naming, cross-album date collisions, and the presence of a media source).
+(naming, cross-album date collisions, a series that groups
+[no other album](./domain.md#series-of-one-album), and the presence of a media
+source).
 If any album fails, nothing is imported. When a name is only
 [not normalized](./domain.md#normalized-names), such as `Banff -> Jasper`, the
 error shows the normalized one; add `--normalize-names` to import under it:

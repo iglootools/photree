@@ -983,11 +983,10 @@ On a case-insensitive filesystem, the macOS default, `Photo.HEIC` becomes
 filled outside the gallery into `albums/YYYY/<album>/`.
 
 1. **Validate the batch** before anything is written: each album's name, its
-   date collisions against the batch and the albums the gallery will hold
-   afterwards, the presence of a media source, duplicate IDs within the batch,
-   and a source whose ID several gallery albums share (which of them it would
-   replace cannot be told). Any problem refuses the
-   whole run.
+   date collisions and its series against the batch and the albums the gallery
+   will hold afterwards, the presence of a media source, duplicate IDs within
+   the batch, and a source whose ID several gallery albums share (which of them
+   it would replace cannot be told). Any problem refuses the whole run.
 2. **Decide what each album is**, new or already imported, by its ID, then by
    its target name (below).
 3. **Place each album**: a new one is
@@ -1442,7 +1441,9 @@ gate anything that reorganizes the gallery:
 - each media source name, before `album import` for those staged, and in the
   full check: it is portable;
 - date collisions: non-private single-day albums on one date that their part
-  numbers do not tell apart (one has none, or two share one).
+  numbers do not tell apart (one has none, or two share one);
+- in a gallery only, series of one album: no other album of the series is at
+  most a week away. An album filled elsewhere cannot see the rest of its series.
 
 It runs before `gallery refresh` changes anything, before `gallery import`
 (collisions against the gallery as it will be), and before `album import`

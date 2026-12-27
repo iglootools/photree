@@ -19,8 +19,10 @@ from pathlib import Path
 
 from photree.album.naming import (
     NamingIssue,
+    ParsedAlbumName,
     check_album_naming,
     check_batch_date_collisions,
+    find_lone_series,
     normalize_album_name,
     parse_album_name,
 )
@@ -177,6 +179,7 @@ class GalleryImportPlan:
     naming_errors: tuple[tuple[Path, tuple[NamingIssue, ...]], ...] = ()
     structure_errors: tuple[Path, ...] = ()
     date_collisions: tuple[tuple[str, tuple[str, ...]], ...] = ()
+    lone_series: tuple[str, ...] = ()
     source_duplicate_ids: tuple[SourceDuplicate, ...] = ()
     clobber_conflicts: tuple[ClobberConflict, ...] = ()
     gallery_duplicate_ids: tuple[GalleryDuplicate, ...] = ()
@@ -192,6 +195,7 @@ class GalleryImportPlan:
             self.naming_errors
             or self.structure_errors
             or self.date_collisions
+            or self.lone_series
             or self.source_duplicate_ids
             or self.clobber_conflicts
             or self.gallery_duplicate_ids
@@ -235,12 +239,12 @@ def _find_source_duplicate_ids(
     )
 
 
-def _detect_collisions(
+def _names_after_import(
     plans: list[AlbumPlan],
     index: AlbumIndex,
-) -> tuple[tuple[str, tuple[str, ...]], ...]:
+) -> list[tuple[str, ParsedAlbumName]]:
     """
-    Detect date collisions over the gallery's *post-import* album names.
+    Return the album names the gallery will hold, for checks across albums.
 
     Reflects the final state: NEW/REIMPORT albums contribute their target
     name; existing gallery albums contribute their current name unless they
@@ -259,12 +263,11 @@ def _detect_collisions(
         ),
         *(gpath.name for gpath in index.id_to_path.values() if gpath not in replaced),
     ]
-    inputs = [
+    return [
         (name, parsed)
         for name in final_names
         if (parsed := parse_album_name(name)) is not None
     ]
-    return check_batch_date_collisions(inputs).date_collisions
 
 
 def _clobber_conflict(
@@ -419,8 +422,8 @@ def plan_imports(
     Plan the import of *albums* and collect all pre-import validation errors.
 
     The returned :class:`GalleryImportPlan` carries a per-album plan plus
-    any naming, structure, collision, duplicate-ID (in the batch or the
-    gallery) or clobber errors, the albums to skip that differ from their
+    any naming, structure, collision, lone series, duplicate-ID (in the batch or
+    the gallery) or clobber errors, the albums to skip that differ from their
     gallery copy, and the files reimports would lose, which are errors unless
     *force*. Without *compare_imported*, the albums to skip are not read, so
     none is an error. Names are checked against the gallery's *name_rules*;
@@ -473,13 +476,14 @@ def plan_imports(
     )
     clobber_conflicts = [c for c in classified if isinstance(c, ClobberConflict)]
 
-    date_collisions = _detect_collisions(plans, index)
+    final_names = _names_after_import(plans, index)
 
     return GalleryImportPlan(
         plans=tuple(plans),
         naming_errors=naming_errors,
         structure_errors=structure_errors,
-        date_collisions=date_collisions,
+        date_collisions=check_batch_date_collisions(final_names).date_collisions,
+        lone_series=find_lone_series(final_names),
         source_duplicate_ids=source_duplicate_ids,
         clobber_conflicts=tuple(clobber_conflicts),
         gallery_duplicate_ids=tuple(

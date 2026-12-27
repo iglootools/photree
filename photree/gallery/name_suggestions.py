@@ -10,7 +10,6 @@ from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum, auto
-from itertools import groupby
 from pathlib import Path
 
 from photree.album.naming import ParsedAlbumName, normalize_album_name, parse_album_name
@@ -27,8 +26,6 @@ class NameSuggestionKind(StrEnum):
     """
     LOCATION_ENDING = auto()
     """Other albums follow the same place with a longer or a shorter ending."""
-    LONE_SERIES_AS_TITLE = auto()
-    """The series is the title again, and groups no other album."""
     TITLE_HOLDS_LOCATION = auto()
     """The title repeats the place that follows it."""
 
@@ -155,16 +152,6 @@ def _continues(one: _Place, other: _Place) -> bool:
     return one[:shared] == other[:shared]
 
 
-def _lone_series(names: Sequence[ParsedAlbumName]) -> frozenset[int]:
-    """Return the indexes of the albums whose neighbours are of another series."""
-    runs = [
-        [i for i, _ in run]
-        for series, run in groupby(enumerate(names), key=lambda item: item[1].series)
-        if series is not None
-    ]
-    return frozenset(run[0] for run in runs if len(run) == 1)
-
-
 def _holds_place(name: ParsedAlbumName) -> bool:
     first = next(iter(_places(name.location)), "")
     words = f" {name.title.casefold()} "
@@ -227,12 +214,10 @@ def suggest_names(
     respelled = [respell(name) for name in names]
     # On the names respelled, or two spellings of a place count as two places.
     end = _ending_fix(respelled)
-    lone = _lone_series(names)
 
     def suggestion(i: int, album: Path) -> NameSuggestion:
         current, spelled = names[i], respelled[i]
         ended = end(spelled)
-        repeats = i in lone and current.series == current.title
         return NameSuggestion(
             album=album,
             kinds=tuple(
@@ -240,13 +225,12 @@ def suggest_names(
                 for kind, applies in (
                     (NameSuggestionKind.SPELLING, spelled != current),
                     (NameSuggestionKind.LOCATION_ENDING, ended != spelled),
-                    (NameSuggestionKind.LONE_SERIES_AS_TITLE, repeats),
                     (NameSuggestionKind.TITLE_HOLDS_LOCATION, _holds_place(current)),
                 )
                 if applies
             ),
             current=current,
-            suggested=replace(ended, series=None) if repeats else ended,
+            suggested=ended,
         )
 
     return tuple(

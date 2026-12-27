@@ -9,7 +9,7 @@ next step.
 from pathlib import Path
 
 from photree.album.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
-from photree.album.output import format_naming_issue
+from photree.album.output import LONE_SERIES, LONE_SERIES_FIX, format_naming_issue
 from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
@@ -142,6 +142,11 @@ def format_collection_refresh_error(
                 f"date collision on {err.name}: {', '.join(err.album_names)}\n"
                 "Add part numbers to disambiguate; run "
                 f"{_gallery_command('check', cwd, gallery_dir)} for the full report."
+            )
+        case CollectionRefreshErrorKind.LONE_SERIES:
+            return (
+                f"album {_path(err.path, cwd)}: {LONE_SERIES}\n"
+                f"{LONE_SERIES_FIX} Then run {refresh}."
             )
         case CollectionRefreshErrorKind.IN_SEVERAL_EVENTS:
             return "\n".join(

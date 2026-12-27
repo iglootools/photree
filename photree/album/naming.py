@@ -19,12 +19,20 @@ matching lives in :mod:`.check.exif_date`.
 """
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass, replace
+from datetime import timedelta
 from enum import StrEnum, auto
 from itertools import groupby
 
 from photree.common.unicode import nfc
-from photree.dates import DATE_PREFIX_RE, is_day_precision, is_valid_date
+from photree.dates import (
+    DATE_PREFIX_RE,
+    date_range,
+    gap_between,
+    is_day_precision,
+    is_valid_date,
+)
 from photree.foundation.name_rules import (
     NO_REPLACEMENTS,
     NameRules,
@@ -43,6 +51,9 @@ _KEBAB_SLUG_RE = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 
 # A bare two-digit segment: the part number in "Series - XX - Title"
 _PART_SEGMENT_RE = re.compile(r"^\d{2}$")
+
+SERIES_MAX_GAP = timedelta(days=7)
+"""How far apart two albums of one series may be: a yearly event is several."""
 
 PART_DIGITS = 2
 """The number of digits in a part number."""
@@ -601,3 +612,41 @@ def check_batch_date_collisions(
     )
 
     return BatchNamingResult(date_collisions=collisions)
+
+
+def find_lone_series(
+    albums: Sequence[tuple[str, ParsedAlbumName]],
+) -> tuple[str, ...]:
+    """
+    Return the names of the albums whose series groups no other of *albums*.
+
+    Another album counts when it is at most :data:`SERIES_MAX_GAP` away, which
+    is what puts both in one event on import: the same series a year later is
+    another one.
+
+    *albums* is a list of ``(album_name, parsed)`` tuples.
+    """
+    in_series = sorted(
+        (
+            (normalize_text(parsed.series), name, days)
+            for name, parsed in albums
+            if parsed.series is not None
+            and (days := date_range(parsed.date)) is not None
+        ),
+    )
+    groups = [
+        [(name, days) for _, name, days in group]
+        for _, group in groupby(in_series, key=lambda album: album[0])
+    ]
+    return tuple(
+        sorted(
+            name
+            for group in groups
+            for i, (name, days) in enumerate(group)
+            if not any(
+                gap_between(days, other) <= SERIES_MAX_GAP
+                for j, (_, other) in enumerate(group)
+                if j != i
+            )
+        ),
+    )

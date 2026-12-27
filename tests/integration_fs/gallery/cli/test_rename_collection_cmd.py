@@ -38,6 +38,7 @@ def trip(gallery: Path) -> Path:
     _, first = make_gallery_album(gallery, "2024-07-01 - Rockies - Lake @ Banff")
     _, second = make_gallery_album(gallery, "2024-07-02 - Rockies - Hike [private]")
     _, third = make_gallery_album(gallery, "2024-07-03 - Canoeing - River")
+    make_gallery_album(gallery, "2024-07-04 - Canoeing - Falls")
     _, nested = make_event(gallery, "2024-07-03 - Canoeing", albums=[third])
     event, _ = make_event(
         gallery,
@@ -86,17 +87,22 @@ class TestRenameCollection:
             "2024-07-01 - Mountains - Lake @ Banff",
             "2024-07-02 - Mountains - Hike [private]",
             "2024-07-03 - Canoeing - River",
+            "2024-07-04 - Canoeing - Falls",
         ]
 
     def test_renames_the_albums_of_nested_events(self, gallery: Path) -> None:
-        _, album = make_gallery_album(gallery, "2024-07-01 - Rockies - Lake")
-        _, nested = make_event(gallery, "2024-07-01 - Weekend", albums=[album])
+        _, lake = make_gallery_album(gallery, "2024-07-01 - Rockies - Lake")
+        _, peak = make_gallery_album(gallery, "2024-07-02 - Rockies - Peak")
+        _, nested = make_event(gallery, "2024-07-01 - Weekend", albums=[lake, peak])
         event, _ = make_event(gallery, "2024-07-01 - Rockies", collections=[nested])
 
         result = invoke_cli(_rename(event, "Mountains", "--rename-albums"))
 
         assert result.exit_code == 0, result.output
-        assert _names(gallery / "albums/2024") == ["2024-07-01 - Mountains - Lake"]
+        assert _names(gallery / "albums/2024") == [
+            "2024-07-01 - Mountains - Lake",
+            "2024-07-02 - Mountains - Peak",
+        ]
 
     def test_leaves_an_album_of_that_series_in_no_event(
         self,
@@ -104,6 +110,7 @@ class TestRenameCollection:
         trip: Path,
     ) -> None:
         make_gallery_album(gallery, "2024-12-01 - Rockies - Snow")
+        make_gallery_album(gallery, "2024-12-02 - Rockies - Ice")
 
         result = invoke_cli(_rename(trip, "Mountains", "--rename-albums"))
 

@@ -197,6 +197,29 @@ class TestPlanImportsErrors:
         assert result.has_errors
         assert result.date_collisions
 
+    def test_series_of_one_album_is_an_error(self, tmp_path: Path) -> None:
+        source = _make_source(tmp_path / "src", "2024-07-14 - Peak - Ascent")
+
+        result = plan_imports(
+            [source],
+            _empty_index(),
+            tmp_path / "gallery",
+            reimport=False,
+        )
+
+        assert result.has_errors
+        assert result.lone_series == ("2024-07-14 - Peak - Ascent",)
+
+    def test_series_continued_in_the_gallery_is_fine(self, tmp_path: Path) -> None:
+        gallery = tmp_path / "gallery"
+        existing = gallery / "albums" / "2024" / "2024-07-14 - Peak - Ascent"
+        index = AlbumIndex(id_to_path={generate_album_id(): existing}, duplicates={})
+        source = _make_source(tmp_path / "src", "2024-07-15 - Peak - Descent")
+
+        result = plan_imports([source], index, gallery, reimport=False)
+
+        assert not result.has_errors
+
     def test_no_collision_with_distinct_parts(self, tmp_path: Path) -> None:
         gallery = tmp_path / "gallery"
         a = _make_source(tmp_path / "src", "2024-07-14 - 01 - Morning")
