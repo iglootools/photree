@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.store.curated import activities_path
+from photree.album.store.curated import AlbumKind, activities_path
 from photree.collection.refresh import (
     CollectionRefreshPlan,
     plan_collection_refresh,
@@ -178,9 +178,13 @@ class TestEventNames:
 
         assert refresh_collections(gallery) == CollectionRefreshResult(
             created=_ALL_CATEGORIES,
+            created_events=("2024-07-15 - Other, Kayaking",),
         )
         assert album.is_dir()
-        assert _names(gallery) == ["events/2024/2024-07-14 - Trip"]
+        assert _names(gallery) == [
+            "events/2024/2024-07-14 - Trip",
+            "events/2024/2024-07-15 - Other, Kayaking",
+        ]
 
     def test_second_refresh_changes_nothing(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -205,9 +209,15 @@ class TestEras:
     ) -> None:
         gallery = make_gallery(tmp_path)
         _, in_event = make_gallery_album(gallery, "2024-07-14 - Hiking")
-        _, alone = make_gallery_album(gallery, "2024-07-20 - Dinner")
-        make_gallery_album(gallery, "2024-10-01 - Autumn")
-        _, later = make_gallery_album(gallery, "2025-06-01 - Back")
+        alone, later = (
+            make_gallery_album(gallery, name, kind=AlbumKind.MISCELLANEOUS)[1]
+            for name in ("2024-07-20 - Bits", "2025-06-01 - More bits")
+        )
+        make_gallery_album(
+            gallery,
+            "2024-10-01 - Autumn",
+            kind=AlbumKind.MISCELLANEOUS,
+        )
         # The event has no date of its own until this very refresh.
         _, trip = make_event(gallery, "Trip", albums=[in_event])
         era = make_era(
@@ -235,6 +245,7 @@ class TestEras:
     def test_one_album_can_be_in_eras_that_overlap(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        _, trip = make_event(gallery, "2024-07-14 - Trip", albums=[album])
         eras = [
             make_era(gallery, "Lisbon", thread=Thread.HOME, periods=["2024"]),
             make_era(
@@ -246,7 +257,7 @@ class TestEras:
         ]
 
         assert refresh_collections(gallery).success
-        assert [_load_metadata(era).albums for era in eras] == [[album], [album]]
+        assert [_load_metadata(era).collections for era in eras] == [[trip], [trip]]
 
     def test_what_left_the_periods_leaves_the_era(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -264,13 +275,14 @@ class TestEras:
         era = make_era(gallery, "Lisbon", periods=["2009-09--2012-06", "2024--"])
         undated = era.rename(era.with_name("Lisbon"))
         _, album = make_gallery_album(gallery, "2010-07-14 - Hiking")
+        _, trip = make_event(gallery, "2010-07-14 - Trip", albums=[album])
 
         dry = _dry_run(gallery)
 
         assert dry.renamed == (("Lisbon", "2009-- - Lisbon"),)
         assert refresh_collections(gallery) == dry
         assert not undated.exists()
-        assert _load_metadata(era).albums == [album]
+        assert _load_metadata(era).collections == [trip]
         assert refresh_collections(gallery) == CollectionRefreshResult()
 
     @pytest.mark.skipif(

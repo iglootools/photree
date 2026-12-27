@@ -23,6 +23,7 @@ from photree.gallery.cli.app import app
 from photree.gallery.collection_renaming import (
     CollectionRenameError,
     CollectionRenameErrorKind,
+    keep_event,
     plan_collection_rename,
 )
 
@@ -64,7 +65,9 @@ def rename_collection_cmd(
 
     With --rename-albums, the albums of an event that have its old title as
     their series, those of its nested events included, get the new title. Either
-    every name is changed or none is. The gallery is then refreshed.
+    every name is changed or none is. An event that gallery refresh keeps for a
+    single album is yours from then on, and no longer follows the album's name.
+    The gallery is then refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -96,6 +99,8 @@ def rename_collection_cmd(
             format_dry_run(f"{len(plan.actions)} name(s) would change.", dry_run=True),
         )
     else:
+        if plan.follows_its_album:
+            keep_event(collection_dir)
         rename_or_exit(plan.actions, lambda _: gallery_dir, cwd)
         typer.echo(f"Changed {len(plan.actions)} name(s).")
     if plan.left_albums:

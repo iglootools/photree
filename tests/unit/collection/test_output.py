@@ -5,11 +5,17 @@ import pytest
 from photree.album.id import format_album_external_id, generate_album_id
 from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
+from photree.collection.id import generate_collection_id
 from photree.collection.output import (
     format_collection_issue,
     format_issue_suggestions,
+    format_member_origin,
 )
-from photree.collection.store.protocol import CollectionKind, MemberType
+from photree.collection.store.protocol import (
+    CollectionKind,
+    CollectionMetadata,
+    MemberType,
+)
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 
 
@@ -144,3 +150,28 @@ class TestFormatIssueSuggestions:
         )
 
         assert format_issue_suggestions([issue], Path("c"), Path()) == []
+
+
+@pytest.mark.parametrize(
+    ("kind", "follows_album", "origin"),
+    [
+        (CollectionKind.EVENT, None, "curated"),
+        (CollectionKind.EVENT, True, "follows its album"),
+        (CollectionKind.SELECTION, None, "curated"),
+        (CollectionKind.ERA, None, "query"),
+        (CollectionKind.THEME, None, "query"),
+        (None, None, ""),
+    ],
+)
+def test_member_origin(
+    kind: CollectionKind | None,
+    *,
+    follows_album: bool | None,
+    origin: str,
+) -> None:
+    metadata = CollectionMetadata(
+        id=generate_collection_id(),
+        follows_album=follows_album,
+    )
+
+    assert format_member_origin(kind, metadata) == origin

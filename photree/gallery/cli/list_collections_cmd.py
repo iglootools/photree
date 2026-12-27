@@ -17,7 +17,7 @@ from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
-from photree.collection.output import format_period
+from photree.collection.output import format_member_origin, format_period
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
@@ -41,6 +41,7 @@ _CSV_HEADER = [
     "collections",
     "images",
     "videos",
+    "members",
 ]
 
 
@@ -97,6 +98,14 @@ def _member_counts(meta: CollectionMetadata | None) -> list[str]:
     ]
 
 
+def _member_origin(col_dir: Path, meta: CollectionMetadata | None) -> str:
+    return (
+        format_member_origin(find_collection_kind(col_dir), meta)
+        if meta is not None
+        else ""
+    )
+
+
 def _periods(meta: CollectionMetadata | None) -> list[str]:
     periods = meta.periods if meta is not None else None
     return [format_period(period) for period in periods or []]
@@ -116,6 +125,7 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
         (meta.thread or "") if meta is not None else "",
         ", ".join(_periods(meta)),
         *_member_counts(meta),
+        _member_origin(col_dir, meta),
     ]
 
 
@@ -165,11 +175,13 @@ def _text_block(col_dir: Path, cwd: Path, *, show_metadata: bool) -> str:
     if not show_metadata:
         return str(relative_path(col_dir, cwd))
     meta = load_collection_metadata(col_dir)
-    member_counts = _member_count_parts(meta)
+    counts = ", ".join(_member_count_parts(meta))
+    origin = _member_origin(col_dir, meta)
+    members = f"{origin} ({counts})" if origin and counts else origin or counts
     details = [
         *_metadata_lines(col_dir, meta),
         _name_line(parse_collection_name(col_dir.name)),
-        *([f"members: {', '.join(member_counts)}"] if member_counts else []),
+        *([f"members: {members}"] if members else []),
     ]
     return "\n".join([str(relative_path(col_dir, cwd)), *(indent(d) for d in details)])
 

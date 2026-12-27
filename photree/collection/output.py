@@ -31,6 +31,7 @@ from photree.collection.store.protocol import (
     COLLECTION_YAML,
     KIND_DIRS,
     CollectionKind,
+    CollectionMetadata,
     EraPeriod,
     MemberId,
     MemberType,
@@ -373,3 +374,17 @@ def _is_not_normalized(issue: CollectionCheckIssue) -> bool:
         issue.naming_issue is not None
         and issue.naming_issue.code is NamingIssueCode.NOT_NORMALIZED
     )
+
+
+def format_member_origin(
+    kind: CollectionKind | None,
+    metadata: CollectionMetadata,
+) -> str:
+    """Say who decides what the collection holds: nothing, when it has no kind."""
+    match kind:
+        case None:
+            return ""
+        case CollectionKind.ERA | CollectionKind.THEME:
+            return "query"
+        case _:
+            return "follows its album" if metadata.follows_its_album else "curated"

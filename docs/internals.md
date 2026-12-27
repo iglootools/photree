@@ -364,6 +364,7 @@ the job.
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
 | `gallery refresh`: event renames | command log; plan first; staging area (`staging/moving/<id>/<name>`) | Undone |
+| `gallery refresh`: events of one album | command log; plan first; temporary file, per event | Converges. Killed, undone |
 | `gallery refresh`: eras and themes | command log; temporary file, per collection | Converges. Killed, undone |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
@@ -719,6 +720,7 @@ An event may also have:
 
 | Field | Type | Description |
 |---|---|---|
+| `follows-album` | bool, optional | whether the event is that of an album in no other, which a refresh makes, renames and removes with it |
 | `activities` | list[string], optional | what the event was as a whole, such as `trip`, for the filters of the themes |
 
 A theme lists nothing in `albums` and `collections`. It has:
@@ -1192,6 +1194,23 @@ on:
   [naming rules](./domain.md#collection-naming);
 - a collection outside the directories of the
   [kinds](./domain.md#collection).
+
+#### Keeping the events of one album
+
+The refresh first plans the events with `follows-album` in their
+`collection.yaml` (`collection/refresh/album_events.py`). It groups the albums
+that need one by the name it would have, then finds the event that lists one of
+them already: that one keeps its ID, and takes the group's name and albums. A
+group without one gets a new event, and an event that followed an album left
+without a group is removed.
+
+One that no longer looks like the event of an album, with an activity, a nested
+event or albums of several names, loses the flag. So does one to remove that a
+collection lists, that a selection is of, or whose directory holds a file of the
+user's.
+
+The removals come first, then the renames, then the events to save, so an event
+can take the name that another leaves.
 
 #### Dating the events
 

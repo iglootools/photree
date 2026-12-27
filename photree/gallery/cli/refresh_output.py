@@ -103,6 +103,12 @@ def format_collection_refresh_error(
                 f"album {_path(err.path, cwd)}: album metadata cannot be read\n"
                 f"Run {_album_check(err.path, cwd)} to investigate."
             )
+        case CollectionRefreshErrorKind.ALBUM_UNREADABLE_CURATED:
+            return (
+                f"album {_path(err.path, cwd)}: its .photree/curated/metadata.yaml "
+                "cannot be read, or has an unknown kind\n"
+                f"Correct it by hand, then run {refresh}."
+            )
         case CollectionRefreshErrorKind.COLLECTION_NAMING:
             return "\n".join(
                 [
@@ -173,6 +179,11 @@ def format_collection_refresh_error(
                 f"period\nRun {_era_settings(err.path, cwd)} to set them, then run "
                 f"{refresh}."
             )
+        case CollectionRefreshErrorKind.EVENT_NOT_REMOVED:
+            return (
+                f"cannot remove {_path(err.path, cwd)}: {_cause(err.cause)}\n"
+                f"Fix the cause, then run {refresh}."
+            )
         case CollectionRefreshErrorKind.CATEGORY_NOT_CREATED:
             return (
                 f"cannot create {_path(err.path, cwd)}: {_cause(err.cause)}\n"
@@ -183,6 +194,11 @@ def format_collection_refresh_error(
                 f"cannot write the members of {_path(err.path, cwd)}: "
                 f"{_cause(err.cause)}\n"
                 f"Fix the cause, then run {refresh}."
+            )
+        case CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS if err.path is None:
+            return (
+                f"cannot create the event {_path(err.target, cwd)}: something is "
+                f"there\nMove it elsewhere, then run {refresh}."
             )
         case CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS:
             return (
@@ -213,11 +229,25 @@ def format_collection_refresh_error(
             )
 
 
+_SHOWN_EVENTS = 5
+"""How many of the new or removed events are named: the first refresh makes many."""
+
+
+def _event_changes(verb: str, names: tuple[str, ...]) -> list[str]:
+    shown = names if len(names) <= _SHOWN_EVENTS else ()
+    return [
+        *(f"{verb} event: {name}" for name in shown),
+        *([f"{verb} events of one album: {len(names)}"] if names and not shown else []),
+    ]
+
+
 def format_collection_changes(result: CollectionRefreshResult) -> list[str]:
     """One line per collection change (unindented)."""
     return [
         *(f"renamed: {old} -> {new}" for old, new in result.renamed),
         *(f"updated: {name}" for name in result.updated),
+        *_event_changes("new", result.created_events),
+        *_event_changes("removed", result.removed_events),
         *(
             [f"new theme categories: {', '.join(result.created)}"]
             if result.created

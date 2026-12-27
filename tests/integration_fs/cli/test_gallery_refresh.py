@@ -301,7 +301,7 @@ class TestCollectionCommands:
         result = invoke_cli(["collections", "import", "-g", str(gallery)])
 
         assert result.exit_code == 1
-        assert "1 collection(s) imported, 0 skipped, 1 failed." in result.output
+        assert "1 collection(s) imported, 1 skipped, 1 failed." in result.output
         assert self._shown_albums(gallery, "2024-07-14 - Good") == {lake.name}
 
 
