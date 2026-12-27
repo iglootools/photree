@@ -201,6 +201,11 @@ def range_contains(outer: DateRange, inner: DateRange) -> bool:
     return inner[0] >= outer[0] and inner[1] <= outer[1]
 
 
+def gap_between(a: DateRange, b: DateRange) -> timedelta:
+    """Return the time between two ranges, nothing when they overlap."""
+    return max(b[0] - a[1], a[0] - b[1], timedelta(0))
+
+
 def ranges_overlap(a: DateRange, b: DateRange) -> bool:
     """
     Whether two ranges share at least one day.

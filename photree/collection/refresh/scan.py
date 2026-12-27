@@ -13,6 +13,7 @@ from photree.album.naming import (
     ParsedAlbumName,
     check_album_naming,
     check_batch_date_collisions,
+    find_lone_series,
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_gallery_albums
@@ -163,13 +164,24 @@ def _date_collision_errors(
     )
 
 
+def _lone_series_errors(
+    albums: tuple[AlbumInfo, ...],
+) -> tuple[CollectionRefreshError, ...]:
+    alone = set(find_lone_series([(a.path.name, a.parsed) for a in albums]))
+    return tuple(
+        CollectionRefreshError(CollectionRefreshErrorKind.LONE_SERIES, path=a.path)
+        for a in albums
+        if a.path.name in alone
+    )
+
+
 def scan_gallery(gallery_dir: Path) -> GalleryScan:
     """
     Scan albums and collections; collect every reason to stop.
 
     Names are checked against the gallery's own rules too.
-    Collisions are only checked once every name parses, since an
-    unparseable name has no date to collide on.
+    What compares the names with each other, collisions and series, is only
+    checked once every name parses: an unparseable one has no date or series.
     """
     rules = resolve_name_rules(gallery_dir)
     album_results = [
@@ -186,6 +198,10 @@ def scan_gallery(gallery_dir: Path) -> GalleryScan:
         errors=(
             *album_errors,
             *collection_errors,
-            *(() if album_errors else _date_collision_errors(albums)),
+            *(
+                ()
+                if album_errors
+                else (*_date_collision_errors(albums), *_lone_series_errors(albums))
+            ),
         ),
     )

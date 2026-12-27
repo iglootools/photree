@@ -26,6 +26,13 @@ from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import find_unportable_characters
 from photree.foundation.output import format_metadata_problem
 
+LONE_SERIES = "its series groups no other album within a week"
+
+LONE_SERIES_FIX = (
+    "Put the words of the series in the title or the location, or write a route as "
+    "'Canmore → Banff'."
+)
+
 
 def format_naming_issue(issue: NamingIssue) -> str:
     """Return the sentence describing *issue* to the user."""

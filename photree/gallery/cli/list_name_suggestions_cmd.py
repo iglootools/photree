@@ -44,8 +44,8 @@ def list_name_suggestions_cmd(
     List the album names worth a look, and what they could become.
 
     The names are compared with each other: a place or a title spelled two ways,
-    a place followed by different endings, a series or a location that the title
-    repeats. These are guesses, which no check fails on.
+    a place followed by different endings, a location that the title repeats.
+    These are guesses, which no check fails on.
 
     The CSV holds the suggested series, title and location: remove the rows you
     disagree with, edit the others, and apply it with 'photree gallery
@@ -85,8 +85,6 @@ def _reason(kind: NameSuggestionKind) -> str:
             return "spelled another way in other albums"
         case NameSuggestionKind.LOCATION_ENDING:
             return "other albums end this location another way"
-        case NameSuggestionKind.LONE_SERIES_AS_TITLE:
-            return "the series repeats the title, and groups no other album"
         case NameSuggestionKind.TITLE_HOLDS_LOCATION:
             return "the title repeats the location"
 

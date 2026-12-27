@@ -114,7 +114,7 @@ class TestMain:
 
 class TestCommands:
     def test_album_import(self, gallery: Path) -> None:
-        album = gallery / "albums/2024/2024-07-14 - Trip - Lake"
+        album = gallery / "albums/2024/2024-07-14 - Lake"
         write_file(album / "to-import-std-cam/orig/a.jpg")
 
         _run("album", "import", "-a", album, "-f")
@@ -217,13 +217,17 @@ class TestCommands:
         gallery: Path,
         tmp_path: Path,
     ) -> None:
-        source = tmp_path / "incoming" / "2024-07-14 - Trip - Lake"
-        write_file(source / "std-cam/orig-img/a.jpg")
+        incoming = tmp_path / "incoming"
+        for name in ("2024-07-14 - Trip - Lake", "2024-07-15 - Trip - Peak"):
+            write_file(incoming / name / "std-cam/orig-img/a.jpg")
 
-        _run("gallery", "import", "-a", source, "-g", gallery)
+        _run("gallery", "import-all", "-d", incoming, "-g", gallery)
 
-        event = gallery / "browsable/public/timeline/2024/2024-07-14 - Trip"
-        assert [p.name for p in event.iterdir()] == ["2024-07-14 - Lake"]
+        event = gallery / "browsable/public/timeline/2024/2024-07-14--2024-07-15 - Trip"
+        assert {p.name for p in event.iterdir()} == {
+            "2024-07-14 - Lake",
+            "2024-07-15 - Peak",
+        }
 
     @pytest.mark.skipif(
         shutil.which("exiftool") is None,

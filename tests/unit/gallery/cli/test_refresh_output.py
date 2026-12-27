@@ -130,6 +130,19 @@ class TestFormatCollectionRefreshError:
             "the full report."
         )
 
+    def test_lone_series_says_how_to_write_the_name(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.LONE_SERIES,
+            path=CWD / "albums/2024/2024-07-14 - Canmore - Banff",
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "album albums/2024/2024-07-14 - Canmore - Banff: its series groups no "
+            "other album within a week\nPut the words of the series in the title or "
+            "the location, or write a route as 'Canmore → Banff'. Then run 'photree "
+            "gallery refresh'."
+        )
+
     def test_name_taken_names_both(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,

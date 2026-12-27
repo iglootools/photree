@@ -31,6 +31,9 @@ class CollectionRefreshErrorKind(StrEnum):
     DATE_COLLISION = auto()
     """``name``: the date; ``album_names``: the colliding albums."""
 
+    LONE_SERIES = auto()
+    """``path``: album whose series groups no other album."""
+
     IN_SEVERAL_EVENTS = auto()
     """``path``: album or event that several events list, ``events``: those."""
 

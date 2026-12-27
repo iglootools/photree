@@ -760,6 +760,7 @@ class TestSeries:
         name = "2024-07-14 - Trip to Lisbon - Old town"
         album_id = generate_album_id()
         _place_gallery_album(gallery, name, album_id=album_id)
+        make_gallery_album(gallery, "2024-07-15 - Trip to Lisbon - Hills")
         _make_source(tmp_path / "incoming", name, album_id=album_id)
 
         self._import(gallery, tmp_path / "incoming", "--reimport")
@@ -771,6 +772,7 @@ class TestSeries:
         name = "2024-07-14 - Trip to Lisbon - Old town"
         album_id = generate_album_id()
         make_event(gallery, "2024-07-14 - Weekend", albums=[album_id])
+        make_gallery_album(gallery, "2024-07-15 - Trip to Lisbon - Hills")
         _make_source(tmp_path / "incoming", name, album_id=album_id)
 
         self._import(gallery, tmp_path / "incoming")
@@ -783,6 +785,7 @@ class TestSeries:
         ice = "2024-07-16 - Ice cave"
         lava = "2024-07-18 - Lava field"
         make_event(gallery, "2024-07-01 - Iceland")
+        make_gallery_album(gallery, "2024-07-13 - Road trip - Packing")
         _make_source(tmp_path / "first", drive)
         _make_source(tmp_path / "second", ice)
         _make_source(tmp_path / "third", lava)
@@ -838,11 +841,12 @@ class TestSeries:
 
     def test_dry_run_lists_the_event_and_creates_nothing(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
-        _make_source(tmp_path / "incoming", "2024-07-14 - Trip to Lisbon - Old town")
+        for name in ("2024-07-14 - 01 - Trip - Town", "2024-07-14 - 02 - Trip - Hills"):
+            _make_source(tmp_path / "incoming", name)
 
         output = self._import(gallery, tmp_path / "incoming", "--dry-run")
 
-        assert "2024-07-14 - Trip to Lisbon (new)" in output
+        assert "2024-07-14 - Trip (new)" in output
         assert self._events(gallery) == {}
 
 

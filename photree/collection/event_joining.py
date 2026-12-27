@@ -7,13 +7,12 @@ an album's series afterwards, so an album moved to another event stays there.
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
-from datetime import timedelta
 from functools import reduce
 from itertools import groupby
 from operator import itemgetter
 from pathlib import Path
 
-from photree.album.naming import ParsedAlbumName
+from photree.album.naming import SERIES_MAX_GAP, ParsedAlbumName
 from photree.collection.id import generate_collection_id
 from photree.collection.membership import closes_cycle
 from photree.collection.naming import (
@@ -34,15 +33,12 @@ from photree.collection.store.protocol import (
     MemberId,
     MemberType,
 )
-from photree.dates import DateRange, compute_covering_date, date_range
+from photree.dates import DateRange, compute_covering_date, date_range, gap_between
 from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.name_rules import NameRules, normalize_text
-
-MAX_GAP = timedelta(days=7)
-"""How far apart two parts of one event may be: a yearly event is several."""
 
 
 @dataclass(frozen=True)
@@ -95,15 +91,10 @@ class _Cluster:
     days: DateRange
 
 
-def _gap(a: DateRange, b: DateRange) -> timedelta:
-    """Return the time between two ranges, nothing when they overlap."""
-    return max(b[0] - a[1], a[0] - b[1], timedelta(0))
-
-
 def _add(clusters: tuple[_Cluster, ...], album: _Cluster) -> tuple[_Cluster, ...]:
     """Add *album* to the last of *clusters* when close to it, else after them."""
     match clusters:
-        case (*others, last) if _gap(last.days, album.days) <= MAX_GAP:
+        case (*others, last) if gap_between(last.days, album.days) <= SERIES_MAX_GAP:
             joined = replace(
                 last,
                 keys=(*last.keys, *album.keys),
@@ -139,13 +130,17 @@ def _nearest(
     taken when no other fits.
     """
     named = [
-        (_gap(days, own) if own is not None else MAX_GAP, own is None, event)
+        (
+            gap_between(days, own) if own is not None else SERIES_MAX_GAP,
+            own is None,
+            event,
+        )
         for event in events
         for parsed in [parse_collection_name(event.path.name)]
         if normalize_text(parsed.title) == title
         for own in [date_range(parsed.date) if parsed.date is not None else None]
     ]
-    near = [candidate for candidate in named if candidate[0] <= MAX_GAP]
+    near = [candidate for candidate in named if candidate[0] <= SERIES_MAX_GAP]
     return min(near, key=lambda c: (*c[:2], c[2].path))[2] if near else None
 
 
@@ -157,9 +152,9 @@ def plan_series_events(
     """
     Return the event each of *albums* goes into, for those that have a series.
 
-    It is the event of that title, among *events*, at most :data:`MAX_GAP`
-    away. Without one, the albums of a series that are as close to each other
-    get a new event, dated after them.
+    It is the event of that title, among *events*, at most
+    :data:`~photree.album.naming.SERIES_MAX_GAP` away. Without one, the albums of a
+    series that are as close to each other get a new event, dated after them.
     """
     with_series = sorted(
         (
@@ -199,8 +194,8 @@ def plan_given_event(
     Return the last event of *given*, each nested in the one before.
 
     The directory of one of *events* is that event. A title is the event that has
-    it, at most :data:`MAX_GAP` away from the *dates* of the albums that go into
-    it. Without one, it is a new event, dated after them.
+    it, at most :data:`~photree.album.naming.SERIES_MAX_GAP` away from the *dates*
+    of the albums that go into it. Without one, it is a new event, dated after them.
     """
     covering = compute_covering_date(dates)
     nested = {event.id: event.collections for event in events}

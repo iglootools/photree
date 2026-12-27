@@ -91,6 +91,18 @@ class TestGalleryCheckPhases:
             '--gallery-dir "gallery"\''
         ) in result.output
 
+    def test_series_of_one_album_is_reported(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _setup_album(gallery, "2024-07-13 - Lake")
+        _setup_album(gallery, "2024-07-14 - Canmore - Banff")
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        _, _, series = result.output.partition("\nSeries:")
+        assert "2024-07-14 - Canmore - Banff: its series groups no other" in series
+        assert "2024-07-13 - Lake: its series" not in series
+
     @pytest.mark.parametrize(
         ("field", "member"),
         [

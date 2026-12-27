@@ -173,7 +173,7 @@ class TestEventNames:
     def test_album_names_are_left_alone(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         album, album_id = make_gallery_album(gallery, "2024-07-14 - Trip - Hiking")
-        make_gallery_album(gallery, "2024-07-15 - Other - Kayaking")
+        make_gallery_album(gallery, "2024-07-15 - Trip - Kayaking")
         make_event(gallery, "2024-07-14 - Trip", albums=[album_id])
 
         assert refresh_collections(gallery) == CollectionRefreshResult(

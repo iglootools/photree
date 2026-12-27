@@ -16,6 +16,8 @@ from photree.album.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.album.output import (
+    LONE_SERIES,
+    LONE_SERIES_FIX,
     format_album_error,
     format_jpeg_failure,
     format_naming_issue,
@@ -75,6 +77,18 @@ def _collision_block(date_str: str, names: tuple[str, ...]) -> list[str]:
     return [
         f"{CROSS} date collision on {date_str} (add part numbers to disambiguate):",
         *(indent(markup_escape(name), 2) for name in names),
+    ]
+
+
+def _lone_series_block(name: str) -> list[str]:
+    return [
+        f"{CROSS} {markup_escape(name)} — {LONE_SERIES}",
+        indent(LONE_SERIES_FIX, 2),
+        indent(
+            "If the others are still to be imported, import them together with "
+            "'photree gallery import-all'.",
+            2,
+        ),
     ]
 
 
@@ -213,6 +227,7 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
         *(_naming_block(album, issues, cwd) for album, issues in plan.naming_errors),
         *(_structure_block(album, cwd) for album in plan.structure_errors),
         *(_collision_block(d, names) for d, names in plan.date_collisions),
+        *(_lone_series_block(name) for name in plan.lone_series),
         *(_duplicate_id_block(dup, cwd) for dup in plan.source_duplicate_ids),
         *(_clobber_block(conflict, cwd) for conflict in plan.clobber_conflicts),
         *(_gallery_duplicate_block(dup, cwd) for dup in plan.gallery_duplicate_ids),

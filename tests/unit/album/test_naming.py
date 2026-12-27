@@ -10,6 +10,7 @@ from photree.album.naming import (
     check_batch_date_collisions,
     check_name_fields,
     check_tag_groups,
+    find_lone_series,
     normalize_album_name,
     parse_album_name,
     reconstruct_name,
@@ -728,6 +729,49 @@ class TestCheckBatchDateCollisions:
             "2024-06-15 - 01 - Walk",
             "2024-06-15 - 02 - Dinner",
         }
+
+
+def _lone(*names: str) -> tuple[str, ...]:
+    return find_lone_series(
+        [(n, parsed) for n in names if (parsed := parse_album_name(n)) is not None],
+    )
+
+
+class TestLoneSeries:
+    @pytest.mark.parametrize(
+        "names",
+        [
+            pytest.param(("2024-07-14 - Lake",), id="no-series"),
+            pytest.param(
+                ("2024-07-14 - 01 - Peak - Ascent", "2024-07-14 - 02 - Peak - Descent"),
+                id="same-day",
+            ),
+            pytest.param(
+                ("2024-07-14 - Tour - Start", "2024-07-21 - Tour - End"),
+                id="a-week-apart",
+            ),
+            pytest.param(
+                (
+                    "2024-07-14 - 01 - Peak - Ascent",
+                    "2024-07-14 - 02 - Lunch",
+                    "2024-07-14 - 03 - Peak - Descent",
+                ),
+                id="another-album-between",
+            ),
+        ],
+    )
+    def test_series_of_several_is_fine(self, names: tuple[str, ...]) -> None:
+        assert _lone(*names) == ()
+
+    def test_series_of_one_is_found(self) -> None:
+        assert _lone("2024-07-14 - Canmore - Banff", "2024-07-15 - Lake") == (
+            "2024-07-14 - Canmore - Banff",
+        )
+
+    def test_same_series_much_later_is_another(self) -> None:
+        names = ("2023-12-25 - Christmas - Lunch", "2024-12-25 - Christmas - Lunch")
+
+        assert _lone(*names) == names
 
 
 class TestInvalidDates:

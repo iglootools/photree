@@ -5,7 +5,12 @@ from typing import Annotated
 
 import typer
 
-from photree.album.output import format_naming_issue
+from photree.album.naming import find_lone_series, parse_album_name
+from photree.album.output import (
+    LONE_SERIES,
+    LONE_SERIES_FIX,
+    format_naming_issue,
+)
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
@@ -112,6 +117,7 @@ def check_cmd(
     )
     results = [
         albums_ok,
+        not check_naming or _check_series(albums, cwd),
         not check_naming or _check_folder_names(resolved, cwd),
         _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
@@ -158,6 +164,30 @@ def _print_name_hints(gallery_dir: Path, albums: list[Path], cwd: Path) -> None:
     if hints:
         typer.echo("\nNames:")
         console.print("\n".join(indent(h) for h in hints), markup=False)
+
+
+def _check_series(albums: list[Path], cwd: Path) -> bool:
+    """Report the albums alone in their series. Returns whether there is none."""
+    alone = set(
+        find_lone_series(
+            [
+                (a.name, parsed)
+                for a in albums
+                if (parsed := parse_album_name(a.name)) is not None
+            ],
+        ),
+    )
+    if alone:
+        typer.echo("\nSeries:")
+        console.print(
+            "\n".join(
+                f"{CROSS} {markup_escape(relative_path(a, cwd))}: {LONE_SERIES}"
+                for a in albums
+                if a.name in alone
+            ),
+        )
+        err_console.print(f"\n{LONE_SERIES_FIX}", markup=False)
+    return not alone
 
 
 def _check_folder_names(gallery_dir: Path, cwd: Path) -> bool:
