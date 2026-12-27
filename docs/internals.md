@@ -461,6 +461,8 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     media-ids/              one file per media source: item UUID → key
       main.yaml
     curated/                files a person wrote about the album (optional)
+      metadata.yaml         its kind: event or miscellaneous
+      activities.yaml       what was done, and the GPS tracks it shows
       location.yaml         where it was taken
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete

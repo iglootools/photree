@@ -183,16 +183,21 @@ ALL_DEPS_WHICH = fake_which(*SystemDependency)
 """A ``which`` that finds every system dependency."""
 
 
-def invoke_cli(args: Sequence[str], *, runtime: Runtime = ALL_DEPS_RUNTIME) -> Result:
+def invoke_cli(
+    args: Sequence[str],
+    *,
+    runtime: Runtime = ALL_DEPS_RUNTIME,
+    answers: str | None = None,
+) -> Result:
     """
     Run ``photree`` with *args* on *runtime*, every dependency installed by default.
 
     The only way tests run the CLI: invoked without a runtime, a command falls
     back to the real one and reads the developer's ``PATH``, home directory
     and config file. ``typer.testing.CliRunner`` is banned elsewhere (ruff
-    TID251) so that no test can skip it.
+    TID251) so that no test can skip it. *answers* is what the user types.
     """
-    return CliRunner().invoke(app, args, obj=runtime)
+    return CliRunner().invoke(app, args, obj=runtime, input=answers)
 
 
 WRITTEN_TIMESTAMPS_RUNTIME = fake_album_runtime(

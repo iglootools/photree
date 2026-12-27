@@ -7,8 +7,10 @@ import typer
 
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
+from photree.album.curating import CuratedState, load_curated_state
 from photree.album.id import format_album_external_id
 from photree.album.naming import ParsedAlbumName, parse_album_name
+from photree.album.output import format_kind
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.clihelpers.paths import expand_user_path
@@ -31,7 +33,7 @@ def show_cmd(
         ),
     ] = Path(),
 ) -> None:
-    """Display album metadata and parsed name."""
+    """Display album metadata, parsed name, kind and activities."""
     cwd = runtime_of(ctx).cwd()
     metadata = load_album_metadata(album_dir)
     with exit_on_media_source_conflict(cwd):
@@ -52,8 +54,17 @@ def show_cmd(
             if media_sources
             else []
         ),
+        *_curated_lines(load_curated_state(album_dir)),
     ]
     typer.echo(indent("\n".join(details)))
+
+
+def _curated_lines(state: CuratedState) -> list[str]:
+    """Return a ``key: value`` line for each thing the user says about the album."""
+    return [
+        f"kind: {format_kind(state.kind)}",
+        f"activities: {', '.join(state.activities) or '(none)'}",
+    ]
 
 
 def _name_lines(parsed: ParsedAlbumName | None) -> list[str]:

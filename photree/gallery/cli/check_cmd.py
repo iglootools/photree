@@ -11,6 +11,7 @@ from photree.album.output import (
     LONE_SERIES_FIX,
     format_naming_issue,
 )
+from photree.album.store.curated import find_curated_problem
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
@@ -124,6 +125,7 @@ def check_cmd(
     results = [
         albums_ok,
         not check_naming or _check_series(albums, cwd, fatal_warnings=fatal_warnings),
+        _check_curated(albums, cwd),
         not check_naming or _check_folder_names(resolved, cwd),
         _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
@@ -200,6 +202,26 @@ def _check_series(albums: list[Path], cwd: Path, *, fatal_warnings: bool) -> boo
         )
         err_console.print(f"\n{LONE_SERIES_FIX}", markup=False)
     return not (fatal_warnings and alone)
+
+
+def _check_curated(albums: list[Path], cwd: Path) -> bool:
+    """Report the albums whose kind cannot be read. Returns whether there is none."""
+    problems = [
+        problem
+        for album in albums
+        for problem in [find_curated_problem(album)]
+        if problem is not None
+    ]
+    if problems:
+        typer.echo("\nCurated metadata:")
+        console.print(
+            "\n".join(
+                f"{CROSS} {markup_escape(relative_path(p.path, cwd))}: "
+                f"{markup_escape(format_metadata_problem(p))}"
+                for p in problems
+            ),
+        )
+    return not problems
 
 
 def _check_folder_names(gallery_dir: Path, cwd: Path) -> bool:

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import typer
 
+from photree.album.curating import CuratedState, load_curated_state
 from photree.album.exif_cache.summary import (
     AlbumPosition,
     CaptureSummary,
@@ -11,6 +12,7 @@ from photree.album.exif_cache.summary import (
 )
 from photree.album.id import format_album_external_id
 from photree.album.naming import ParsedAlbumName, parse_album_name
+from photree.album.output import format_kind
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -20,6 +22,7 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.options import OutputFormat
 from photree.clihelpers.sink import write_csv, write_text
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.common.output.formatting import indent
 
 _CSV_HEADER = (
@@ -39,6 +42,8 @@ _CSV_HEADER = (
     "latitude",
     "longitude",
     "spread_km",
+    "kind",
+    "activities",
 )
 _CAPTURE_COLUMN_COUNT = 7
 
@@ -147,6 +152,23 @@ def _csv_row(
         *fields,
         _media_sources_desc(album_dir),
         *_capture_fields(captures),
+        *_curated_fields(load_curated_state(album_dir)),
+    ]
+
+
+def _curated_fields(state: CuratedState) -> list[str]:
+    """Return the columns of what the user says; the kind is empty when unsaid."""
+    return [
+        kebab(state.kind) if state.kind is not None else "",
+        ", ".join(state.activities),
+    ]
+
+
+def _curated_details(state: CuratedState) -> list[str]:
+    """Unindented lines of what the user says about an album, none when nothing."""
+    return [
+        *([f"kind: {format_kind(state.kind)}"] if state.kind is not None else []),
+        *([f"activities: {', '.join(state.activities)}"] if state.activities else []),
     ]
 
 
@@ -197,6 +219,7 @@ def _text_details(
         _parsed_summary(parsed) if parsed is not None else "(name not parseable)",
         *([f"media sources: {ms_desc}"] if ms_desc else []),
         *(_capture_details(captures) if captures is not None else []),
+        *_curated_details(load_curated_state(album_dir)),
     ]
 
 

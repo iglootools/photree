@@ -19,6 +19,8 @@ _ONE_TO_READ = "prints one in full: `list` and `stats` sum up several"
 
 ONE_ONLY: dict[tuple[str, str], str] = {
     ("album", "fix-exif"): _NAMES_FILES,
+    ("album", "metadata edit"): "asks about one, question by question",
+    ("album", "metadata set"): "sets the values of one",
     ("album", "mv-media"): _NAMES_FILES,
     ("album", "rm-media"): _NAMES_FILES,
     ("album", "show"): _ONE_TO_READ,
