@@ -460,6 +460,10 @@ album metadata set` and `edit`. photree uses it and never writes it by itself.
   dates say, and get [no event](#events-of-one-album).
 - **Its activities** are what was done, such as `hiking` or `meal`. The
   [themes](#theme) that look for one show the album.
+- **Its places**, as boxes, are where it was. Without them, that is the box
+  around the photos and videos that have a position, which photree works out by
+  itself. They are only written by hand, for the albums whose files have no
+  position.
 
 `gallery list-metadata-suggestions` lists the albums without activities, their
 own or those of their [GPS tracks](#gps-track), and those of a week or more
