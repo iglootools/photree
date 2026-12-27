@@ -214,7 +214,12 @@ def resolve_assignment_or_exit(
 def _is_known(activity: Activity, gallery_dir: Path, albums: Iterable[Path]) -> bool:
     """Whether a theme, an event or another album of the gallery has *activity*."""
     return any(
-        activity in ((metadata.filter or metadata).activities or ())
+        activity in (metadata.activities or ())
+        or (
+            metadata.filter is not None
+            and activity
+            in (*metadata.filter.activities, *metadata.filter.and_activities)
+        )
         for path in discover_collections(gallery_dir / COLLECTIONS_DIR)
         if (metadata := read_or_none(load_collection_metadata, path)) is not None
     ) or any(

@@ -118,6 +118,20 @@ class TestFormatCollectionRefreshError:
             "Correct it by hand, then run 'photree gallery refresh'."
         )
 
+    def test_unknown_region(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.UNKNOWN_REGION,
+            path=CWD / "collections" / "themes" / "Places and trips" / "Alps",
+            name="alsp",
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "theme collections/themes/Places and trips/Alps: looks for the region "
+            "'alsp', which the gallery does not have\n"
+            "Run 'photree gallery list-regions' to see those it has. Correct the "
+            "theme, or add the region, then run 'photree gallery refresh'."
+        )
+
     def test_event_that_cannot_be_created(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,

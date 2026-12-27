@@ -850,9 +850,9 @@ A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
 colleagues of one job. Dates cannot tell it apart, since other things happened
 in the same weeks. **Its filter alone fills it**: `gallery refresh` applies it
 to the whole gallery. A filter has the `activities` it looks for, among those of
-the albums and of the events. An album has the ones written in its
-`curated/activities.yaml` and those of the [GPS tracks](#gps-track) it links to,
-and an event [its own](#event).
+the albums and of the events, and the [`regions`](#regions) it looks in. An
+album has the activities written in its `curated/activities.yaml` and those of
+the [GPS tracks](#gps-track) it links to, and an event [its own](#event).
 
 ```yaml
 # collections/themes/Outdoors and sports/Canoe camping/.photree/collection.yaml
@@ -862,10 +862,17 @@ filter:
   - canoe-camping
 ```
 
-- **One of the activities is enough.**
+- **One of the activities is enough**, and so is one of the regions. A filter
+  that has both needs both: `hiking` in the `alps`.
 - **An activity counts for what it is written about.** The one hike of a city
   trip is in `Hiking` by itself, without the rest of the trip, and a theme that
   looks for `trip` shows the trip, not each of its albums on its own.
+- **A second activity may be needed too**: `meal`, and `family-gathering` or
+  `social-gathering`, is the theme of the meals with family and friends. An
+  event may have one itself and the other from all its albums.
+- **An activity may be excluded**: `hiking` without `backpacking` is the theme
+  of the day hikes. It leaves out what has it, and all that is in an event that
+  has it, so the first day of a backpacking trip is no day hike.
 - **An event whose every album fits is shown whole**, without an activity of its
   own: the ascent, the ridge and the descent of one hike are one entry of
   `Hiking`. Add the album of the dinner to that event, and the theme shows the
@@ -877,7 +884,7 @@ filter:
 - **What an event of the theme holds is shown inside it only**, even when the
   filter matches it too.
 - **To take out what the filter matched**, or to add what it missed, correct the
-  activities of the album or the event.
+  activities of the album or the event, or where the album was.
 - An album or an event may be in **any number of themes**.
 
 #### Why nothing is added to a theme by hand
@@ -890,6 +897,24 @@ stale, since correcting the activities of an album does not take it off. So
 Activities are the user's own words, so what no usual one tells gets its own:
 `christmas`, or `paddling-club` for the outings with that club. What has nothing
 in common but being picked goes in a [selection](#selection).
+
+#### Regions
+
+A region is a part of the world worth a theme, such as a mountain range. photree
+knows none: the user draws those they care about, as polygons in the gallery's
+`.photree/curated/regions.geojson`, each with an `id` and a `title`. Any map
+editor that saves GeoJSON will do.
+
+- **An album is in a region when at least half of it is.** Where the album was
+  is [what the user wrote](#what-the-user-says-of-an-album), or else the box
+  around its photos and videos. So rough polygons do.
+- **The regions of a theme count together**: an album across the border of two
+  is in a theme that looks for both.
+- **An event is in a region when at least half of its located albums are.**
+- **An album located nowhere is in no region.**
+- `gallery list-regions` lists them, with how many albums are in each.
+- A theme that looks for a region that is not in the file stops
+  `gallery refresh`, as it would lose everything it shows.
 
 #### Theme categories
 

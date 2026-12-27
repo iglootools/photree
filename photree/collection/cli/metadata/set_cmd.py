@@ -14,17 +14,26 @@ from photree.collection.cli.metadata.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
     ADD_ACTIVITY_OPTION,
+    ADD_REGION_OPTION,
     ADD_SUGGESTION_WORD_OPTION,
+    AND_ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
+    EXCLUDE_ACTIVITY_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
+    REGION_OPTION,
     REMOVE_ACTIVITY_OPTION,
+    REMOVE_AND_ACTIVITY_OPTION,
+    REMOVE_REGION_OPTION,
     REMOVE_SUGGESTION_WORD_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
+    UNEXCLUDE_ACTIVITY_OPTION,
+    require_known_regions,
     settings_usage_error,
     to_activities,
+    to_region_ids,
 )
 from photree.collection.output import format_period, format_subject
 from photree.collection.settings import (
@@ -59,6 +68,22 @@ def _activities(metadata: CollectionMetadata) -> str:
     return _joined((metadata.filter or metadata).activities or [])
 
 
+def _regions(metadata: CollectionMetadata) -> str:
+    return _joined(metadata.filter.regions if metadata.filter is not None else [])
+
+
+def _and_activities(metadata: CollectionMetadata) -> str:
+    return _joined(
+        metadata.filter.and_activities if metadata.filter is not None else [],
+    )
+
+
+def _excluded(metadata: CollectionMetadata) -> str:
+    return _joined(
+        metadata.filter.excluded_activities if metadata.filter is not None else [],
+    )
+
+
 def _format_changes(
     current: CollectionMetadata,
     updated: CollectionMetadata,
@@ -71,6 +96,9 @@ def _format_changes(
             ("thread", current.thread or "(none)", updated.thread or "(none)"),
             ("periods", _periods(current), _periods(updated)),
             ("activities", _activities(current), _activities(updated)),
+            ("and activities", _and_activities(current), _and_activities(updated)),
+            ("regions", _regions(current), _regions(updated)),
+            ("excluded activities", _excluded(current), _excluded(updated)),
             ("suggestion words", *(_joined(s.words) for s in suggestions)),
             ("of", format_subject(current.of), format_subject(updated.of)),
         )
@@ -89,6 +117,13 @@ def set_cmd(
     activity: ACTIVITY_OPTION = None,
     add_activity: ADD_ACTIVITY_OPTION = None,
     remove_activity: REMOVE_ACTIVITY_OPTION = None,
+    region: REGION_OPTION = None,
+    add_region: ADD_REGION_OPTION = None,
+    remove_region: REMOVE_REGION_OPTION = None,
+    and_activity: AND_ACTIVITY_OPTION = None,
+    remove_and_activity: REMOVE_AND_ACTIVITY_OPTION = None,
+    exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
+    unexclude_activity: UNEXCLUDE_ACTIVITY_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     add_suggestion_word: ADD_SUGGESTION_WORD_OPTION = None,
     remove_suggestion_word: REMOVE_SUGGESTION_WORD_OPTION = None,
@@ -103,20 +138,33 @@ def set_cmd(
     That is the activities of an event, the thread and periods of an era, the
     filter and suggestion words of a theme, and what a selection is of.
 
-    The periods, activities or words given replace all of those there. To change
-    one, use the --add and --remove options, or 'photree collection period'. The
-    gallery holding the collection is then refreshed, which works out what it
-    holds.
+    The periods, activities, regions or words given replace all of those there. To
+    change one, use the --add and --remove options, or 'photree collection
+    period'. The gallery holding the collection is then refreshed, which works
+    out what it holds.
     """
     try:
         given = GivenSettings(
             thread=thread,
             periods=tuple(period or ()),
             activities=to_activities(activity),
+            regions=to_region_ids(region),
             suggestion_words=tuple(suggestion_word or ()),
             activity_edit=ListEdit(
                 to_activities(add_activity),
                 to_activities(remove_activity),
+            ),
+            region_edit=ListEdit(
+                to_region_ids(add_region),
+                to_region_ids(remove_region),
+            ),
+            and_activity_edit=ListEdit(
+                to_activities(and_activity),
+                to_activities(remove_and_activity),
+            ),
+            excluded_activity_edit=ListEdit(
+                to_activities(exclude_activity),
+                to_activities(unexclude_activity),
             ),
             suggestion_word_edit=ListEdit(
                 tuple(add_suggestion_word or ()),
@@ -128,8 +176,18 @@ def set_cmd(
         raise settings_usage_error(exc) from exc
     if given == NO_SETTINGS:
         raise no_fields_error(
-            ("--thread", "--period", "--activity", "--suggestion-word", "--of"),
+            (
+                "--thread",
+                "--period",
+                "--activity",
+                "--region",
+                "--and-activity",
+                "--exclude-activity",
+                "--suggestion-word",
+                "--of",
+            ),
         )
+    require_known_regions(collection_dir, (*given.regions, *given.region_edit.added))
     runtime = runtime_of(ctx)
     try:
         update = (plan_settings_update if dry_run else update_settings)(

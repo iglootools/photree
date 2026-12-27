@@ -395,6 +395,8 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
 <gallery>/
   .photree/
     gallery.yaml            gallery-wide settings
+    curated/                files the user wrote about the gallery (optional)
+      regions.geojson       the regions the themes can look for
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
                             moving (see Build hidden, then rename into place)
@@ -705,6 +707,9 @@ A theme lists nothing in `albums` and `collections`. It has:
 
 | Field | Type | Description |
 |---|---|---|
+| `filter.regions` | list[string] | regions, as the `id` of a feature of the gallery's `curated/regions.geojson` |
+| `filter.and-activities` | list[string] | activities of which one is needed too, beside one of `filter.activities` |
+| `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
@@ -1248,6 +1253,13 @@ its `recorded` list links to (`gps_track/links.py`). The `activities` of the
 linking entry, when it has that key, replace those of the track; those of the
 track's metadata replace what its recordings say. A `walk` that only the
 recordings tell of is left out.
+
+The regions of a filter are those of `.photree/curated/regions.geojson`
+(`collection/regions.py`): a `FeatureCollection` of `Polygon` and `MultiPolygon`
+features whose `properties` have an `id` and a `title`. The box of each album
+([Album bounds](#album-bounds)) is widened by a thousandth of a degree, since
+that of one photo has no area, then clipped by the polygons. The share of its
+area inside them is what counts.
 
 They are read only when a theme has a filter, since that is one file per album
 and per track. One that cannot be read counts as having none, and

@@ -13,14 +13,19 @@ from photree.clihelpers.runtime import runtime_of
 from photree.collection.cli.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
+    AND_ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
+    EXCLUDE_ACTIVITY_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
+    REGION_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
+    require_known_regions,
     settings_usage_error,
     to_activities,
+    to_region_ids,
 )
 from photree.collection.id import format_collection_external_id
 from photree.collection.init import (
@@ -33,7 +38,12 @@ from photree.collection.init import (
     plan_collection_init,
 )
 from photree.collection.output import format_without_category, format_without_kind
-from photree.collection.settings import GivenSettings, SettingsError, load_subject
+from photree.collection.settings import (
+    GivenSettings,
+    ListEdit,
+    SettingsError,
+    load_subject,
+)
 from photree.collection.store.protocol import COLLECTION_YAML
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
@@ -50,6 +60,9 @@ def init_cmd(
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
+    region: REGION_OPTION = None,
+    and_activity: AND_ACTIVITY_OPTION = None,
+    exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     of: OF_OPTION = None,
     of_period: OF_PERIOD_OPTION = None,
@@ -63,14 +76,15 @@ def init_cmd(
     collections/eras/, collections/themes/ or collections/selections/. A theme
     goes in the directory of its category there, such as People/, which 'photree
     gallery refresh' creates, or in a folder inside it. An era needs a thread and
-    at least one period, and a theme an activity to look for. An event may have
-    activities, and a selection may be of another collection. The gallery holding
-    the collection is then refreshed.
+    at least one period, and a theme something to look for: an activity or a
+    region. An event may have activities, and a selection may be of another
+    collection. The gallery holding the collection is then refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     collection_yaml = relative_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
 
+    require_known_regions(collection_dir, to_region_ids(region))
     try:
         metadata = (plan_collection_init if dry_run else init_collection)(
             collection_dir,
@@ -78,6 +92,9 @@ def init_cmd(
                 thread=thread,
                 periods=period or (),
                 activities=to_activities(activity),
+                regions=to_region_ids(region),
+                and_activity_edit=ListEdit(to_activities(and_activity)),
+                excluded_activity_edit=ListEdit(to_activities(exclude_activity)),
                 suggestion_words=suggestion_word or (),
                 subject=load_subject(of, of_period),
             ),
