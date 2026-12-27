@@ -22,13 +22,13 @@ class TestInit:
         track, metadata = make_gps_track(
             tmp_path,
             "2024-07-14 - Lake",
-            files=["oregon-550/lake.gpx", "strava/lake.fit"],
+            files=["lake.fit", "lake.gpx"],
         )
 
         assert load_gps_track_metadata(track) == metadata
         assert list(metadata.recordings.values()) == [
-            "oregon-550/lake.gpx",
-            "strava/lake.fit",
+            "lake.fit",
+            "lake.gpx",
         ]
         assert len({metadata.id, *metadata.recordings}) == 3
 
@@ -51,7 +51,7 @@ class TestInit:
 class TestRefresh:
     def test_adds_new_files_and_keeps_the_ids(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        write_file(track / "strava/lake.fit")
+        write_file(track / "lake.fit")
 
         result = refresh_gps_track(track)
 
@@ -59,7 +59,7 @@ class TestRefresh:
         assert after is not None
         assert (result.status, result.files) == (
             RefreshStatus.UPDATED,
-            ("strava/lake.fit",),
+            ("lake.fit",),
         )
         assert after.id == before.id
         assert before.recordings.items() <= after.recordings.items()
@@ -67,7 +67,7 @@ class TestRefresh:
 
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        write_file(track / "strava/lake.fit")
+        write_file(track / "lake.fit")
 
         result = refresh_gps_track(track, dry_run=True)
 
@@ -76,12 +76,12 @@ class TestRefresh:
 
     def test_renamed_file_gets_no_new_id(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        rename_path(track / "oregon-550/lake.gpx", track / "oregon-550/hill.gpx")
+        rename_path(track / "lake.gpx", track / "hill.gpx")
 
         result = refresh_gps_track(track)
 
         assert result.status is RefreshStatus.MISSING_FILES
-        assert result.files == ("oregon-550/lake.gpx",)
+        assert result.files == ("lake.gpx",)
         assert load_gps_track_metadata(track) == before
 
     def test_lost_metadata_is_not_made_up(self, tmp_path: Path) -> None:

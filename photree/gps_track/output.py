@@ -23,15 +23,6 @@ from photree.gps_track.check import (
     GpsTrackIssue,
     GpsTrackIssueKind,
 )
-from photree.gps_track.id import (
-    format_gps_recording_external_id,
-    format_gps_track_external_id,
-)
-from photree.gps_track.importer import (
-    RecordingImportErrorKind,
-    RecordingImportPlan,
-    RecordingImportProblem,
-)
 from photree.gps_track.recordings import GpsTrackRefresh, RefreshStatus
 from photree.gps_track.store.protocol import GPS_TRACK_YAML
 
@@ -64,9 +55,7 @@ def format_gps_track_issue(issue: GpsTrackIssue, cwd: Path) -> str:
         case GpsTrackIssueKind.UNREGISTERED_FILE:
             return f"{issue.text} has no ID"
         case GpsTrackIssueKind.MISPLACED_FILE:
-            return f"{issue.text} is not in a source directory"
-        case GpsTrackIssueKind.SOURCE_NAME:
-            return f"{issue.text}/ is not named after a source, such as oregon-550"
+            return f"{issue.text} is in a directory inside the track"
         case GpsTrackIssueKind.DATE_COLLISION:
             return f"same day as {others}, with no part number to tell them apart"
         case GpsTrackIssueKind.DUPLICATE_ID:
@@ -103,12 +92,8 @@ _SUGGESTIONS = {
         "Run 'photree gps-tracks refresh' to give an ID to the new files."
     ),
     GpsTrackIssueKind.MISPLACED_FILE: (
-        "Move the file into a directory named after the device or app it is from, "
-        "such as oregon-550/, then run 'photree gps-tracks refresh'."
-    ),
-    GpsTrackIssueKind.SOURCE_NAME: (
-        "Rename the directory to a kebab-case name, and its recordings' paths in "
-        f"{_METADATA_FILE} with it."
+        "Move the file into the track's own directory, then run 'photree gps-tracks "
+        "refresh'."
     ),
     GpsTrackIssueKind.DATE_COLLISION: (
         'Number the tracks of one day: "YYYY-MM-DD - 01 - Title", '
@@ -170,59 +155,5 @@ def format_unfiled_file(file: Path, cwd: Path) -> str:
     """Return the line, as Rich markup, for a file that is in no GPS track."""
     return (
         f"{CROSS} {markup_escape(relative_path(file, cwd))}: not in a GPS track; "
-        "move it into a directory of its own, or run 'photree gps-track import'"
-    )
-
-
-def format_recording_import_problem(problem: RecordingImportProblem, cwd: Path) -> str:
-    """Return the one-line message for a reason not to import, with its fix."""
-    path = relative_path(problem.path, cwd)
-    match problem.kind:
-        case RecordingImportErrorKind.TRACK_NAME:
-            reason = (
-                format_naming_issue(problem.naming_issue)
-                if problem.naming_issue is not None
-                else "name breaks the naming convention"
-            )
-            return f'{path}: {reason}; use "YYYY-MM-DD", or "YYYY-MM-DD - Title"'
-        case RecordingImportErrorKind.SOURCE_NAME:
-            return (
-                f'{path}: name it "to-import-<source>", with a kebab-case source '
-                "such as oregon-550"
-            )
-        case RecordingImportErrorKind.NOTHING_STAGED:
-            return f"{path}: nothing to import; put files in its to-import-<source>/"
-        case RecordingImportErrorKind.NOT_A_RECORDING:
-            return f"{path}: not a visible file, so it would be left out"
-        case RecordingImportErrorKind.EXISTS:
-            return f"{path}: the source has a file of that name; rename this one"
-
-
-def format_recording_import(plan: RecordingImportPlan, cwd: Path) -> str:
-    """Return the track an import fills, its ID, and each recording with its own."""
-    ids = {file: i for i, file in plan.metadata.recordings.items()}
-    return "\n".join(
-        [
-            (
-                f"{relative_path(plan.gps_track_dir, cwd)} "
-                f"({format_gps_track_external_id(plan.metadata.id)})"
-            ),
-            *(
-                indent(
-                    f"{r.relative_file} "
-                    f"({format_gps_recording_external_id(ids[r.relative_file])})",
-                )
-                for r in plan.recordings
-            ),
-        ],
-    )
-
-
-def format_planned_import(plan: RecordingImportPlan, cwd: Path) -> str:
-    """Return the track an import would fill, and each recording, without IDs."""
-    return "\n".join(
-        [
-            str(relative_path(plan.gps_track_dir, cwd)),
-            *(indent(r.relative_file) for r in plan.recordings),
-        ],
+        "move it into a directory of its own"
     )

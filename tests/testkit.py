@@ -274,7 +274,7 @@ def make_gps_track(
     gallery: Path,
     name: str,
     *,
-    files: Sequence[str] = ("oregon-550/lake.gpx",),
+    files: Sequence[str] = ("lake.gpx",),
 ) -> tuple[Path, GpsTrackMetadata]:
     """Create an initialized GPS track in the gallery's ``gps-tracks/<year>/``."""
     gps_track_dir = gallery / GPS_TRACKS_DIR / name[:4] / name

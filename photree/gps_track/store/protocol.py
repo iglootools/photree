@@ -9,8 +9,6 @@ from photree.foundation.model import PhotreeModel
 
 GPS_TRACK_YAML = "gps-track.yaml"
 
-SOURCE_NAME_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
-
 
 def _canonical_uuid(value: str) -> str:
     return str(UUID(value))
@@ -26,5 +24,5 @@ class GpsTrackMetadata(PhotreeModel):
     id: InternalId = Field(description="UUID v7 identifying the GPS track.")
     recordings: dict[InternalId, str] = Field(
         default_factory=dict,
-        description="Recording UUID -> its file, as <source>/<file name>.",
+        description="Recording UUID -> its file, in the directory of the track.",
     )

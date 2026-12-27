@@ -218,13 +218,9 @@ content beyond the flat album structure.
 
 Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
 
-- One directory per outing, holding every recording of it, in any format,
-  in a directory per device or app (`oregon-550/`, `strava/`)
+- One directory per outing, holding every recording of it, in any format
 - An ID for each track and each recording, so an album's
   `.photree/curated/activities.yaml` can link to them
-- **`gps-track import`**, **`gps-tracks import`**: Import the recordings of a
-  track's `to-import-<source>/` directories, as for an album's photos; or copy
-  one file, with `--source`
 - **`gps-track init`**, **`gps-tracks init`**: Give an ID to tracks made by hand
 - **`gps-track refresh`**, **`gps-tracks refresh`**: Give an ID to the files
   added since; `gallery refresh` does it too

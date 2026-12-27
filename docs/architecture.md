@@ -233,7 +233,7 @@ side; output modules live next to the logic they render (`output.py` or
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
-  `importer.py` (`gps-track import`), `check.py`.
+  `check.py`.
 - **`albums/`** — `cmd_handler/` holds the pure batch logic, one module per
   operation, including the batch import (`importer.py`) and export
   (`exporter.py`) that `albums import`, `albums export` and `gallery export`

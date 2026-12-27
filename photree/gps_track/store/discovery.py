@@ -2,7 +2,6 @@
 
 from pathlib import Path
 
-from photree.album.staging import TO_IMPORT_PREFIX
 from photree.common.fs import (
     list_dirs,
     list_files,
@@ -39,37 +38,16 @@ def find_unfiled_files(gallery_dir: Path) -> tuple[Path, ...]:
     return tuple(d / name for d in (base_dir, *others) for name in list_files(d))
 
 
-def list_sources(gps_track_dir: Path) -> list[str]:
-    """Return the names of the track's source directories, such as ``oregon-550``."""
-    return [
-        name
-        for name in list_dirs(gps_track_dir)
-        if not name.startswith(TO_IMPORT_PREFIX)
-    ]
-
-
 def list_recordings(gps_track_dir: Path) -> list[str]:
-    """Return the track's recordings, each as ``<source>/<file name>``."""
-    return [
-        f"{source}/{name}"
-        for source in list_sources(gps_track_dir)
-        for name in list_files(gps_track_dir / source)
-    ]
+    """Return the names of the track's recordings: every visible file it holds."""
+    return list_files(gps_track_dir)
 
 
 def find_misplaced_files(gps_track_dir: Path) -> list[str]:
-    """Return the track's files that are not directly in a source directory."""
-    nested = (
-        gps_track_dir / source / name
-        for source in list_sources(gps_track_dir)
-        for name in list_dirs(gps_track_dir / source)
-    )
+    """Return the track's visible files that are in a directory inside it."""
     return [
-        *list_files(gps_track_dir),
-        *(
-            path.relative_to(gps_track_dir).as_posix()
-            for directory in nested
-            for path in sorted(directory.rglob("*"))
-            if path.is_file() and not path.name.startswith(".")
-        ),
+        path.relative_to(gps_track_dir).as_posix()
+        for name in list_dirs(gps_track_dir)
+        for path in sorted((gps_track_dir / name).rglob("*"))
+        if path.is_file() and not path.name.startswith(".")
     ]

@@ -419,40 +419,16 @@ the export. Importing never deletes a curated file.
 
 ### Keep GPS Tracks
 
-Create a directory for the outing, named after the day it started. Put its
-recordings in a `to-import-<source>/` directory, where the source is the device
-or app they are from, as for an album's photos. Then import them:
+Create a directory for the outing, named after the day it started, and put its
+recordings in it:
 
 ```text
 gps-tracks/2024/2024-07-14 - Hiking the Rockies/
-  to-import-oregon-550/
-    Track_ROCKIES.gpx
-  to-import-strava/
-    morning_hike.fit
+  Track_ROCKIES.gpx
+  morning_hike.fit
 ```
 
-```bash
-# Into one track
-photree gps-track import -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
-
-# Into every track of the gallery that has something to import
-photree gps-tracks import
-```
-
-The files move to `oregon-550/` and `strava/` under their own names, the
-`to-import-<source>/` directories are removed, and the IDs of the track and of
-each recording are printed.
-
-To copy a single file from elsewhere, which also creates the track, name it and
-its source:
-
-```bash
-photree gps-track import ~/Downloads/Track_ROCKIES.gpx --source oregon-550 \
-  -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
-```
-
-You can also put files straight into a track's source directories. Then give
-them their IDs, and check them:
+Then give the track and its recordings their IDs, and check them:
 
 ```bash
 photree gps-tracks init

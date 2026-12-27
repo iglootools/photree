@@ -32,7 +32,6 @@ _CSV_HEADER = [
     "part",
     "title",
     "recording_id",
-    "source",
     "file",
 ]
 
@@ -81,10 +80,10 @@ def _csv_rows(gps_track_dir: Path, cwd: Path) -> list[list[str]]:
         [
             *track,
             format_gps_recording_external_id(recording_id),
-            *file.split("/", 1),
+            file,
         ]
         for recording_id, file in recordings.items()
-    ] or [[*track, "", "", ""]]
+    ] or [[*track, "", ""]]
 
 
 def _text_lines(gps_track_dir: Path, cwd: Path) -> list[str]:

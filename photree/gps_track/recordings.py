@@ -1,7 +1,7 @@
 """
 Give IDs to the files of a GPS track.
 
-Every visible file of its source directories is a recording, whatever its
+Every visible file of its directory is a recording, whatever its
 format: photree reads none of them.
 """
 

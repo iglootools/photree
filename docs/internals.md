@@ -379,7 +379,6 @@ the job.
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |
-| `gps-track import`, `gps-tracks import` | command log; plan first; temporary file | Undone, track by track |
 | `gps-track refresh`, `gps-tracks refresh`, `gallery refresh`: GPS tracks | temporary file, per track | Converges: the IDs given are kept, the next refresh finishes |
 | Face model download | temporary file (`.part`); build hidden; marker last | Converges: the next run downloads or extracts again |
 
@@ -530,22 +529,19 @@ left empty and unmarked.
 <gps-track>/
   .photree/
     gps-track.yaml          the track's ID, and one per recording
-  oregon-550/               recordings, by source
-    Track_ROCKIES.gpx
-  strava/
-    morning_hike.fit
-  to-import-strava/         recordings to import, from the source "strava" (input)
+  Track_ROCKIES.gpx         recordings
+  morning_hike.fit
 ```
 
 ```yaml
 id: 0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2b
 recordings:
-  0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c: oregon-550/Track_ROCKIES.gpx
+  0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c: Track_ROCKIES.gpx
 ```
 
-Every visible file of a source directory is a recording: photree reads none of
-them, so it needs no list of formats. The check reports a file anywhere else in
-the track.
+Every visible file of the track's directory is a recording: photree reads none
+of them, so it needs no list of formats. The check reports a file in a directory
+inside the track.
 
 A refresh gives an ID to the files that have none. It leaves alone a track that
 lists a file no longer there, since a new file may be that one, renamed: a new
