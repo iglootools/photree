@@ -718,7 +718,7 @@ class TestSeries:
 
     @staticmethod
     def _events(gallery: Path) -> dict[str, set[str]]:
-        """Return the names of the albums each event lists."""
+        """Return the names of the albums each event lists, but for automatic ones."""
         names = {
             metadata.id: album.name
             for album in gallery.glob("albums/*/*")
@@ -727,6 +727,8 @@ class TestSeries:
         return {
             event.path.name: {names[album_id] for album_id in event.albums}
             for event in read_events(gallery)
+            if (made := load_collection_metadata(event.path)) is not None
+            and not made.is_automatic
         }
 
     def test_import_creates_the_event_and_a_later_one_joins_it(

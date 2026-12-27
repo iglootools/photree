@@ -25,7 +25,10 @@ from photree.collection.naming import (
 )
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.kind import find_collection_kind
-from photree.collection.store.metadata import load_collection_metadata
+from photree.collection.store.metadata import (
+    load_collection_metadata,
+    save_collection_metadata,
+)
 from photree.collection.store.protocol import CollectionKind, CollectionMetadata
 from photree.common.unicode import nfc
 from photree.foundation.gallery_metadata import resolve_name_rules
@@ -80,6 +83,8 @@ class CollectionRenamePlan:
 
     actions: tuple[RenameAction, ...]
     left_albums: tuple[Path, ...]
+    is_automatic: bool = False
+    """Whether a refresh would give it back the name of its album."""
 
 
 def _renamed_collection(collection_dir: Path, title: str, rules: NameRules) -> str:
@@ -155,6 +160,16 @@ def _albums_of_series(
     )
 
 
+def keep_event(event_dir: Path) -> None:
+    """Make the automatic event at *event_dir* the user's: it keeps its name."""
+    metadata = load_collection_metadata(event_dir)
+    if metadata is not None:
+        save_collection_metadata(
+            event_dir,
+            metadata.model_copy(update={"automatic": None}),
+        )
+
+
 def plan_collection_rename(
     gallery_dir: Path,
     collection_dir: Path,
@@ -208,4 +223,5 @@ def plan_collection_rename(
             if name != directory.name
         ),
         left_albums=() if rename_albums else albums,
+        is_automatic=metadata.is_automatic,
     )

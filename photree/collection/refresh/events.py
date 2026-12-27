@@ -1,4 +1,4 @@
-"""Check the events of a gallery, and name each after the dates of its members."""
+"""Check the events of a gallery, name each after its members, and keep its own."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -10,6 +10,7 @@ from photree.collection.naming import (
     dated_name,
     event_target_dir,
 )
+from photree.collection.refresh.album_events import plan_album_events
 from photree.collection.refresh.moves import CollectionMove, check_moves, plan_moves
 from photree.collection.refresh.result import (
     CollectionRefreshError,
@@ -22,10 +23,18 @@ from photree.foundation.ids import AlbumId, CollectionId
 
 @dataclass(frozen=True)
 class EventsPlan:
-    """The events to rename, and every collection as the renames leave it."""
+    """The events to change, and every collection as the changes leave it."""
 
     moves: tuple[CollectionMove, ...]
     collections: tuple[ExistingCollection, ...]
+    removed: tuple[ExistingCollection, ...] = ()
+    """The automatic events to remove, before the renames."""
+
+    updates: tuple[ExistingCollection, ...] = ()
+    """The events there already to save, after the renames."""
+
+    created: tuple[ExistingCollection, ...] = ()
+    """The automatic events to create, after the renames."""
 
 
 def _shared_members(
@@ -76,17 +85,19 @@ def plan_events(
     """
     Plan the renames that name each event after the dates of its members.
 
-    An event that holds no album keeps its name. Returns the errors instead
+    An event that holds no album keeps its name. The albums that are in none get
+    one: see :func:`plan_album_events`. Returns the errors instead
     when an album or an event is in several events, when an event contains
     itself, or when a new name cannot be taken.
     """
-    events = {c.metadata.id: c for c in collections if c.kind is CollectionKind.EVENT}
-    errors = (
-        *_shared_members(events, {a.album_id: a.path for a in albums}),
-        *_cycles(events),
-    )
-    if errors:
-        return errors
+    if cycles := _cycles(
+        {c.metadata.id: c for c in collections if c.kind is CollectionKind.EVENT},
+    ):
+        return cycles
+    planned = plan_album_events(gallery_dir, albums, collections)
+    events = {event.metadata.id: event for event in planned.events}
+    if shared := _shared_members(events, {a.album_id: a.path for a in albums}):
+        return shared
     dates = compute_event_dates(
         {event_id: e.metadata for event_id, e in events.items()},
         {a.album_id: a.parsed.date for a in albums},
@@ -101,8 +112,16 @@ def plan_events(
         ]
     )
     moves = plan_moves((events[event.metadata.id], event) for event in renamed)
-    return check_moves(moves) or EventsPlan(
+    created = tuple(e for e in renamed if e.metadata.id in planned.created)
+    return check_moves(
+        moves,
+        created=[event.path for event in created],
+        removed=[event.path for event in planned.removed],
+    ) or EventsPlan(
         moves=moves,
+        removed=planned.removed,
+        updates=tuple(e for e in renamed if e.metadata.id in planned.changed),
+        created=created,
         collections=(
             *renamed,
             *(c for c in collections if c.kind is not CollectionKind.EVENT),

@@ -106,7 +106,7 @@ def suggest_members(
     *albums* maps each album to its name. An event stands for all it holds, so
     neither its albums nor its nested events are suggested beside it. One whose
     albums the theme all shows already is not suggested, nor is what was
-    declined.
+    declined, nor the one a refresh keeps for a single album: the album is.
     """
     suggestions = theme.suggestions or ThemeSuggestions()
     nested = {event_id: e.metadata.collections for event_id, e in events.items()}
@@ -133,7 +133,8 @@ def suggest_members(
     named = [
         event_id
         for event_id, event in events.items()
-        if event_id not in shown_events
+        if not event.metadata.is_automatic
+        and event_id not in shown_events
         and event_id not in suggestions.declined_collections
         and not albums_of([event_id]) <= shown_albums
         and has_words(_event_text(event.name), suggestions.words)

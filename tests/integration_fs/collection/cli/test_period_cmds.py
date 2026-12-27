@@ -7,7 +7,13 @@ import pytest
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, SelectionSubject
 from tests.fakes import invoke_cli
-from tests.testkit import make_era, make_gallery, make_gallery_album, make_selection
+from tests.testkit import (
+    make_era,
+    make_event,
+    make_gallery,
+    make_gallery_album,
+    make_selection,
+)
 
 _PERIODS = ("2019--2020 - First flat", "2024-07--")
 
@@ -78,11 +84,12 @@ class TestChangeOnePeriod:
         era: Path,
     ) -> None:
         _, album = make_gallery_album(gallery, "2022-07-14 - Lake")
+        _, trip = make_event(gallery, "2022-07-14 - Trip", albums=[album])
 
         code, output = _period(era, "add", "2022")
 
         assert code == 0, output
-        assert _load(era).albums == [album]
+        assert _load(era).collections == [trip]
 
     def test_dry_run_writes_nothing(self, era: Path) -> None:
         before = _load(era)

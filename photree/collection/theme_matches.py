@@ -35,9 +35,9 @@ def compute_theme_matches(
 
     An album or an event matches when it has one of the filter's activities:
     *activities* holds those of each album, and an event has its own, or matches
-    when each album in it has one that is looked for. What the theme lists already
-    is left out, and so is what is in an event that it lists or that matches: it
-    is shown there.
+    when each album in it has one that is looked for; the one a refresh keeps for
+    an album is left to the album. What the theme lists already is left out, and
+    so is what is in an event that it lists or that matches: it is shown there.
     """
     if theme.filter is None:
         return None
@@ -47,7 +47,9 @@ def compute_theme_matches(
     found = [
         event_id
         for event_id, event in events.items()
-        if event_id not in shown and _event_matches(event, wanted, activities, events)
+        if event_id not in shown
+        and not event.is_automatic
+        and _event_matches(event, wanted, activities, events)
     ]
     inside = compute_held(found, events)
     return ThemeMatches(

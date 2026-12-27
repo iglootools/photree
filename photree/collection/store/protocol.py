@@ -271,6 +271,13 @@ class CollectionMetadata(PhotreeModel):
         default=None,
         description="When an era was. Eras only.",
     )
+    automatic: bool | None = Field(
+        default=None,
+        description=(
+            "Whether a refresh made the event for a single album, and keeps it. "
+            "Events only."
+        ),
+    )
     activities: list[Activity] | None = Field(
         default=None,
         description="What an event as a whole was, such as `trip`. Events only.",
@@ -307,6 +314,11 @@ class CollectionMetadata(PhotreeModel):
         default_factory=list,
         description="Video internal UUIDs.",
     )
+
+    @property
+    def is_automatic(self) -> bool:
+        """Whether a refresh made this event for a single album, and keeps it."""
+        return self.automatic is True
 
     def members(self) -> Mapping[MemberType, Sequence[MemberId]]:
         """Return the member lists by the type of member each holds."""

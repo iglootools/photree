@@ -41,6 +41,7 @@ _CSV_HEADER = [
     "collections",
     "images",
     "videos",
+    "automatic",
 ]
 
 
@@ -116,6 +117,7 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
         (meta.thread or "") if meta is not None else "",
         ", ".join(_periods(meta)),
         *_member_counts(meta),
+        "yes" if meta is not None and meta.is_automatic else "",
     ]
 
 
@@ -135,6 +137,7 @@ def _metadata_lines(col_dir: Path, meta: CollectionMetadata | None) -> list[str]
         [
             f"id: {format_collection_external_id(meta.id)}",
             f"kind: {find_collection_kind(col_dir) or '(none)'}",
+            *(["automatic: follows its album"] if meta.is_automatic else []),
             *([f"thread: {meta.thread}"] if meta.thread is not None else []),
             *(f"period: {period}" for period in _periods(meta)),
         ]

@@ -37,6 +37,7 @@ def format_collection_details(
         f"directory: {dir_name}",
         f"id: {format_collection_external_id(metadata.id)}",
         f"kind: {kind or '(none)'}",
+        *(["automatic: follows its album"] if metadata.is_automatic else []),
         *([f"category: {CATEGORY_DIRS[category]}"] if category is not None else []),
         *([f"date: {parsed.date}"] if parsed.date is not None else []),
         f"title: {parsed.title}",

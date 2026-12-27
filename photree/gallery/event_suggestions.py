@@ -68,22 +68,29 @@ def suggest_events(gallery_dir: Path) -> tuple[EventSuggestion, ...]:
 
     An event is only suggested for a longer one: two of the same dates are as
     likely two occasions of one day. Nothing is suggested for an event dated by a
-    month or a year alone, whose days are not known.
+    month or a year alone, whose days are not known, nor for the one a refresh
+    keeps for a single album: the album is suggested in its place.
 
     Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError` when an
     album or a collection cannot be read.
     """
-    events = {
+    every_event = {
         d: metadata
         for d in discover_collections(gallery_dir / COLLECTIONS_DIR)
         if find_collection_kind(d.resolve()) is CollectionKind.EVENT
         and (metadata := load_collection_metadata(d)) is not None
     }
+    # The event a refresh keeps for an album says no more than the album does.
+    events = {d: m for d, m in every_event.items() if not m.is_automatic}
     nested = {metadata.id: metadata.collections for metadata in events.values()}
-    held = {
+    listed = {
         member_id
         for metadata in events.values()
         for member_id in (*metadata.albums, *metadata.collections)
+    }
+    held = {
+        *listed,
+        *(a for m in every_event.values() if m.id in listed for a in m.albums),
     }
     event_dates = {d: parse_collection_name(d.name).date for d in events}
     event_ranges = _ranges(list(event_dates.items()))
