@@ -2,6 +2,7 @@ import pytest
 
 from photree.collection.settings import (
     GivenSettings,
+    ListEdit,
     SettingsError,
     SettingsErrorKind,
     parse_period,
@@ -12,6 +13,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     EraPeriod,
     ThemeFilter,
+    ThemeSuggestions,
     Thread,
 )
 from photree.foundation.activity import Activity
@@ -118,12 +120,70 @@ class TestThemeSettings:
         assert updated.filter is None
         assert with_settings(event, CollectionKind.EVENT, GivenSettings()) == event
 
-    def test_new_theme_needs_a_filter(self) -> None:
+    def test_one_value_is_added_or_removed_and_the_others_kept(self) -> None:
+        theme = CollectionMetadata(
+            id="theme",
+            filter=ThemeFilter(activities=["hiking", "walk"]),
+            suggestions=ThemeSuggestions(words=["Lake"], declined_albums=["x"]),
+        )
+
+        updated = with_settings(
+            theme,
+            CollectionKind.THEME,
+            GivenSettings(
+                activity_edit=ListEdit(
+                    added=[Activity("climbing")],
+                    removed=[Activity("walk")],
+                ),
+                suggestion_word_edit=ListEdit(added=["Lake", "River"]),
+            ),
+        )
+
+        assert updated.filter == ThemeFilter(activities=["hiking", "climbing"])
+        assert updated.suggestions == ThemeSuggestions(
+            words=["Lake", "River"],
+            declined_albums=["x"],
+        )
+
+    def test_one_activity_of_an_event_is_added_or_removed(self) -> None:
+        event = CollectionMetadata(id="event", activities=["trip"])
+
+        added = with_settings(
+            event,
+            CollectionKind.EVENT,
+            GivenSettings(activity_edit=ListEdit(added=[Activity("road-trip")])),
+        )
+        removed = with_settings(
+            event,
+            CollectionKind.EVENT,
+            GivenSettings(activity_edit=ListEdit(removed=[Activity("trip")])),
+        )
+
+        assert added.activities == ["trip", "road-trip"]
+        assert removed.activities is None
+
+    @pytest.mark.parametrize(
+        "given",
+        [
+            GivenSettings(),
+            GivenSettings(suggestion_words=["Lake"]),
+        ],
+        ids=["nothing", "words-only"],
+    )
+    def test_new_theme_needs_a_filter(self, given: GivenSettings) -> None:
+        with pytest.raises(SettingsError) as raised:
+            with_settings(CollectionMetadata(id="theme"), CollectionKind.THEME, given)
+
+        assert raised.value.kind is SettingsErrorKind.THEME_WITHOUT_FILTER
+
+    def test_theme_keeps_the_last_thing_it_looks_for(self) -> None:
+        theme = CollectionMetadata(id="theme", filter=ThemeFilter(activities=["walk"]))
+
         with pytest.raises(SettingsError) as raised:
             with_settings(
-                CollectionMetadata(id="theme"),
+                theme,
                 CollectionKind.THEME,
-                GivenSettings(),
+                GivenSettings(activity_edit=ListEdit(removed=[Activity("walk")])),
             )
 
         assert raised.value.kind is SettingsErrorKind.THEME_WITHOUT_FILTER
@@ -145,6 +205,11 @@ class TestThemeSettings:
                 CollectionKind.EVENT,
                 GivenSettings(activities=(Activity("trip"),), thread=Thread.PLACE),
                 SettingsErrorKind.WRONG_KIND,
+            ),
+            (
+                CollectionKind.THEME,
+                GivenSettings(activity_edit=ListEdit(removed=[Activity("hikking")])),
+                SettingsErrorKind.NOT_LISTED,
             ),
             (
                 CollectionKind.THEME,

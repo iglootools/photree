@@ -86,6 +86,22 @@ class TestCollectionMetadataSet:
         assert "activities: bike -> cycling" in result.output
         assert _load(theme).matched == ThemeMatches(albums=[album])
 
+    def test_theme_keeps_a_filter(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        theme = make_theme(gallery, "Rides", activities=["cycling"])
+        before = _load(theme)
+
+        result = invoke_cli(
+            [
+                *("collection", "metadata", "set", "-c", str(theme)),
+                *("--remove-activity", "cycling"),
+            ],
+        )
+
+        assert result.exit_code == 2
+        assert "a theme needs something to look for" in result.output
+        assert _load(theme) == before
+
     def test_activities_of_an_event_and_the_theme_follows(
         self,
         tmp_path: Path,

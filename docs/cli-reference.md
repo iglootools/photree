@@ -934,6 +934,7 @@ $ photree collection [OPTIONS] COMMAND [ARGS]...
 * `init`: Initialize collection metadata...
 * `show`: Display collection metadata and parsed name.
 * `metadata`: Collection metadata management.
+* `period`: Add, change or remove one period of an era.
 
 ### `photree collection check`
 
@@ -1066,7 +1067,8 @@ Set what an event, an era, a theme or a selection is about.
 That is the activities of an event, the thread and periods of an era, the
 filter and suggestion words of a theme, and what a selection is of.
 
-The periods, activities or words given replace all of those there. The
+The periods, activities or words given replace all of those there. To change
+one, use the --add and --remove options, or &#x27;photree collection period&#x27;. The
 gallery holding the collection is then refreshed, which works out what it
 holds.
 
@@ -1082,9 +1084,106 @@ $ photree collection metadata set [OPTIONS]
 * `--thread <place|occupation|lifestyle|relationship>`: What the era is about. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: What the event was as a whole, such as trip, or an activity the theme looks for among those of the albums and events. Repeat for several: one is enough for a theme. Events and themes only.
+* `--add-activity <list[str]>`: Activity to add to those there (repeatable). Events and themes only.
+* `--remove-activity <list[str]>`: Activity to remove from those there (repeatable). Events and themes only.
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
+* `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
+* `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+### `photree collection period`
+
+Add, change or remove one period of an era.
+
+**Usage**:
+
+```console
+$ photree collection period [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `add`: Add a period to an era, and keep the others.
+* `remove`: Remove one period of an era, and keep the...
+* `set`: Change the dates of one period of an era,...
+
+#### `photree collection period add`
+
+Add a period to an era, and keep the others.
+
+The gallery holding the era is then refreshed, which lists what starts during
+the period.
+
+**Usage**:
+
+```console
+$ photree collection period add [OPTIONS] {period}
+```
+
+**Arguments**:
+
+* `period <str>`: DATES or DATES - Title, such as &#x27;2024-07-- - Second flat&#x27;.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+#### `photree collection period remove`
+
+Remove one period of an era, and keep the others.
+
+Refused for the last period, and for one that a selection is of. The gallery
+holding the era is then refreshed.
+
+**Usage**:
+
+```console
+$ photree collection period remove [OPTIONS] {period}
+```
+
+**Arguments**:
+
+* `period <str>`: The period, by its title or its dates.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+#### `photree collection period set`
+
+Change the dates of one period of an era, its title, or both.
+
+Dates alone keep the title. The selections of the period follow its new title.
+The gallery holding the era is then refreshed.
+
+**Usage**:
+
+```console
+$ photree collection period set [OPTIONS] {period} {new}
+```
+
+**Arguments**:
+
+* `period <str>`: The period, by its title or its dates.  [required]
+* `new <str>`: DATES or DATES - Title, such as &#x27;2024-07--2025-01&#x27;.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
