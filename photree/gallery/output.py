@@ -29,6 +29,7 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.foundation.ids import AlbumId, CollectionId, ExternalId
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
+from photree.gallery.gps_intake import GpsIntake
 from photree.gallery.import_plan import (
     AlbumInEvent,
     AlbumPlan,
@@ -40,6 +41,7 @@ from photree.gallery.import_plan import (
 from photree.gallery.importer import TargetExistsError
 from photree.gallery.reimport_loss import ImportedDifference, ReimportLoss
 from photree.gallery.theme_suggestions import ThemeSuggestion
+from photree.gps_tracks.output import format_gps_import
 
 
 def _shown(path: Path, cwd: Path) -> str:
@@ -412,3 +414,16 @@ def format_import_all_summary(
 def import_all_failed(result: BatchImportResult, check_failed: list[Path]) -> bool:
     """Tell whether ``gallery import-all`` exits 1: an import or a check failed."""
     return bool(result.failures or check_failed)
+
+
+def format_gps_intake(intake: GpsIntake, cwd: Path) -> str:
+    """Return the GPS track of each recording, then the links the albums get."""
+    return "\n".join(
+        [
+            *(format_gps_import(done, cwd) for done in intake.imports),
+            *(
+                f"{relative_path(album, cwd)}: linked to {', '.join(links)}"
+                for album, links in intake.links.items()
+            ),
+        ],
+    )

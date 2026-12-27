@@ -27,6 +27,7 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import has_media_sources
+from photree.album.store.curated import activities_path
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
@@ -40,7 +41,9 @@ from photree.collection.event_joining import (
 from photree.common.unicode import nfc
 from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId
+from photree.foundation.metadata_io import load_yaml_mapping, read_or_none
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
+from photree.gallery.gps_intake import find_same_outing
 from photree.gallery.importer import compute_target_dir
 from photree.gallery.reimport_loss import (
     ImportedDifference,
@@ -48,6 +51,7 @@ from photree.gallery.reimport_loss import (
     find_imported_difference,
     find_reimport_loss,
 )
+from photree.gps_track.links import parse_gps_links
 
 
 class ImportAction(StrEnum):
@@ -113,6 +117,9 @@ class AlbumPlan:
 
     activities: tuple[Activity, ...] = ()
     """The activities to give a new album."""
+
+    gps_links: tuple[str, ...] = ()
+    """The GPS tracks a new album gets from those of its series on its day."""
 
     @property
     def renamed(self) -> bool:
@@ -409,6 +416,25 @@ def _with_assignment(
     return [replace(p, event=event) if p in new else p for p in given], [*taken]
 
 
+def _with_gps_links(plan: AlbumPlan, index: AlbumIndex) -> AlbumPlan:
+    """
+    Return *plan* with the links that the other albums of its outing have.
+
+    So the order in which they are imported does not matter. An album that has
+    links of its own keeps to them.
+    """
+    if plan.action is not ImportAction.NEW or _load_gps_links(plan.source):
+        return plan
+    same_outing = find_same_outing(plan.target.name, index.id_to_path.values())
+    links = dict.fromkeys(ln for a in same_outing for ln in _load_gps_links(a))
+    return replace(plan, gps_links=tuple(links))
+
+
+def _load_gps_links(album_dir: Path) -> tuple[str, ...]:
+    raw = read_or_none(load_yaml_mapping, activities_path(album_dir))
+    return parse_gps_links(raw or {})
+
+
 def plan_imports(
     albums: list[Path],
     index: AlbumIndex,
@@ -483,7 +509,7 @@ def plan_imports(
     final_names = _names_after_import(plans, index)
 
     return GalleryImportPlan(
-        plans=tuple(plans),
+        plans=tuple(_with_gps_links(plan, index) for plan in plans),
         naming_errors=naming_errors,
         structure_errors=structure_errors,
         date_collisions=check_batch_date_collisions(final_names).date_collisions,

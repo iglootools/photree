@@ -480,6 +480,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
   to-import-std-nelu/       std files to import into "nelu" (input)
     orig/
     edit/
+  to-import-gps-tracks/     recordings to file among the GPS tracks (input)
 
   ios-main/                 archive of iOS media source "main"
     orig-img/               originals, AAE sidecars, Live Photo videos
@@ -591,6 +592,28 @@ renaming is for the gallery, where the names of the other tracks are known.
 `gps-tracks import` finds a recording the gallery has already by its content,
 comparing the files of one size, whatever their names: Garmin Connect names one
 activity differently in each of its exports.
+
+#### Recordings staged in an album
+
+The `to-import-gps-tracks/` of the gallery's albums are emptied at the start of
+`gallery refresh`, and of the refresh that ends a command, such as
+`gallery import` (`gallery/gps_intake.py`). The files go where
+`gps-tracks import` puts them, and are deleted from the album. The directory
+goes with the last of them.
+
+Each album whose name has the same series and the same day, one day and not a
+range, gets the link, as a line added to its `curated/activities.yaml`. The
+links follow the files: a recording the gallery has already adds only the ones
+that are missing. When a link cannot be added to one of the albums without
+rewriting its file, nothing staged for them is filed. That, and a file that is
+no recording, are reported, stay in the album, and make the command exit 1 once
+the refresh is done.
+
+An album imported later takes the links that the other albums of its series on
+that day have, unless it has its own, so the order of the imports does not
+matter. The source of an import is not changed: its recordings are filed from
+the gallery's copy. When the album is in the gallery already, so nothing is
+copied, the import warns about the recordings the gallery does not have.
 
 ### Metadata files
 
@@ -1037,7 +1060,8 @@ keeps it, so a source and its gallery copy share their ID:
 
 Without `--reimport`, an imported album is compared with its gallery copy, in
 both directions and as [a reimport does](#reimport): byte by byte, leaving out
-the browsable and JPEG directories and hidden files. When they hold the same
+the browsable and JPEG directories, hidden files, and the recordings
+[staged in the source](#recordings-staged-in-an-album). When they hold the same
 files, it is skipped with a warning, and a run whose only non-imports are skips
 exits 0. When they do not, the whole run is refused, dry runs included, and the
 files are listed: skipping would leave the user believing that the gallery has

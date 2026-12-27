@@ -34,6 +34,7 @@ from photree.gallery.cli.assignment_ops import (
     refresh_after_import,
     resolve_assignment_or_exit,
 )
+from photree.gallery.cli.gps_ops import print_planned_recordings
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     post_import_check,
@@ -83,7 +84,8 @@ def import_cmd(
     gallery, and refused when it is not, unless --reimport is given.
 
     The refresh covers what the gallery derives from its albums: face
-    clusters, collections and browsable/.
+    clusters, collections and browsable/. It also files the recordings in the album's
+    to-import-gps-tracks/ among the GPS tracks.
     """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
@@ -113,7 +115,7 @@ def import_cmd(
     plan = import_plan.plans[0]
 
     if plan.action is ImportAction.SKIP:
-        print_skipped([plan], cwd)
+        print_skipped([plan], resolved_gallery, cwd)
         raise typer.Exit(code=0)
 
     result = run_single_import(
@@ -132,6 +134,7 @@ def import_cmd(
         cwd=cwd,
     )
     print_single_import_result(result, cwd, dry_run=dry_run)
+    print_planned_recordings([plan], resolved_gallery, cwd, dry_run=dry_run)
     passed = result.complete and (
         dry_run
         or post_import_check(

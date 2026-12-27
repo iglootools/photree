@@ -63,8 +63,9 @@ def refresh_cmd(
     """
     Refresh all derived data, face clusters, and collections for the gallery.
 
-    The files added to its GPS tracks get an ID too, and each track is named after
-    them.
+    The recordings in the to-import-gps-tracks/ of an album become GPS tracks, linked
+    to it and to the albums of its series on the same day. The files added to the GPS
+    tracks get an ID too, and each track is named after them.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()

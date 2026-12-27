@@ -12,6 +12,7 @@ import filecmp
 from dataclasses import dataclass
 from pathlib import Path
 
+from photree.album.staging import GPS_IMPORT_DIR
 from photree.album.store.media_sources_discovery import browsable_dir_names
 
 
@@ -73,11 +74,14 @@ def find_imported_difference(source: Path, existing: Path) -> ImportedDifference
     Return how *source* differs from its gallery copy *existing*, if it does.
 
     Compares the files a refresh cannot rebuild, as :func:`find_reimport_loss`
-    does, and also reports those the gallery copy lacks.
+    does, and also reports those the gallery copy lacks. The recordings staged in
+    *source* are not: the gallery files them among its GPS tracks.
     """
     loss = find_reimport_loss(source, existing)
     only_in_source = tuple(
-        f for f in _kept_files(source) if not (existing / f).is_file()
+        f
+        for f in _kept_files(source)
+        if f.parts[0] != GPS_IMPORT_DIR and not (existing / f).is_file()
     )
     return (
         ImportedDifference(

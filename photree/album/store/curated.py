@@ -6,7 +6,7 @@ Nothing can rebuild one, so a command that replaces or deletes an album's
 lists them by name: a new kind of curated file is kept with no change here.
 photree reads four things in them: the kind of an album, its activities and its
 places, for the themes, and its links to GPS tracks. It writes the first two when
-told to.
+told to, and the links when an import is given recordings.
 They are handled as bytes, since a rewrite would lose the comments of a file
 edited by hand.
 """

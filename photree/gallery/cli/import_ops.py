@@ -35,6 +35,7 @@ from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.linking import LinkMode
 from photree.foundation.name_rules import NameRules
 from photree.gallery.cli.assignment_ops import print_assignment
+from photree.gallery.cli.gps_ops import warn_skipped_recordings
 from photree.gallery.cmd_handler.importer import (
     BatchImportResult,
     run_batch_import as _run_batch_import,
@@ -116,15 +117,17 @@ def plan_imports_or_exit(
 
 def print_skipped(
     plans: list[AlbumPlan],
+    gallery_dir: Path,
     cwd: Path,
     *,
     compared: bool = True,
 ) -> None:
-    """Print the albums skipped as already imported and a blank line, if any."""
+    """Print the albums skipped as already imported, if any, and what they stage."""
     if not plans:
         return
     console.print(format_skipped(plans, cwd, compared=compared))
     typer.echo("")
+    warn_skipped_recordings(plans, gallery_dir, cwd)
 
 
 def _stage_labels(plan: AlbumPlan) -> dict[str, str]:

@@ -261,6 +261,9 @@ Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
 - **`gps-tracks import`**: Copy recordings into the gallery, or a ZIP file of
   them, each into a track named after its start, activity, duration, distance
   and climb; one the gallery has already is left out
+- **`to-import-gps-tracks/`** in an album: `gallery import` and
+  `gallery refresh` import the recordings it holds, and link them to the album
+  and to those of its series on the same day
 - **`gps-track init`**, **`gps-tracks init`**: Give an ID to tracks made by hand
 - **`gps-track refresh`**, **`gps-tracks refresh`**: Read the files added
   since and give them an ID; for a gallery, name the tracks after them. `gallery

@@ -43,6 +43,7 @@ from photree.gallery.cli.assignment_ops import (
     refresh_after_import,
     resolve_assignment_or_exit,
 )
+from photree.gallery.cli.gps_ops import print_planned_recordings
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     print_skipped,
@@ -159,7 +160,12 @@ def import_all_cmd(
         assignment=assignment,
         compare_imported=not skip_imported,
     )
-    print_skipped(import_plan.skipped, cwd, compared=not skip_imported)
+    print_skipped(
+        import_plan.skipped,
+        resolved_gallery,
+        cwd,
+        compared=not skip_imported,
+    )
 
     to_import = [p for p in import_plan.to_import if not is_item_done(str(p.target))]
     if not to_import and not resumed_items():
@@ -183,6 +189,7 @@ def import_all_cmd(
         refresh=runtime.refresh,
         cwd=cwd,
     )
+    print_planned_recordings(to_import, resolved_gallery, cwd, dry_run=dry_run)
     # Albums whose derived data is incomplete failed, and are not checked
     # again, but they are in the gallery, which is refreshed with them.
     check_failed = (

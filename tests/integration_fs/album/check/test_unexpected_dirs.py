@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from photree.album.check.unexpected_dirs import check_unexpected_dirs
-from photree.album.staging import ios_import_dir, std_import_dir
+from photree.album.staging import GPS_IMPORT_DIR, ios_import_dir, std_import_dir
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
     MAIN_MEDIA_SOURCE,
@@ -38,6 +38,7 @@ class TestCheckUnexpectedDirs:
     def test_no_unexpected_dirs_ios(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
         _setup_ios_album(album)
+        (album / GPS_IMPORT_DIR).mkdir()
 
         result = check_unexpected_dirs(
             album,
