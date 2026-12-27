@@ -1483,6 +1483,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `import-all`: Batch import album directories into the...
 * `import`: Import an existing album directory into...
 * `init`: Initialize gallery metadata...
+* `list-activities`: List the activities in use, with what has...
 * `list-albums`: List all albums in the gallery.
 * `list-collections`: List all collections in the gallery.
 * `list-event-suggestions`: List the albums and events in no event...
@@ -1493,6 +1494,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-regions`: List the regions a theme can look for,...
 * `list-theme-suggestions`: List the albums and events whose names...
 * `refresh`: Refresh all derived data, face clusters,...
+* `rename-activity`: Give an activity another name, or merge it...
 * `rename-collection`: Give a collection another title, and keep...
 * `rename-from-csv`: Rename albums from a CSV file (from...
 * `show`: Display gallery metadata.
@@ -1715,6 +1717,27 @@ $ photree gallery init [OPTIONS]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
+### `photree gallery list-activities`
+
+List the activities in use, with what has each.
+
+Those are the albums, events and GPS tracks that have it, each counted on its
+own, and the themes whose filter names it. One that only a theme names may be
+misspelled.
+
+**Usage**:
+
+```console
+$ photree gallery list-activities [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
 ### `photree gallery list-albums`
 
 List all albums in the gallery.
@@ -1916,6 +1939,33 @@ $ photree gallery refresh [OPTIONS]
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
 * `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
 * `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--help`: Show this message and exit.
+
+### `photree gallery rename-activity`
+
+Give an activity another name, or merge it into another one.
+
+It changes in the albums, events and GPS tracks that have it, and in the
+themes that look for it or exclude it. What has both activities keeps one.
+An activity that a GPS track recorded cannot be renamed, as the recording
+would still say it. The gallery is then refreshed.
+
+**Usage**:
+
+```console
+$ photree gallery rename-activity [OPTIONS] {old} {new}
+```
+
+**Arguments**:
+
+* `old <str>`: Activity to rename, as list-activities shows it.  [required]
+* `new <str>`: Its new name, or the activity to merge it into.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree gallery rename-collection`

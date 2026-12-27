@@ -175,6 +175,10 @@ Batch operations across multiple albums under a directory.
   place spelled two ways, as text or as a CSV that `rename-from-csv` applies
 - **`gallery list-metadata-suggestions`**: List the albums without activities,
   and the long ones that may be pictures only kept together
+- **`gallery list-activities`**: List the activities in use, with how many
+  albums, events and GPS tracks have each, and the themes that look for it
+- **`gallery rename-activity`**: Give an activity another name everywhere, or
+  merge it into another one
 - **`gallery list-event-suggestions`**: List the albums and events that are in
   no event but fall within the dates of one
 - **`gallery list-theme-suggestions`**: List the albums and events whose names

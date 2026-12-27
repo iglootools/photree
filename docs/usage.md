@@ -450,6 +450,15 @@ photree gallery list-metadata-suggestions
 photree gallery list-albums --output csv --output-file albums.csv
 ```
 
+To keep the list of activities short, look at those in use and merge the ones
+that mean the same. The albums, events, GPS tracks and themes all follow:
+
+```bash
+photree gallery list-activities
+photree gallery rename-activity hike hiking --dry-run
+photree gallery rename-activity hike hiking
+```
+
 See [domain.md — What the User Says of an
 Album](./domain.md#what-the-user-says-of-an-album) for the kinds.
 

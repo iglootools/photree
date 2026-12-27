@@ -470,6 +470,13 @@ own or those of their [GPS tracks](#gps-track), and those of a week or more
 whose kind nobody wrote, as many of these are miscellaneous. Writing the kind,
 even `event`, takes an album off the list.
 
+photree has no list of the activities allowed: any word is one, so two can come
+to mean the same thing. `gallery list-activities` lists those in use, with what
+has each and the themes that look for it, and `gallery rename-activity` gives
+one another name, or merges it into another. An activity that a
+[GPS track](#gps-track) recorded cannot be renamed, as the recording would still
+say it.
+
 ## Identity
 
 Albums, collections, images, videos and GPS tracks have IDs, so references
