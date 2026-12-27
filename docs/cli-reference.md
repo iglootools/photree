@@ -57,9 +57,10 @@ $ photree album [OPTIONS] COMMAND [ARGS]...
 * `mv-media`: Move media files and all their variants...
 * `refresh`: Refresh derived album data (browsable,...
 * `rm-media`: Remove media files and all their variants...
-* `show`: Display album metadata and parsed name.
+* `show`: Display album metadata, parsed name, kind...
 * `split`: Split an album into several, each holding...
 * `stats`: Show disk usage and content statistics for...
+* `metadata`: What you say about an album: its kind and...
 
 ### `photree album check`
 
@@ -450,7 +451,7 @@ $ photree album rm-media [OPTIONS] [files]...
 
 ### `photree album show`
 
-Display album metadata and parsed name.
+Display album metadata, parsed name, kind and activities.
 
 **Usage**:
 
@@ -507,6 +508,69 @@ $ photree album stats [OPTIONS]
 **Options**:
 
 * `-a, --album-dir <dir>`: Album directory to analyze.  [default: .]
+* `--help`: Show this message and exit.
+
+### `photree album metadata`
+
+What you say about an album: its kind and its activities.
+
+**Usage**:
+
+```console
+$ photree album metadata [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `edit`: Ask for the kind and the activities of an...
+* `set`: Set the kind of an album, and add or...
+
+#### `photree album metadata edit`
+
+Ask for the kind and the activities of an album, one question at a time.
+
+Enter keeps what is there. The activities of the gallery&#x27;s other albums are
+shown, and one that none of them has is asked about, as it may be misspelled.
+For a script, use &#x27;photree album metadata set&#x27;.
+
+**Usage**:
+
+```console
+$ photree album metadata edit [OPTIONS]
+```
+
+**Options**:
+
+* `-a, --album-dir <dir>`: Album directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+#### `photree album metadata set`
+
+Set the kind of an album, and add or remove activities.
+
+They are written in its .photree/curated/, whose other lines and comments
+stay as they are. The gallery holding the album is then refreshed.
+
+**Usage**:
+
+```console
+$ photree album metadata set [OPTIONS]
+```
+
+**Options**:
+
+* `-a, --album-dir <dir>`: Album directory.  [default: .]
+* `--kind <event|miscellaneous>`: What the album is: event for something that happened, as an album is when nothing is said, or miscellaneous for pictures only kept together, which get no event.
+* `--add-activity <list[str]>`: Activity to add, such as hiking (repeatable). The themes that look for it show the album.
+* `--remove-activity <list[str]>`: Activity to remove (repeatable).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree albums`
@@ -1414,6 +1478,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-event-suggestions`: List the albums and events in no event...
 * `list-gps-tracks`: List all GPS tracks in the gallery, and...
 * `list-media`: List all media items across all albums in...
+* `list-metadata-suggestions`: List the albums whose activities or kind...
 * `list-name-suggestions`: List the album names worth a look, and...
 * `list-theme-suggestions`: List the albums and events whose names...
 * `refresh`: Refresh all derived data, face clusters,...
@@ -1721,6 +1786,27 @@ List all media items across all albums in the gallery.
 
 ```console
 $ photree gallery list-media [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-metadata-suggestions`
+
+List the albums whose activities or kind may be worth saying.
+
+Those are the albums without activities, of their own or of their GPS
+tracks, and the long ones that may be pictures only kept together. Saying
+the kind of an album, whichever it is, takes it off the list.
+
+**Usage**:
+
+```console
+$ photree gallery list-metadata-suggestions [OPTIONS]
 ```
 
 **Options**:

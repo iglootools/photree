@@ -28,6 +28,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Keeping or Dropping a Series](#keeping-or-dropping-a-series)
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
+  - [What the User Says of an Album](#what-the-user-says-of-an-album)
 - [Identity](#identity)
 - [Media Source](#media-source)
   - [Archive, Browsable, and Derived](#archive-browsable-and-derived)
@@ -441,6 +442,25 @@ When a day's albums are numbered:
 - Gaps are expected: only parts with private content get a private album.
 - A private album may be unnumbered even when the public ones are numbered, as
   a catch-all for the day.
+
+### What the User Says of an Album
+
+Some of what matters about an album is in neither its name nor its photos. The
+user writes it in the album's `.photree/curated/`, by hand or with `photree
+album metadata set` and `edit`. photree uses it and never writes it by itself.
+
+- **Its kind** is what the pictures are of: `event`, something that happened,
+  which an album is when nothing is said, or `miscellaneous`, pictures kept
+  together only because none was worth an album. The odd pictures of three
+  months are `miscellaneous`: they are no trip and no party, whatever their
+  dates say.
+- **Its activities** are what was done, such as `hiking` or `meal`. The
+  [themes](#theme) that look for one show the album.
+
+`gallery list-metadata-suggestions` lists the albums without activities, their
+own or those of their [GPS tracks](#gps-track), and those of a week or more
+whose kind nobody wrote, as many of these are miscellaneous. Writing the kind,
+even `event`, takes an album off the list.
 
 ## Identity
 

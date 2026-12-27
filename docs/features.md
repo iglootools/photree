@@ -173,6 +173,8 @@ Batch operations across multiple albums under a directory.
   albums and collections whose name is not normalized
 - **`gallery list-name-suggestions`**: List the names worth a look, such as a
   place spelled two ways, as text or as a CSV that `rename-from-csv` applies
+- **`gallery list-metadata-suggestions`**: List the albums without activities,
+  and the long ones that may be pictures only kept together
 - **`gallery list-event-suggestions`**: List the albums and events that are in
   no event but fall within the dates of one
 - **`gallery list-theme-suggestions`**: List the albums and events whose names
