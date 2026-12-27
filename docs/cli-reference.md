@@ -1796,7 +1796,7 @@ $ photree gps-track [OPTIONS] COMMAND [ARGS]...
 * `check`: Check a GPS track: its name, its metadata...
 * `init`: Give a GPS track and each of its files an...
 * `refresh`: Give an ID to the files added to a GPS track.
-* `show`: Display a GPS track&#x27;s ID, its parsed name...
+* `show`: Display a GPS track&#x27;s ID, and what each of...
 
 ### `photree gps-track check`
 
@@ -1847,7 +1847,7 @@ $ photree gps-track refresh [OPTIONS]
 
 ### `photree gps-track show`
 
-Display a GPS track&#x27;s ID, its parsed name and its recordings.
+Display a GPS track&#x27;s ID, and what each of its recordings says.
 
 **Usage**:
 

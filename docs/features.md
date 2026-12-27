@@ -218,7 +218,9 @@ content beyond the flat album structure.
 
 Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
 
-- One directory per outing, holding every recording of it, in any format
+- One directory per outing, holding every recording of it: FIT, GPX,
+  TCX, KML or KMZ
+- What was done, when, how far and how high, read from the recordings
 - An ID for each track and each recording, so an album's
   `.photree/curated/activities.yaml` can link to them
 - **`gps-track init`**, **`gps-tracks init`**: Give an ID to tracks made by hand

@@ -6,6 +6,7 @@ from photree.gps_track.check import (
     check_gps_track,
     check_gps_tracks,
 )
+from photree.gps_track.recordings import refresh_gps_track
 from photree.gps_track.store.discovery import discover_gps_tracks, find_unfiled_files
 from photree.gps_track.store.metadata import gps_track_metadata_path
 from tests.testkit import make_gps_track, write_file
@@ -28,6 +29,15 @@ class TestCheckGpsTrack:
         assert _kinds(track) == [
             GpsTrackIssueKind.MISSING_FILE,
             GpsTrackIssueKind.UNREGISTERED_FILE,
+        ]
+
+    def test_reports_a_file_it_cannot_read(self, tmp_path: Path) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14", files=[])
+        write_file(track / "notes.txt")
+        refresh_gps_track(track)
+
+        assert [(i.kind, i.text) for i in check_gps_track(track).issues] == [
+            (GpsTrackIssueKind.UNREADABLE_FILE, "notes.txt"),
         ]
 
     def test_reports_files_in_a_directory_of_the_track(self, tmp_path: Path) -> None:

@@ -1,6 +1,7 @@
 """Factories for the files, albums, galleries and collections the tests set up."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime
 from pathlib import Path
 from typing import TypedDict, Unpack
 
@@ -29,6 +30,7 @@ from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
 from photree.gps_track.recordings import init_gps_track
 from photree.gps_track.store.protocol import GpsTrackMetadata
+from tests.gps_files import write_fit, write_gpx
 
 
 def write_file(path: Path, content: str = "data") -> None:
@@ -270,17 +272,27 @@ def make_gallery_collection(
     return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
 
 
+def write_recording(path: Path, day: str) -> Path:
+    """Write a hike of *day*, a date, that starts at 7:30 in Calgary."""
+    start = datetime.fromisoformat(f"{day}T07:30:00-06:00")
+    return (write_fit if path.suffix == ".fit" else write_gpx)(path, start)
+
+
 def make_gps_track(
     gallery: Path,
     name: str,
     *,
     files: Sequence[str] = ("lake.gpx",),
 ) -> tuple[Path, GpsTrackMetadata]:
-    """Create an initialized GPS track in the gallery's ``gps-tracks/<year>/``."""
+    """
+    Create an initialized GPS track in the gallery's ``gps-tracks/<year>/``.
+
+    Each of *files* is a hike that starts at 7:30 on the day of *name*.
+    """
     gps_track_dir = gallery / GPS_TRACKS_DIR / name[:4] / name
     gps_track_dir.mkdir(parents=True)
     for file in files:
-        write_file(gps_track_dir / file)
+        write_recording(gps_track_dir / file, name[:10])
     return gps_track_dir, init_gps_track(gps_track_dir)
 
 

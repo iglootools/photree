@@ -21,18 +21,22 @@ from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
 )
-from photree.gps_track.naming import parse_gps_track_name
+from photree.gps_track.output import format_gps_track_contents
 from photree.gps_track.store.discovery import discover_gps_tracks
 from photree.gps_track.store.metadata import load_gps_track_metadata
 
 _CSV_HEADER = [
     "id",
     "path",
-    "date",
-    "part",
     "title",
     "recording_id",
     "file",
+    "source",
+    "activities",
+    "start",
+    "end",
+    "distance_km",
+    "climb_m",
 ]
 
 
@@ -65,40 +69,44 @@ def list_gps_tracks_cmd(
 
 def _csv_rows(gps_track_dir: Path, cwd: Path) -> list[list[str]]:
     metadata = load_gps_track_metadata(gps_track_dir)
-    parsed = parse_gps_track_name(gps_track_dir.name)
-    track = [
-        format_gps_track_external_id(metadata.id) if metadata is not None else "",
-        str(relative_path(gps_track_dir, cwd)),
-        *(
-            [parsed.date, parsed.part or "", parsed.title]
-            if parsed is not None
-            else ["", "", ""]
-        ),
-    ]
-    recordings = metadata.recordings if metadata is not None else {}
+    path = str(relative_path(gps_track_dir, cwd))
+    if metadata is None:
+        return [_padded(["", path])]
+    track = [format_gps_track_external_id(metadata.id), path, metadata.title or ""]
     return [
         [
             *track,
             format_gps_recording_external_id(recording_id),
-            file,
+            recording.file,
+            recording.source or "",
+            ";".join(
+                recording.activities
+                if metadata.activities is None
+                else metadata.activities,
+            ),
+            *(
+                str(value) if value is not None else ""
+                for value in (
+                    recording.start and recording.start.isoformat(),
+                    recording.end and recording.end.isoformat(),
+                    recording.distance_km,
+                    recording.climb_m,
+                )
+            ),
         ]
-        for recording_id, file in recordings.items()
-    ] or [[*track, "", ""]]
+        for recording_id, recording in metadata.recordings.items()
+    ] or [_padded(track)]
+
+
+def _padded(row: list[str]) -> list[str]:
+    return [*row, *[""] * (len(_CSV_HEADER) - len(row))]
 
 
 def _text_lines(gps_track_dir: Path, cwd: Path) -> list[str]:
     metadata = load_gps_track_metadata(gps_track_dir)
-    return [
-        str(relative_path(gps_track_dir, cwd)),
-        *(
-            [
-                indent(f"id: {format_gps_track_external_id(metadata.id)}"),
-                *(
-                    indent(f"{file}: {format_gps_recording_external_id(i)}")
-                    for i, file in metadata.recordings.items()
-                ),
-            ]
-            if metadata is not None
-            else [indent("id: (missing)")]
-        ),
-    ]
+    lines = (
+        format_gps_track_contents(metadata)
+        if metadata is not None
+        else ["id: (missing)"]
+    )
+    return [str(relative_path(gps_track_dir, cwd)), *map(indent, lines)]

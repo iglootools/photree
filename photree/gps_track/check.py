@@ -31,6 +31,7 @@ class GpsTrackIssueKind(StrEnum):
     NO_RECORDING = auto()
     MISSING_FILE = auto()
     UNREGISTERED_FILE = auto()
+    UNREADABLE_FILE = auto()
     MISPLACED_FILE = auto()
     DATE_COLLISION = auto()
     DUPLICATE_ID = auto()
@@ -79,6 +80,11 @@ def _file_issues(
         *(
             GpsTrackIssue(GpsTrackIssueKind.UNREGISTERED_FILE, name)
             for name in find_unregistered_files(metadata, files)
+        ),
+        *(
+            GpsTrackIssue(GpsTrackIssueKind.UNREADABLE_FILE, recording.file)
+            for recording in metadata.recordings.values()
+            if recording.start is None
         ),
     )
 

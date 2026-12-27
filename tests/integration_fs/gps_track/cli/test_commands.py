@@ -14,6 +14,7 @@ from tests.testkit import (
     make_gallery,
     make_gps_track,
     write_file,
+    write_recording,
 )
 
 
@@ -26,7 +27,7 @@ def _run(*args: str | Path, exit_code: int = 0) -> str:
 class TestSingle:
     def test_init_refresh_and_check(self, tmp_path: Path) -> None:
         track = tmp_path / "2024-07-14 - Lake"
-        write_file(track / "lake.gpx")
+        write_recording(track / "lake.gpx", "2024-07-14")
 
         assert "gps-tracks init" in _run("gps-track", "check", "-t", track, exit_code=1)
         _run("gps-track", "refresh", "-t", track, exit_code=1)
@@ -34,7 +35,7 @@ class TestSingle:
         assert "Would create" in _run("gps-track", "init", "-t", track, "-n")
         _run("gps-track", "init", "-t", track)
         assert "already" in _run("gps-track", "init", "-t", track, exit_code=1)
-        write_file(track / "lake.fit")
+        write_recording(track / "lake.fit", "2024-07-14")
         assert "has no ID" in _run("gps-track", "check", "-t", track, exit_code=1)
         output = _run("gps-track", "refresh", "-t", track)
         assert "ID given to lake.fit" in output
@@ -46,15 +47,15 @@ class TestGallery:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         assert "No GPS tracks" in _run("gps-tracks", "check", "-g", gallery)
         track = gallery / "gps-tracks/2024/2024-07-14 - Lake"
-        write_file(track / "lake.gpx")
+        write_recording(track / "lake.gpx", "2024-07-14")
 
         _run("gps-tracks", "check", "-g", gallery, exit_code=1)
         assert "Would initialize 1" in _run("gps-tracks", "init", "-g", gallery, "-n")
         assert "Initialized 1" in _run("gps-tracks", "init", "-g", gallery)
         assert "Initialized 0" in _run("gps-tracks", "init", "-g", gallery)
-        write_file(track / "lake.fit")
+        write_recording(track / "lake.fit", "2024-07-14")
         assert "1 new recording(s)" in _run("gps-tracks", "refresh", "-g", gallery)
-        write_file(track / "lake.tcx")
+        write_recording(track / "lake.tcx", "2024-07-14")
         assert "1 new recording(s)" in _run("gallery", "refresh", "-g", gallery)
         _run("gps-tracks", "check", "-g", gallery)
 
@@ -94,9 +95,11 @@ class TestGallery:
         output = _run("gallery", "list-gps-tracks", "-g", gallery, "-o", "csv")
 
         rows = list(csv.DictReader(io.StringIO(output)))
-        assert [(r["part"], r["file"]) for r in rows] == [
-            ("01", "lake.fit"),
-            ("01", "lake.gpx"),
+        assert [
+            (r["file"], r["activities"], r["distance_km"], r["start"]) for r in rows
+        ] == [
+            ("lake.fit", "hiking", "5.0", "2024-07-14T07:30:00-06:00"),
+            ("lake.gpx", "hiking", "2.2", "2024-07-14T07:30:00-06:00"),
         ]
         assert {r["id"] for r in rows} == {format_gps_track_external_id(metadata.id)}
         assert "Found 1 GPS track(s)" in _run(

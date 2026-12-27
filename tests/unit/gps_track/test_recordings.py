@@ -14,7 +14,7 @@ from photree.gps_track.store.metadata import (
     gps_track_metadata_path,
     load_gps_track_metadata,
 )
-from tests.testkit import make_gps_track, write_file
+from tests.testkit import make_gps_track, write_file, write_recording
 
 
 class TestInit:
@@ -26,7 +26,7 @@ class TestInit:
         )
 
         assert load_gps_track_metadata(track) == metadata
-        assert list(metadata.recordings.values()) == [
+        assert [r.file for r in metadata.recordings.values()] == [
             "lake.fit",
             "lake.gpx",
         ]
@@ -51,7 +51,7 @@ class TestInit:
 class TestRefresh:
     def test_adds_new_files_and_keeps_the_ids(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        write_file(track / "lake.fit")
+        write_recording(track / "lake.fit", "2024-07-14")
 
         result = refresh_gps_track(track)
 
@@ -64,6 +64,39 @@ class TestRefresh:
         assert after.id == before.id
         assert before.recordings.items() <= after.recordings.items()
         assert refresh_gps_track(track).status is RefreshStatus.UNCHANGED
+
+    def test_reads_what_the_files_say(self, tmp_path: Path) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["lake.fit"])
+
+        metadata = load_gps_track_metadata(track)
+
+        assert metadata is not None
+        [recording] = metadata.recordings.values()
+        assert recording.start is not None
+        assert recording.start.isoformat() == "2024-07-14T07:30:00-06:00"
+        assert recording.activities == ("hiking",)
+        assert (recording.distance_km, recording.climb_m) == (5.0, 300)
+        assert recording.source == "instinct 2s"
+
+    def test_reads_again_a_file_it_could_not_read(self, tmp_path: Path) -> None:
+        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=[])
+        write_file(track / "lake.gpx", "cut short")
+        refresh_gps_track(track)
+        before = load_gps_track_metadata(track)
+        assert refresh_gps_track(track).status is RefreshStatus.UNCHANGED
+        write_recording(track / "lake.gpx", "2024-07-14")
+
+        result = refresh_gps_track(track)
+
+        after = load_gps_track_metadata(track)
+        assert before is not None
+        assert after is not None
+        assert (result.status, result.read_files) == (
+            RefreshStatus.UPDATED,
+            ("lake.gpx",),
+        )
+        assert before.recordings.keys() == after.recordings.keys()
+        assert [r.start is None for r in after.recordings.values()] == [False]
 
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")

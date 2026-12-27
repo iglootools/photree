@@ -536,12 +536,29 @@ left empty and unmarked.
 ```yaml
 id: 0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2b
 recordings:
-  0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c: Track_ROCKIES.gpx
+  0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c:
+    file: morning_hike.fit
+    source: instinct 2s     # the device or app that made it
+    activities:
+    - hiking
+    start: '2024-07-14T07:30:00-06:00'
+    end: '2024-07-14T14:10:00-06:00'
+    distance-km: 13.4
+    climb-m: 980
+title: Hiking the Rockies   # optional, a note
+activities: [hiking]        # optional, corrects what the recordings say
 ```
 
-Every visible file of the track's directory is a recording: photree reads none
-of them, so it needs no list of formats. The check reports a file in a directory
-inside the track.
+Every visible file of the track's directory is a recording. photree reads one
+when it gives it its ID, and never again: a FIT file of a long day takes most of
+a second. The figures are the watch's own in FIT. For the other formats they
+are worked out from the points: the climb leaves out moves of less than 5 m,
+which a receiver standing still makes, and the UTC offset is that of the first
+point's time zone, since those formats give times in UTC.
+
+A file that is in none of the formats, or whose points have no times, gets an ID
+and nothing else. The check reports it, and each refresh tries it again. The
+check also reports a file in a directory inside the track.
 
 A refresh gives an ID to the files that have none. It leaves alone a track that
 lists a file no longer there, since a new file may be that one, renamed: a new

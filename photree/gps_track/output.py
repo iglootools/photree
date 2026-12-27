@@ -23,8 +23,16 @@ from photree.gps_track.check import (
     GpsTrackIssue,
     GpsTrackIssueKind,
 )
+from photree.gps_track.id import (
+    format_gps_recording_external_id,
+    format_gps_track_external_id,
+)
 from photree.gps_track.recordings import GpsTrackRefresh, RefreshStatus
-from photree.gps_track.store.protocol import GPS_TRACK_YAML
+from photree.gps_track.store.protocol import (
+    GPS_TRACK_YAML,
+    GpsRecording,
+    GpsTrackMetadata,
+)
 
 _METADATA_FILE = f"{PHOTREE_DIR}/{GPS_TRACK_YAML}"
 
@@ -54,6 +62,8 @@ def format_gps_track_issue(issue: GpsTrackIssue, cwd: Path) -> str:
             return f"{issue.text} is gone, but {_METADATA_FILE} lists it"
         case GpsTrackIssueKind.UNREGISTERED_FILE:
             return f"{issue.text} has no ID"
+        case GpsTrackIssueKind.UNREADABLE_FILE:
+            return f"{issue.text} is not a recording photree can read"
         case GpsTrackIssueKind.MISPLACED_FILE:
             return f"{issue.text} is in a directory inside the track"
         case GpsTrackIssueKind.DATE_COLLISION:
@@ -91,6 +101,10 @@ _SUGGESTIONS = {
     GpsTrackIssueKind.UNREGISTERED_FILE: (
         "Run 'photree gps-tracks refresh' to give an ID to the new files."
     ),
+    GpsTrackIssueKind.UNREADABLE_FILE: (
+        "Export the recording again as FIT, GPX, TCX, KML or KMZ, with the times of "
+        "its points, then run 'photree gps-tracks refresh'."
+    ),
     GpsTrackIssueKind.MISPLACED_FILE: (
         "Move the file into the track's own directory, then run 'photree gps-tracks "
         "refresh'."
@@ -115,9 +129,17 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
     """Return the line, as Rich markup, saying what a refresh did to one track."""
     path = markup_escape(relative_path(refresh.gps_track_dir, cwd))
     files = markup_escape(", ".join(refresh.files))
+    changes = [
+        *([f"ID given to {files}"] if refresh.files else []),
+        *(
+            [f"read {markup_escape(', '.join(refresh.read_files))}"]
+            if refresh.read_files
+            else []
+        ),
+    ]
     match refresh.status:
         case RefreshStatus.UPDATED:
-            return f"{CHECK} {path}: ID given to {files}"
+            return f"{CHECK} {path}: {', '.join(changes)}"
         case RefreshStatus.UNCHANGED:
             return f"{CHECK} {path}"
         case RefreshStatus.NOT_INITIALIZED:
@@ -157,3 +179,44 @@ def format_unfiled_file(file: Path, cwd: Path) -> str:
         f"{CROSS} {markup_escape(relative_path(file, cwd))}: not in a GPS track; "
         "move it into a directory of its own"
     )
+
+
+def format_recording_facts(recording: GpsRecording) -> str:
+    """Return what a recording says, on one line, empty when it was not read."""
+    if recording.start is None or recording.end is None:
+        return ""
+    return ", ".join(
+        [
+            f"{recording.start:%Y-%m-%d %H:%M} to {recording.end:%Y-%m-%d %H:%M}",
+            *([" and ".join(recording.activities)] if recording.activities else []),
+            *(
+                [f"{recording.distance_km} km"]
+                if recording.distance_km is not None
+                else []
+            ),
+            *([f"{recording.climb_m} m up"] if recording.climb_m is not None else []),
+            *([recording.source] if recording.source is not None else []),
+        ],
+    )
+
+
+def format_gps_track_contents(metadata: GpsTrackMetadata) -> list[str]:
+    """Return the lines that describe a track: its ID, its recordings and its notes."""
+    return [
+        f"id: {format_gps_track_external_id(metadata.id)}",
+        *([f"title: {metadata.title}"] if metadata.title is not None else []),
+        *(
+            [f"activities: {', '.join(metadata.activities)}"]
+            if metadata.activities is not None
+            else []
+        ),
+        *(
+            line
+            for recording_id, recording in metadata.recordings.items()
+            for facts in [format_recording_facts(recording)]
+            for line in (
+                f"{recording.file}: {format_gps_recording_external_id(recording_id)}",
+                *([indent(facts)] if facts else []),
+            )
+        ),
+    ]

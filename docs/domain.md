@@ -700,8 +700,10 @@ outing may have several albums, or none.
   album's `.photree/curated/activities.yaml`, the `gps-track` of an entry of the
   `recorded` list holds such an ID, and `gallery check` reports one that leads
   nowhere.
-- **photree reads no recording.** It keeps the files as they are, whatever their
-  format, and does not compare their dates to the album's.
+- **Each recording says what was done, when, and how far.** photree reads it
+  once and keeps the answer beside the recording's ID, so nothing has to be
+  copied into an album. It reads FIT, GPX, TCX, KML and KMZ. When a watch had
+  the wrong activity, the `activities` of the track correct it.
 - **No export includes them**: they show where a person lives and goes.
 
 ## Derived Views
