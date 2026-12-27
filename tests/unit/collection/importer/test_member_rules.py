@@ -16,12 +16,13 @@ from photree.foundation.ids import AlbumId, CollectionId, MediaId
 
 _TRIP = AlbumId("trip")
 _SECRET = AlbumId("secret")
-_PHOTO = MediaId("photo-1")
 _TARGET = CollectionId("target")
-_HIDDEN = CollectionId("hidden")
 _PARENT = CollectionId("parent")
 _GRANDPARENT = CollectionId("grandparent")
 _SIBLING = CollectionId("sibling")
+_PHOTO = MediaId("photo-1")
+
+_HIDDEN = CollectionId("hidden")
 
 _PRIVATE_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, MediaKey("0001"))
 
