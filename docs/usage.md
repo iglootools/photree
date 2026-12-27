@@ -582,6 +582,12 @@ mkdir -p "collections/eras/Living in Lisbon"
 photree collection init -c "collections/eras/Living in Lisbon" \
   --thread home --period 2019-09--2021-06 --period 2024-07--
 
+# Change one period, by its title or dates, or add one
+photree collection period set -c "collections/eras/2019-- - Living in Lisbon" \
+  2024-07-- 2024-07--2025-01-15
+photree collection period add -c "collections/eras/2019--2025 - Living in Lisbon" \
+  "2026-03-- - Second flat"
+
 # Change its thread, or all of its periods
 photree collection metadata set -c "collections/eras/2019-- - Living in Lisbon" \
   --period "2019-09--2021-06 - First flat" --period 2024-07--2025-01-15
@@ -600,9 +606,9 @@ mkdir -p "collections/themes/Outdoors and sports/Canoe camping"
 photree collection init -c "collections/themes/Outdoors and sports/Canoe camping" \
   --activity canoeing --activity canoe-camping
 
-# Replace its activities
+# Add or remove one activity; --activity replaces them all
 photree collection metadata set -c "collections/themes/Outdoors and sports/Canoe camping" \
-  --activity canoe-camping
+  --add-activity portage --remove-activity canoeing
 ```
 
 The directory of `collections/themes/` it is in is its category, one of the

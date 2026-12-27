@@ -14,6 +14,7 @@ from typer.core import TyperGroup
 from photree.cli.app import app
 
 _NAMES_FILES = "takes the files to change by name"
+_ONE_ERA = "changes the periods of one era"
 _ONE_TO_READ = "prints one in full: `list` and `stats` sum up several"
 
 ONE_ONLY: dict[tuple[str, str], str] = {
@@ -25,6 +26,9 @@ ONE_ONLY: dict[tuple[str, str], str] = {
     ("collection", "decline-suggestions"): "answers the suggestions of one",
     ("collection", "init"): "takes the periods, the activities or the filter of one",
     ("collection", "metadata set"): "sets the values of one",
+    ("collection", "period add"): _ONE_ERA,
+    ("collection", "period remove"): _ONE_ERA,
+    ("collection", "period set"): _ONE_ERA,
     ("collection", "show"): _ONE_TO_READ,
     ("gps-track", "show"): _ONE_TO_READ,
 }

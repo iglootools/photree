@@ -686,7 +686,8 @@ periods:
 - **A period's dates** follow the album date grammar, or have no end
   (`2024-07--`) while the era lasts.
 - **A period may have a title**, which names it when the era is browsed, so it
-  follows the rules of [Portable Names](#portable-names).
+  follows the rules of [Portable Names](#portable-names). Two periods of an era
+  cannot share one.
 - **Its name has the years of its periods**, from the first to the last:
   `2009--2016`, `2009` for a single year, or `2009--` while the era lasts.
   `gallery refresh` renames each era to them, as it does events, so they may be

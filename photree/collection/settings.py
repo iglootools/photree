@@ -6,7 +6,7 @@ activities, and a selection may be of another collection.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from pathlib import Path
 
@@ -41,6 +41,7 @@ class SettingsErrorKind(StrEnum):
     OVERLAPPING_PERIODS = auto()  # *value* names the two
     EMPTY_FILTER_VALUE = auto()
     THEME_WITHOUT_FILTER = auto()  # nothing else fills a theme
+    NOT_LISTED = auto()  # *value*: to remove from a list it is not in
     SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
     UNKNOWN_PERIOD = auto()  # *value*: no period of the subject has that title
     PERIOD_WITHOUT_SUBJECT = auto()
@@ -77,6 +78,30 @@ SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 
 
 @dataclass(frozen=True)
+class ListEdit[T: str]:
+    """Values to add to a list, and to remove from it, keeping the others."""
+
+    added: Sequence[T] = ()
+    removed: Sequence[T] = ()
+
+    def apply(self, values: Sequence[T]) -> list[T]:
+        """
+        Return *values* with this edit made.
+
+        Raises :class:`SettingsError` when one to remove is not there: it is
+        likely misspelled.
+        """
+        for value in self.removed:
+            if value not in values:
+                raise SettingsError(SettingsErrorKind.NOT_LISTED, value)
+        kept = [value for value in values if value not in self.removed]
+        return list(dict.fromkeys([*kept, *self.added]))
+
+
+NO_EDIT = ListEdit[str]()
+
+
+@dataclass(frozen=True)
 class GivenSettings:
     """The settings given on a command line; what is not is empty."""
 
@@ -84,6 +109,8 @@ class GivenSettings:
     periods: Sequence[str] = ()
     activities: Sequence[Activity] = ()
     suggestion_words: Sequence[str] = ()
+    activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
+    suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
     subject: SelectionSubject | None = None
 
     @property
@@ -93,8 +120,11 @@ class GivenSettings:
             kinds
             for kinds, given in (
                 (ERA_KINDS, self.thread is not None or self.periods),
-                (ACTIVITY_KINDS, self.activities),
-                (THEME_KINDS, self.suggestion_words),
+                (ACTIVITY_KINDS, self.activities or self.activity_edit != NO_EDIT),
+                (
+                    THEME_KINDS,
+                    self.suggestion_words or self.suggestion_word_edit != NO_EDIT,
+                ),
                 (SUBJECT_KINDS, self.subject is not None),
             )
             if given
@@ -173,11 +203,10 @@ def _with_event_settings(
     metadata: CollectionMetadata,
     given: GivenSettings,
 ) -> CollectionMetadata:
-    return (
-        metadata.model_copy(update={"activities": list(given.activities)})
-        if given.activities
-        else metadata
+    activities = given.activity_edit.apply(
+        given.activities or metadata.activities or [],
     )
+    return metadata.model_copy(update={"activities": activities or None})
 
 
 def _with_theme_settings(
@@ -186,13 +215,19 @@ def _with_theme_settings(
 ) -> CollectionMetadata:
     current = metadata.filter or ThemeFilter()
     updated = ThemeFilter(
-        activities=list(given.activities) or current.activities,
+        activities=given.activity_edit.apply(
+            given.activities or current.activities,
+        ),
     )
     if updated == ThemeFilter():
         raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)
     suggestions = metadata.suggestions or ThemeSuggestions()
     updated_suggestions = suggestions.model_copy(
-        update={"words": list(given.suggestion_words) or suggestions.words},
+        update={
+            "words": given.suggestion_word_edit.apply(
+                given.suggestion_words or suggestions.words,
+            ),
+        },
     )
     return metadata.model_copy(
         update={
@@ -221,7 +256,13 @@ def with_settings(
     for needed in given.needed_kinds:
         if kind not in needed:
             raise SettingsError(SettingsErrorKind.WRONG_KIND, needed_kinds=needed)
-    if not all(v.strip() for v in (*given.activities, *given.suggestion_words)):
+    values = (
+        *given.activities,
+        *given.suggestion_words,
+        *given.activity_edit.added,
+        *given.suggestion_word_edit.added,
+    )
+    if not all(value.strip() for value in values):
         raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
     match kind:
         case CollectionKind.ERA:

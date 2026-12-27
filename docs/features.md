@@ -214,7 +214,7 @@ collection is in sets its kind.
   or a job, each with one or several periods and a thread (`home`,
   `occupation`, `lifestyle` or `relationship`).
   `gallery refresh` names each era after the years of its periods, and lists in
-  it what starts during them
+  it what starts during them; `collection period` adds, changes or removes one
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
   every trip, by the activities of the albums and events, in
   seven categories such as `People` and `Places and trips`
