@@ -17,6 +17,8 @@ _TRIP = CollectionId("trip")
 _DAY = CollectionId("day")
 _PARTY = CollectionId("party")
 _CLIMB = CollectionId("climb")
+_TREK = CollectionId("trek")
+_MIXED = CollectionId("mixed")
 _ALPS = RegionId("alps")
 _COAST = RegionId("coast")
 _HIKING = Activity("hiking")
@@ -24,6 +26,7 @@ _MEAL = Activity("meal")
 _WALK = Activity("walk")
 _SKIING = Activity("skiing")
 _BIRTHDAY = Activity("birthday")
+_BACKPACKING = Activity("backpacking")
 _TRAVEL = Activity("travel")
 
 _FACTS = AlbumFacts(
@@ -45,12 +48,17 @@ def _theme(
     activities: list[Activity],
     *,
     regions: tuple[RegionId, ...] = (),
+    excluded: tuple[Activity, ...] = (),
     albums: tuple[AlbumId, ...] = (),
     events: tuple[CollectionId, ...] = (),
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id="theme",
-        filter=ThemeFilter(activities=activities, regions=list(regions)),
+        filter=ThemeFilter(
+            activities=activities,
+            regions=list(regions),
+            excluded_activities=list(excluded),
+        ),
         albums=list(albums),
         collections=list(events),
     )
@@ -140,6 +148,46 @@ class TestComputeThemeMatches:
         matches = compute_theme_matches(_theme([_HIKING]), _FACTS, events)
 
         assert matches == expected
+
+    def test_excluded_activity_leaves_out_albums_and_their_events(self) -> None:
+        events = {
+            # The hills are excluded: the event is not shown whole.
+            _MIXED: CollectionMetadata(
+                id=_MIXED,
+                activities=[_HIKING],
+                albums=[_TOWN, _HILLS],
+            ),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_HIKING, _WALK], excluded=(_MEAL,)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(albums=[_LAKE, _TOWN])
+
+    def test_activity_excluded_by_an_event_leaves_out_what_is_in_it(self) -> None:
+        events = {
+            _TREK: CollectionMetadata(
+                id=_TREK,
+                activities=[_BACKPACKING],
+                collections=[_DAY],
+            ),
+            _DAY: CollectionMetadata(
+                id=_DAY,
+                activities=[_HIKING],
+                albums=[_LAKE],
+            ),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_HIKING], excluded=(_BACKPACKING,)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(albums=[_HILLS])
 
     def test_leaves_out_an_event_it_lists_or_inside_one(self) -> None:
         events = {

@@ -97,6 +97,26 @@ REMOVE_REGION_OPTION = Annotated[
     ),
 ]
 
+EXCLUDE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--exclude-activity",
+        help=(
+            "Activity that leaves an album or an event out of what the theme looks "
+            "for, even when only the event it is in has it (repeatable). Themes "
+            "only."
+        ),
+    ),
+]
+
+UNEXCLUDE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--unexclude-activity",
+        help="Activity that --exclude-activity gave, to remove (repeatable).",
+    ),
+]
+
 
 SUGGESTION_WORD_OPTION = Annotated[
     list[str] | None,

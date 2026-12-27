@@ -708,6 +708,7 @@ A theme lists in `albums` and `collections` what was added by hand, or else has:
 | Field | Type | Description |
 |---|---|---|
 | `filter.regions` | list[string] | regions, as the `id` of a feature of the gallery's `curated/regions.geojson` |
+| `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |

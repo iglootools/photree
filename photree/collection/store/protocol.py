@@ -222,6 +222,13 @@ class ThemeFilter(PhotreeModel):
             "needed."
         ),
     )
+    excluded_activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities that leave an album or an event out of what the others "
+            "match, those of the events it is in included."
+        ),
+    )
 
 
 class ThemeMatches(PhotreeModel):

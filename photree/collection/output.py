@@ -160,6 +160,11 @@ def format_settings_error(error: SettingsError) -> str:
                 "--discard-list needs a filter to fill the theme: --activity or "
                 "--region"
             )
+        case SettingsErrorKind.EXCLUSION_ALONE:
+            return (
+                "--exclude-activity needs an activity or a region that the theme "
+                "looks for: --activity or --region"
+            )
         case SettingsErrorKind.SUBJECT_NOT_USABLE:
             return (
                 f"a selection cannot be of '{error.value}': it is not an event, an "
@@ -208,6 +213,7 @@ def format_theme_filter(theme_filter: ThemeFilter) -> str:
         for what, values in (
             ("the activity", theme_filter.activities),
             ("in the region", theme_filter.regions),
+            ("without the activity", theme_filter.excluded_activities),
         )
         if values
     )

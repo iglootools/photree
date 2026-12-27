@@ -54,6 +54,11 @@ def format_collection_details(
             else []
         ),
         *(
+            [f"excluded activities: {', '.join(metadata.filter.excluded_activities)}"]
+            if metadata.filter is not None and metadata.filter.excluded_activities
+            else []
+        ),
+        *(
             [f"suggestion words: {', '.join(metadata.suggestions.words)}"]
             if metadata.suggestions is not None and metadata.suggestions.words
             else []

@@ -174,6 +174,20 @@ class TestThemes:
         assert code == 0, output
         assert "regions: sintra -> north" in output
 
+    def test_excludes_an_activity(self, gallery: Path) -> None:
+        theme = make_theme(gallery, "Sintra")
+
+        assert _set(theme, "--exclude-activity", "meal")[0] == 2
+        code, output = _set(theme, "--region", "sintra", "--exclude-activity", "meal")
+
+        assert code == 0, output
+        assert "excluded activities: (none) -> meal" in output
+        assert "excluded activities: meal" in (
+            invoke_cli(["collection", "show", "-c", str(theme)]).output
+        )
+        code, output = _set(theme, "--unexclude-activity", "meal")
+        assert "excluded activities: meal -> (none)" in output
+
     def test_a_region_the_gallery_lacks_is_refused(self, gallery: Path) -> None:
         theme = make_theme(gallery, "Sintra")
 

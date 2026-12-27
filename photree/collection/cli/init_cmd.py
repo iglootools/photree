@@ -14,6 +14,7 @@ from photree.collection.cli.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
+    EXCLUDE_ACTIVITY_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
@@ -35,7 +36,12 @@ from photree.collection.init import (
     plan_collection_init,
 )
 from photree.collection.output import format_without_category, format_without_kind
-from photree.collection.settings import GivenSettings, SettingsError, load_subject
+from photree.collection.settings import (
+    GivenSettings,
+    ListEdit,
+    SettingsError,
+    load_subject,
+)
 from photree.collection.store.protocol import COLLECTION_YAML
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
@@ -53,6 +59,7 @@ def init_cmd(
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
     region: REGION_OPTION = None,
+    exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     of: OF_OPTION = None,
     of_period: OF_PERIOD_OPTION = None,
@@ -82,6 +89,7 @@ def init_cmd(
                 periods=period or (),
                 activities=to_activities(activity),
                 regions=to_region_ids(region),
+                excluded_activity_edit=ListEdit(to_activities(exclude_activity)),
                 suggestion_words=suggestion_word or (),
                 subject=load_subject(of, of_period),
             ),

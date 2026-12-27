@@ -9,6 +9,7 @@ from photree.collection.membership import compute_held
 from photree.collection.regions import Region, compute_region_shares, is_in_regions
 from photree.collection.store.protocol import (
     CollectionMetadata,
+    MemberId,
     ThemeFilter,
     ThemeMatches,
 )
@@ -26,6 +27,36 @@ class AlbumFacts:
         default_factory=dict,
     )
     """How much of each album is in each region. One located nowhere is left out."""
+
+
+def _find_excluded(
+    wanted: ThemeFilter,
+    facts: AlbumFacts,
+    events: Mapping[CollectionId, CollectionMetadata],
+) -> frozenset[MemberId]:
+    """
+    Return the albums and events that the filter's excluded activities leave out.
+
+    That is what has one, and what is in an event that has one. An event with an
+    excluded album in it is left out too, since a theme shows an event whole.
+    """
+    unwanted = set(wanted.excluded_activities)
+    if not unwanted:
+        return frozenset()
+    outer = [
+        i for i, e in events.items() if not unwanted.isdisjoint(e.activities or ())
+    ]
+    left_out = {
+        *outer,
+        *compute_held(outer, events),
+        *(i for i, found in facts.activities.items() if not unwanted.isdisjoint(found)),
+    }
+    return frozenset(
+        {
+            *left_out,
+            *(i for i in events if not left_out.isdisjoint(compute_held([i], events))),
+        },
+    )
 
 
 def _album_matches(album_id: AlbumId, wanted: ThemeFilter, facts: AlbumFacts) -> bool:
@@ -87,20 +118,22 @@ def compute_theme_matches(
     regions, as far as the filter has any. An event has its own activities, or
     matches when each album in it has one that is looked for, and is where at
     least half of its located albums are; the one a refresh keeps for an album is
-    left to the album. What the theme lists already is left out, and
-    so is what is in an event that it lists or that matches: it is shown there.
+    left to the album. What the filter excludes is then left out. So is what the
+    theme lists already, and what is in an event that it lists or that matches: it
+    is shown there.
     """
     wanted = theme.filter
     if wanted is None:
         return None
     if not wanted.activities and not wanted.regions:
         return ThemeMatches()
+    excluded = _find_excluded(wanted, facts, events)
     listed = {*theme.albums, *theme.collections}
     shown = listed | compute_held(theme.collections, events)
     found = [
         event_id
         for event_id, event in events.items()
-        if event_id not in shown
+        if event_id not in shown | excluded
         and not event.is_automatic
         and _event_matches(event, wanted, facts, events)
     ]
@@ -109,7 +142,7 @@ def compute_theme_matches(
         albums=[
             album_id
             for album_id in facts.activities
-            if album_id not in shown | inside
+            if album_id not in shown | inside | excluded
             and _album_matches(album_id, wanted, facts)
         ],
         collections=[event_id for event_id in found if event_id not in inside],

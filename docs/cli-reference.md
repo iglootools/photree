@@ -1084,6 +1084,7 @@ $ photree collection init [OPTIONS]
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: What the event was as a whole, such as trip, or an activity the theme looks for among those of the albums and events. Repeat for several: one is enough for a theme. Events and themes only.
 * `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
+* `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
@@ -1157,6 +1158,8 @@ $ photree collection metadata set [OPTIONS]
 * `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
 * `--add-region <list[str]>`: Region to add to those there (repeatable). Themes only.
 * `--remove-region <list[str]>`: Region to remove from those there (repeatable). Themes only.
+* `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
+* `--unexclude-activity <list[str]>`: Activity that --exclude-activity gave, to remove (repeatable).
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
 * `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.
