@@ -395,6 +395,8 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
 <gallery>/
   .photree/
     gallery.yaml            gallery-wide settings
+    curated/                files the user wrote about the gallery (optional)
+      regions.geojson       the regions the themes can look for
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
                             moving (see Build hidden, then rename into place)
@@ -728,6 +730,9 @@ A theme lists nothing in `albums` and `collections`. It has:
 
 | Field | Type | Description |
 |---|---|---|
+| `filter.regions` | list[string] | regions, as the `id` of a feature of the gallery's `curated/regions.geojson` |
+| `filter.and-activities` | list[string] | activities of which one is needed too, beside one of `filter.activities` |
+| `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
@@ -1267,10 +1272,27 @@ the filter matches is saved in `matched`, apart from the lists that the user
 fills in other collections. What the theme shows inside an event that matched is
 left out of `matched`.
 
+The rules are in `collection/themes/query/`, which reads no file:
+
+- `conditions.py` has a class for each condition of a filter, with what it asks
+  of an album and what it asks of an event;
+- `exclusions.py` has what a filter leaves out;
+- `evaluation.py` puts them together: each condition has to be met, and nothing
+  may exclude the album or the event;
+- `facts.py` has what they look at, which `collection/themes/loading.py` reads
+  from the albums.
+
 The activities of an album are the `type` of each entry of the `activities` of
 its `curated/activities.yaml`, and those of each GPS track, or recording, that
 its `recorded` list links to (`gps_track/links.py`). The `activities` of
 the track's metadata, when it has that key, replace what its recordings say.
+
+The regions of a filter are those of `.photree/curated/regions.geojson`
+(`collection/themes/regions.py`): a `FeatureCollection` of `Polygon` and
+`MultiPolygon` features whose `properties` have an `id` and a `title`. The box
+of each album ([Album bounds](#album-bounds)) is widened by a thousandth of a
+degree, since that of one photo has no area, then clipped by the polygons. The
+share of its area inside them is what counts.
 
 They are read only when a theme has a filter, since that is one file per album
 and per track. One that cannot be read counts as having none, and

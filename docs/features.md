@@ -180,6 +180,8 @@ Batch operations across multiple albums under a directory.
 - **`gallery list-theme-suggestions`**: List the albums and events whose names
   have a word of a theme; `collection decline-suggestions` turns one down for
   good
+- **`gallery list-regions`**: List the parts of the world the user drew for the
+  themes, and how many albums are in each
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and
@@ -227,8 +229,9 @@ collection is in sets its kind.
   `gallery refresh` names each era after the years of its periods, and lists in
   it what starts during them; `collection period` adds, changes or removes one
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
-  every trip, by the activities of the albums and events, in
-  seven categories such as `People` and `Places and trips`
+  every trip, by the activities of the albums and events and by the region of
+  the world they are in, in seven categories such as `People` and `Places and
+  trips`
 - **Selections** (`collections/selections/`): photos and videos picked by hand
   from any album, and whole albums and events, shown inside the event, era or
   theme they are the best of

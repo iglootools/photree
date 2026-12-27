@@ -36,6 +36,15 @@ class Box:
             )
         )
 
+    def widened(self, degrees: float) -> Box:
+        """Return this box with *degrees* more on each side."""
+        return Box(
+            self.south - degrees,
+            self.west - degrees,
+            self.north + degrees,
+            self.east + degrees,
+        )
+
 
 def unwrap_longitudes(longitudes: Sequence[float]) -> list[float]:
     """Return *longitudes* on one scale, also those on both sides of the 180th."""

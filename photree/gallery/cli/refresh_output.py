@@ -27,6 +27,7 @@ from photree.collection.refresh.result import (
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.common.output.fs import format_os_error
+from photree.foundation.output import format_metadata_problem
 from photree.gallery.browsable.refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
@@ -178,6 +179,24 @@ def format_collection_refresh_error(
                 f"era {_path(err.path, cwd)}: its metadata has no thread or no "
                 f"period\nRun {_era_settings(err.path, cwd)} to set them, then run "
                 f"{refresh}."
+            )
+        case CollectionRefreshErrorKind.UNREADABLE_REGIONS:
+            problem = (
+                format_metadata_problem(err.metadata_error)
+                if err.metadata_error is not None
+                else "it cannot be read"
+            )
+            return (
+                f"{_path(err.path, cwd)}: {problem}\n"
+                f"Correct it by hand, then run {refresh}."
+            )
+        case CollectionRefreshErrorKind.UNKNOWN_REGION:
+            regions = _gallery_command("list-regions", cwd, gallery_dir)
+            return (
+                f"theme {_path(err.path, cwd)}: looks for the region '{err.name}', "
+                "which the gallery does not have\n"
+                f"Run {regions} to see those it has. Correct the theme, or add the "
+                f"region, then run {refresh}."
             )
         case CollectionRefreshErrorKind.EVENT_NOT_REMOVED:
             return (

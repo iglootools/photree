@@ -10,7 +10,7 @@ from pydantic import AfterValidator, BeforeValidator, Field
 
 from photree.dates import DateRange, InvalidDateError, period_range, ranges_overlap
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId, MediaId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId, RegionId
 from photree.foundation.layout import (
     ERAS_DIR,
     EVENTS_DIR,
@@ -212,6 +212,28 @@ class ThemeFilter(PhotreeModel):
         description=(
             "Activities, as the `type` of an entry of the album's "
             "`curated/activities.yaml`, or as an event has them. One is enough."
+        ),
+    )
+    regions: list[RegionId] = Field(
+        default_factory=list,
+        description=(
+            "Regions, as the `id` of a feature of the gallery's "
+            "`curated/regions.geojson`. One is enough. With activities, both are "
+            "needed."
+        ),
+    )
+    and_activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities of which an album or an event needs one too, beside one of "
+            "``activities``."
+        ),
+    )
+    excluded_activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities that leave an album or an event out of what the others "
+            "match, those of the events it is in included."
         ),
     )
 

@@ -3,25 +3,44 @@
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from photree.collection.store.protocol import CollectionMetadata
-from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId
+from photree.album.bounds import load_album_boxes
+from photree.collection.store.protocol import (
+    CollectionMetadata,
+)
+from photree.collection.themes.query.facts import AlbumFacts
+from photree.collection.themes.regions import (
+    Region,
+    compute_region_shares,
+)
+from photree.foundation.ids import AlbumId, RegionId
 from photree.gps_track.links import load_album_activities
 
 
-def load_theme_activities(
+def load_album_facts(
     gallery_dir: Path,
     album_dirs: Mapping[AlbumId, Path],
     themes: Sequence[CollectionMetadata],
-) -> dict[AlbumId, frozenset[Activity]]:
+    regions: Mapping[RegionId, Region],
+) -> AlbumFacts:
     """
-    Return the activities of each album, by ID, for the filters of *themes*.
+    Return what the filters of *themes* look at in the albums at *album_dirs*.
 
-    They are a file per album and per GPS track, so none is read when no theme has
-    a filter.
+    It is a file or more per album, so none is read when no theme has a filter,
+    nor for the places when none looks for a region.
     """
-    return (
-        load_album_activities(gallery_dir, album_dirs)
-        if any(theme.filter is not None for theme in themes)
-        else {}
+    filters = [theme.filter for theme in themes if theme.filter is not None]
+    if not filters:
+        return AlbumFacts()
+    wanted_ids = {region_id for f in filters for region_id in f.regions}
+    wanted = [
+        region for region_id, region in regions.items() if region_id in wanted_ids
+    ]
+    return AlbumFacts(
+        activities=load_album_activities(gallery_dir, album_dirs),
+        region_shares={
+            album_id: shares
+            for album_id, album_dir in (album_dirs if wanted else {}).items()
+            for shares in [compute_region_shares(load_album_boxes(album_dir), wanted)]
+            if shares
+        },
     )

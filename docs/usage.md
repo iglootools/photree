@@ -685,6 +685,45 @@ photree collection metadata set \
   -c "collections/events/2024/2024-07-14--2024-07-28 - Iceland" --activity trip
 ```
 
+**Make a theme for a part of the world:** draw it in any map editor that saves
+GeoJSON, and save it in the gallery as `.photree/curated/regions.geojson`. A
+rough polygon does:
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "sintra", "title": "Sintra hills" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[-9.6, 38.7], [-9.3, 38.7], [-9.3, 38.9], [-9.6, 38.9], [-9.6, 38.7]]
+        ]
+      }
+    }
+  ]
+}
+```
+
+```bash
+# The regions, and how many albums are in each
+photree gallery list-regions
+
+# The hikes there: with an activity and a region, both are needed
+photree collection init -c "collections/themes/Outdoors and sports/Hikes in Sintra" \
+  --activity hiking --region sintra
+
+# The day hikes: those that are no part of a backpacking trip
+photree collection init -c "collections/themes/Outdoors and sports/Day hikes" \
+  --activity hiking --exclude-activity backpacking
+
+# The meals with family or friends: a meal, and one of the two others
+photree collection init -c "collections/themes/Food and parties/Shared meals" \
+  --activity meal --and-activity family-gathering --and-activity social-gathering
+```
+
 Nothing is added to a theme by hand: give the albums and events that belong an
 activity it looks for, in words of your own if needed, such as `paddling-club`.
 To pick albums that have nothing else in common, make a selection.

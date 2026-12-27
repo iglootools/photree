@@ -405,7 +405,7 @@ class TestImportMembersErrors:
 
         assert result.exit_code == 1
         assert "the activity canoeing or kayaking" in result.output
-        assert "curated/activities.yaml" in result.output
+        assert ".photree/curated/" in result.output
         assert "import them into a selection" in " ".join(result.output.split())
         metadata = load_collection_metadata(theme)
         assert metadata is not None

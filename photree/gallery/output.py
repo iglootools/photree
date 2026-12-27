@@ -296,9 +296,9 @@ def _event_conflict_block(conflict: AlbumInEvent | NestedElsewhere, cwd: Path) -
 
 
 THEME_SUGGESTIONS_HINT = (
-    "To add those that belong to a theme, give them an activity it looks for. To "
-    "stop suggesting the others, run 'photree collection decline-suggestions -c "
-    "<theme> <id>...'."
+    "To add those that belong to a theme, give them the activity or the location it "
+    "looks for. To stop suggesting the others, run 'photree collection "
+    "decline-suggestions -c <theme> <id>...'."
 )
 
 

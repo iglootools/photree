@@ -1,57 +1,50 @@
 """Work out which albums and events are in a theme."""
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 
 from photree.collection.membership import compute_held
 from photree.collection.store.protocol import CollectionMetadata, ThemeMatches
-from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId
-
-
-def _event_matches(
-    event: CollectionMetadata,
-    wanted: Sequence[Activity],
-    activities: Mapping[AlbumId, frozenset[Activity]],
-    events: Mapping[CollectionId, CollectionMetadata],
-) -> bool:
-    """Whether *event*, or else each of the albums it holds, has one of *wanted*."""
-    held = compute_held([event.id], events)
-    albums = [album_id for album_id in activities if album_id in held]
-    return not set(event.activities or ()).isdisjoint(wanted) or (
-        bool(albums)
-        and all(not activities[album_id].isdisjoint(wanted) for album_id in albums)
-    )
+from photree.collection.themes.query.conditions import read_conditions
+from photree.collection.themes.query.exclusions import find_excluded
+from photree.collection.themes.query.facts import AlbumFacts
+from photree.foundation.ids import CollectionId
 
 
 def compute_theme_matches(
     theme: CollectionMetadata,
-    activities: Mapping[AlbumId, frozenset[Activity]],
+    facts: AlbumFacts,
     events: Mapping[CollectionId, CollectionMetadata],
 ) -> ThemeMatches | None:
     """
     Return what the filter of *theme* matches, ``None`` when it has no filter.
 
-    An album or an event matches when it has one of the filter's activities:
-    *activities* holds those of each album, and an event has its own, or matches
-    when each album in it has one that is looked for; the one a refresh keeps for
-    an album is left to the album. What is in an event that matches is left out:
-    it is shown there.
+    - An album or an event matches when it meets each condition and is not excluded.
+    - What only narrows a filter matches nothing by itself.
+    - The event a refresh keeps for an album is left to the album.
+    - What is in an event that matches is left out: it is shown there.
     """
-    if theme.filter is None:
+    wanted = theme.filter
+    if wanted is None:
         return None
-    wanted = theme.filter.activities
+    if not wanted.activities and not wanted.regions:
+        return ThemeMatches()
+    conditions = read_conditions(wanted)
+    excluded = find_excluded(wanted, facts, events)
     found = [
         event_id
         for event_id, event in events.items()
-        if not event.follows_its_album
-        and _event_matches(event, wanted, activities, events)
+        if event_id not in excluded and not event.follows_its_album
+        for held in [compute_held([event_id], events)]
+        for albums in [[a for a in facts.activities if a in held]]
+        if all(c.met_by_event(event, albums, facts) for c in conditions)
     ]
     inside = compute_held(found, events)
     return ThemeMatches(
         albums=[
             album_id
-            for album_id, types in activities.items()
-            if album_id not in inside and not types.isdisjoint(wanted)
+            for album_id in facts.activities
+            if album_id not in inside | excluded
+            and all(c.met_by_album(album_id, facts) for c in conditions)
         ],
         collections=[event_id for event_id in found if event_id not in inside],
     )

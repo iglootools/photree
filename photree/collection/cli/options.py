@@ -11,7 +11,10 @@ from photree.clihelpers.usage import usage_error
 from photree.collection.output import format_settings_error
 from photree.collection.settings import SettingsError
 from photree.collection.store.protocol import Thread
+from photree.collection.themes.regions import load_regions
 from photree.foundation.activity import Activity
+from photree.foundation.gallery_metadata import find_gallery_dir
+from photree.foundation.ids import RegionId
 
 COLLECTION_DIR_OPTION = Annotated[
     Path,
@@ -62,6 +65,74 @@ ACTIVITY_OPTION = Annotated[
             "looks for among those of the albums and events. Repeat for several: "
             "one is enough for a theme. Events and themes only."
         ),
+    ),
+]
+
+
+REGION_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--region",
+        help=(
+            "ID of a region the theme looks for, from 'photree gallery "
+            "list-regions'. Repeat for several: one is enough. With --activity, "
+            "both are needed. Themes only."
+        ),
+    ),
+]
+
+ADD_REGION_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--add-region",
+        help="Region to add to those there (repeatable). Themes only.",
+    ),
+]
+
+REMOVE_REGION_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-region",
+        help="Region to remove from those there (repeatable). Themes only.",
+    ),
+]
+
+AND_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--and-activity",
+        help=(
+            "Activity an album or an event needs too, beside one of --activity. "
+            "Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+REMOVE_AND_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-and-activity",
+        help="Activity that --and-activity gave, to remove (repeatable).",
+    ),
+]
+
+EXCLUDE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--exclude-activity",
+        help=(
+            "Activity that leaves an album or an event out of what the theme looks "
+            "for, even when only the event it is in has it (repeatable). Themes "
+            "only."
+        ),
+    ),
+]
+
+UNEXCLUDE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--unexclude-activity",
+        help="Activity that --exclude-activity gave, to remove (repeatable).",
     ),
 ]
 
@@ -135,9 +206,28 @@ OF_PERIOD_OPTION = Annotated[
 ]
 
 
+def require_known_regions(collection_dir: Path, region_ids: Iterable[RegionId]) -> None:
+    """Exit 2 when the collection's gallery lacks one: its refresh would stop."""
+    gallery_dir = find_gallery_dir(collection_dir)
+    if gallery_dir is None:
+        return
+    wanted = tuple(region_ids)
+    regions = load_regions(gallery_dir) if wanted else {}
+    for region_id in wanted:
+        if region_id not in regions:
+            known = ", ".join(regions) or "none"
+            msg = f"The gallery has no region '{region_id}'. It has: {known}."
+            raise usage_error(msg, markup=False)
+
+
 def to_activities(given: Iterable[str] | None) -> tuple[Activity, ...]:
     """Return the activities *given* to a repeatable option, none without it."""
     return tuple(map(Activity, given or ()))
+
+
+def to_region_ids(given: Iterable[str] | None) -> tuple[RegionId, ...]:
+    """Return the IDs of regions *given* to a repeatable option, none without it."""
+    return tuple(map(RegionId, given or ()))
 
 
 def settings_usage_error(error: SettingsError) -> typer.Exit:

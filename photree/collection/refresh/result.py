@@ -5,6 +5,7 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
+from photree.foundation.metadata_io import InvalidMetadataError
 
 
 class CollectionRefreshErrorKind(StrEnum):
@@ -60,6 +61,12 @@ class CollectionRefreshErrorKind(StrEnum):
     the directories that could not be put back, each with where it belongs.
     """
 
+    UNREADABLE_REGIONS = auto()
+    """``path``: ``regions.geojson`` that cannot be read; ``metadata_error``."""
+
+    UNKNOWN_REGION = auto()
+    """``path``: theme that looks for the region ``name``, which is not there."""
+
     EVENT_NOT_REMOVED = auto()
     """``path``: event whose album needs none anymore; ``cause``."""
 
@@ -88,6 +95,7 @@ class CollectionRefreshError:
     album_names: tuple[str, ...] = ()
     events: tuple[Path, ...] = ()
     cause: OSError | None = None
+    metadata_error: InvalidMetadataError | None = None
     stranded: tuple[tuple[Path, Path], ...] = ()
     """Each directory a failed move left out of place, then where it belongs."""
 
