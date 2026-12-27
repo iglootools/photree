@@ -1,44 +1,89 @@
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 from photree.album.naming import NamingIssueCode
+from photree.gps_track.id import generate_gps_id
 from photree.gps_track.naming import (
-    ParsedGpsTrackName,
     check_gps_track_naming,
-    parse_gps_track_name,
+    choose_free_name,
+    compute_gps_track_name,
+    is_named,
 )
+from photree.gps_track.store.protocol import GpsRecording, GpsTrackMetadata
+
+_START = datetime(2024, 7, 14, 7, 30, 5, tzinfo=timezone(timedelta(hours=-6)))
+_NAME = "20240714T133005Z - hiking - 6h05 - 12.4km - 980m"
 
 
-class TestParseGpsTrackName:
-    @pytest.mark.parametrize(
-        ("name", "expected"),
-        [
-            ("2024-07-14", ParsedGpsTrackName("2024-07-14", None, "")),
-            ("2024-07-14 - Lake", ParsedGpsTrackName("2024-07-14", None, "Lake")),
-            ("2024-07-14 - 02", ParsedGpsTrackName("2024-07-14", "02", "")),
-            (
-                "2024-07-14 - 02 - Lake 2-1",
-                ParsedGpsTrackName("2024-07-14", "02", "Lake 2-1"),
-            ),
-        ],
+def _metadata(
+    *recordings: GpsRecording,
+    activities: tuple[str, ...] | None = None,
+) -> GpsTrackMetadata:
+    return GpsTrackMetadata(
+        id=generate_gps_id(),
+        activities=activities,
+        recordings={generate_gps_id(): recording for recording in recordings},
     )
-    def test_reads_each_form(self, name: str, expected: ParsedGpsTrackName) -> None:
-        assert parse_gps_track_name(name) == expected
+
+
+def _hike(start: datetime = _START) -> GpsRecording:
+    return GpsRecording(
+        file="a.fit",
+        start=start,
+        end=start + timedelta(hours=6, minutes=5, seconds=59),
+        activities=("hiking",),
+        distance_km=12.4,
+        climb_m=980,
+    )
+
+
+class TestComputeGpsTrackName:
+    def test_says_when_what_how_far_and_how_high(self) -> None:
+        name = compute_gps_track_name(_metadata(_hike()))
+
+        assert name == _NAME
         assert check_gps_track_naming(name) == ()
 
-    @pytest.mark.parametrize("name", ["2024", "2024-07", "Lake", "2024-07-14 Lake"])
-    def test_needs_a_day(self, name: str) -> None:
-        assert parse_gps_track_name(name) is None
+    def test_leaves_out_what_the_recording_does_not_say(self) -> None:
+        metadata = _metadata(GpsRecording(file="a.gpx", start=_START))
+
+        assert compute_gps_track_name(metadata) == "20240714T133005Z"
+        assert compute_gps_track_name(_metadata(GpsRecording(file="a.txt"))) is None
+
+    def test_gives_the_hours_of_a_short_outing_too(self) -> None:
+        end = _START + timedelta(minutes=25)
+        metadata = _metadata(GpsRecording(file="a.kml", start=_START, end=end))
+
+        assert compute_gps_track_name(metadata) == "20240714T133005Z - 0h25"
+
+    def test_follows_the_first_recording_and_the_users_activities(self) -> None:
+        later = _hike(_START + timedelta(minutes=5))
+
+        name = compute_gps_track_name(
+            _metadata(later, _hike(), activities=("cycling", "via/ferrata")),
+        )
+
+        assert name == "20240714T133005Z - cycling+via-ferrata - 6h05 - 12.4km - 980m"
 
 
 class TestCheckGpsTrackNaming:
     @pytest.mark.parametrize(
-        ("name", "code"),
-        [
-            ("2024-07-14--2024-07-15 - Lake", NamingIssueCode.UNPARSEABLE),
-            ("2024-02-30 - Lake", NamingIssueCode.INVALID_DATE),
-            ("2024-07-14 - 1 - Lake", NamingIssueCode.MALFORMED_PART),
-            ("2024-07-14 - Big  lake", NamingIssueCode.NON_CANONICAL_SPACING),
-        ],
+        "name",
+        ["2024-07-14 - Lake", "20240714T073005-0600", "20240230T073005Z", "Lake"],
     )
-    def test_reports_a_bad_name(self, name: str, code: NamingIssueCode) -> None:
-        assert [i.code for i in check_gps_track_naming(name)] == [code]
+    def test_needs_a_start(self, name: str) -> None:
+        assert [i.code for i in check_gps_track_naming(name)] == [
+            NamingIssueCode.UNPARSEABLE,
+        ]
+
+
+class TestChooseFreeName:
+    def test_numbers_the_tracks_of_one_name(self) -> None:
+        second = choose_free_name(_NAME, {_NAME})
+
+        assert choose_free_name(_NAME, set()) == _NAME
+        assert second == f"{_NAME} - 02"
+        assert choose_free_name(_NAME, {_NAME, second}) == f"{_NAME} - 03"
+        assert is_named(second, _NAME)
+        assert not is_named(f"{_NAME} - Lake", _NAME)

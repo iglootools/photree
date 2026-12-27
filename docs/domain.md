@@ -687,14 +687,17 @@ would make it infinite.
 A GPS track is a directory for one outing, such as a hike, holding every
 recording of it: the file of a GPS receiver, and perhaps the same hike exported
 from an app, in another format. A gallery keeps them beside its albums, since an
-outing may have several albums, or none.
+outing may have several albums, or none: every outing can be kept.
 
-- **Its name** is `YYYY-MM-DD[ - PART][ - Title]`. The date is the day the
-  outing started, however long it lasted. The part number (`01`, `02`) tells
-  apart the outings of one day, which must all have one.
+- **Its name says what the recordings do**:
+  `20240714T133000Z - hiking - 6h40 - 13.4km - 980m` started on July 14 at 13:30
+  UTC, lasted 6 h 40 min from start to end, and went up 980 m in all. What the
+  recordings do not say is left out. A refresh writes the name again when they,
+  or the activities, change, so it needs no upkeep. The user's own words go in
+  the `title` of its metadata.
 - **Its recordings are the files of its directory**, under the names they had.
-  They are meant to record the same outing; a different one gets a track of its
-  own.
+  They record the same outing: an import puts a recording that starts at the
+  same second as another beside it, and any other in a track of its own.
 - **The track and each recording have an ID.** A curated file can then say
   which outing an album shows, or which recording a figure comes from. In an
   album's `.photree/curated/activities.yaml`, the `gps-track` of an entry of the
@@ -821,7 +824,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
 | Full check | The light check plus structure, metadata, integrity, dates and leftovers |
 | Gallery | Root directory holding `albums/`, `collections/` and `gps-tracks/`, marked by `gallery.yaml` |
-| GPS track | Directory of the recordings of one outing; named `YYYY-MM-DD - Title` |
+| GPS track | Directory of the recordings of one outing; named after its start and what was done |
 | Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Implicit collection | Collection derived from a contiguous album series run |

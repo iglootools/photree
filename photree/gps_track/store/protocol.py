@@ -1,5 +1,6 @@
 """The schema of a GPS track's ``.photree/gps-track.yaml``."""
 
+from operator import itemgetter
 from typing import Annotated
 from uuid import UUID
 
@@ -62,3 +63,22 @@ class GpsTrackMetadata(PhotreeModel):
         default_factory=dict,
         description="Recording UUID -> its file, and what it says.",
     )
+
+    def find_activities(self) -> tuple[str, ...]:
+        """Return what was done: as the user wrote it, else as the recordings say."""
+        return (
+            self.activities
+            if self.activities is not None
+            else tuple(
+                dict.fromkeys(
+                    a for r in self.recordings.values() for a in r.activities
+                ),
+            )
+        )
+
+    def find_first(self) -> GpsRecording | None:
+        """Return the recording that starts first, ``None`` when none could be read."""
+        started = [
+            (r.start, r) for r in self.recordings.values() if r.start is not None
+        ]
+        return min(started, key=itemgetter(0))[1] if started else None

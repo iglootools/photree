@@ -21,7 +21,6 @@ class TestInit:
     def test_gives_each_file_an_id(self, tmp_path: Path) -> None:
         track, metadata = make_gps_track(
             tmp_path,
-            "2024-07-14 - Lake",
             files=["lake.fit", "lake.gpx"],
         )
 
@@ -33,7 +32,7 @@ class TestInit:
         assert len({metadata.id, *metadata.recordings}) == 3
 
     def test_never_replaces_the_ids(self, tmp_path: Path) -> None:
-        track, metadata = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, metadata = make_gps_track(tmp_path)
 
         with pytest.raises(GpsTrackAlreadyInitializedError) as exc_info:
             init_gps_track(track)
@@ -41,7 +40,7 @@ class TestInit:
         assert exc_info.value.existing_id == metadata.id
 
     def test_an_id_that_is_no_uuid_is_refused(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, _ = make_gps_track(tmp_path)
         write_yaml(gps_track_metadata_path(track), {"id": "nope"})
 
         with pytest.raises(InvalidMetadataError):
@@ -50,8 +49,8 @@ class TestInit:
 
 class TestRefresh:
     def test_adds_new_files_and_keeps_the_ids(self, tmp_path: Path) -> None:
-        track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        write_recording(track / "lake.fit", "2024-07-14")
+        track, before = make_gps_track(tmp_path)
+        write_recording(track / "lake.fit")
 
         result = refresh_gps_track(track)
 
@@ -66,7 +65,7 @@ class TestRefresh:
         assert refresh_gps_track(track).status is RefreshStatus.UNCHANGED
 
     def test_reads_what_the_files_say(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=["lake.fit"])
+        track, _ = make_gps_track(tmp_path, files=["lake.fit"])
 
         metadata = load_gps_track_metadata(track)
 
@@ -79,12 +78,12 @@ class TestRefresh:
         assert recording.source == "instinct 2s"
 
     def test_reads_again_a_file_it_could_not_read(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=[])
+        track, _ = make_gps_track(tmp_path, files=[])
         write_file(track / "lake.gpx", "cut short")
         refresh_gps_track(track)
         before = load_gps_track_metadata(track)
         assert refresh_gps_track(track).status is RefreshStatus.UNCHANGED
-        write_recording(track / "lake.gpx", "2024-07-14")
+        write_recording(track / "lake.gpx")
 
         result = refresh_gps_track(track)
 
@@ -99,7 +98,7 @@ class TestRefresh:
         assert [r.start is None for r in after.recordings.values()] == [False]
 
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
-        track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, before = make_gps_track(tmp_path)
         write_file(track / "lake.fit")
 
         result = refresh_gps_track(track, dry_run=True)
@@ -108,7 +107,7 @@ class TestRefresh:
         assert load_gps_track_metadata(track) == before
 
     def test_renamed_file_gets_no_new_id(self, tmp_path: Path) -> None:
-        track, before = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, before = make_gps_track(tmp_path)
         rename_path(track / "lake.gpx", track / "hill.gpx")
 
         result = refresh_gps_track(track)
@@ -118,7 +117,7 @@ class TestRefresh:
         assert load_gps_track_metadata(track) == before
 
     def test_lost_metadata_is_not_made_up(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, _ = make_gps_track(tmp_path)
         gps_track_metadata_path(track).unlink()
 
         assert refresh_gps_track(track).status is RefreshStatus.NOT_INITIALIZED

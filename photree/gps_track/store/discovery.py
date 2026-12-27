@@ -9,7 +9,7 @@ from photree.common.fs import (
     partition_subdirectories,
 )
 from photree.foundation.layout import GPS_TRACKS_DIR
-from photree.gps_track.naming import parse_gps_track_name
+from photree.gps_track.naming import is_gps_track_name
 from photree.gps_track.store.metadata import gps_track_metadata_path
 
 
@@ -20,9 +20,8 @@ def is_gps_track(directory: Path) -> bool:
     Its name is enough, so that one created by hand is found before it has
     metadata, and its metadata is enough, so that a bad name is reported.
     """
-    return (
-        gps_track_metadata_path(directory).is_file()
-        or parse_gps_track_name(directory.name) is not None
+    return gps_track_metadata_path(directory).is_file() or is_gps_track_name(
+        directory.name,
     )
 
 

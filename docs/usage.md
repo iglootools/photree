@@ -419,20 +419,30 @@ the export. Importing never deletes a curated file.
 
 ### Keep GPS Tracks
 
-Create a directory for the outing, named after the day it started, and put its
-recordings in it:
-
-```text
-gps-tracks/2024/2024-07-14 - Hiking the Rockies/
-  Track_ROCKIES.gpx
-  morning_hike.fit
-```
-
-Then give the track and its recordings their IDs, and check them:
+Import the recordings of your outings, as FIT, GPX, TCX, KML or KMZ files, or as
+the ZIP files Garmin Connect gives:
 
 ```bash
-photree gps-tracks init
-photree gps-tracks check
+photree gps-tracks import ~/Downloads/12345678901.zip ~/Downloads/morning.gpx
+```
+
+Each gets a directory named after what it says, and an ID:
+
+```text
+gps-tracks/2024/20240714T133000Z - hiking - 6h40 - 13.4km - 980m/
+  12345678901_ACTIVITY.fit
+```
+
+You can import the same file twice: a recording the gallery has already is left
+out. A planned route, whose points have no times, is refused.
+
+When a watch had the wrong activity, or to note what an outing was, edit the
+track's `.photree/gps-track.yaml`, then run `photree gps-tracks refresh`, which
+renames the track:
+
+```yaml
+title: Hiking the Rockies
+activities: [hiking]
 ```
 
 To say that an album shows an outing, write the ID in the `recorded` list of the

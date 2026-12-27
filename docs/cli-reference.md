@@ -1585,7 +1585,8 @@ $ photree gallery list-name-suggestions [OPTIONS]
 
 Refresh all derived data, face clusters, and collections for the gallery.
 
-The files added to its GPS tracks get an ID too.
+The files added to its GPS tracks get an ID too, and each track is named after
+them.
 
 **Usage**:
 
@@ -1877,6 +1878,7 @@ $ photree gps-tracks [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `check`: Check all GPS tracks in the gallery.
+* `import`: Copy recordings into the gallery&#x27;s GPS...
 * `init`: Give an ID to the gallery&#x27;s GPS tracks...
 * `refresh`: Give an ID to the files added to the...
 
@@ -1893,6 +1895,29 @@ $ photree gps-tracks check [OPTIONS]
 **Options**:
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--help`: Show this message and exit.
+
+### `photree gps-tracks import`
+
+Copy recordings into the gallery&#x27;s GPS tracks, each named after what it says.
+
+A recording the gallery has already is left out, and one that starts at the
+same second as another joins its track.
+
+**Usage**:
+
+```console
+$ photree gps-tracks import [OPTIONS] {files}...
+```
+
+**Arguments**:
+
+* `files... <list[Path]>`: Recordings: FIT, GPX, TCX, KML or KMZ, or a ZIP file of them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree gps-tracks init`
@@ -1913,7 +1938,9 @@ $ photree gps-tracks init [OPTIONS]
 
 ### `photree gps-tracks refresh`
 
-Give an ID to the files added to the gallery&#x27;s GPS tracks.
+Give an ID to the files added to the gallery&#x27;s GPS tracks, and read them.
+
+A track not named after its recordings is renamed.
 
 **Usage**:
 

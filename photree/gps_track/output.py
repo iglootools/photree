@@ -4,7 +4,7 @@ Human-readable rendering of GPS track issues and refreshes.
 Formatters return unindented lines, the caller indents.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.output import format_naming_issue
@@ -27,6 +27,7 @@ from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
 )
+from photree.gps_track.reading.facts import RecordingError, RecordingErrorKind
 from photree.gps_track.recordings import GpsTrackRefresh, RefreshStatus
 from photree.gps_track.store.protocol import (
     GPS_TRACK_YAML,
@@ -66,8 +67,8 @@ def format_gps_track_issue(issue: GpsTrackIssue, cwd: Path) -> str:
             return f"{issue.text} is not a recording photree can read"
         case GpsTrackIssueKind.MISPLACED_FILE:
             return f"{issue.text} is in a directory inside the track"
-        case GpsTrackIssueKind.DATE_COLLISION:
-            return f"same day as {others}, with no part number to tell them apart"
+        case GpsTrackIssueKind.OTHER_NAME:
+            return f'its recordings give it the name "{issue.text}"'
         case GpsTrackIssueKind.DUPLICATE_ID:
             return f"{issue.text} is also the ID of {others}"
 
@@ -88,8 +89,7 @@ def format_gps_track_result(result: GpsTrackCheckResult, cwd: Path) -> str:
 
 _SUGGESTIONS = {
     GpsTrackIssueKind.NAMING: (
-        'Name the directory "YYYY-MM-DD", "YYYY-MM-DD - Title" or '
-        '"YYYY-MM-DD - 01 - Title".'
+        "Run 'photree gps-tracks refresh' to name the tracks after their recordings."
     ),
     GpsTrackIssueKind.NO_METADATA: (
         "Run 'photree gps-tracks init' to give an ID to the tracks that have none."
@@ -109,9 +109,8 @@ _SUGGESTIONS = {
         "Move the file into the track's own directory, then run 'photree gps-tracks "
         "refresh'."
     ),
-    GpsTrackIssueKind.DATE_COLLISION: (
-        'Number the tracks of one day: "YYYY-MM-DD - 01 - Title", '
-        '"YYYY-MM-DD - 02 - Title".'
+    GpsTrackIssueKind.OTHER_NAME: (
+        "Run 'photree gps-tracks refresh' to name the tracks after their recordings."
     ),
     GpsTrackIssueKind.DUPLICATE_ID: (
         f"Delete {_METADATA_FILE} from the copy, then run 'photree gps-tracks init'."
@@ -155,29 +154,11 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
             return f"{CROSS} {path}: {_METADATA_FILE} {markup_escape(problem)}"
 
 
-def format_gps_refresh_report(
-    refreshes: Sequence[GpsTrackRefresh],
-    cwd: Path,
-) -> str:
-    """Return a refresh's summary and the tracks not left unchanged, as Rich markup."""
-    added = sum(len(r.files) for r in refreshes if r.status is RefreshStatus.UPDATED)
-    return "\n".join(
-        [
-            f"{len(refreshes)} GPS track(s), {added} new recording(s)",
-            *(
-                indent(format_gps_track_refresh(r, cwd))
-                for r in refreshes
-                if r.status is not RefreshStatus.UNCHANGED
-            ),
-        ],
-    )
-
-
 def format_unfiled_file(file: Path, cwd: Path) -> str:
     """Return the line, as Rich markup, for a file that is in no GPS track."""
     return (
         f"{CROSS} {markup_escape(relative_path(file, cwd))}: not in a GPS track; "
-        "move it into a directory of its own"
+        "import it with 'photree gps-tracks import', then delete it"
     )
 
 
@@ -220,3 +201,23 @@ def format_gps_track_contents(metadata: GpsTrackMetadata) -> list[str]:
             )
         ),
     ]
+
+
+def format_recording_error(error: RecordingError, cwd: Path) -> str:
+    """Return the one-line message for a file that is no recording, with its fix."""
+    path = relative_path(error.path, cwd)
+    match error.kind:
+        case RecordingErrorKind.UNKNOWN_FORMAT:
+            return f"{path}: not a FIT, GPX, TCX, KML or KMZ file"
+        case RecordingErrorKind.MALFORMED:
+            return f"{path}: damaged, or not what its extension says; export it again"
+        case RecordingErrorKind.NO_TIME:
+            return (
+                f"{path}: does not say when it was recorded, as a planned route; "
+                "export the activity itself"
+            )
+        case RecordingErrorKind.OTHER_FILES:
+            return (
+                f"{path}: holds files that are not recordings; extract it, and "
+                "import the recordings"
+            )

@@ -18,12 +18,12 @@ def _kinds(track: Path) -> list[GpsTrackIssueKind]:
 
 class TestCheckGpsTrack:
     def test_complete_track_passes(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, _ = make_gps_track(tmp_path)
 
         assert check_gps_track(track).success
 
     def test_reports_the_files_that_do_not_match(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, _ = make_gps_track(tmp_path)
         (track / "lake.gpx").rename(track / "hill.gpx")
 
         assert _kinds(track) == [
@@ -32,7 +32,7 @@ class TestCheckGpsTrack:
         ]
 
     def test_reports_a_file_it_cannot_read(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14", files=[])
+        track, _ = make_gps_track(tmp_path, files=[])
         write_file(track / "notes.txt")
         refresh_gps_track(track)
 
@@ -41,7 +41,7 @@ class TestCheckGpsTrack:
         ]
 
     def test_reports_files_in_a_directory_of_the_track(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14")
+        track, _ = make_gps_track(tmp_path)
         write_file(track / "phone/a.gpx")
         write_file(track / "phone/sub/deep.gpx")
         write_file(track / "phone/.DS_Store")
@@ -52,12 +52,12 @@ class TestCheckGpsTrack:
         ]
 
     def test_reports_a_track_without_recording(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake", files=[])
+        track, _ = make_gps_track(tmp_path, files=[])
 
         assert _kinds(track) == [GpsTrackIssueKind.NO_RECORDING]
 
     def test_reports_missing_and_unusable_metadata(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
+        track, _ = make_gps_track(tmp_path)
         gps_track_metadata_path(track).write_text("", encoding="utf-8")
         unusable = _kinds(track)
         gps_track_metadata_path(track).unlink()
@@ -67,24 +67,9 @@ class TestCheckGpsTrack:
 
 
 class TestCheckGpsTracks:
-    def test_tracks_of_one_day_need_part_numbers(self, tmp_path: Path) -> None:
-        plain, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        numbered, _ = make_gps_track(tmp_path, "2024-07-14 - 01 - Hill")
-        first, _ = make_gps_track(tmp_path, "2024-07-15 - 01 - Lake")
-        second, _ = make_gps_track(tmp_path, "2024-07-15 - 02 - Hill")
-
-        results = check_gps_tracks([plain, numbered, first, second])
-
-        assert [[i.kind for i in r.issues] for r in results] == [
-            [GpsTrackIssueKind.DATE_COLLISION],
-            [GpsTrackIssueKind.DATE_COLLISION],
-            [],
-            [],
-        ]
-
     def test_copied_track_shares_its_ids(self, tmp_path: Path) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        copy = track.with_name("2024-07-15 - Lake")
+        track, _ = make_gps_track(tmp_path)
+        copy = track.with_name(f"{track.name} - 02")
         shutil.copytree(track, copy)
 
         results = check_gps_tracks([track, copy])
@@ -103,8 +88,8 @@ class TestDiscovery:
         self,
         tmp_path: Path,
     ) -> None:
-        track, _ = make_gps_track(tmp_path, "2024-07-14 - Lake")
-        by_hand = tmp_path / "gps-tracks/2024/2024-07-15"
+        track, _ = make_gps_track(tmp_path)
+        by_hand = tmp_path / "gps-tracks/2024/20240714T133000Z"
         write_file(by_hand / "strava.fit")
         loose = tmp_path / "gps-tracks/2024/hike.gpx"
         write_file(loose)
