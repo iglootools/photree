@@ -1892,7 +1892,9 @@ Give a collection another title, and keep its date, location and tags.
 
 With --rename-albums, the albums of an event that have its old title as
 their series, those of its nested events included, get the new title. Either
-every name is changed or none is. The gallery is then refreshed.
+every name is changed or none is. An event that gallery refresh keeps for a
+single album is yours from then on, and no longer follows the album&#x27;s name.
+The gallery is then refreshed.
 
 **Usage**:
 

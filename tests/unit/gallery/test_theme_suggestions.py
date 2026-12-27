@@ -31,10 +31,16 @@ def _event(
     *,
     albums: tuple[AlbumId, ...] = (),
     events: tuple[CollectionId, ...] = (),
+    automatic: bool | None = None,
 ) -> NamedEvent:
     return NamedEvent(
         name,
-        CollectionMetadata(id=name, albums=list(albums), collections=list(events)),
+        CollectionMetadata(
+            id=name,
+            albums=list(albums),
+            collections=list(events),
+            automatic=automatic,
+        ),
     )
 
 
@@ -123,4 +129,11 @@ class TestSuggestMembers:
 
         assert suggest_members(theme, _ALBUMS, events) == SuggestedMembers(
             albums=(_TOWN,),
+        )
+
+    def test_album_is_suggested_rather_than_the_event_kept_for_it(self) -> None:
+        events = {_DAY: _event("2024-07-14 - Lake", albums=(_LAKE,), automatic=True)}
+
+        assert suggest_members(_theme("Sintra", "lake"), _ALBUMS, events) == (
+            SuggestedMembers(albums=(_LAKE, _TOWN))
         )

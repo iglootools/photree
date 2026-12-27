@@ -23,6 +23,8 @@ _LAKE = AlbumId("lake")
 _HOME = AlbumId("home")
 _PEAK = AlbumId("peak")
 _TOWN = AlbumId("town")
+_ALONE = AlbumId("alone")
+_TRACKED = AlbumId("tracked")
 _TRIP = CollectionId("trip")
 _DAY = CollectionId("day")
 _SECRET = CollectionId("secret")
@@ -39,10 +41,16 @@ def _event(
     *,
     albums: tuple[AlbumId, ...] = (),
     events: tuple[CollectionId, ...] = (),
+    automatic: bool | None = None,
 ) -> NamedCollection:
     return NamedCollection(
         name,
-        CollectionMetadata(id=name, albums=list(albums), collections=list(events)),
+        CollectionMetadata(
+            id=name,
+            albums=list(albums),
+            collections=list(events),
+            automatic=automatic,
+        ),
     )
 
 
@@ -477,3 +485,42 @@ class TestPlanLayout:
             f"events/1-day/2024-07-14 - Trip/2024-07-14 - Day out/gps-tracks/{lake}",
             f"timeline/2024/2024-07-14 - Trip/2024-07-14 - Day out/gps-tracks/{lake}",
         ]
+
+    def test_event_kept_for_an_album_is_shown_as_the_album(self) -> None:
+        contents = Contents(
+            albums={
+                _LAKE: "2024-07-14 - Trip - Lake",
+                _ALONE: "2024-08-01 - Home",
+                _TRACKED: "2024-08-02 - Ride",
+            },
+            events={
+                _TRIP: _event("2024-07-14 - Trip", events=(_DAY,)),
+                _DAY: _event(
+                    "2024-07-14 - Trip, Lake",
+                    albums=(_LAKE,),
+                    automatic=True,
+                ),
+                CollectionId("home"): _event(
+                    "2024-08-01 - Home",
+                    albums=(_ALONE,),
+                    automatic=True,
+                ),
+                CollectionId("ride"): _event(
+                    "2024-08-02 - Ride",
+                    albums=(_TRACKED,),
+                    automatic=True,
+                ),
+            },
+            eras={},
+            themes={},
+            selections={},
+            gps_tracks={_TRACKED: [Path("ride")]},
+        )
+
+        assert _paths(contents, "timeline") == [
+            "timeline/2024/2024-07-14 - Trip/2024-07-14 - Lake",
+            "timeline/2024/2024-08-01 - Home",
+            # Its GPS track is beside the album.
+            "timeline/2024/2024-08-02 - Ride/2024-08-02 - Ride",
+        ]
+        assert "events/1-day/2024-08-01 - Home" in _paths(contents)

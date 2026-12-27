@@ -147,6 +147,8 @@ def check_member_rules(
             {
                 event_id: (*event.albums, *event.collections)
                 for event_id, event in events.items()
+                # The next refresh removes it once its album is in another.
+                if not event.automatic
             },
         ),
         frozenset() if private else _private_media_ids(index),

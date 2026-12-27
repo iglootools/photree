@@ -106,6 +106,41 @@ class TestFormatCollectionRefreshError:
             f"Run {ALBUM_CHECK} to investigate."
         )
 
+    def test_album_unreadable_kind(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.ALBUM_UNREADABLE_CURATED,
+            path=ALBUM,
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "album albums/2024/2024-07-14 - Trip: its .photree/curated/metadata.yaml "
+            "cannot be read, or has an unknown kind\n"
+            "Correct it by hand, then run 'photree gallery refresh'."
+        )
+
+    def test_event_that_cannot_be_created(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,
+            target=COLLECTION,
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "cannot create the event collections/events/2024/2024-07 - Summer: "
+            "something is there\n"
+            "Move it elsewhere, then run 'photree gallery refresh'."
+        )
+
+    def test_event_that_cannot_be_removed(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.EVENT_NOT_REMOVED,
+            path=COLLECTION,
+            cause=PermissionError(13, "Permission denied"),
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD).startswith(
+            "cannot remove collections/events/2024/2024-07 - Summer: ",
+        )
+
     def test_collection_unreadable_metadata(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,

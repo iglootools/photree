@@ -209,6 +209,8 @@ class ScannedCollection:
     kind: CollectionKind | None = None
     albums: tuple[AlbumId, ...] = ()
     collections: tuple[CollectionId, ...] = ()
+    automatic: bool = False
+    """Whether it is the event a refresh keeps for an album, and has its name."""
 
 
 def _source_type(
@@ -360,6 +362,7 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
                 kind=find_collection_kind(col_dir),
                 albums=tuple(meta.albums),
                 collections=tuple(meta.collections),
+                automatic=meta.is_automatic,
             )
             for col_dir, meta in collections
             if isinstance(meta, CollectionMetadata)
@@ -542,7 +545,11 @@ def _collection_matches(
     col: ScannedCollection,
     lookups: _PendingLookups,
 ) -> list[_EntryMatch]:
-    """Check a single collection against all pending entries."""
+    """
+    Check a single collection against all pending entries.
+
+    A name that an album shares with its automatic event is the album's.
+    """
     as_collection = _Match(MemberType.COLLECTION, col.collection_id)
     return [
         *(
@@ -552,6 +559,7 @@ def _collection_matches(
         *(
             (index, as_collection)
             for index in lookups.wanted_names.get(col.dir_name, ())
+            if not col.automatic
         ),
     ]
 

@@ -453,7 +453,7 @@ album metadata set` and `edit`. photree uses it and never writes it by itself.
   which an album is when nothing is said, or `miscellaneous`, pictures kept
   together only because none was worth an album. The odd pictures of three
   months are `miscellaneous`: they are no trip and no party, whatever their
-  dates say.
+  dates say, and get [no event](#events-of-one-album).
 - **Its activities** are what was done, such as `hiking` or `meal`. The
   [themes](#theme) that look for one show the album.
 
@@ -702,6 +702,30 @@ a weekend at the sea, which holds its own albums.
   `activities` of its `collection.yaml`: neither its length nor the activities
   of its albums tell a trip from a week of dinners.
 
+#### Events of one album
+
+Most albums are an event by themselves: a birthday, a day hike.
+`gallery refresh` keeps an event for each, so that every event of the gallery is
+found the same way, whether one album shows it or ten.
+
+- **An album gets one when no other event lists it** and its
+  [kind](#what-the-user-says-of-an-album) is not `miscellaneous`.
+- **It has the album's name**, and follows it when the album is renamed. The
+  part is left out, and a series goes in the title: `Trip - Lake` gives
+  `Trip, Lake`. A public album and the private one of the same name share one
+  event.
+- **It goes away** when the album joins another event, or becomes miscellaneous.
+- **It becomes the user's once they make something of it**: another title, an
+  activity, a second album, a nested event. A refresh then only keeps its date,
+  as for any event. One that the user put in an event or a theme, or that has a
+  selection, is not removed either.
+- **It is the album, everywhere else.** The [browsable tree](#browsable-tree)
+  shows the album without a directory around it, unless there is a selection or
+  a GPS track to put beside. The suggestions are about the album, and an import
+  by name finds the album.
+- **An album that has the name of an event it is not in gets none**, since the
+  two would need the same directory.
+
 #### From a series to an event
 
 `gallery import` puts each new album that has a series in the event of the same
@@ -715,7 +739,8 @@ title:
 
 **This happens once, when the album enters the gallery.** Nothing reads the
 series afterwards: a refresh neither puts an album back in an event it was taken
-out of, nor edits its name. A reimport changes no event either.
+out of, which gets [its own](#events-of-one-album), nor edits its name. A
+reimport changes no event either.
 
 **Why a week:** a title comes back, such as Christmas or a favorite hike, and
 each time is another event. Days without a photo in the middle of a trip are

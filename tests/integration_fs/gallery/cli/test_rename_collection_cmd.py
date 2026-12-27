@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from photree.collection.refresh import refresh_collections
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
@@ -57,7 +58,17 @@ class TestRenameCollection:
         assert _names(gallery / _EVENTS) == [
             "2024-07-01--2024-07-03 - Mountains @ Alberta",
             "2024-07-03 - Canoeing",
+            "2024-07-04 - Canoeing, Falls",
         ]
+
+    def test_event_kept_for_an_album_keeps_the_new_title(self, gallery: Path) -> None:
+        make_gallery_album(gallery, "2024-07-14 - Lake")
+        assert refresh_collections(gallery).success
+
+        result = invoke_cli(_rename(gallery / _EVENTS / "2024-07-14 - Lake", "Pond"))
+
+        assert result.exit_code == 0, result.output
+        assert _names(gallery / _EVENTS) == ["2024-07-14 - Pond"]
 
     def test_keeps_the_open_end_of_an_era(self, gallery: Path) -> None:
         era = make_era(gallery, "Lisbon", periods=["2024-07--"])

@@ -306,6 +306,26 @@ class _Planner:
             private=private or album_id in self.private_ids,
         )
 
+    def albums_of(self, event_id: CollectionId) -> list[AlbumId]:
+        """Return the albums of the gallery that an event lists itself."""
+        listed = self.contents.events[event_id].metadata.albums
+        return [album_id for album_id in listed if album_id in self.contents.albums]
+
+    def is_album(self, event_id: CollectionId) -> bool:
+        """
+        Whether an event shows nothing that its album does not.
+
+        A refresh made it for the album. Its directory is worth showing once it
+        has a selection or a GPS track to put beside.
+        """
+        return (
+            self.contents.events[event_id].metadata.is_automatic
+            and (event_id, None) not in self.subjects
+            and not any(
+                self.contents.gps_tracks.get(a) for a in self.albums_of(event_id)
+            )
+        )
+
     def event(
         self,
         event_id: CollectionId,
@@ -317,20 +337,33 @@ class _Planner:
         """
         Show an event in *parent*: what it holds, and the events nested in it.
 
-        The selections of the event are left out of a selection that holds it: they
-        may be that one, which would then be inside itself.
+        One that is a single album and nothing else is shown as that album. The
+        selections of the event are left out of a selection that holds it: they may
+        be that one, which would then be inside itself.
         """
         event = self.contents.events[event_id]
+        if self.is_album(event_id):
+            return [
+                self.album(
+                    album_id,
+                    parent / self.contents.albums[album_id],
+                    private=private,
+                )
+                for album_id in self.albums_of(event_id)
+            ]
         directory = parent / event.name
-        nested = [
+        inside = [
             cid for cid in event.metadata.collections if cid in self.contents.events
         ]
+        nested = [cid for cid in inside if not self.is_album(cid)]
         names = names_inside_event(
             event.name,
             {
                 album_id: self.contents.albums[album_id]
-                for album_id in event.metadata.albums
-                if album_id in self.contents.albums
+                for album_id in (
+                    *self.albums_of(event_id),
+                    *(a for c in inside if self.is_album(c) for a in self.albums_of(c)),
+                )
             },
             (self.contents.events[cid].name for cid in dict.fromkeys(nested)),
         )

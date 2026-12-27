@@ -124,3 +124,12 @@ class TestComputeThemeMatches:
         matches = compute_theme_matches(_theme([_TRAVEL, _WALK]), _ACTIVITIES, events)
 
         assert matches == ThemeMatches(albums=[_TOWN], collections=[_TRIP])
+
+    def test_event_kept_for_an_album_is_left_to_the_album(self) -> None:
+        events = {
+            _DAY: CollectionMetadata(id=_DAY, albums=[_LAKE], automatic=True),
+        }
+
+        matches = compute_theme_matches(_theme([_HIKING]), _ACTIVITIES, events)
+
+        assert matches == ThemeMatches(albums=[_LAKE, _HILLS])

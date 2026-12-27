@@ -1,6 +1,7 @@
 """Rename collection directories, all or none."""
 
-from collections.abc import Iterable
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -52,13 +53,17 @@ def plan_moves(
 
 def check_moves(
     moves: tuple[CollectionMove, ...],
+    *,
+    created: Sequence[Path] = (),
+    removed: Sequence[Path] = (),
 ) -> tuple[CollectionRefreshError, ...]:
     """
     Return an error for each of *moves* whose target is too long a name, or taken.
 
-    By a directory none of the moves takes away, or by another move.
+    By a directory that is neither moved away nor among those *removed* before, or
+    by another move. The directories to be *created* must be free too.
     """
-    return (*_too_long(moves), *_taken_targets(moves))
+    return (*_too_long(moves), *_taken_targets(moves, created, removed))
 
 
 def _too_long(
@@ -76,17 +81,20 @@ def _too_long(
 
 def _taken_targets(
     moves: tuple[CollectionMove, ...],
+    created: Sequence[Path],
+    removed: Sequence[Path],
 ) -> tuple[CollectionRefreshError, ...]:
-    vacated = tuple(m.path for m in moves)
-    targets = [m.target for m in moves]
+    vacated = (*(m.path for m in moves), *removed)
+    wanted = [*((m.path, m.target) for m in moves), *((None, p) for p in created)]
+    counts = Counter(target for _, target in wanted)
     return tuple(
         CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,
-            path=m.path,
-            target=m.target,
+            path=path,
+            target=target,
         )
-        for m in moves
-        if _is_taken(m.target, vacated) or targets.count(m.target) > 1
+        for path, target in wanted
+        if _is_taken(target, vacated) or counts[target] > 1
     )
 
 

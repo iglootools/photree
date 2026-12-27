@@ -16,6 +16,9 @@ class CollectionRefreshErrorKind(StrEnum):
     ALBUM_MISSING_METADATA = auto()
     """``path``: album without a readable ``.photree/album.yaml``."""
 
+    ALBUM_UNREADABLE_CURATED = auto()
+    """``path``: album whose ``curated/metadata.yaml`` cannot be read."""
+
     COLLECTION_NAMING = auto()
     """``path``: collection whose name breaks the convention (``naming_issues``)."""
 
@@ -47,7 +50,10 @@ class CollectionRefreshErrorKind(StrEnum):
     """``path``: era whose ``collection.yaml`` has no thread or no period."""
 
     COLLECTION_TARGET_EXISTS = auto()
-    """``path``: event or era being renamed; ``target``: the name already taken."""
+    """
+    ``path``: event or era being renamed, ``None`` for an event to create;
+    ``target``: the name already taken.
+    """
 
     COLLECTION_MOVE_FAILED = auto()
     """
@@ -57,11 +63,14 @@ class CollectionRefreshErrorKind(StrEnum):
     the directories that could not be put back, each with where it belongs.
     """
 
+    EVENT_NOT_REMOVED = auto()
+    """``path``: automatic event whose album needs none anymore; ``cause``."""
+
     CATEGORY_NOT_CREATED = auto()
     """``path``: directory of a theme category; ``cause``."""
 
     MEMBERS_NOT_WRITTEN = auto()
-    """``path``: era or theme whose members could not be saved; ``cause``."""
+    """``path``: event, era or theme whose members could not be saved; ``cause``."""
 
 
 @dataclass(frozen=True)
@@ -93,6 +102,8 @@ class CollectionRefreshResult:
     renamed: tuple[tuple[str, str], ...] = ()  # events, eras: old name, new name
     updated: tuple[str, ...] = ()  # eras and themes whose members changed
     created: tuple[str, ...] = ()  # directories of theme categories
+    created_events: tuple[str, ...] = ()  # automatic events, for new albums
+    removed_events: tuple[str, ...] = ()  # automatic events no album needs
     errors: tuple[CollectionRefreshError, ...] = ()
 
     @property
