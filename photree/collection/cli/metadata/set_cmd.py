@@ -14,11 +14,15 @@ from photree.clihelpers.usage import no_fields_error, usage_error
 from photree.collection.cli.metadata.app import app
 from photree.collection.cli.options import (
     ACTIVITY_OPTION,
+    ADD_ACTIVITY_OPTION,
+    ADD_SUGGESTION_WORD_OPTION,
     COLLECTION_DIR_OPTION,
     DISCARD_LIST_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
+    REMOVE_ACTIVITY_OPTION,
+    REMOVE_SUGGESTION_WORD_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
     settings_usage_error,
@@ -33,6 +37,7 @@ from photree.collection.output import (
 from photree.collection.settings import (
     NO_SETTINGS,
     GivenSettings,
+    ListEdit,
     SettingsError,
     SettingsErrorKind,
     load_subject,
@@ -112,7 +117,11 @@ def set_cmd(
     thread: THREAD_OPTION = None,
     period: PERIOD_OPTION = None,
     activity: ACTIVITY_OPTION = None,
+    add_activity: ADD_ACTIVITY_OPTION = None,
+    remove_activity: REMOVE_ACTIVITY_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
+    add_suggestion_word: ADD_SUGGESTION_WORD_OPTION = None,
+    remove_suggestion_word: REMOVE_SUGGESTION_WORD_OPTION = None,
     discard_list: DISCARD_LIST_OPTION = False,
     of: OF_OPTION = None,
     of_period: OF_PERIOD_OPTION = None,
@@ -129,7 +138,8 @@ def set_cmd(
     a filter only with --discard-list; without it, this shows which albums and
     events of the list the filter does not match.
 
-    The periods, activities or words given replace all of those there. The
+    The periods, activities or words given replace all of those there. To change
+    one, use the --add and --remove options, or 'photree collection period'. The
     gallery holding the collection is then refreshed, which works out what it
     holds.
     """
@@ -139,6 +149,14 @@ def set_cmd(
             periods=tuple(period or ()),
             activities=to_activities(activity),
             suggestion_words=tuple(suggestion_word or ()),
+            activity_edit=ListEdit(
+                to_activities(add_activity),
+                to_activities(remove_activity),
+            ),
+            suggestion_word_edit=ListEdit(
+                tuple(add_suggestion_word or ()),
+                tuple(remove_suggestion_word or ()),
+            ),
             discard_list=discard_list,
             subject=load_subject(of, of_period),
         )

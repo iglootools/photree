@@ -146,6 +146,8 @@ def format_settings_error(error: SettingsError) -> str:
             )
         case SettingsErrorKind.OVERLAPPING_PERIODS:
             return f"the periods {error.value} overlap"
+        case SettingsErrorKind.NOT_LISTED:
+            return f"'{error.value}' cannot be removed: it is not there"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
             return "--activity and --suggestion-word take some text"
         case SettingsErrorKind.LISTED_MEMBERS:
@@ -207,7 +209,7 @@ def format_filtered_theme(theme: str, theme_filter: ThemeFilter) -> str:
         f"{theme} is a theme with a filter: it holds what has "
         f"{format_theme_filter(theme_filter)}\n"
         "Add that to the album's .photree/curated/activities.yaml, or to the event "
-        "with 'photree collection metadata set --activity'."
+        "with 'photree collection metadata set --add-activity'."
     )
 
 

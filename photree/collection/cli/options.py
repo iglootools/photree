@@ -78,6 +78,40 @@ SUGGESTION_WORD_OPTION = Annotated[
     ),
 ]
 
+ADD_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--add-activity",
+        help="Activity to add to those there (repeatable). Events and themes only.",
+    ),
+]
+
+REMOVE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-activity",
+        help=(
+            "Activity to remove from those there (repeatable). Events and themes only."
+        ),
+    ),
+]
+
+ADD_SUGGESTION_WORD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--add-suggestion-word",
+        help="Suggestion word to add to those there (repeatable). Themes only.",
+    ),
+]
+
+REMOVE_SUGGESTION_WORD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-suggestion-word",
+        help="Suggestion word to remove (repeatable). Themes only.",
+    ),
+]
+
 
 DISCARD_LIST_OPTION = Annotated[
     bool,
