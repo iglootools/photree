@@ -30,6 +30,7 @@ from photree.gallery.importer import (
     plan_album_import,
     planned_import_result,
 )
+from photree.gps_track.links import add_gps_links
 
 
 class UnexecutablePlanError(ValueError):
@@ -86,9 +87,11 @@ def _execute_plan(
 
 
 def _assign(plan: AlbumPlan, album_dir: Path) -> None:
-    """Give an album that was imported the activities, event and themes of its plan."""
+    """Give an imported album what its plan says: activities, links, event, themes."""
     if plan.activities:
         add_activities(album_dir, plan.activities)
+    if plan.gps_links:
+        add_gps_links(album_dir, plan.gps_links)
     album = load_album_metadata(album_dir)
     if album is None:
         return

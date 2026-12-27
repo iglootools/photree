@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from photree.album.staging import GPS_IMPORT_DIR
 from photree.gallery.reimport_loss import (
     ImportedDifference,
     ReimportLoss,
@@ -27,6 +28,19 @@ class TestFindReimportLoss:
         write_file(source / "ios-main/orig-img/IMG_0009.HEIC")
 
         assert find_reimport_loss(source, existing) is None
+
+    def test_recording_still_staged_in_the_gallery_is_deleted(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        source, existing = _make_copies(tmp_path)
+        staged = Path(GPS_IMPORT_DIR, "lake.gpx")
+        write_file(existing / staged)
+
+        loss = find_reimport_loss(source, existing)
+
+        assert loss is not None
+        assert loss.deleted == (staged,)
 
     def test_file_only_in_the_gallery_is_deleted(self, tmp_path: Path) -> None:
         source, existing = _make_copies(tmp_path)
@@ -89,6 +103,8 @@ class TestFindImportedDifference:
         original = Path("ios-main/orig-img/IMG_0001.HEIC")
         write_file(source / original, "date-1")
         write_file(existing / original, "date-2")
+
+        write_file(source / GPS_IMPORT_DIR / "lake.gpx")
 
         assert find_imported_difference(source, existing) == ImportedDifference(
             source=source,

@@ -8,6 +8,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.output import format_naming_issue
+from photree.album.store.curated import CuratedLayoutError
 from photree.common.fs import relative_path
 from photree.common.output.formatting import (
     CHECK,
@@ -17,6 +18,7 @@ from photree.common.output.formatting import (
     markup_escape,
 )
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.output import format_metadata_problem
 from photree.gps_track.check import (
     GpsTrackCheckResult,
@@ -221,3 +223,17 @@ def format_recording_error(error: RecordingError, cwd: Path) -> str:
                 f"{path}: holds files that are not recordings; extract it, and "
                 "import the recordings"
             )
+
+
+def format_link_obstacle(
+    error: InvalidMetadataError | CuratedLayoutError,
+    cwd: Path,
+) -> str:
+    """Return why an album cannot get a link to a GPS track, with the fix."""
+    path = relative_path(error.path, cwd)
+    return (
+        f"{path}: {format_metadata_problem(error)}; fix it, then refresh the gallery"
+        if isinstance(error, InvalidMetadataError)
+        else f"{path}: no link can be added to its 'recorded' list without rewriting "
+        "it; write one entry per line, then refresh the gallery"
+    )

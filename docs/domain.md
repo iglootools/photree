@@ -1041,6 +1041,12 @@ outing may have several albums, or none: every outing can be kept.
 - **A walk that only a recording tells of counts for no album.** A watch also
   records the way to a restaurant. When the walk is what the album shows, write
   `walk` in its activities, or in those of the track.
+- **Where a file is put says which albums it is of**, never its time. The
+  recordings in the `to-import-gps-tracks/` of an album are linked to it, and to
+  the albums of the same series on the same day: a bike ride to the trailhead
+  and the hike that follows may be two recordings and three albums. An album
+  without a series gets its own only. An event shows the tracks of its albums. A
+  link the user removes stays removed.
 - **They show where a person lives and goes**, so no export includes them. In
   `browsable/`, a track is as private as the album that links to it: tag the
   album `[private]` to keep it out of `public/`.
@@ -1211,7 +1217,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Sidecar | `.AAE` file describing iOS edits |
 | Split | Cutting an album into several by capture time (`album split`) |
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
-| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
+| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import`. `to-import-gps-tracks`: recordings for the gallery's GPS tracks |
 | Stranded | An album or collection left hidden in the staging area by a command that was discarded |
 | Thread | What an era is about: `place`, `occupation`, `lifestyle` or `relationship`; eras of different threads overlap |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |

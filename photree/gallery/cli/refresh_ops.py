@@ -33,6 +33,7 @@ from photree.gallery.browsable_refresh import (
     refresh_browsable,
 )
 from photree.gallery.cli.face_ops import cluster_faces_if_enabled
+from photree.gallery.cli.gps_ops import take_in_staged_recordings
 from photree.gallery.cli.refresh_output import (
     format_browsable_error,
     format_collection_changes,
@@ -60,9 +61,11 @@ def run_gallery_refresh(
     """
     Refresh *albums*, the face clusters, GPS tracks, collections and ``browsable/``.
 
-    In that order, each being built from the ones before; exits 1 at the first
-    that fails, except that a GPS track that cannot be read stops nothing, and
-    exits 1 at the end. ``None`` for *albums* means that they are fresh already.
+    In that order, each being built from the ones before, and the recordings staged
+    in the albums filed among the GPS tracks first; exits 1 at the first that
+    fails, except that a recording that cannot be filed, or a track that cannot be
+    read, stops nothing, and exits 1 at the end. ``None`` for *albums* means that
+    they are fresh already.
     """
     if albums is not None:
         run_batch_refresh(
@@ -84,10 +87,11 @@ def run_gallery_refresh(
         dry_run=dry_run,
         force_full=redetect_faces or refresh_face_thumbs,
     )
+    taken_in = take_in_staged_recordings(gallery_dir, cwd, dry_run=dry_run)
     tracks_read = _refresh_gps_tracks(gallery_dir, cwd, dry_run=dry_run)
     _refresh_collections(gallery_dir, cwd, dry_run=dry_run)
     _refresh_browsable(gallery_dir, cwd, dry_run=dry_run)
-    if not tracks_read:
+    if not taken_in or not tracks_read:
         raise typer.Exit(code=1)
 
 

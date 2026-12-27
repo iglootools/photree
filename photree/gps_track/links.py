@@ -6,11 +6,17 @@ track, or to one recording, by the external ID in its ``gps-track``. Its
 ``activities``, when it has some, replace those of the track for this album.
 """
 
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.store.curated import activities_path, parse_activity_types
+from photree.album.store.curated import (
+    CuratedLayoutError,
+    activities_path,
+    add_entries,
+    parse_activity_types,
+    plan_entries,
+)
 from photree.foundation.activity import Activity
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import (
@@ -45,6 +51,22 @@ class GpsLinkIssue:
     path: Path
     link: str = ""
     error: InvalidMetadataError | None = None
+
+
+def add_gps_links(album_dir: Path, links: Sequence[str]) -> None:
+    """Link *album_dir* to the GPS tracks of *links* it does not link to yet."""
+    add_entries(album_dir, _RECORDED, _GPS_TRACK, links)
+
+
+def find_link_obstacle(
+    album_dir: Path,
+) -> InvalidMetadataError | CuratedLayoutError | None:
+    """Return what keeps links from being added to *album_dir*, if anything."""
+    try:
+        plan_entries(album_dir, _RECORDED, _GPS_TRACK, ["any"])
+    except (InvalidMetadataError, CuratedLayoutError) as exc:
+        return exc
+    return None
 
 
 def _linked_entries(activities: dict[str, object]) -> list[dict[str, object]]:

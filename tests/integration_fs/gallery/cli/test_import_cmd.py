@@ -23,6 +23,7 @@ from photree.album.refresh import (
     RefreshFn,
     refresh_album_derived_data,
 )
+from photree.album.staging import GPS_IMPORT_DIR
 from photree.album.store.curated import activities_path
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
@@ -36,6 +37,9 @@ from photree.common.exif import ExifTagReader
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
 from photree.foundation.metadata_io import load_yaml_mapping
+from photree.gps_track.id import format_gps_track_external_id
+from photree.gps_track.store.discovery import discover_gps_tracks
+from photree.gps_track.store.metadata import load_gps_track_metadata
 from tests.fakes import copy_convert_single, fake_album_runtime, invoke_cli
 from tests.testkit import (
     make_event,
@@ -43,6 +47,7 @@ from tests.testkit import (
     make_gallery_album,
     make_theme,
     write_file,
+    write_recording,
 )
 
 
@@ -1048,3 +1053,65 @@ class TestAssignment:
         assert result.exit_code == 1
         assert "already nested in" in result.output
         assert "Greenland" in result.output
+
+
+class TestStagedRecordings:
+    def _import(self, gallery: Path, source: Path, *args: str) -> Result:
+        return invoke_cli(
+            ["gallery", "import", "-g", str(gallery), "-a", str(source), *args],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+
+    def test_files_and_links_them(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        make_gallery_album(gallery, "2024-07-13 - Lake trip - Drive")
+        first = _make_source(tmp_path, "2024-07-14 - 01 - Lake trip - Ride")
+        second = _make_source(tmp_path, "2024-07-14 - 02 - Lake trip - Hike")
+        write_recording(first / GPS_IMPORT_DIR / "ride.gpx")
+
+        planned = self._import(gallery, first, "--dry-run")
+        assert "ride.gpx -> " in planned.output
+        assert not (gallery / "gps-tracks").exists()
+        results = [self._import(gallery, source) for source in (first, second)]
+
+        assert [r.exit_code for r in results] == [0, 0], results[0].output
+        [track] = discover_gps_tracks(gallery)
+        metadata = load_gps_track_metadata(track)
+        assert metadata is not None
+        # The second was not there when the recording came: it follows the first.
+        for source in (first, second):
+            album = gallery / "albums/2024" / source.name
+            assert load_yaml_mapping(activities_path(album)) == {
+                "recorded": [{"gps-track": format_gps_track_external_id(metadata.id)}],
+            }
+            assert not (album / GPS_IMPORT_DIR).exists()
+        assert (first / GPS_IMPORT_DIR / "ride.gpx").is_file()
+
+    def test_refused_file_stays_and_fails_the_refresh(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        source = _make_source(tmp_path, "2024-07-14 - Lake")
+        write_file(source / GPS_IMPORT_DIR / "notes.txt")
+
+        result = self._import(gallery, source)
+
+        assert result.exit_code == 1
+        assert "notes.txt: not a FIT" in result.output
+        album = gallery / "albums/2024/2024-07-14 - Lake"
+        assert (album / GPS_IMPORT_DIR / "notes.txt").is_file()
+
+    def test_warns_when_the_album_is_there_already(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        source = _make_source(
+            tmp_path,
+            "2024-07-14 - Lake",
+            album_id=generate_album_id(),
+        )
+        self._import(gallery, source)
+        recording = write_recording(source / GPS_IMPORT_DIR / "lake.gpx")
+
+        result = self._import(gallery, source)
+
+        assert result.exit_code == 0, result.output
+        assert "are not in the gallery" in result.output
+        invoke_cli(["gps-tracks", "import", str(recording), "-g", str(gallery)])
+        assert "are not in the gallery" not in self._import(gallery, source).output
