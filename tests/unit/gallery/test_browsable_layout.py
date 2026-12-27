@@ -275,7 +275,7 @@ class TestPlanLayout:
                         collections=[_TRIP],
                         matched=ThemeMatches(albums=[_HOME]),
                     ),
-                    category="Outdoors and sports",
+                    theme_dirs=("Outdoors and sports",),
                 ),
             },
             selections={},
@@ -305,7 +305,7 @@ class TestPlanLayout:
                         albums=[_LAKE],
                         matched=ThemeMatches(collections=[_TRIP]),
                     ),
-                    category="Places and trips",
+                    theme_dirs=("Places and trips",),
                 ),
             },
             selections={},
@@ -342,17 +342,18 @@ class TestPlanLayout:
                         collections=[_TRIP, _CLIMB],
                         matched=ThemeMatches(albums=[_PEAK]),
                     ),
-                    category="Outdoors and sports",
+                    theme_dirs=("Outdoors and sports", "Hikes"),
                 ),
             },
             selections={},
         )
 
-        trip = "themes/Outdoors and sports/Hiking/2024/2024-07-14--2024-07-15 - Trip"
+        theme = "themes/Outdoors and sports/Hikes/Hiking/2024"
+        trip = f"{theme}/2024-07-14--2024-07-15 - Trip"
         assert _paths(contents, "themes/") == [
             f"{trip}/2024-07-14 - Lake",
             f"{trip}/2024-07-15 - Climb/2024-07-15 - Peak",
-            "themes/Outdoors and sports/Hiking/2024/2024-08-01 - Home",
+            f"{theme}/2024-08-01 - Home",
         ]
 
     def test_selection_is_also_shown_in_what_it_is_of(self) -> None:

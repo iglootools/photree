@@ -2,7 +2,8 @@
 Tell what a collection is from where it is.
 
 ``collections/<kind>/…`` gives the kind, and
-``collections/themes/<category>/<theme>`` the category of a theme.
+``collections/themes/<category>/…/<theme>`` the category of a theme, and the folders
+the user groups themes in.
 """
 
 from pathlib import Path
@@ -52,10 +53,23 @@ def find_theme_category(theme_dir: Path) -> ThemeCategory | None:
     """
     Return the category of the theme at *theme_dir*, an absolute path.
 
-    ``None`` when it is not directly inside the directory of a category.
+    ``None`` when it is not inside the directory of a category.
     """
     match _dirs_above(theme_dir):
-        case (kind_dir, category_dir) if kind_dir == THEMES_DIR:
+        case (kind_dir, category_dir, *_) if kind_dir == THEMES_DIR:
             return _CATEGORIES_BY_DIR.get(category_dir)
         case _:
             return None
+
+
+def find_theme_dirs(theme_dir: Path) -> tuple[str, ...]:
+    """
+    Return the category and the folders the theme at *theme_dir* is in, outermost first.
+
+    Empty for a collection of another kind.
+    """
+    match _dirs_above(theme_dir):
+        case (kind_dir, *dirs) if kind_dir == THEMES_DIR:
+            return tuple(dirs)
+        case _:
+            return ()

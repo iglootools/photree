@@ -55,8 +55,8 @@ class NamedCollection:
 
     name: str
     metadata: CollectionMetadata
-    category: str | None = None
-    """The directory of a theme's category."""
+    theme_dirs: tuple[str, ...] = ()
+    """The category of a theme and the folders it is in, outermost first."""
 
 
 @dataclass(frozen=True)
@@ -451,7 +451,7 @@ class _Planner:
             theme,
             PurePath(
                 THEMES_DIR,
-                *([theme.category] if theme.category is not None else []),
+                *theme.theme_dirs,
                 theme.name,
             ),
             [a for a in (*theme.metadata.albums, *matched.albums) if a not in held],

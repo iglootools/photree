@@ -31,6 +31,7 @@ from photree.collection.init import (
     CollectionAlreadyInitializedError,
     CollectionWithoutKindError,
     InvalidCollectionNameError,
+    ThemeInsideThemeError,
     ThemeWithoutCategoryError,
     init_collection,
     plan_collection_init,
@@ -72,9 +73,10 @@ def init_cmd(
     The directory the collection is in sets its kind: collections/events/,
     collections/eras/, collections/themes/ or collections/selections/. A theme
     goes in the directory of its category there, such as People/, which 'photree
-    gallery refresh' creates. An era needs a thread and at least one period; an
-    event may have activities, a theme a filter, and a selection may be of
-    another collection. The gallery holding the collection is then refreshed.
+    gallery refresh' creates, or in a folder inside it. An era needs a thread and
+    at least one period; an event may have activities, a theme a filter, and a
+    selection may be of another collection. The gallery holding the collection is
+    then refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -123,14 +125,12 @@ def init_cmd(
         raise typer.Exit(code=1) from exc
     except SettingsError as exc:
         raise settings_usage_error(exc) from exc
-    except CollectionWithoutKindError as exc:
-        err_console.print(
-            format_without_kind(exc.collection_dir, cwd),
-            markup=False,
-        )
-        raise typer.Exit(code=1) from exc
-    except ThemeWithoutCategoryError as exc:
-        err_console.print(format_without_category(exc.theme_dir, cwd), markup=False)
+    except (
+        CollectionWithoutKindError,
+        ThemeInsideThemeError,
+        ThemeWithoutCategoryError,
+    ) as exc:
+        err_console.print(_format_misplaced(exc, cwd), markup=False)
         raise typer.Exit(code=1) from exc
 
     if dry_run:
@@ -141,3 +141,22 @@ def init_cmd(
     GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [collection_dir],
     )
+
+
+def _format_misplaced(
+    error: CollectionWithoutKindError
+    | ThemeInsideThemeError
+    | ThemeWithoutCategoryError,
+    cwd: Path,
+) -> str:
+    match error:
+        case CollectionWithoutKindError():
+            return format_without_kind(error.collection_dir, cwd)
+        case ThemeWithoutCategoryError():
+            return format_without_category(error.theme_dir, cwd)
+        case ThemeInsideThemeError():
+            return (
+                f"{relative_path(error.theme_dir, cwd)} is inside the theme "
+                f"{error.outer_dir.name}. A theme holds no other: group both in a "
+                "folder that is no theme."
+            )

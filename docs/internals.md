@@ -774,7 +774,7 @@ browsable/
         <YYYY>/…                    its albums and events, as in the timeline
         <first date> - <period>/…   those of a titled period, instead of by year
     themes/
-      <category>/<theme>/<YYYY>/…   its albums and events, as in the timeline
+      <category>/…/<theme>/<YYYY>/…   its albums and events, as in the timeline
     events/
       1-day/<event>/…               every event, nested ones included
       2-to-6-days/<event>/…

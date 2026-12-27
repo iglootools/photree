@@ -26,10 +26,9 @@ from photree.album.store.media_source import MediaKey, MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.collection.store.collection_discovery import discover_collections
-from photree.collection.store.kind import find_collection_kind, find_theme_category
+from photree.collection.store.kind import find_collection_kind, find_theme_dirs
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
-    CATEGORY_DIRS,
     CollectionKind,
     CollectionMetadata,
     MemberId,
@@ -549,17 +548,12 @@ def _dedupe_links(
     )
 
 
-def _category_dir(collection_dir: Path) -> str | None:
-    category = find_theme_category(collection_dir.resolve())
-    return CATEGORY_DIRS[category] if category is not None else None
-
-
 def _of_kind(
     collections: Mapping[CollectionId, _CollectionEntry],
     kind: CollectionKind,
 ) -> dict[CollectionId, NamedCollection]:
     return {
-        cid: NamedCollection(c.path.name, c.metadata, _category_dir(c.path))
+        cid: NamedCollection(c.path.name, c.metadata, find_theme_dirs(c.path.resolve()))
         for cid, c in collections.items()
         if c.kind == kind
     }

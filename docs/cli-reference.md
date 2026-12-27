@@ -1067,9 +1067,10 @@ Initialize collection metadata (.photree/collection.yaml).
 The directory the collection is in sets its kind: collections/events/,
 collections/eras/, collections/themes/ or collections/selections/. A theme
 goes in the directory of its category there, such as People/, which &#x27;photree
-gallery refresh&#x27; creates. An era needs a thread and at least one period; an
-event may have activities, a theme a filter, and a selection may be of
-another collection. The gallery holding the collection is then refreshed.
+gallery refresh&#x27; creates, or in a folder inside it. An era needs a thread and
+at least one period; an event may have activities, a theme a filter, and a
+selection may be of another collection. The gallery holding the collection is
+then refreshed.
 
 **Usage**:
 

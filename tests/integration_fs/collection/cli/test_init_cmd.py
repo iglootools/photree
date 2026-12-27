@@ -58,6 +58,17 @@ class TestCollectionInit:
         assert "is in no directory of a theme category" in result.output
         assert load_collection_metadata(theme) is None
 
+    def test_a_theme_goes_in_a_folder_but_not_in_a_theme(self, tmp_path: Path) -> None:
+        theme = tmp_path / "collections/themes/People/Work/Colleagues"
+        (theme / "Oslo").mkdir(parents=True)
+
+        assert invoke_cli(["collection", "init", "-d", str(theme)]).exit_code == 0
+        result = invoke_cli(["collection", "init", "-d", str(theme / "Oslo")])
+
+        assert result.exit_code == 1, result.output
+        assert "is inside the theme Colleagues" in result.output
+        assert load_collection_metadata(theme / "Oslo") is None
+
     def test_creates_collection_yaml(self, tmp_path: Path) -> None:
         col = tmp_path / _EVENTS / "my-event"
         col.mkdir(parents=True)

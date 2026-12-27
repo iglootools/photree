@@ -143,9 +143,9 @@ subtrees:
 - `collections/events/YYYY/<event-name>/`: events, under the year they started;
   `collections/eras/<era-name>/`: eras;
   `collections/themes/<category>/<theme-name>/`: themes, under their
-  [category](#theme); and `collections/selections/<selection-name>/`:
-  selections. The directory is what says which [kind](#collection) a collection
-  is.
+  [category](#theme), some in folders; and
+  `collections/selections/<selection-name>/`: selections. The directory is what
+  says which [kind](#collection) a collection is.
 - `gps-tracks/YYYY/<gps-track-name>/`: GPS tracks, under the year they started.
 
 Content placed elsewhere in the gallery is not managed by photree. Gallery-wide
@@ -668,7 +668,7 @@ There are four kinds, and the directory a collection is in sets its kind:
 |---|---|---|---|
 | [Event](#event) | `collections/events/YYYY/` | albums and other events | `2024-07-14--2024-07-28 - Iceland` |
 | [Era](#era) | `collections/eras/` | what starts during its periods | `2009-- - Living in Lisbon` |
-| [Theme](#theme) | `collections/themes/<category>/` | what its filter matches, or what was added by hand | `Canoe camping` |
+| [Theme](#theme) | `collections/themes/<category>/`, or a folder in it | what its filter matches, or what was added by hand | `Canoe camping` |
 | [Selection](#selection) | `collections/selections/` | images and videos | `Best of 2024` |
 
 **Why the directory:** the kind is then visible with `ls`, and cannot disagree
@@ -938,8 +938,12 @@ and the [browsable tree](#browsable-tree) shows the themes by category too:
   anywhere else fails the checks and stops `gallery refresh`.
 - **`gallery refresh` creates the seven directories**, so the categories are
   there to see before they have a theme.
-- **Moving a theme to another category** is moving its directory. What refers to
-  it uses its ID.
+- **Folders group the themes of a category**, as deep as needed, and the
+  browsable tree has them too. A folder is any directory that is no theme, so
+  make one to get it: `Outdoors and sports/Hikes/By region/Hikes in the Alps`. A
+  theme holds no other theme.
+- **Moving a theme to another category or folder** is moving its directory. What
+  refers to it uses its ID.
 - **A theme's name is its own across all categories**, so a name is enough to
   tell which theme is meant. The checks report two of one name.
 
@@ -1045,7 +1049,7 @@ several places, one for each way of looking for them:
 - **`eras/`**, by thread: the eras of one thread side by side, such as every
   place lived in. An era's titled periods each have a directory; the rest of it
   is by year.
-- **`themes/`**: each theme, in its category, by year.
+- **`themes/`**: each theme, in its category and folders, by year.
 - **`events/`**, by length: one day, a few days, a week or more. A long trip is
   easy to find without knowing its year. Nested events are listed too. A month
   or a year alone (`2024-07`) is a date known roughly, so it counts as one day.

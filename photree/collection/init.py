@@ -11,6 +11,7 @@ from photree.collection.settings import (
     GivenSettings,
     with_settings,
 )
+from photree.collection.store.collection_discovery import is_collection
 from photree.collection.store.kind import find_collection_kind, find_theme_category
 from photree.collection.store.metadata import (
     load_collection_metadata,
@@ -50,6 +51,16 @@ class CollectionWithoutKindError(ValueError):
         super().__init__(f"Not in the directory of a collection kind: {collection_dir}")
 
 
+class ThemeInsideThemeError(ValueError):
+    """The theme is inside another one, where no command would find it."""
+
+    def __init__(self, theme_dir: Path, outer_dir: Path) -> None:
+        """Build the error from both directories."""
+        self.theme_dir = theme_dir
+        self.outer_dir = outer_dir
+        super().__init__(f"Inside another theme: {theme_dir}")
+
+
 class ThemeWithoutCategoryError(ValueError):
     """The theme is in no category's directory, so nothing says where it is shown."""
 
@@ -73,7 +84,8 @@ def plan_collection_init(
     the naming convention, since every command reading the collection would
     then misread its date, title or private tag, and
     :class:`CollectionWithoutKindError` when it is in no kind's directory, or
-    :class:`ThemeWithoutCategoryError` when it is a theme in no category's.
+    :class:`ThemeWithoutCategoryError` when it is a theme in no category's, or
+    :class:`ThemeInsideThemeError` when it is in another theme's.
     Raises :class:`~photree.collection.settings.SettingsError` when *settings*
     do not make a collection of its kind, such as an era without any. Raises
     :class:`CollectionAlreadyInitializedError` when metadata exists,
@@ -96,6 +108,10 @@ def plan_collection_init(
         and find_theme_category(collection_dir.resolve()) is None
     ):
         raise ThemeWithoutCategoryError(collection_dir)
+    if kind is CollectionKind.THEME:
+        for outer_dir in collection_dir.resolve().parents:
+            if is_collection(outer_dir):
+                raise ThemeInsideThemeError(collection_dir, outer_dir)
     existing = load_collection_metadata(collection_dir)
     if existing is not None:
         raise CollectionAlreadyInitializedError(collection_dir, existing.id)
