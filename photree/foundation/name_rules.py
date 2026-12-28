@@ -100,6 +100,11 @@ def find_unportable_characters(text: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(_UNPORTABLE_RE.findall(text)))
 
 
+def replace_unportable_characters(text: str, replacement: str) -> str:
+    """Return *text* with *replacement* for each character a name cannot hold."""
+    return _UNPORTABLE_RE.sub(replacement, text)
+
+
 def has_unportable_ending(name: str) -> bool:
     """Return whether *name* ends with a dot or a space, which Windows drops."""
     return name.endswith((".", " "))
