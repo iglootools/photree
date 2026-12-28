@@ -31,12 +31,20 @@ class TestFormatCollectionIssue:
 
     def test_invalid_member_id_is_shown_as_written(self) -> None:
         issue = CollectionCheckIssue(
-            CollectionIssueCode.MISSING_IMAGE,
+            CollectionIssueCode.INVALID_MEMBER_ID,
             member_type=MemberType.IMAGE,
             member_id=MediaId("not-a-uuid"),
         )
 
-        assert format_collection_issue(issue) == "image not-a-uuid not found in gallery"
+        assert format_collection_issue(issue) == "image not-a-uuid is not a valid ID"
+
+    def test_invalid_collection_id_is_shown_as_written(self) -> None:
+        issue = CollectionCheckIssue(
+            CollectionIssueCode.INVALID_ID,
+            invalid_id=CollectionId("not-a-uuid"),
+        )
+
+        assert format_collection_issue(issue) == "id: not-a-uuid is not a valid ID"
 
     def test_date_not_covered_names_both_dates(self) -> None:
         issue = CollectionCheckIssue(

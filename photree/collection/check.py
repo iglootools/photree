@@ -4,6 +4,7 @@ Collection validation checks.
 Validates:
 - The collection's folder name follows the naming convention
 - The members/lifecycle/strategy combination is a valid one
+- The collection's ID and those of its members are valid ones
 - All member IDs (album, collection, image, video) exist in the gallery
 - Date range covers the min/max dates of contained albums/collections
 - Smart collections hold no images or videos
@@ -19,6 +20,7 @@ from datetime import date
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.id import is_valid_id
 from photree.album.naming import NamingIssue, ParsedAlbumName, parse_album_name
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
@@ -55,6 +57,8 @@ class CollectionIssueCode(StrEnum):
     NO_METADATA = auto()
     INVALID_METADATA = auto()
     INVALID_COLLECTION_CONFIG = auto()
+    INVALID_ID = auto()
+    INVALID_MEMBER_ID = auto()
     MISSING_ALBUM = auto()
     MISSING_COLLECTION = auto()
     MISSING_IMAGE = auto()
@@ -79,8 +83,9 @@ class CollectionCheckIssue:
     Fields beyond ``code`` are only set for some codes:
 
     - ``member_type`` and ``member_id`` (internal ID) for the member a
-      MISSING_*, DATE_NOT_COVERED, MEMBERSHIP_CYCLE, PRIVATE_SMART_* or
-      NON_PRIVATE_* issue is about
+      MISSING_*, INVALID_MEMBER_ID, DATE_NOT_COVERED, MEMBERSHIP_CYCLE,
+      PRIVATE_SMART_* or NON_PRIVATE_* issue is about
+    - ``invalid_id`` for INVALID_ID, the collection's own ID as it is written
     - ``member_date`` and ``collection_date`` for DATE_NOT_COVERED
     - ``collection_date``, ``other_chapter`` (its directory name) and
       ``other_date`` for CHAPTER_DATE_OVERLAP
@@ -95,6 +100,7 @@ class CollectionCheckIssue:
     code: CollectionIssueCode
     member_type: MemberType | None = None
     member_id: MemberId | None = None
+    invalid_id: CollectionId | None = None
     member_date: str | None = None
     collection_date: str | None = None
     other_chapter: str | None = None
@@ -303,10 +309,27 @@ def _check_missing_ids[I: MemberId](
     member_type: MemberType,
 ) -> list[CollectionCheckIssue]:
     return [
-        CollectionCheckIssue(code, member_type=member_type, member_id=mid)
+        CollectionCheckIssue(
+            code if is_valid_id(mid) else CollectionIssueCode.INVALID_MEMBER_ID,
+            member_type=member_type,
+            member_id=mid,
+        )
         for mid in ids
         if mid not in known
     ]
+
+
+def _check_own_id(metadata: CollectionMetadata) -> list[CollectionCheckIssue]:
+    return (
+        []
+        if is_valid_id(metadata.id)
+        else [
+            CollectionCheckIssue(
+                CollectionIssueCode.INVALID_ID,
+                invalid_id=metadata.id,
+            ),
+        ]
+    )
 
 
 def _check_member_existence(
@@ -605,6 +628,7 @@ def _metadata_issues(
     lookup: _GalleryLookup,
 ) -> tuple[CollectionCheckIssue, ...]:
     return (
+        *_check_own_id(metadata),
         *_check_collection_config(metadata),
         *_check_member_existence(metadata, lookup),
         *_check_date_coverage(collection_dir, metadata, lookup),

@@ -8,17 +8,12 @@ next step.
 
 from pathlib import Path
 
-from photree.album.id import (
-    ALBUM_ID_PREFIX,
-    IMAGE_ID_PREFIX,
-    VIDEO_ID_PREFIX,
-    format_external_id,
-)
 from photree.album.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.resolution import format_gallery_flag
-from photree.collection.id import COLLECTION_ID_PREFIX, format_collection_external_id
+from photree.collection.id import format_collection_external_id
+from photree.collection.output import format_member
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -27,12 +22,10 @@ from photree.collection.refresh.result import (
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.common.output.fs import format_os_error
-from photree.foundation.ids import ExternalId
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
     DanglingMember,
-    DanglingMemberKind,
 )
 
 
@@ -331,18 +324,6 @@ def _format_duplicate_collection_id(
     )
 
 
-_MEMBER_ID_PREFIXES = {
-    DanglingMemberKind.ALBUM: ALBUM_ID_PREFIX,
-    DanglingMemberKind.COLLECTION: COLLECTION_ID_PREFIX,
-    DanglingMemberKind.IMAGE: IMAGE_ID_PREFIX,
-    DanglingMemberKind.VIDEO: VIDEO_ID_PREFIX,
-}
-
-
-def _member_external_id(member: DanglingMember) -> ExternalId:
-    return format_external_id(_MEMBER_ID_PREFIXES[member.kind], member.member_id)
-
-
 def format_dangling_members(
     members: tuple[DanglingMember, ...],
     cwd: Path,
@@ -355,8 +336,8 @@ def format_dangling_members(
             f"{len(members)} collection member(s) not found in the gallery (skipped):",
             *(
                 indent(
-                    f"{_path(m.collection_path, cwd)}: {m.kind} "
-                    f"{_member_external_id(m)}",
+                    f"{_path(m.collection_path, cwd)}: "
+                    f"{format_member(m.kind, m.member_id)}",
                 )
                 for m in members
             ),

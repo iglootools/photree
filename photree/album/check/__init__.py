@@ -29,6 +29,7 @@ from photree.album.check.unexpected_dirs import (
     UnexpectedDirsCheck,
     check_unexpected_dirs,
 )
+from photree.album.id import is_valid_id
 from photree.album.naming import check_album_naming, parse_album_name
 from photree.album.store.album_discovery import discover_albums
 from photree.album.store.media_source import (
@@ -58,8 +59,10 @@ class AlbumCheckFailureKind(StrEnum):
     MEDIA_SOURCE_CONFLICT = auto()
     MISSING_DIRS = auto()
     MISSING_ALBUM_ID = auto()
+    INVALID_ALBUM_ID = auto()
     UNEXPECTED_DIRS = auto()
     STALE_MEDIA_METADATA = auto()
+    INVALID_MEDIA_IDS = auto()
     INTEGRITY = auto()
     JPEG = auto()
     NAMING = auto()
@@ -102,6 +105,11 @@ class AlbumIdCheck:
 
     has_id: bool
     album_id: AlbumId | None = None
+
+    @property
+    def is_invalid(self) -> bool:
+        """Return whether the album has an ID that is not a valid one."""
+        return self.album_id is not None and not is_valid_id(self.album_id)
 
 
 @dataclass(frozen=True)
@@ -196,6 +204,10 @@ class AlbumPreflightResult:
                 self.album_id_check is not None and not self.album_id_check.has_id,
             ),
             (
+                AlbumCheckFailureKind.INVALID_ALBUM_ID,
+                self.album_id_check is not None and self.album_id_check.is_invalid,
+            ),
+            (
                 AlbumCheckFailureKind.UNEXPECTED_DIRS,
                 self.unexpected_dirs_check is not None
                 and not self.unexpected_dirs_check.success,
@@ -204,6 +216,11 @@ class AlbumPreflightResult:
                 AlbumCheckFailureKind.STALE_MEDIA_METADATA,
                 self.media_metadata_check is not None
                 and not self.media_metadata_check.in_sync,
+            ),
+            (
+                AlbumCheckFailureKind.INVALID_MEDIA_IDS,
+                self.media_metadata_check is not None
+                and bool(self.media_metadata_check.invalid_ids),
             ),
             (
                 AlbumCheckFailureKind.INTEGRITY,

@@ -25,6 +25,7 @@ from photree.album.check.testkit import (
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.naming import check_album_naming
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
+from photree.foundation.ids import AlbumId, MediaId
 
 # One failing value per check, each applied alone to an album that passes.
 _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
@@ -41,12 +42,25 @@ _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
         {"album_id_check": AlbumIdCheck(has_id=False)},
     ),
     (
+        AlbumCheckFailureKind.INVALID_ALBUM_ID,
+        {"album_id_check": AlbumIdCheck(has_id=True, album_id=AlbumId("not-a-uuid"))},
+    ),
+    (
         AlbumCheckFailureKind.UNEXPECTED_DIRS,
         {"unexpected_dirs_check": UnexpectedDirsCheck(unexpected=("stray",))},
     ),
     (
         AlbumCheckFailureKind.STALE_MEDIA_METADATA,
         {"media_metadata_check": MediaMetadataCheck(has_media_metadata=False)},
+    ),
+    (
+        AlbumCheckFailureKind.INVALID_MEDIA_IDS,
+        {
+            "media_metadata_check": MediaMetadataCheck(
+                has_media_metadata=True,
+                invalid_ids=(MediaId("not-a-uuid"),),
+            ),
+        },
     ),
     (AlbumCheckFailureKind.INTEGRITY, {"integrity": INTEGRITY_FAILURES}),
     (AlbumCheckFailureKind.JPEG, {"jpeg_check": JPEG_INTEGRITY_FAILURES}),

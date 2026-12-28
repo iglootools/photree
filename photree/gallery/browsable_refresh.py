@@ -32,6 +32,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
     MemberId,
+    MemberType,
 )
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
@@ -88,15 +89,6 @@ class BrowsableRefreshError:
     cause: OSError | None = None
 
 
-class DanglingMemberKind(StrEnum):
-    """Which member list of a collection references an unknown ID."""
-
-    ALBUM = auto()
-    COLLECTION = auto()
-    IMAGE = auto()
-    VIDEO = auto()
-
-
 @dataclass(frozen=True)
 class DanglingMember:
     """
@@ -107,7 +99,7 @@ class DanglingMember:
     """
 
     collection_path: Path
-    kind: DanglingMemberKind
+    kind: MemberType
     member_id: MemberId
 
 
@@ -378,15 +370,15 @@ def _dangling_members(
     """
     member_lists: list[
         tuple[
-            DanglingMemberKind,
+            MemberType,
             Callable[[_CollectionEntry], tuple[MemberId, ...]],
             Container[MemberId],
         ]
     ] = [
-        (DanglingMemberKind.ALBUM, lambda c: c.album_ids, albums),
-        (DanglingMemberKind.COLLECTION, lambda c: c.collection_ids, collections),
-        (DanglingMemberKind.IMAGE, lambda c: c.image_ids, media_locations),
-        (DanglingMemberKind.VIDEO, lambda c: c.video_ids, media_locations),
+        (MemberType.ALBUM, lambda c: c.album_ids, albums),
+        (MemberType.COLLECTION, lambda c: c.collection_ids, collections),
+        (MemberType.IMAGE, lambda c: c.image_ids, media_locations),
+        (MemberType.VIDEO, lambda c: c.video_ids, media_locations),
     ]
     return tuple(
         DanglingMember(collection_path=col.path, kind=kind, member_id=member_id)

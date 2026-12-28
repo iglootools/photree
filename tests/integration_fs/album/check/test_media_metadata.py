@@ -163,6 +163,34 @@ class TestMediaMetadataCheckDuplicateIds:
         assert result.duplicate_ids[0].count == 2
 
 
+class TestMediaMetadataCheckInvalidIds:
+    def test_id_that_is_not_a_uuid_is_invalid_but_in_sync(self, tmp_path: Path) -> None:
+        album = tmp_path / "album"
+        _setup_ios_album(album)
+        save_media_metadata(
+            album,
+            MediaMetadata(
+                media_sources={
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={
+                            MediaId("not-a-uuid"): MediaKey("0410"),
+                            generate_media_id(): MediaKey("0411"),
+                        },
+                        videos={generate_media_id(): MediaKey("0115")},
+                    ),
+                },
+            ),
+        )
+
+        result = check_media_metadata(
+            album,
+            media_sources=discover_media_sources(album),
+        )
+
+        assert result.invalid_ids == ("not-a-uuid",)
+        assert result.in_sync
+
+
 class TestMediaMetadataCheckStaleMediaSource:
     def test_stale_media_source_detected(self, tmp_path: Path) -> None:
         album = tmp_path / "album"

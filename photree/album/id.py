@@ -29,6 +29,25 @@ def format_external_id(type_prefix: str, internal_id: str) -> ExternalId:
     )
 
 
+def is_valid_id(internal_id: str) -> bool:
+    """Return whether *internal_id* is a UUID, which a hand-edited file may not hold."""
+    try:
+        _uuid.UUID(internal_id)
+    except ValueError:
+        return False
+    else:
+        return True
+
+
+def format_id_or_raw(type_prefix: str, internal_id: str) -> str:
+    """Return the external ID, or one that is not a valid UUID as it is written."""
+    return (
+        format_external_id(type_prefix, internal_id)
+        if is_valid_id(internal_id)
+        else internal_id
+    )
+
+
 class InvalidExternalIdKind(StrEnum):
     """Why an external ID failed to parse."""
 

@@ -45,7 +45,7 @@ def duplicate_ids_report[I: str](
     return "\n".join(
         "\n".join(
             [
-                f"{CROSS} duplicate {kind} id: {format_id(dup_id)}",
+                f"{CROSS} duplicate {kind} id: {markup_escape(format_id(dup_id))}",
                 *(indent(markup_escape(relative_path(p, base)), 2) for p in paths),
             ],
         )

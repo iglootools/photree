@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.id import is_valid_id
 from photree.album.store.file_matching import scan_media_keys
 from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
@@ -51,6 +52,13 @@ class MediaMetadataCheck:
     """Keys in media-ids but not on disk."""
     duplicate_ids: tuple[DuplicateId, ...] = ()
     """UUIDs that appear more than once within the album."""
+    invalid_ids: tuple[MediaId, ...] = ()
+    """
+    IDs that are not valid UUIDs.
+
+    Apart from :attr:`in_sync`: a refresh keeps the ID of a file that is there,
+    so it does not fix them.
+    """
 
     @property
     def in_sync(self) -> bool:
@@ -176,13 +184,15 @@ def check_media_metadata(
 
     all_results = [*source_results, *stale_source_results]
 
+    uuids = [uuid for r in all_results for uuid in r.uuids]
     return MediaMetadataCheck(
         has_media_metadata=True,
         image_count=sum(r.image_count for r in all_results),
         video_count=sum(r.video_count for r in all_results),
         new_keys=tuple(entry for r in all_results for entry in r.new),
         stale_keys=tuple(entry for r in all_results for entry in r.stale),
-        duplicate_ids=_find_duplicate_ids(
-            [uuid for r in all_results for uuid in r.uuids],
+        duplicate_ids=_find_duplicate_ids(uuids),
+        invalid_ids=tuple(
+            uuid for uuid in dict.fromkeys(uuids) if not is_valid_id(uuid)
         ),
     )

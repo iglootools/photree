@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -115,6 +117,22 @@ class TestGalleryRefreshStages:
         assert exit_code == 1
         assert "browsable/ contains a regular file" in output
         assert stray.read_text(encoding="utf-8") == "keep me"
+
+    @pytest.mark.parametrize("args", [(), ("--dry-run",)])
+    def test_member_id_that_is_not_a_uuid_is_reported_and_skipped(
+        self,
+        tmp_path: Path,
+        args: tuple[str, ...],
+    ) -> None:
+        """Regression: a typo in collection.yaml ended the refresh with a traceback."""
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        make_gallery_collection(gallery, "2024-07 - Summer", albums=["not-a-uuid"])
+
+        exit_code, output = _refresh(gallery, *args)
+
+        assert exit_code == 0, output
+        assert "2024-07 - Summer: album not-a-uuid" in output
+        assert "photree collection check --dir" in output
 
 
 def _setup_album_with_images(gallery: Path) -> Path:

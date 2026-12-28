@@ -7,7 +7,7 @@ from pathlib import Path
 import typer
 
 from photree.album.check.output import album as album_output
-from photree.album.id import format_album_external_id, format_image_external_id
+from photree.album.id import ALBUM_ID_PREFIX, IMAGE_ID_PREFIX, format_id_or_raw
 from photree.albums.batchcli.failures import batch_failures_report, investigate_commands
 from photree.albums.batchcli.resolution import make_display_fn
 from photree.albums.cmd_handler import BatchFailure
@@ -42,7 +42,7 @@ def on_check_end(progress: BatchProgressBar) -> Callable[[str, AlbumCheckEnd], N
 
     def on_end(name: str, end: AlbumCheckEnd) -> None:
         progress.on_end(
-            f"{name} ({format_album_external_id(end.album_id)})"
+            f"{name} ({format_id_or_raw(ALBUM_ID_PREFIX, end.album_id)})"
             if end.album_id is not None
             else name,
             success=end.success,
@@ -292,13 +292,13 @@ def _print_cross_album(cross_album: CrossAlbumCheckResult, cwd: Path) -> None:
     _print_duplicate_ids(
         "album",
         cross_album.duplicate_album_ids,
-        format_album_external_id,
+        lambda album_id: format_id_or_raw(ALBUM_ID_PREFIX, album_id),
         cwd,
     )
     _print_duplicate_ids(
         "media",
         cross_album.duplicate_media_ids,
-        format_image_external_id,
+        lambda media_id: format_id_or_raw(IMAGE_ID_PREFIX, media_id),
         cwd,
     )
 

@@ -12,7 +12,7 @@ from photree.album.id import (
     ALBUM_ID_PREFIX,
     IMAGE_ID_PREFIX,
     VIDEO_ID_PREFIX,
-    format_external_id,
+    format_id_or_raw,
 )
 from photree.album.naming import NamingIssueCode
 from photree.album.output import format_naming_issue
@@ -75,17 +75,13 @@ _ID_PREFIXES = {
 }
 
 
-def _shown_id(member_type: MemberType, member_id: MemberId) -> str:
-    """Return the external ID, or one that is not a valid UUID as it is written."""
-    try:
-        return format_external_id(_ID_PREFIXES[member_type], member_id)
-    except ValueError:
-        return member_id
-
-
 def format_member(member_type: MemberType, member_id: MemberId) -> str:
-    """Return ``<type> <external ID>``, e.g. ``album album_3K8vJxNm2cYpR7qWz5FhG``."""
-    return f"{member_type} {_shown_id(member_type, member_id)}"
+    """
+    Return ``<type> <external ID>``, e.g. ``album album_3K8vJxNm2cYpR7qWz5FhG``.
+
+    An ID that is not a valid UUID is shown as it is written.
+    """
+    return f"{member_type} {format_id_or_raw(_ID_PREFIXES[member_type], member_id)}"
 
 
 def _issue_member(issue: CollectionCheckIssue) -> str:
@@ -121,6 +117,10 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
                 if issue.config is not None
                 else "invalid combination of members, lifecycle and strategy"
             )
+        case CollectionIssueCode.INVALID_ID:
+            return f"id: {issue.invalid_id} is not a valid ID"
+        case CollectionIssueCode.INVALID_MEMBER_ID:
+            return f"{member} is not a valid ID"
         case (
             CollectionIssueCode.MISSING_ALBUM
             | CollectionIssueCode.MISSING_COLLECTION
