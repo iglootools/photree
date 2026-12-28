@@ -32,5 +32,8 @@ GpsRecordingId = NewType("GpsRecordingId", str)
 FaceClusterId = NewType("FaceClusterId", str)
 """The internal ID of a cluster of faces, kept when the faces are clustered again."""
 
+CommandId = NewType("CommandId", str)
+"""The ID of one run of a command that changes files, in the command log."""
+
 ExternalId = NewType("ExternalId", str)
 """An ID as ``<prefix>_<base58>``, whose prefix says what it is the ID of."""
