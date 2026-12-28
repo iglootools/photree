@@ -16,7 +16,7 @@ from photree.album.exif_cache.refresh import (
 )
 from photree.album.exif_cache.store import cache_path, load_exif_cache, save_exif_cache
 from photree.album.exif_cache.summary import load_capture_summary
-from photree.album.store.media_source import MAIN_MEDIA_SOURCE
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MAIN_MEDIA_SOURCE
 from photree.common.exif import POSITION_TAGS
 from photree.common.sysdeps import MissingSystemDependencyError
 from photree.foundation.metadata_io import InvalidMetadataError
@@ -45,7 +45,7 @@ class _FakeExifTool:
 
 
 def _cached_positions(album: Path) -> set[tuple[float | None, float | None]]:
-    cache = load_exif_cache(album, "main")
+    cache = load_exif_cache(album, DEFAULT_MEDIA_SOURCE)
     assert cache is not None
     return {(e.latitude, e.longitude) for e in cache.files.values()}
 
@@ -67,7 +67,7 @@ class TestExifCachePaths:
             exiftool=_FakeExifTool("2024:07:14 10:00:00"),
         )
 
-        cache = load_exif_cache(tmp_path, "main")
+        cache = load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert cache is not None
         assert cache.is_current
         assert {e.file_name for e in cache.files.values()} == {
@@ -92,7 +92,7 @@ class TestExifCachePaths:
 
     def test_old_cache_layout_is_rebuilt(self, tmp_path: Path) -> None:
         _album_with_same_stem_photo_and_video(tmp_path)
-        old = cache_path(tmp_path, "main")
+        old = cache_path(tmp_path, DEFAULT_MEDIA_SOURCE)
         old.parent.mkdir(parents=True)
         old.write_text(
             yaml.safe_dump(
@@ -114,7 +114,7 @@ class TestExifCachePaths:
             exiftool=_FakeExifTool("2024:07:14 10:00:00"),
         )
 
-        cache = load_exif_cache(tmp_path, "main")
+        cache = load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert cache is not None
         assert cache.version == EXIF_CACHE_VERSION
         assert "clip" not in cache.files
@@ -129,7 +129,7 @@ class TestExifCachePaths:
         _album_with_same_stem_photo_and_video(tmp_path)
         save_exif_cache(
             tmp_path,
-            "main",
+            DEFAULT_MEDIA_SOURCE,
             ExifCache(
                 version=EXIF_CACHE_VERSION,
                 files={
@@ -172,9 +172,13 @@ class TestExifCachePositions:
         _album_with_same_stem_photo_and_video(tmp_path)
         exiftool = _FakeExifTool("2024:07:14 10:00:00", (51.3, -116.2))
         refresh_exif_cache(tmp_path, exiftool=_FakeExifTool("2024:07:14 10:00:00"))
-        cache = load_exif_cache(tmp_path, "main")
+        cache = load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert cache is not None
-        save_exif_cache(tmp_path, "main", ExifCache(version=2, files=cache.files))
+        save_exif_cache(
+            tmp_path,
+            DEFAULT_MEDIA_SOURCE,
+            ExifCache(version=2, files=cache.files),
+        )
         assert load_capture_summary(tmp_path) is None
 
         refresh_exif_cache(tmp_path, exiftool=exiftool)
@@ -185,14 +189,14 @@ class TestExifCachePositions:
 
 class TestCorruptExifCache:
     def test_corrupt_exif_cache_raises_as_derived(self, tmp_path: Path) -> None:
-        write_file(cache_path(tmp_path, "main"), "")
+        write_file(cache_path(tmp_path, DEFAULT_MEDIA_SOURCE), "")
         with pytest.raises(InvalidMetadataError) as exc_info:
-            load_exif_cache(tmp_path, "main")
+            load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert exc_info.value.derived
 
     def test_forced_refresh_replaces_corrupt_exif_cache(self, tmp_path: Path) -> None:
         _album_with_same_stem_photo_and_video(tmp_path)
-        write_file(cache_path(tmp_path, "main"), "files: [unterminated")
+        write_file(cache_path(tmp_path, DEFAULT_MEDIA_SOURCE), "files: [unterminated")
 
         refresh_exif_cache(
             tmp_path,
@@ -200,7 +204,7 @@ class TestCorruptExifCache:
             force=True,
         )
 
-        cache = load_exif_cache(tmp_path, "main")
+        cache = load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert cache is not None
         assert set(cache.files) == {"main-jpg/clip", "main-vid/clip"}
 
@@ -209,11 +213,11 @@ class TestCorruptExifCache:
         tmp_path: Path,
     ) -> None:
         write_file(tmp_path / "ios-main/orig-img/IMG_0001.HEIC")
-        write_file(cache_path(tmp_path, "main"), "")
+        write_file(cache_path(tmp_path, DEFAULT_MEDIA_SOURCE), "")
 
         refresh_exif_cache(tmp_path, exiftool=_FakeExifTool("unused"), force=True)
 
-        cache = load_exif_cache(tmp_path, "main")
+        cache = load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert cache is not None
         assert cache.files == {}
 
@@ -230,7 +234,7 @@ class TestExifToolDiscovery:
         with pytest.raises(MissingSystemDependencyError):
             refresh_exif_cache(tmp_path, which=fake_which())
 
-        assert load_exif_cache(tmp_path, "main") is None
+        assert load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE) is None
 
 
 class TestExifCachePruning:
@@ -245,6 +249,6 @@ class TestExifCachePruning:
         assert result.by_media_source == (
             ("main", ExifCacheSourceResult(cached=1, refreshed=0, pruned=1)),
         )
-        cache = load_exif_cache(tmp_path, "main")
+        cache = load_exif_cache(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert cache is not None
         assert set(cache.files) == {"main-jpg/clip"}

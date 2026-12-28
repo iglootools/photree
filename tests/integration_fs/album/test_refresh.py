@@ -19,6 +19,7 @@ from photree.album.refresh import (
     refresh_media_metadata,
 )
 from photree.album.store.media_metadata import load_media_metadata
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import find_dirs_to_rebuild
@@ -71,8 +72,8 @@ class TestRefreshFreshAlbum:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert len(meta.media_sources["main"].images) == 2
-        assert len(meta.media_sources["main"].videos) == 1
+        assert len(meta.media_sources[DEFAULT_MEDIA_SOURCE].images) == 2
+        assert len(meta.media_sources[DEFAULT_MEDIA_SOURCE].videos) == 1
 
     def test_image_keys_are_image_numbers(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
@@ -82,7 +83,7 @@ class TestRefreshFreshAlbum:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        keys = set(meta.media_sources["main"].images.values())
+        keys = set(meta.media_sources[DEFAULT_MEDIA_SOURCE].images.values())
         assert keys == {"0410", "0411"}
 
     def test_video_keys_are_image_numbers(self, tmp_path: Path) -> None:
@@ -93,7 +94,7 @@ class TestRefreshFreshAlbum:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        keys = set(meta.media_sources["main"].videos.values())
+        keys = set(meta.media_sources[DEFAULT_MEDIA_SOURCE].videos.values())
         assert keys == {"0115"}
 
 
@@ -101,7 +102,7 @@ class TestCachesOfRemovedSources:
     def test_are_deleted_and_the_others_kept(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
         _setup_std_album(album)
-        for name in ("nelu", "gone"):
+        for name in (MediaSourceName("nelu"), MediaSourceName("gone")):
             save_face_data(album, name, FaceData.empty())
             save_face_state(album, name, FaceProcessingState())
             write_file(thumbs_dir(album, name) / "a.jpg")
@@ -145,12 +146,14 @@ class TestRefreshIdempotent:
         refresh_media_metadata(album)
         meta_before = load_media_metadata(album)
         assert meta_before is not None
-        uuids_before = set(meta_before.media_sources["main"].images.keys())
+        uuids_before = set(
+            meta_before.media_sources[DEFAULT_MEDIA_SOURCE].images.keys(),
+        )
 
         refresh_media_metadata(album)
         meta_after = load_media_metadata(album)
         assert meta_after is not None
-        uuids_after = set(meta_after.media_sources["main"].images.keys())
+        uuids_after = set(meta_after.media_sources[DEFAULT_MEDIA_SOURCE].images.keys())
 
         assert uuids_before == uuids_after
 
@@ -163,7 +166,9 @@ class TestRefreshNewFiles:
         refresh_media_metadata(album)
         meta_before = load_media_metadata(album)
         assert meta_before is not None
-        uuids_before = set(meta_before.media_sources["main"].images.keys())
+        uuids_before = set(
+            meta_before.media_sources[DEFAULT_MEDIA_SOURCE].images.keys(),
+        )
 
         write_file(album / "ios-main" / "orig-img" / "IMG_0412.HEIC")
 
@@ -174,7 +179,7 @@ class TestRefreshNewFiles:
 
         meta_after = load_media_metadata(album)
         assert meta_after is not None
-        uuids_after = set(meta_after.media_sources["main"].images.keys())
+        uuids_after = set(meta_after.media_sources[DEFAULT_MEDIA_SOURCE].images.keys())
         assert uuids_before < uuids_after  # subset — all old IDs preserved
         assert len(uuids_after) == 3
 
@@ -195,8 +200,8 @@ class TestRefreshRemovedFiles:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert len(meta.media_sources["main"].images) == 1
-        keys = set(meta.media_sources["main"].images.values())
+        assert len(meta.media_sources[DEFAULT_MEDIA_SOURCE].images) == 1
+        keys = set(meta.media_sources[DEFAULT_MEDIA_SOURCE].images.values())
         assert keys == {"0411"}
 
 
@@ -231,11 +236,11 @@ class TestRefreshMultipleSources:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert len(meta.media_sources["main"].images) == 2
-        assert len(meta.media_sources["nelu"].images) == 2
+        assert len(meta.media_sources[DEFAULT_MEDIA_SOURCE].images) == 2
+        assert len(meta.media_sources[MediaSourceName("nelu")].images) == 2
 
         # Std source keys are stems
-        std_keys = set(meta.media_sources["nelu"].images.values())
+        std_keys = set(meta.media_sources[MediaSourceName("nelu")].images.values())
         assert std_keys == {"DSC_1234", "DSC_5678"}
 
 
@@ -283,9 +288,9 @@ class TestPlanAlbumRefresh:
         plan = plan_album_refresh(album, link_mode=LinkMode.COPY)
 
         assert plan == AlbumRefreshPlan(
-            browsable_img=("main", "nelu"),
+            browsable_img=(DEFAULT_MEDIA_SOURCE, MediaSourceName("nelu")),
             browsable_vid=(),
-            jpeg=("main", "nelu"),
+            jpeg=(DEFAULT_MEDIA_SOURCE, MediaSourceName("nelu")),
             media_ids=True,
         )
 
@@ -364,7 +369,7 @@ class TestRefreshVideoExtensions:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert set(meta.media_sources["main"].videos.values()) == {"0115"}
+        assert set(meta.media_sources[DEFAULT_MEDIA_SOURCE].videos.values()) == {"0115"}
         assert file_names(album / "main-vid") == {"IMG_0115.MOV"}
         sources = discover_media_sources(album)
         assert check_media_metadata(album, media_sources=sources).in_sync
@@ -383,7 +388,7 @@ class TestRefreshVideoExtensions:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        videos = set(meta.media_sources["main"].videos.values())
+        videos = set(meta.media_sources[DEFAULT_MEDIA_SOURCE].videos.values())
         assert videos == {"VID_001", "VID_002"}
         assert file_names(album / "main-vid") == {"VID_001.MOV", "VID_002.MP4"}
 
@@ -397,8 +402,8 @@ def test_media_ids_use_injected_generator(tmp_path: Path) -> None:
 
     meta = load_media_metadata(tmp_path)
     assert meta is not None
-    assert meta.media_sources["main"].images == {"id-image": "0001"}
-    assert meta.media_sources["main"].videos == {"id-video": "0002"}
+    assert meta.media_sources[DEFAULT_MEDIA_SOURCE].images == {"id-image": "0001"}
+    assert meta.media_sources[DEFAULT_MEDIA_SOURCE].videos == {"id-video": "0002"}
 
 
 def test_undoing_a_refresh_has_the_next_one_rebuild_its_directories(

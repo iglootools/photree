@@ -11,6 +11,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.foundation.ids import MediaId
 from photree.foundation.layout import PHOTREE_DIR
@@ -27,7 +28,7 @@ class TestMediaMetadata:
         vid_id = generate_media_id()
         meta = MediaMetadata(
             media_sources={
-                "main": MediaSourceMediaMetadata(
+                DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                     images={img_id: "0410"},
                     videos={vid_id: "0115"},
                 ),
@@ -38,8 +39,8 @@ class TestMediaMetadata:
         loaded = load_media_metadata(album)
 
         assert loaded is not None
-        assert loaded.media_sources["main"].images[img_id] == "0410"
-        assert loaded.media_sources["main"].videos[vid_id] == "0115"
+        assert loaded.media_sources[DEFAULT_MEDIA_SOURCE].images[img_id] == "0410"
+        assert loaded.media_sources[DEFAULT_MEDIA_SOURCE].videos[vid_id] == "0115"
 
     def test_per_source_files(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
@@ -48,8 +49,10 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
-                    "bruno": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={MediaId("id1"): "0410"},
+                    ),
+                    MediaSourceName("bruno"): MediaSourceMediaMetadata(
                         images={MediaId("id2"): "DSC_1234"},
                     ),
                 },
@@ -67,7 +70,9 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={MediaId("id1"): "0410"},
+                    ),
                 },
             ),
         )
@@ -93,7 +98,9 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={MediaId("id1"): "0410"},
+                    ),
                 },
             ),
         )
@@ -112,11 +119,11 @@ class TestMediaMetadata:
         album.mkdir()
         meta = MediaMetadata(
             media_sources={
-                "main": MediaSourceMediaMetadata(
+                DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                     images={MediaId("id1"): "0410", MediaId("id2"): "0411"},
                     videos={MediaId("id3"): "0115"},
                 ),
-                "bruno": MediaSourceMediaMetadata(
+                MediaSourceName("bruno"): MediaSourceMediaMetadata(
                     images={MediaId("id4"): "DSC_1234"},
                     videos={},
                 ),
@@ -127,8 +134,11 @@ class TestMediaMetadata:
 
         assert loaded is not None
         assert len(loaded.media_sources) == 2
-        assert loaded.media_sources["main"].images == {"id1": "0410", "id2": "0411"}
-        assert loaded.media_sources["bruno"].videos == {}
+        assert loaded.media_sources[DEFAULT_MEDIA_SOURCE].images == {
+            "id1": "0410",
+            "id2": "0411",
+        }
+        assert loaded.media_sources[MediaSourceName("bruno")].videos == {}
 
     def test_stale_source_files_pruned(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
@@ -138,8 +148,10 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
-                    "bruno": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={MediaId("id1"): "0410"},
+                    ),
+                    MediaSourceName("bruno"): MediaSourceMediaMetadata(
                         images={MediaId("id2"): "DSC_1234"},
                     ),
                 },
@@ -150,7 +162,9 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={MediaId("id1"): "0410"},
+                    ),
                 },
             ),
         )

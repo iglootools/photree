@@ -20,7 +20,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common import filechanges
 from photree.common.filechanges import (
@@ -79,7 +79,7 @@ class MediaOpError(ValueError):
         rel_paths: tuple[str, ...] = (),
         subdir: str | None = None,
         conflicts: tuple[str, ...] = (),
-        media_sources: tuple[str, ...] = (),
+        media_sources: tuple[MediaSourceName, ...] = (),
     ) -> None:
         """Build the error from its *kind*, the album and the fields it reports."""
         self.kind = kind
@@ -298,7 +298,7 @@ def _check_move_conflicts(
 def _find_media_source_type_mismatches(
     groups: list[_MediaGroup],
     dest_media_sources: list[MediaSource],
-) -> tuple[str, ...]:
+) -> tuple[MediaSourceName, ...]:
     """Return the moved media sources' names the destination has with the other type."""
     dest_types = {ms.name: ms.media_source_type for ms in dest_media_sources}
     return tuple(
@@ -336,7 +336,9 @@ def _validate_move(groups: list[_MediaGroup], dest_album: Path) -> None:
         )
 
 
-def _moved_keys(groups: list[_MediaGroup]) -> dict[tuple[str, bool], frozenset[str]]:
+def _moved_keys(
+    groups: list[_MediaGroup],
+) -> dict[tuple[MediaSourceName, bool], frozenset[str]]:
     return {
         (g.ms.name, g.is_video): frozenset(
             g.ms.key_fn(f) for _, files in g.variants for f in files
@@ -380,7 +382,7 @@ def _transfer_ids(
 def compute_media_id_transfer(
     source: MediaMetadata,
     dest: MediaMetadata,
-    moved_keys: dict[tuple[str, bool], frozenset[str]],
+    moved_keys: dict[tuple[MediaSourceName, bool], frozenset[str]],
 ) -> tuple[MediaMetadata, MediaMetadata]:
     """
     Return the source's and destination's media IDs after a move.
@@ -435,7 +437,7 @@ class MediaMovePlan:
     source_album: Path
     dest_album: Path
     files_by_dir: tuple[tuple[str, tuple[str, ...]], ...]
-    moved_keys: dict[tuple[str, bool], frozenset[str]]
+    moved_keys: dict[tuple[MediaSourceName, bool], frozenset[str]]
     source_ids: MediaMetadata | None
     dest_ids: MediaMetadata | None
 
@@ -585,7 +587,7 @@ def _save_transferred_media_ids(
     dest_album: Path,
     source_ids: MediaMetadata | None,
     dest_ids: MediaMetadata | None,
-    moved_keys: dict[tuple[str, bool], frozenset[str]],
+    moved_keys: dict[tuple[MediaSourceName, bool], frozenset[str]],
 ) -> None:
     """Write the media IDs after the move, leaving untouched any that did not change."""
     source_before = source_ids or MediaMetadata()

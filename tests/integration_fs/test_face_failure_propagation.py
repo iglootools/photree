@@ -12,6 +12,7 @@ from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailu
 from photree.album.importer.album_import import AlbumImportResult
 from photree.album.importer.output import import_problems
 from photree.album.refresh import AlbumRefreshResult
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.albums.cmd_handler.importer import ImportFailureStage, result_failure
 from photree.albums.cmd_handler.refresh import IncompleteRefreshError, batch_refresh
 from photree.albums.output.step import format_step_error, format_step_error_labels
@@ -28,7 +29,7 @@ from tests.testkit import write_file
 
 _FACE_FAILURES = (
     (
-        "main",
+        DEFAULT_MEDIA_SOURCE,
         FaceFailure(
             "0001",
             FaceFailureStage.DETECTION,

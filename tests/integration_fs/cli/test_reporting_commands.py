@@ -14,6 +14,7 @@ from photree.album.exif_cache.protocol import (
 from photree.album.exif_cache.store import save_exif_cache
 from photree.album.id import format_album_external_id, generate_album_id
 from photree.album.refresh import refresh_album_derived_data
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
@@ -159,7 +160,7 @@ def _save_captures(album: Path, version: int) -> None:
     """Write *album*'s EXIF cache in layout *version*, holding one located photo."""
     save_exif_cache(
         album,
-        "main",
+        DEFAULT_MEDIA_SOURCE,
         ExifCache(
             version=version,
             files={

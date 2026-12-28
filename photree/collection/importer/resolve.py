@@ -34,6 +34,7 @@ from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import (
     IOS_DIR_PREFIX,
     STD_DIR_PREFIX,
+    MediaSourceName,
     MediaSourceType,
     ios_img_number,
     stem_key,
@@ -203,7 +204,10 @@ class ScannedCollection:
     collections: tuple[CollectionId, ...] = ()
 
 
-def _source_type(album_dir: Path, source_name: str) -> MediaSourceType | None:
+def _source_type(
+    album_dir: Path,
+    source_name: MediaSourceName,
+) -> MediaSourceType | None:
     """Tell a media source's type from its archive directory, if exactly one exists."""
     match (
         (album_dir / f"{IOS_DIR_PREFIX}{source_name}").is_dir(),

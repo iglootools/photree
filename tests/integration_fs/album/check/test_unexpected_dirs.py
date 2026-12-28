@@ -2,7 +2,12 @@ from pathlib import Path
 
 from photree.album.check.unexpected_dirs import check_unexpected_dirs
 from photree.album.staging import ios_import_dir, std_import_dir
-from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MAIN_MEDIA_SOURCE,
+    MediaSourceName,
+    std_media_source,
+)
 from photree.album.store.media_sources_discovery import discover_media_sources
 
 
@@ -80,8 +85,8 @@ class TestCheckUnexpectedDirs:
     def test_import_staging_dirs_not_flagged(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
         _setup_ios_album(album)
-        (album / ios_import_dir("main")).mkdir()
-        (album / std_import_dir("nelu")).mkdir()
+        (album / ios_import_dir(DEFAULT_MEDIA_SOURCE)).mkdir()
+        (album / std_import_dir(MediaSourceName("nelu"))).mkdir()
 
         result = check_unexpected_dirs(
             album,
@@ -127,7 +132,7 @@ class TestCheckUnexpectedDirs:
     def test_no_media_sources_only_expected(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
         (album / ".photree").mkdir(parents=True)
-        (album / ios_import_dir("main")).mkdir()
+        (album / ios_import_dir(DEFAULT_MEDIA_SOURCE)).mkdir()
 
         result = check_unexpected_dirs(
             album,

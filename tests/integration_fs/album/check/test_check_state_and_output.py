@@ -53,7 +53,12 @@ from photree.album.faces.protocol import (
 from photree.album.faces.store import FaceData, save_face_data, save_face_state
 from photree.album.faces.testkit import write_legacy_face_data
 from photree.album.jpeg import JpegConversionFailure
-from photree.album.store.media_source import ios_media_source, std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaSourceName,
+    ios_media_source,
+    std_media_source,
+)
 from photree.albums.output.check import duplicate_ids_report
 
 MAIN = ios_media_source("main")
@@ -91,8 +96,8 @@ def _face_data(keys: list[str]) -> FaceData:
 
 class TestFaceStateDesync:
     def test_in_sync(self, tmp_path: Path) -> None:
-        save_face_state(tmp_path, "main", _state(face_count=1))
-        save_face_data(tmp_path, "main", _face_data(["0410"]))
+        save_face_state(tmp_path, DEFAULT_MEDIA_SOURCE, _state(face_count=1))
+        save_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, _face_data(["0410"]))
 
         check = check_face_state(tmp_path, media_sources=[MAIN])
 
@@ -100,17 +105,17 @@ class TestFaceStateDesync:
         assert check.success
 
     def test_yaml_records_faces_but_npz_missing(self, tmp_path: Path) -> None:
-        save_face_state(tmp_path, "main", _state(face_count=2))
+        save_face_state(tmp_path, DEFAULT_MEDIA_SOURCE, _state(face_count=2))
 
         check = check_face_state(tmp_path, media_sources=[MAIN])
 
         assert check is not None
         assert check.npz_yaml_sync_errors == (
-            FaceSyncIssue("main", FaceSyncIssueKind.MISSING_NPZ),
+            FaceSyncIssue(DEFAULT_MEDIA_SOURCE, FaceSyncIssueKind.MISSING_NPZ),
         )
 
     def test_yaml_without_faces_needs_no_npz(self, tmp_path: Path) -> None:
-        save_face_state(tmp_path, "main", _state(face_count=0))
+        save_face_state(tmp_path, DEFAULT_MEDIA_SOURCE, _state(face_count=0))
 
         check = check_face_state(tmp_path, media_sources=[MAIN])
 
@@ -118,24 +123,24 @@ class TestFaceStateDesync:
         assert check.success
 
     def test_npz_without_yaml(self, tmp_path: Path) -> None:
-        save_face_data(tmp_path, "main", _face_data(["0410"]))
+        save_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, _face_data(["0410"]))
 
         check = check_face_state(tmp_path, media_sources=[MAIN])
 
         assert check is not None
         assert check.npz_yaml_sync_errors == (
-            FaceSyncIssue("main", FaceSyncIssueKind.MISSING_YAML),
+            FaceSyncIssue(DEFAULT_MEDIA_SOURCE, FaceSyncIssueKind.MISSING_YAML),
         )
 
     def test_legacy_npz_is_reported_not_read(self, tmp_path: Path) -> None:
-        save_face_state(tmp_path, "main", _state(face_count=1))
-        write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
+        save_face_state(tmp_path, DEFAULT_MEDIA_SOURCE, _state(face_count=1))
+        write_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, np.array(["0410"]))
 
         check = check_face_state(tmp_path, media_sources=[MAIN])
 
         assert check is not None
         assert check.npz_yaml_sync_errors == (
-            FaceSyncIssue("main", FaceSyncIssueKind.LEGACY_NPZ),
+            FaceSyncIssue(DEFAULT_MEDIA_SOURCE, FaceSyncIssueKind.LEGACY_NPZ),
         )
 
 
@@ -311,8 +316,11 @@ class TestCacheCheckOutput:
         check = FaceStateCheck(
             model_mismatch=True,
             npz_yaml_sync_errors=(
-                FaceSyncIssue("main [old]", FaceSyncIssueKind.MISSING_NPZ),
-                FaceSyncIssue("nelu", FaceSyncIssueKind.ARRAY_LENGTHS),
+                FaceSyncIssue(
+                    MediaSourceName("main [old]"),
+                    FaceSyncIssueKind.MISSING_NPZ,
+                ),
+                FaceSyncIssue(MediaSourceName("nelu"), FaceSyncIssueKind.ARRAY_LENGTHS),
             ),
         )
 
@@ -328,7 +336,7 @@ class TestCacheCheckOutput:
         ) in " ".join(output.split())
 
     def test_exif_cache_lists_at_most_five_sources(self) -> None:
-        sources = tuple(f"ms{i} [x]" for i in range(7))
+        sources = tuple(MediaSourceName(f"ms{i} [x]") for i in range(7))
 
         output = _render(
             format_exif_cache_check(ExifCacheStateCheck(sources), album_dir="album"),
@@ -341,7 +349,10 @@ class TestCacheCheckOutput:
 
     def test_exif_cache_fix_targets_the_album(self) -> None:
         output = _render(
-            format_exif_cache_check(ExifCacheStateCheck(("main",)), album_dir="a b"),
+            format_exif_cache_check(
+                ExifCacheStateCheck((DEFAULT_MEDIA_SOURCE,)),
+                album_dir="a b",
+            ),
         )
 
         assert (
@@ -368,13 +379,13 @@ class TestDerivedFailuresReport:
         report = derived_failures_report(
             (
                 (
-                    "main",
+                    DEFAULT_MEDIA_SOURCE,
                     JpegConversionFailure("IMG_0001 [a].HEIC", OSError("sips failed")),
                 ),
             ),
             (
                 (
-                    "main",
+                    DEFAULT_MEDIA_SOURCE,
                     FaceFailure(
                         "0002",
                         FaceFailureStage.DETECTION,

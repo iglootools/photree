@@ -21,7 +21,7 @@ from photree.album.regroup.split import (
     carry_out_album_split,
     plan_album_split,
 )
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.clihelpers.commands import changes_regrouped, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import (
@@ -128,7 +128,9 @@ def split_cmd(
             gallery_dir=gallery_dir,
             max_media=max_media,
             media_source=(
-                None if all_media_sources else media_source or DEFAULT_MEDIA_SOURCE
+                None
+                if all_media_sources
+                else MediaSourceName(media_source or DEFAULT_MEDIA_SOURCE)
             ),
             read_timestamps=runtime.read_timestamps,
         )

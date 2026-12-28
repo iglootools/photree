@@ -6,11 +6,12 @@ import numpy as np
 
 from photree.album.faces.protocol import EMBEDDING_DIM
 from photree.album.faces.store import data_path
+from photree.album.store.media_source import MediaSourceName
 
 
 def write_legacy_face_data(
     album_dir: Path,
-    media_source_name: str,
+    media_source_name: MediaSourceName,
     keys: np.ndarray,
 ) -> Path:
     """

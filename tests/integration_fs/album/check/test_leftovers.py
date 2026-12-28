@@ -4,6 +4,7 @@ from photree.album.check.leftovers import AlbumLeftoversCheck, check_album_lefto
 from photree.album.exif_cache.store import cache_path
 from photree.album.faces.store import state_path
 from photree.album.staging import ios_import_csv
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import ALBUM_YAML, MEDIA_IDS_DIR
 from photree.common.fs import temp_path
@@ -58,9 +59,9 @@ class TestCheckAlbumLeftovers:
         temps = (
             temp_path(album / PHOTREE_DIR / ALBUM_YAML),
             temp_path(album / PHOTREE_DIR / MEDIA_IDS_DIR / "main.yaml"),
-            temp_path(cache_path(album, "main")),
-            temp_path(state_path(album, "main")),
-            temp_path(album / PHOTREE_DIR / ios_import_csv("main")),
+            temp_path(cache_path(album, DEFAULT_MEDIA_SOURCE)),
+            temp_path(state_path(album, DEFAULT_MEDIA_SOURCE)),
+            temp_path(album / PHOTREE_DIR / ios_import_csv(DEFAULT_MEDIA_SOURCE)),
         )
         for temp in temps:
             write_file(temp)
@@ -79,6 +80,6 @@ class TestCheckAlbumLeftovers:
     ) -> None:
         album, _ = make_album(tmp_path, "2024-07-14 - Trip")
         write_file(album / ".notes.txt.tmp")
-        write_file(album / f".{ios_import_csv('main')}.tmp")
+        write_file(album / f".{ios_import_csv(DEFAULT_MEDIA_SOURCE)}.tmp")
 
         assert check_album_leftovers(album).temp_files == ()

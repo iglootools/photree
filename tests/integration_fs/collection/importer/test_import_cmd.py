@@ -12,6 +12,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.collection.id import generate_collection_id
 from photree.collection.importer.import_members import (
     CollectionImportError,
@@ -466,7 +467,7 @@ class TestCollectionsImportCmd:
             album_dir,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={generate_media_id(): "0001"},
                     ),
                 },

@@ -13,7 +13,7 @@ album level rather than inside either.
 
 import re
 
-from photree.album.store.media_source import MediaSourceType
+from photree.album.store.media_source import MediaSourceName, MediaSourceType
 
 TO_IMPORT_PREFIX = "to-import-"
 
@@ -24,17 +24,17 @@ STAGING_CSV_RE = re.compile(rf"^{re.escape(TO_IMPORT_PREFIX)}ios-(.+)\.csv$")
 """``to-import-ios-<name>.csv``; group 1 is the source name."""
 
 
-def ios_import_dir(name: str) -> str:
+def ios_import_dir(name: MediaSourceName) -> str:
     """Return the iOS import staging dir name (e.g. ``to-import-ios-main``)."""
     return f"{TO_IMPORT_PREFIX}{MediaSourceType.IOS}-{name}"
 
 
-def ios_import_csv(name: str) -> str:
+def ios_import_csv(name: MediaSourceName) -> str:
     """Return the iOS import CSV name (e.g. ``to-import-ios-main.csv``)."""
     return f"{ios_import_dir(name)}.csv"
 
 
-def std_import_dir(name: str) -> str:
+def std_import_dir(name: MediaSourceName) -> str:
     """Return the std import staging dir name (e.g. ``to-import-std-nelu``)."""
     return f"{TO_IMPORT_PREFIX}{MediaSourceType.STD}-{name}"
 

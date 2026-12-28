@@ -4,6 +4,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.exif_cache.protocol import EXIF_CACHE_DIR, ExifCache
+from photree.album.store.media_source import MediaSourceName
 from photree.common.filechanges import derived_change
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
@@ -19,12 +20,15 @@ def exif_cache_dir(album_dir: Path) -> Path:
     return album_dir / PHOTREE_DIR / EXIF_CACHE_DIR
 
 
-def cache_path(album_dir: Path, media_source_name: str) -> Path:
+def cache_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     """Return the path of one media source's EXIF cache file."""
     return exif_cache_dir(album_dir) / f"{media_source_name}.yaml"
 
 
-def load_exif_cache(album_dir: Path, media_source_name: str) -> ExifCache | None:
+def load_exif_cache(
+    album_dir: Path,
+    media_source_name: MediaSourceName,
+) -> ExifCache | None:
     """
     Load the EXIF cache, or return ``None`` when the file is absent.
 
@@ -41,14 +45,21 @@ def load_exif_cache(album_dir: Path, media_source_name: str) -> ExifCache | None
         raise exc.as_derived() from exc
 
 
-def save_exif_cache(album_dir: Path, media_source_name: str, cache: ExifCache) -> None:
+def save_exif_cache(
+    album_dir: Path,
+    media_source_name: MediaSourceName,
+    cache: ExifCache,
+) -> None:
     """Write *cache* as one media source's cache file, creating its directory."""
     path = cache_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_yaml(path, cache.model_dump(by_alias=True, mode="json"), derived=True)
 
 
-def drop_stale_exif_caches(album_dir: Path, media_sources: Iterable[str]) -> None:
+def drop_stale_exif_caches(
+    album_dir: Path,
+    media_sources: Iterable[MediaSourceName],
+) -> None:
     """Delete the EXIF cache of every media source but *media_sources*, by name."""
     keep = frozenset(cache_path(album_dir, name) for name in media_sources)
     directory = exif_cache_dir(album_dir)

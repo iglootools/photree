@@ -36,7 +36,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import KeyFn, MediaSource
+from photree.album.store.media_source import KeyFn, MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.needs_rebuild import (
     drop_stale_marks,
@@ -71,9 +71,9 @@ class AlbumRefreshPlan:
     choose their files as they run.
     """
 
-    browsable_img: tuple[str, ...] = ()
-    browsable_vid: tuple[str, ...] = ()
-    jpeg: tuple[str, ...] = ()
+    browsable_img: tuple[MediaSourceName, ...] = ()
+    browsable_vid: tuple[MediaSourceName, ...] = ()
+    jpeg: tuple[MediaSourceName, ...] = ()
     media_ids: bool = False
     force_exif_cache: bool = False
     faces: FaceRefreshStep | None = None
@@ -94,8 +94,8 @@ class AlbumRefreshResult:
     """
 
     plan: AlbumRefreshPlan = field(default_factory=AlbumRefreshPlan)
-    jpeg_failures: tuple[tuple[str, JpegConversionFailure], ...] = ()
-    face_failures: tuple[tuple[str, FaceFailure], ...] = ()
+    jpeg_failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...] = ()
+    face_failures: tuple[tuple[MediaSourceName, FaceFailure], ...] = ()
 
     @property
     def success(self) -> bool:
@@ -144,7 +144,7 @@ class MediaSourceRefreshResult:
 class RefreshResult:
     """The outcome of refreshing an album's media IDs, per media source name."""
 
-    by_media_source: tuple[tuple[str, MediaSourceRefreshResult], ...]
+    by_media_source: tuple[tuple[MediaSourceName, MediaSourceRefreshResult], ...]
 
     @property
     def changed(self) -> bool:
@@ -207,7 +207,7 @@ def _reassign_duplicate_ids(
     metadata: MediaMetadata,
     *,
     new_id: Callable[[], MediaId],
-) -> tuple[MediaMetadata, dict[str, int]]:
+) -> tuple[MediaMetadata, dict[MediaSourceName, int]]:
     """
     Give a new ID to every item whose ID an earlier item of the album holds.
 
@@ -228,7 +228,7 @@ def _reassign_duplicate_ids(
     }
 
     def remint(
-        name: str,
+        name: MediaSourceName,
         ids: dict[MediaId, str],
         *,
         is_video: bool,

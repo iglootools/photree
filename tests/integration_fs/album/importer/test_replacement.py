@@ -11,6 +11,7 @@ from photree.album.importer.collision import (
 )
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.album.store.media_metadata import load_media_metadata
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.foundation.linking import LinkMode
 from tests.fakes import copy_convert_single
 from tests.testkit import file_names, write_file
@@ -29,7 +30,7 @@ def _import(album: Path, ic: Path, *, replace: bool = False) -> None:
 
 def _stage_ios(album: Path, *names: str) -> None:
     for name in names:
-        write_file(album / ios_import_dir("main") / name)
+        write_file(album / ios_import_dir(DEFAULT_MEDIA_SOURCE) / name)
 
 
 def _ids(album: Path) -> dict[str, str]:
@@ -80,7 +81,7 @@ class TestReplaceIosEdits:
         ):
             assert (album / copy).read_text() == "second edit"
         assert _ids(album) == ids
-        assert not (album / ios_import_dir("main")).exists()
+        assert not (album / ios_import_dir(DEFAULT_MEDIA_SOURCE)).exists()
 
     def test_first_edit_takes_the_place_of_the_original(
         self,
@@ -154,12 +155,12 @@ class TestReplaceIosEdits:
         _import(album, ic, replace=True)
 
         assert archived.stat().st_ino == inode
-        assert not (album / ios_import_dir("main")).exists()
+        assert not (album / ios_import_dir(DEFAULT_MEDIA_SOURCE)).exists()
 
 
 class TestReplaceStdEdits:
     def _import_std(self, album: Path, stem: str, orig: str, edit: str) -> None:
-        staging = album / std_import_dir("nelu")
+        staging = album / std_import_dir(MediaSourceName("nelu"))
         write_file(staging / f"orig/{stem}.jpg", orig)
         write_file(staging / f"edit/{stem}.jpg", edit)
         _import(album, album.parent / "ic", replace=True)
@@ -173,14 +174,17 @@ class TestReplaceStdEdits:
 
         assert (album / "nelu-img/a.jpg").read_text() == "second edit"
         assert _ids(album) == ids
-        assert not (album / std_import_dir("nelu")).exists()
+        assert not (album / std_import_dir(MediaSourceName("nelu"))).exists()
 
     def test_first_edit_named_as_the_original_reaches_the_browsable_dir(
         self,
         tmp_path: Path,
     ) -> None:
         album = tmp_path / "2024-07-14 - Trip"
-        write_file(album / std_import_dir("nelu") / "orig/a.jpg", "original")
+        write_file(
+            album / std_import_dir(MediaSourceName("nelu")) / "orig/a.jpg",
+            "original",
+        )
         _import(album, tmp_path / "ic")
 
         self._import_std(album, "a", "original", "edit")

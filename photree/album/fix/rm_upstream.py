@@ -18,7 +18,7 @@ from photree.album.fix.helpers import require_archive
 from photree.album.formats import IMG_EXTENSIONS
 from photree.album.jpeg import jpeg_name
 from photree.album.store.file_matching import find_files_by_key
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.album.store.needs_rebuild import needs_rebuild
 from photree.common.filechanges import delete_files
 from photree.common.fs import list_files
@@ -42,7 +42,7 @@ class SignalSkipReason(StrEnum):
 class RmUpstreamSkip:
     """A browsable directory ignored as a deletion signal, and why."""
 
-    media_source: str
+    media_source: MediaSourceName
     directory: str  # album-relative, e.g. "main-jpg"
     reason: SignalSkipReason
 
@@ -54,7 +54,12 @@ class RmUpstreamRefusedError(ValueError):
     Raised before anything is deleted. Pass ``force`` to proceed.
     """
 
-    def __init__(self, media_source: str, kind: MediaKind, key_count: int) -> None:
+    def __init__(
+        self,
+        media_source: MediaSourceName,
+        kind: MediaKind,
+        key_count: int,
+    ) -> None:
         """Build the error from the media source, the media kind and its key count."""
         self.media_source = media_source
         self.kind = kind
@@ -74,7 +79,11 @@ class RmUpstreamRebuildNeededError(ValueError):
     Refreshing the album rebuilds the directories.
     """
 
-    def __init__(self, media_source: str, directories: tuple[str, ...]) -> None:
+    def __init__(
+        self,
+        media_source: MediaSourceName,
+        directories: tuple[str, ...],
+    ) -> None:
         """Build the error from the media source and the directories to rebuild."""
         self.media_source = media_source
         self.directories = directories

@@ -14,6 +14,7 @@ from photree.album.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
 from photree.album.exif_cache.store import exif_cache_dir, save_exif_cache
 from photree.album.faces.store import FaceData, faces_dir, save_face_data
 from photree.album.store.media_metadata import load_media_metadata
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
 from photree.album.store.protocol import CURATED_DIR
@@ -299,7 +300,7 @@ class TestRefresh:
 
         assert result.exit_code == 0, result.output
         images = [
-            media.media_sources["main"].images
+            media.media_sources[DEFAULT_MEDIA_SOURCE].images
             for part in sorted(inbox.glob("2024-07-14 - *"))
             if (media := load_media_metadata(part)) is not None
         ]
@@ -389,7 +390,7 @@ class TestMediaSources:
                 "std-nelu": {"p": "2024-07-15T13:00:00"},
             },
         )
-        for name in ("main", "nelu"):
+        for name in (DEFAULT_MEDIA_SOURCE, MediaSourceName("nelu")):
             save_face_data(album, name, FaceData.empty())
             save_exif_cache(album, name, ExifCache(version=EXIF_CACHE_VERSION))
 
@@ -455,9 +456,13 @@ class TestFilesAndIds:
 
         parts = [parent / f"2024-07-14 - 0{n} - Lake" for n in (1, 2)]
         loaded = [load_media_metadata(p) for p in parts]
-        images = [m.media_sources["main"].images for m in loaded if m is not None]
+        images = [
+            m.media_sources[DEFAULT_MEDIA_SOURCE].images
+            for m in loaded
+            if m is not None
+        ]
         assert [set(i.values()) for i in images] == [{"b", "c"}, {"a", "d"}]
-        assert images[0] | images[1] == media.media_sources["main"].images
+        assert images[0] | images[1] == media.media_sources[DEFAULT_MEDIA_SOURCE].images
         assert load_album_metadata(parts[0]) == album_id
         assert load_album_metadata(parts[1]) not in (None, album_id)
 

@@ -23,6 +23,7 @@ from photree.album.refresh import (
     RefreshFn,
     refresh_album_derived_data,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.exif import ExifTagReader
@@ -68,7 +69,7 @@ def _refresh_with_face_failure(
     return AlbumRefreshResult(
         face_failures=(
             (
-                "main",
+                DEFAULT_MEDIA_SOURCE,
                 FaceFailure(
                     "0001",
                     FaceFailureStage.DETECTION,

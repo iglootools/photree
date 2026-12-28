@@ -4,6 +4,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.common.replacement import ExchangeFn, exchange_paths
 from photree.foundation.ids import AlbumId
 from photree.foundation.staging import StagingKind, staging_dir
@@ -34,7 +35,7 @@ def _state(face_count: int) -> GalleryFaceState:
             faces=[
                 FaceReference(
                     album_id="album",
-                    media_source="main",
+                    media_source=DEFAULT_MEDIA_SOURCE,
                     media_key=f"{i:04d}",
                     face_index=0,
                 )
@@ -42,7 +43,9 @@ def _state(face_count: int) -> GalleryFaceState:
             ],
         ),
         clusters=FaceClusteringResult(threshold=0.45, face_count=face_count),
-        checksums=AlbumFaceChecksums(albums={AlbumId("album"): {"main": "checksum"}}),
+        checksums=AlbumFaceChecksums(
+            albums={AlbumId("album"): {DEFAULT_MEDIA_SOURCE: "checksum"}},
+        ),
     )
 
 

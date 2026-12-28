@@ -14,7 +14,11 @@ from photree.album.stats.models import (
     SizeStats,
     YearStats,
 )
-from photree.album.store.media_source import MediaSourceType
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaSourceName,
+    MediaSourceType,
+)
 
 
 def _gb(n: float) -> int:
@@ -37,7 +41,7 @@ def _rb(
 
 
 _IOS_MAIN = MediaSourceStats(
-    name="main",
+    name=DEFAULT_MEDIA_SOURCE,
     media_source_type=MediaSourceType.IOS,
     total=SizeStats(file_count=1842, apparent_bytes=_gb(48.3), on_disk_bytes=_gb(32.1)),
     archive=SizeStats(
@@ -102,7 +106,7 @@ _IOS_MAIN = MediaSourceStats(
 )
 
 _PLAIN_NELU = MediaSourceStats(
-    name="nelu",
+    name=MediaSourceName("nelu"),
     media_source_type=MediaSourceType.STD,
     total=SizeStats(file_count=186, apparent_bytes=_gb(6.2), on_disk_bytes=_gb(6.2)),
     archive=SizeStats(file_count=0, apparent_bytes=0, on_disk_bytes=0),
@@ -406,7 +410,7 @@ _GALLERY_AGGREGATE = AggregateStats(
 ALBUMS_STATS = AlbumsStats(
     album_count=3,
     aggregate=_GALLERY_AGGREGATE,
-    unique_media_source_names=("main", "nelu"),
+    unique_media_source_names=(DEFAULT_MEDIA_SOURCE, MediaSourceName("nelu")),
     by_year=(
         YearStats(
             year="2024",

@@ -12,13 +12,18 @@ from photree.album.regroup.split import (
     compute_parts,
     compute_placed_items,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 
 
-def _item(key: str, source: str = "main") -> MediaItem:
-    return MediaItem(source, key, is_video=False)
+def _item(key: str, source: str = DEFAULT_MEDIA_SOURCE) -> MediaItem:
+    return MediaItem(MediaSourceName(source), key, is_video=False)
 
 
-def _timed(key: str, at: str, source: str = "main") -> TimedItem:
+def _timed(
+    key: str,
+    at: str,
+    source: str = DEFAULT_MEDIA_SOURCE,
+) -> TimedItem:
     timestamp = datetime.fromisoformat(at)
     return TimedItem(_item(key, source), timestamp, timestamp)
 

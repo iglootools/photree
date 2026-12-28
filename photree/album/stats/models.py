@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from enum import StrEnum, auto
 
-from photree.album.store.media_source import MediaSourceType
+from photree.album.store.media_source import MediaSourceName, MediaSourceType
 
 
 class StorageRole(StrEnum):
@@ -48,7 +48,7 @@ class FormatStats:
 class MediaSourceStats:
     """Sizes and media counts of one media source of an album."""
 
-    name: str
+    name: MediaSourceName
     media_source_type: MediaSourceType
     total: SizeStats
     archive: SizeStats  # archive subtree (ios-{name}/ or std-{name}/); zero when absent
@@ -132,6 +132,6 @@ class AlbumsStats:
 
     album_count: int
     aggregate: AggregateStats
-    unique_media_source_names: tuple[str, ...]
+    unique_media_source_names: tuple[MediaSourceName, ...]
     by_year: tuple[YearStats, ...]
     cache_storage: SizeStats | None = None

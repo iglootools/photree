@@ -38,7 +38,7 @@ from photree.album.faces.store import (
     thumbs_dir,
 )
 from photree.album.store.file_matching import dedup_media_dict
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.filechanges import derived_change
 from photree.common.fs import list_files
@@ -71,7 +71,7 @@ class FaceSourceRefreshResult:
 class FaceRefreshResult:
     """The outcome of refreshing an album's face data, per media source name."""
 
-    by_media_source: tuple[tuple[str, FaceSourceRefreshResult], ...]
+    by_media_source: tuple[tuple[MediaSourceName, FaceSourceRefreshResult], ...]
 
     @property
     def total_faces(self) -> int:
@@ -84,7 +84,7 @@ class FaceRefreshResult:
         return any(r.changed for _, r in self.by_media_source)
 
     @property
-    def failures(self) -> tuple[tuple[str, FaceFailure], ...]:
+    def failures(self) -> tuple[tuple[MediaSourceName, FaceFailure], ...]:
         """``(media_source, failure)`` pairs across every source."""
         return tuple(
             (name, failure)
@@ -177,7 +177,7 @@ class FaceSourcePlan:
 class FaceRefreshPlan:
     """What a face refresh does to each media source, by media source name."""
 
-    by_media_source: tuple[tuple[str, FaceSourcePlan], ...]
+    by_media_source: tuple[tuple[MediaSourceName, FaceSourcePlan], ...]
 
 
 def plan_face_refresh(

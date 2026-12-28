@@ -14,6 +14,7 @@ from pathlib import Path
 
 from pydantic import Field
 
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.common.filechanges import delete_path, make_dirs
 from photree.foundation.ids import MediaId
@@ -44,7 +45,7 @@ class MediaSourceMediaMetadata(PhotreeModel):
 class MediaMetadata(PhotreeModel):
     """The media IDs of an album, by media source name."""
 
-    media_sources: dict[str, MediaSourceMediaMetadata] = Field(
+    media_sources: dict[MediaSourceName, MediaSourceMediaMetadata] = Field(
         default_factory=dict,
         description="Media source name -> media ID mappings.",
     )
@@ -54,7 +55,7 @@ def _media_ids_dir(album_dir: Path) -> Path:
     return album_dir / PHOTREE_DIR / MEDIA_IDS_DIR
 
 
-def _source_path(album_dir: Path, source_name: str) -> Path:
+def _source_path(album_dir: Path, source_name: MediaSourceName) -> Path:
     return _media_ids_dir(album_dir) / f"{source_name}.yaml"
 
 
@@ -78,7 +79,10 @@ def load_media_metadata(album_dir: Path) -> MediaMetadata | None:
     """
     ids_dir = _media_ids_dir(album_dir)
     sources = (
-        {path.stem: _load_source_file(path) for path in sorted(ids_dir.glob("*.yaml"))}
+        {
+            MediaSourceName(path.stem): _load_source_file(path)
+            for path in sorted(ids_dir.glob("*.yaml"))
+        }
         if ids_dir.is_dir()
         else {}
     )

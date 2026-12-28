@@ -15,6 +15,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     load_media_metadata,
 )
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.metadata import load_album_metadata
 from photree.albums.batchcli.resolution import format_album_name
 from photree.clihelpers.console import err_console
@@ -65,7 +66,10 @@ def _csv_rows(albums: list[_AlbumMedia]) -> list[list[str]]:
     ]
 
 
-def _source_lines(source_name: str, source: MediaSourceMediaMetadata) -> list[str]:
+def _source_lines(
+    source_name: MediaSourceName,
+    source: MediaSourceMediaMetadata,
+) -> list[str]:
     """Unindented lines for one media source (nested levels indented here)."""
     return [
         f"{source_name}:",

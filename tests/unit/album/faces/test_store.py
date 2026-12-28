@@ -26,6 +26,7 @@ from photree.album.faces.store import (
     state_path,
 )
 from photree.album.faces.testkit import write_legacy_face_data
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.foundation.metadata_io import InvalidMetadataError
 
 
@@ -59,8 +60,8 @@ class TestFaceDataIO:
         album.mkdir()
         original = _sample_face_data(["0410", "0411"], [0, 0])
 
-        save_face_data(album, "main", original)
-        loaded = load_face_data(album, "main")
+        save_face_data(album, DEFAULT_MEDIA_SOURCE, original)
+        loaded = load_face_data(album, DEFAULT_MEDIA_SOURCE)
 
         assert loaded is not None
         assert loaded.count == 2
@@ -69,7 +70,7 @@ class TestFaceDataIO:
         np.testing.assert_array_almost_equal(loaded.embeddings, original.embeddings)
 
     def test_load_missing_returns_none(self, tmp_path: Path) -> None:
-        assert load_face_data(tmp_path, "main") is None
+        assert load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE) is None
 
 
 class TestFaceStateIO:
@@ -92,8 +93,8 @@ class TestFaceStateIO:
             },
         )
 
-        save_face_state(album, "main", state)
-        loaded = load_face_state(album, "main")
+        save_face_state(album, DEFAULT_MEDIA_SOURCE, state)
+        loaded = load_face_state(album, DEFAULT_MEDIA_SOURCE)
 
         assert loaded is not None
         assert loaded.model_name == DEFAULT_MODEL_NAME
@@ -102,7 +103,7 @@ class TestFaceStateIO:
         assert loaded.processed_keys["0410"].orig_width == 4032
 
     def test_load_missing_returns_none(self, tmp_path: Path) -> None:
-        assert load_face_state(tmp_path, "main") is None
+        assert load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE) is None
 
 
 class TestFilterFaceData:
@@ -154,7 +155,7 @@ def _write_booby_trapped_legacy_file(album: Path) -> Path:
     """Write a legacy file whose ``keys`` creates a marker when unpickled."""
     return write_legacy_face_data(
         album,
-        "main",
+        DEFAULT_MEDIA_SOURCE,
         np.array([_RunsCodeWhenUnpickled(album / "unpickled")], dtype=object),
     )
 
@@ -170,9 +171,12 @@ class TestFaceDataFormat:
         assert (tmp_path / "unpickled").exists()
 
     def test_keys_are_saved_as_unicode_not_objects(self, tmp_path: Path) -> None:
-        save_face_data(tmp_path, "main", _sample_face_data(["0410"], [0]))
+        save_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, _sample_face_data(["0410"], [0]))
 
-        with np.load(data_path(tmp_path, "main"), allow_pickle=False) as npz:
+        with np.load(
+            data_path(tmp_path, DEFAULT_MEDIA_SOURCE),
+            allow_pickle=False,
+        ) as npz:
             assert npz["keys"].dtype.kind == "U"
 
     def test_object_keys_from_caller_are_saved_as_unicode(
@@ -183,56 +187,60 @@ class TestFaceDataFormat:
 
         save_face_data(
             tmp_path,
-            "main",
+            DEFAULT_MEDIA_SOURCE,
             FaceData(**{**vars(data), "keys": data.keys.astype(object)}),
         )
 
-        assert not has_legacy_face_data(tmp_path, "main")
+        assert not has_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
 
     def test_legacy_file_is_rejected_without_unpickling(self, tmp_path: Path) -> None:
         _write_booby_trapped_legacy_file(tmp_path)
 
         with pytest.raises(LegacyFaceDataError) as exc_info:
-            load_face_data(tmp_path, "main")
+            load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
 
         assert exc_info.value.derived
         assert not (tmp_path / "unpickled").exists()
 
     def test_legacy_file_is_detected(self, tmp_path: Path) -> None:
-        write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
+        write_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, np.array(["0410"]))
 
-        assert has_legacy_face_data(tmp_path, "main")
+        assert has_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
 
     def test_missing_file_is_not_legacy(self, tmp_path: Path) -> None:
-        assert not has_legacy_face_data(tmp_path, "main")
+        assert not has_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
 
     def test_truncated_file_raises_as_derived(self, tmp_path: Path) -> None:
-        save_face_data(tmp_path, "main", _sample_face_data(["0410"], [0]))
-        path = data_path(tmp_path, "main")
+        save_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, _sample_face_data(["0410"], [0]))
+        path = data_path(tmp_path, DEFAULT_MEDIA_SOURCE)
         path.write_bytes(path.read_bytes()[:100])
 
         with pytest.raises(InvalidMetadataError) as exc_info:
-            load_face_data(tmp_path, "main")
+            load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
 
         assert exc_info.value.derived
         assert exc_info.value.path == path
 
     def test_file_without_keys_raises_as_derived(self, tmp_path: Path) -> None:
-        path = data_path(tmp_path, "main")
+        path = data_path(tmp_path, DEFAULT_MEDIA_SOURCE)
         path.parent.mkdir(parents=True)
         np.savez_compressed(path, other=np.zeros(1))
 
         with pytest.raises(InvalidMetadataError) as exc_info:
-            load_face_data(tmp_path, "main")
+            load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
 
         assert exc_info.value.derived
 
 
 class TestReadFaceCount:
     def test_counts_faces(self, tmp_path: Path) -> None:
-        save_face_data(tmp_path, "main", _sample_face_data(["0410", "0410"], [0, 1]))
+        save_face_data(
+            tmp_path,
+            DEFAULT_MEDIA_SOURCE,
+            _sample_face_data(["0410", "0410"], [0, 1]),
+        )
 
-        assert read_face_count(data_path(tmp_path, "main")) == 2
+        assert read_face_count(data_path(tmp_path, DEFAULT_MEDIA_SOURCE)) == 2
 
     def test_counts_legacy_file_without_unpickling(self, tmp_path: Path) -> None:
         path = _write_booby_trapped_legacy_file(tmp_path)
@@ -243,11 +251,11 @@ class TestReadFaceCount:
 
 class TestCorruptFaceState:
     def test_corrupt_state_raises_as_derived(self, tmp_path: Path) -> None:
-        path = state_path(tmp_path, "main")
+        path = state_path(tmp_path, DEFAULT_MEDIA_SOURCE)
         path.parent.mkdir(parents=True)
         path.write_text("- not a mapping\n", encoding="utf-8")
 
         with pytest.raises(InvalidMetadataError) as exc_info:
-            load_face_state(tmp_path, "main")
+            load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE)
 
         assert exc_info.value.derived

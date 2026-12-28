@@ -20,6 +20,7 @@ from photree.album.naming import (
     NamingIssue,
     NamingIssueCode,
 )
+from photree.album.store.media_source import MediaSourceName
 from photree.common.fs import relative_path
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.output import format_metadata_problem
@@ -100,7 +101,7 @@ def _format_malformed_part(digits: str) -> str:
     return f'part number "{digits}" must be exactly two digits (01, 02, ...){fix}'
 
 
-def format_jpeg_failure(source: str, failure: JpegConversionFailure) -> str:
+def format_jpeg_failure(source: MediaSourceName, failure: JpegConversionFailure) -> str:
     """Return the ``source/file: reason`` line for a JPEG that failed to convert."""
     reason = str(failure.cause) if failure.cause is not None else "unknown error"
     return f"{source}/{failure.filename}: {reason}"

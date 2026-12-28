@@ -10,7 +10,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     load_media_metadata,
 )
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.foundation.ids import MediaId
 
 
@@ -25,7 +25,7 @@ class MediaType(StrEnum):
 class UnmatchedKey:
     """A media key present on disk but not in media-ids, or vice versa."""
 
-    media_source: str
+    media_source: MediaSourceName
     media_type: MediaType
     key: str
 
@@ -66,7 +66,7 @@ class MediaMetadataCheck:
 def _diff_keys(
     existing_keys: set[str],
     disk_keys: set[str],
-    ms_name: str,
+    ms_name: MediaSourceName,
     media_type: MediaType,
 ) -> tuple[tuple[UnmatchedKey, ...], tuple[UnmatchedKey, ...]]:
     """Return ``(new_entries, stale_entries)`` as sorted tuples."""
@@ -116,7 +116,7 @@ def _check_media_source(
 
 
 def _stale_source_result(
-    ms_name: str,
+    ms_name: MediaSourceName,
     ms_meta: MediaSourceMediaMetadata,
 ) -> _SourceCheckResult:
     """Build a check result for a media source that no longer exists on disk."""

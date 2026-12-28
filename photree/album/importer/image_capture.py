@@ -37,7 +37,11 @@ from photree.album.importer.selection import (
 from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_files
 from photree.album.importer.tasks import ImportTask
 from photree.album.store.file_matching import pick_media_priority
-from photree.album.store.media_source import MediaSource, ios_img_number
+from photree.album.store.media_source import (
+    MediaSource,
+    MediaSourceName,
+    ios_img_number,
+)
 from photree.common.filechanges import delete_path
 from photree.common.fs import file_ext, list_files
 
@@ -185,7 +189,7 @@ class IosSourceImportResult:
     failure.
     """
 
-    media_source_name: str
+    media_source_name: MediaSourceName
     plan: ImportPlan
     processed: frozenset[str]
     unprocessed: tuple[str, ...]

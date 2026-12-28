@@ -25,14 +25,19 @@ from photree.album.importer.image_capture import (
 )
 from photree.album.importer.selection import read_selection_csv
 from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
-from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MAIN_MEDIA_SOURCE,
+    MediaSourceName,
+    std_media_source,
+)
 from photree.common.fs import list_files
 from photree.foundation.linking import LinkMode
 from tests.fakes import noop_convert
 from tests.testkit import write_file
 
-SEL_DIR = ios_import_dir("main")
-SEL_CSV = ios_import_csv("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
+SEL_CSV = ios_import_csv(DEFAULT_MEDIA_SOURCE)
 STAGE_IMPORT_IOS_MAIN = "import-ios-main"
 
 
@@ -801,8 +806,10 @@ class TestCollisionBeforeMutation:
         nelu = std_media_source("nelu")
         (album / nelu.orig_img_dir).mkdir(parents=True)
         (album / nelu.orig_img_dir / "a.jpg").write_text("existing")
-        (album / std_import_dir("nelu") / "orig").mkdir(parents=True)
-        (album / std_import_dir("nelu") / "orig" / "a.jpg").write_text("incoming")
+        (album / std_import_dir(MediaSourceName("nelu")) / "orig").mkdir(parents=True)
+        (album / std_import_dir(MediaSourceName("nelu")) / "orig" / "a.jpg").write_text(
+            "incoming",
+        )
         return album, ic_dir
 
     def test_validation_reports_collision(self, tmp_path: Path) -> None:

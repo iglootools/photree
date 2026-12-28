@@ -8,6 +8,7 @@ from photree.album.store.media_source import (
     IOS_DIR_PREFIX,
     STD_DIR_PREFIX,
     MediaSource,
+    MediaSourceName,
     ios_media_source,
     std_media_source,
 )
@@ -41,7 +42,7 @@ class MediaSourceConflictError(ValueError):
     the message.
     """
 
-    def __init__(self, album_dir: Path, names: tuple[str, ...]) -> None:
+    def __init__(self, album_dir: Path, names: tuple[MediaSourceName, ...]) -> None:
         """Build the error from the album's directory and the conflicting names."""
         self.album_dir = album_dir
         self.names = names
@@ -51,23 +52,27 @@ class MediaSourceConflictError(ValueError):
         )
 
 
-def _archive_names(album_dir: Path) -> tuple[frozenset[str], frozenset[str]]:
+def _archive_names(
+    album_dir: Path,
+) -> tuple[frozenset[MediaSourceName], frozenset[MediaSourceName]]:
     if not album_dir.is_dir():
         return frozenset(), frozenset()
     subdirs = [d for d in album_dir.iterdir() if d.is_dir()]
     return (
         frozenset(
-            d.name.removeprefix(IOS_DIR_PREFIX)
+            MediaSourceName(d.name.removeprefix(IOS_DIR_PREFIX))
             for d in subdirs
             if _is_ios_source_dir(d)
         ),
         frozenset(
-            d.name.removeprefix(STD_DIR_PREFIX) for d in subdirs if is_std_source_dir(d)
+            MediaSourceName(d.name.removeprefix(STD_DIR_PREFIX))
+            for d in subdirs
+            if is_std_source_dir(d)
         ),
     )
 
 
-def find_media_source_conflicts(album_dir: Path) -> tuple[str, ...]:
+def find_media_source_conflicts(album_dir: Path) -> tuple[MediaSourceName, ...]:
     """
     Return media source names backed by both an iOS and a std archive.
 

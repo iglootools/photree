@@ -14,6 +14,7 @@ import numpy as np
 from photree.album.faces.protocol import EMBEDDING_DIM, FACES_DIR
 from photree.album.faces.store import load_face_data, read_face_count
 from photree.album.store.album_discovery import discover_gallery_albums
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.metadata import load_album_metadata
 from photree.foundation.ids import AlbumId, FaceClusterId
 from photree.foundation.layout import PHOTREE_DIR
@@ -104,7 +105,7 @@ class _SourceStatus(StrEnum):
 class _AlbumFaceSource:
     album_id: AlbumId
     album_dir: Path
-    media_source: str
+    media_source: MediaSourceName
     npz_path: Path
     checksum: str
 
@@ -113,7 +114,7 @@ class _AlbumFaceSource:
 class _ChangeSet:
     new_sources: tuple[_AlbumFaceSource, ...]
     modified_sources: tuple[_AlbumFaceSource, ...]
-    removed_album_sources: tuple[tuple[AlbumId, str], ...]
+    removed_album_sources: tuple[tuple[AlbumId, MediaSourceName], ...]
     unchanged_sources: tuple[_AlbumFaceSource, ...]
 
     @property
@@ -537,7 +538,7 @@ def _scan_album_face_sources(album_dir: Path) -> list[_AlbumFaceSource]:
         _AlbumFaceSource(
             album_id=metadata.id,
             album_dir=album_dir,
-            media_source=npz_file.stem,
+            media_source=MediaSourceName(npz_file.stem),
             npz_path=npz_file,
             checksum=compute_npz_checksum(npz_file),
         )

@@ -16,6 +16,7 @@ from photree.album.staging import STAGING_CSV_RE, STAGING_DIR_RE
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
     MediaSource,
+    MediaSourceName,
     MediaSourceType,
     ios_media_source,
     std_media_source,
@@ -38,7 +39,7 @@ class ImportTask:
     staging_dir: Path | None = None  # std: to-import-std-<name>/
 
     @property
-    def name(self) -> str:
+    def name(self) -> MediaSourceName:
         """Return the name of the media source to import into."""
         return self.media_source.name
 
@@ -53,14 +54,17 @@ class ImportTask:
         return self.media_source.is_std
 
 
-def _staging_dirs(album_dir: Path, kind: MediaSourceType) -> dict[str, Path]:
+def _staging_dirs(
+    album_dir: Path,
+    kind: MediaSourceType,
+) -> dict[MediaSourceName, Path]:
     """
     ``{media source name: to-import-<kind>-<name>/}`` in *album_dir*.
 
     ``list_dirs`` returns ``[]`` for a missing *album_dir*.
     """
     return {
-        m.group(2): album_dir / m.group(0)
+        MediaSourceName(m.group(2)): album_dir / m.group(0)
         for d in list_dirs(album_dir)
         if (m := STAGING_DIR_RE.match(d)) and m.group(1) == kind
     }
@@ -71,7 +75,7 @@ def discover_import_tasks(album_dir: Path) -> list[ImportTask]:
     ios_dirs = _staging_dirs(album_dir, MediaSourceType.IOS)
     std_dirs = _staging_dirs(album_dir, MediaSourceType.STD)
     ios_csvs = {
-        m.group(1): album_dir / m.group(0)
+        MediaSourceName(m.group(1)): album_dir / m.group(0)
         for f in list_files(album_dir)
         if (m := STAGING_CSV_RE.match(f))
     }

@@ -30,6 +30,7 @@ from photree.album.faces.store import (
     state_path,
 )
 from photree.album.faces.testkit import write_legacy_face_data
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import (
     FAKE_ORIGINAL_SIZE,
@@ -91,11 +92,11 @@ class TestDetection:
         ((_, source),) = result.by_media_source
         assert (source.processed, source.skipped, source.faces_detected) == (1, 0, 1)
         assert source.failures == ()
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert list(data.keys) == ["0410"]
         assert data.embeddings.shape == (1, 512)
-        state = load_face_state(tmp_path, "main")
+        state = load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert state is not None
         entry = state.processed_keys["0410"]
         assert entry.face_count == 1
@@ -136,7 +137,7 @@ class TestDetection:
 
         ((_, source),) = result.by_media_source
         assert (source.processed, source.faces_detected) == (1, 1)
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert data.count == 1, "re-detection replaces the faces, not adds to them"
 
@@ -173,7 +174,7 @@ class TestDetection:
         assert regenerated == ["0410"]
         ((_, source),) = result.by_media_source
         assert (source.processed, source.faces_detected) == (1, 1)
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert data.count == 1, "re-detection replaces the faces, not adds to them"
 
@@ -193,7 +194,7 @@ class TestDetection:
             make_thumbnail=fake_make_thumbnail(),
         )
 
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert list(data.keys) == ["0411"]
         assert not (tmp_path / ".photree/cache/faces/main-thumbs/0410.jpg").exists()
@@ -371,7 +372,7 @@ class TestFailureReporting:
         result = FaceRefreshResult(
             by_media_source=(
                 (
-                    "main",
+                    DEFAULT_MEDIA_SOURCE,
                     FaceSourceRefreshResult(
                         processed=1,
                         skipped=0,
@@ -380,7 +381,7 @@ class TestFailureReporting:
                     ),
                 ),
                 (
-                    "bruno",
+                    MediaSourceName("bruno"),
                     FaceSourceRefreshResult(processed=2, skipped=0, faces_detected=3),
                 ),
             ),
@@ -568,7 +569,7 @@ def _save_processed_state(album_dir: Path) -> None:
     src = album_dir / "ios-main" / "orig-img" / "IMG_0410.HEIC"
     save_face_state(
         album_dir,
-        "main",
+        DEFAULT_MEDIA_SOURCE,
         FaceProcessingState(
             processed_keys={"0410": _processed(4032, 3024, mtime=src.stat().st_mtime)},
         ),
@@ -578,7 +579,7 @@ def _save_processed_state(album_dir: Path) -> None:
 class TestCorruptOrLegacyCache:
     def test_redetect_replaces_corrupt_state(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
-        write_file(state_path(tmp_path, "main"))
+        write_file(state_path(tmp_path, DEFAULT_MEDIA_SOURCE))
 
         refresh_face_data(
             tmp_path,
@@ -586,11 +587,11 @@ class TestCorruptOrLegacyCache:
             redetect=True,
         )
 
-        assert load_face_state(tmp_path, "main") is not None
+        assert load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE) is not None
 
     def test_redetect_replaces_truncated_data(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
-        write_file(data_path(tmp_path, "main"))
+        write_file(data_path(tmp_path, DEFAULT_MEDIA_SOURCE))
 
         refresh_face_data(
             tmp_path,
@@ -598,14 +599,14 @@ class TestCorruptOrLegacyCache:
             redetect=True,
         )
 
-        assert load_face_data(tmp_path, "main") is not None
+        assert load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE) is not None
 
     def test_truncated_data_raises_as_derived_without_redetect(
         self,
         tmp_path: Path,
     ) -> None:
         _make_ios_source(tmp_path)
-        write_file(data_path(tmp_path, "main"))
+        write_file(data_path(tmp_path, DEFAULT_MEDIA_SOURCE))
 
         with pytest.raises(InvalidMetadataError) as exc_info:
             refresh_face_data(tmp_path, analyzer_factory=_never_invoked_factory)
@@ -615,7 +616,7 @@ class TestCorruptOrLegacyCache:
     def test_legacy_data_makes_every_image_due(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
         _save_processed_state(tmp_path)
-        write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
+        write_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, np.array(["0410"]))
 
         plan = plan_face_refresh(tmp_path)
 
@@ -625,8 +626,8 @@ class TestCorruptOrLegacyCache:
     def test_legacy_data_is_replaced(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
         _save_processed_state(tmp_path)
-        write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
+        write_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, np.array(["0410"]))
 
         refresh_face_data(tmp_path, analyzer_factory=_never_invoked_factory)
 
-        assert not has_legacy_face_data(tmp_path, "main")
+        assert not has_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)

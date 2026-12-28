@@ -45,7 +45,11 @@ from photree.album.importer.testkit.preflight import (
     PREFLIGHT_OK,
 )
 from photree.album.importer.testkit.validation import VALIDATION_ERRORS
-from photree.album.store.media_source import ios_media_source, std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    ios_media_source,
+    std_media_source,
+)
 
 _CWD = Path("/albums")
 
@@ -314,7 +318,7 @@ class TestImportProblems:
         result = AlbumImportResult(
             ios_results=(
                 IosSourceImportResult(
-                    media_source_name="main",
+                    media_source_name=DEFAULT_MEDIA_SOURCE,
                     plan=ImportPlan(matches=(), unmatched=()),
                     processed=frozenset(),
                     unprocessed=("IMG_[1].HEIC",),

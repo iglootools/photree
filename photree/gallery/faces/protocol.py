@@ -2,6 +2,7 @@
 
 from pydantic import Field
 
+from photree.album.store.media_source import MediaSourceName
 from photree.foundation.ids import AlbumId, FaceClusterId
 from photree.foundation.model import PhotreeModel
 
@@ -21,7 +22,9 @@ class FaceReference(PhotreeModel):
     """A reference to a single detected face in the gallery."""
 
     album_id: AlbumId = Field(description="Album internal UUID.")
-    media_source: str = Field(description="Media source name (e.g. 'main').")
+    media_source: MediaSourceName = Field(
+        description="Media source name (e.g. 'main').",
+    )
     media_key: str = Field(  # noqa: DC06 -- written to the manifest file, read by no code
         description="Media key (image number or filename stem).",
     )
@@ -67,4 +70,4 @@ class AlbumFaceChecksums(PhotreeModel):
     Maps ``album_id → {media_source → sha256_hex}``.
     """
 
-    albums: dict[AlbumId, dict[str, str]] = Field(default_factory=dict)
+    albums: dict[AlbumId, dict[MediaSourceName, str]] = Field(default_factory=dict)

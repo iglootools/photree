@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from photree.album.id import format_album_external_id
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.media_sources_discovery import MediaSourceConflictError
 from photree.cli import main
 from photree.common.filechanges import delete_files
@@ -327,7 +328,7 @@ class TestMain:
         album = tmp_path / "2024-07-14 - Trip [private]"
 
         def _raise(**_: object) -> None:
-            raise MediaSourceConflictError(album, ("main",))
+            raise MediaSourceConflictError(album, (DEFAULT_MEDIA_SOURCE,))
 
         chdir(tmp_path)
 

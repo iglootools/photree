@@ -13,13 +13,14 @@ import pytest
 from photree.album.exif_cache.store import exif_cache_dir
 from photree.album.id import generate_album_id
 from photree.album.staging import ios_import_dir
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.sysdeps import SystemDependency
 from tests.fakes import fake_runtime, invoke_cli
 from tests.testkit import make_gallery, write_file
 
-SEL_DIR = ios_import_dir("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
 
 
 def _image_capture_dir(tmp_path: Path) -> Path:

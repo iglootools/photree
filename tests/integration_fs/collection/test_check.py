@@ -7,6 +7,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.collection.check import (
     CollectionIssueCode,
     build_gallery_lookup,
@@ -80,7 +81,9 @@ class TestCheckMemberExistence:
             album_dir,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={img_id: "0001"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={img_id: "0001"},
+                    ),
                 },
             ),
         )
