@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 import numpy as np
 import numpy.typing as npt
 
+from photree.foundation.ids import FaceClusterId
 from photree.gallery.faces.protocol import DEFAULT_CLUSTER_THRESHOLD
 
 # faiss, scipy and sklearn are imported inside the functions that use them, not
@@ -266,12 +267,12 @@ _MATCH_CANDIDATES = 8
 def match_clusters_by_medoid(
     old_embeddings: np.ndarray,
     old_labels: np.ndarray,
-    old_cluster_ids: dict[int, str],
+    old_cluster_ids: dict[int, FaceClusterId],
     new_embeddings: np.ndarray,
     new_labels: np.ndarray,
     *,
     threshold: float = DEFAULT_CLUSTER_THRESHOLD,
-) -> dict[int, str]:
+) -> dict[int, FaceClusterId]:
     """
     Match new cluster labels to old cluster UUIDs via medoid similarity.
 
@@ -279,7 +280,7 @@ def match_clusters_by_medoid(
     finds the most similar old medoid whose UUID no earlier new cluster took. If
     it is within the threshold, the new cluster inherits that old UUID.
 
-    Returns ``{new_label: uuid_string}``.
+    Returns the ID each new label inherits.
     """
     if not old_cluster_ids or len(old_embeddings) == 0 or len(new_embeddings) == 0:
         return {}
@@ -330,7 +331,7 @@ def _build_medoid_index(
 class _Candidates:
     """One new medoid's nearest old UUIDs, nearest first, with their distances."""
 
-    uuids: tuple[str, ...]
+    uuids: tuple[FaceClusterId, ...]
     distances: tuple[float, ...]
     complete: bool
     """Whether every old medoid is listed, so a farther one cannot be missing."""
@@ -340,10 +341,10 @@ def _match_new_to_old(
     new_medoids: dict[int, int],
     new_embeddings: np.ndarray,
     old_index: faiss.IndexFlatIP,
-    old_uuids: list[str],
+    old_uuids: list[FaceClusterId],
     *,
     threshold: float,
-) -> dict[int, str]:
+) -> dict[int, FaceClusterId]:
     """
     Match each new cluster's medoid to the nearest old cluster.
 
@@ -356,8 +357,8 @@ def _match_new_to_old(
     batch = _nearest_candidates(old_index, old_uuids, queries, _MATCH_CANDIDATES)
     # A loop, not a fold: a gallery has many clusters, and a fold would copy the
     # matches at each one.
-    matched: dict[int, str] = {}
-    used_old_uuids: set[str] = set()
+    matched: dict[int, FaceClusterId] = {}
+    used_old_uuids: set[FaceClusterId] = set()
 
     for row, new_label in enumerate(new_labels):
         match = _first_usable(batch[row], threshold, used_old_uuids)
@@ -379,8 +380,8 @@ def _match_new_to_old(
 def _first_usable(
     candidates: _Candidates,
     threshold: float,
-    used: set[str],
-) -> str | None:
+    used: set[FaceClusterId],
+) -> FaceClusterId | None:
     """Return the nearest candidate UUID within *threshold* that is not *used*."""
     return next(
         (
@@ -412,7 +413,7 @@ def _may_lie_further(candidates: _Candidates, threshold: float) -> bool:
 
 def _nearest_candidates(
     old_index: faiss.IndexFlatIP,
-    old_uuids: list[str],
+    old_uuids: list[FaceClusterId],
     queries: np.ndarray,
     k: int,
 ) -> list[_Candidates]:

@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from photree.foundation.ids import FaceClusterId
 from photree.gallery.cli.check_cmd import format_face_issue
 from photree.gallery.faces.check import (
     AlbumFaceDataChanged,
@@ -21,7 +22,7 @@ class TestFormatFaceIssue:
         ("issue", "expected"),
         [
             (
-                ClusterIndexOutOfBounds(cluster_id="c7", count=3),
+                ClusterIndexOutOfBounds(cluster_id=FaceClusterId("c7"), count=3),
                 "cluster c7: 3 face index(es) out of bounds",
             ),
             (

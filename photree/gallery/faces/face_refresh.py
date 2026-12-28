@@ -15,7 +15,7 @@ from photree.album.faces.protocol import EMBEDDING_DIM, FACES_DIR
 from photree.album.faces.store import load_face_data, read_face_count
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, FaceClusterId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.faces.clustering import (
     add_to_index,
@@ -123,8 +123,8 @@ class _ChangeSet:
         )
 
 
-def _new_cluster_id() -> str:
-    return str(uuid7())
+def _new_cluster_id() -> FaceClusterId:
+    return FaceClusterId(str(uuid7()))
 
 
 @dataclass(frozen=True)
@@ -133,7 +133,7 @@ class _Run:
 
     gallery_dir: Path
     threshold: float
-    new_id: Callable[[], str]
+    new_id: Callable[[], FaceClusterId]
     on_stage_start: Callable[[str], None] | None
     on_stage_end: Callable[[str], None] | None
 
@@ -257,7 +257,7 @@ def carry_out_face_clusters(
     *,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
-    new_id: Callable[[], str] = _new_cluster_id,
+    new_id: Callable[[], FaceClusterId] = _new_cluster_id,
 ) -> GalleryFaceRefreshResult:
     """Cluster the gallery's faces as *plan* says, and save the result."""
     run = _Run(gallery_dir, plan.threshold, new_id, on_stage_start, on_stage_end)
@@ -278,7 +278,7 @@ def refresh_face_clusters(
     force_full: bool = False,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
-    new_id: Callable[[], str] = _new_cluster_id,
+    new_id: Callable[[], FaceClusterId] = _new_cluster_id,
 ) -> GalleryFaceRefreshResult:
     """Refresh face clustering for the entire gallery: plan it, then carry it out."""
     return carry_out_face_clusters(
@@ -599,7 +599,7 @@ def _recover_old_uuid_map(
     existing: FaceClusteringResult | None,
     new_embeddings: np.ndarray,
     new_labels: np.ndarray,
-) -> dict[int, str]:
+) -> dict[int, FaceClusterId]:
     """Recover old cluster UUIDs via medoid matching after a full re-cluster."""
     if existing is None:
         return {}
@@ -637,7 +637,7 @@ def _recover_old_uuid_map(
 def _extract_existing_label_uuids(
     clusters_result: FaceClusteringResult,
     all_labels: np.ndarray,
-) -> dict[int, str]:
+) -> dict[int, FaceClusterId]:
     """Build a label→UUID map from existing cluster assignments."""
     return {
         int(all_labels[cluster.face_indices[0]]): cluster.id
@@ -672,9 +672,9 @@ def _cluster_label_for(cluster: FaceCluster, labels: np.ndarray) -> int | None:
 
 def _assign_cluster_uuids(
     labels: np.ndarray,
-    existing_map: dict[int, str],
-    new_id: Callable[[], str],
-) -> dict[int, str]:
+    existing_map: dict[int, FaceClusterId],
+    new_id: Callable[[], FaceClusterId],
+) -> dict[int, FaceClusterId]:
     """Assign UUIDs to cluster labels, reusing existing UUIDs where matched."""
     unique_labels = sorted({int(label) for label in labels})
     return {
@@ -685,7 +685,7 @@ def _assign_cluster_uuids(
 
 def _build_cluster_list(
     labels: np.ndarray,
-    cluster_map: dict[int, str],
+    cluster_map: dict[int, FaceClusterId],
 ) -> list[FaceCluster]:
     """Build the list of :class:`FaceCluster` from labels and UUID assignments."""
     return [

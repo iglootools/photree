@@ -13,7 +13,7 @@ from photree.album.faces.protocol import FACES_DIR
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
 from photree.common.replacement import read_whole
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, FaceClusterId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.faces.manifest import (
     compute_npz_checksum,
@@ -30,7 +30,7 @@ from photree.gallery.faces.protocol import AlbumFaceChecksums, FaceClusteringRes
 class ClusterIndexOutOfBounds:
     """A cluster references face indices past the end of the manifest."""
 
-    cluster_id: str
+    cluster_id: FaceClusterId
     count: int
 
 

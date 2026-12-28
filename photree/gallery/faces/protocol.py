@@ -2,7 +2,7 @@
 
 from pydantic import Field
 
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, FaceClusterId
 from photree.foundation.model import PhotreeModel
 
 FACES_DIR = "faces"
@@ -41,7 +41,9 @@ class FaceManifest(PhotreeModel):
 class FaceCluster(PhotreeModel):
     """A cluster of faces belonging to the same identity."""
 
-    id: str = Field(description="UUID v7 for stable identity across re-clusters.")
+    id: FaceClusterId = Field(
+        description="UUID v7 for stable identity across re-clusters.",
+    )
     face_indices: list[int] = Field(
         default_factory=list[int],
         description="Indices into FaceManifest.faces.",

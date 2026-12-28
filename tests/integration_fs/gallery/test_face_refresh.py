@@ -9,6 +9,7 @@ from photree.album.faces.store import FaceData, save_face_data
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.foundation.ids import FaceClusterId
 from photree.foundation.metadata_io import InvalidMetadataError, write_yaml
 from photree.gallery.faces.check import (
     AlbumFaceDataChanged,
@@ -70,8 +71,8 @@ def _save_faces(album_dir: Path, axes: list[int]) -> None:
     )
 
 
-def _counter_ids() -> Callable[[], str]:
-    ids = (f"cluster-{i}" for i in range(1000))
+def _counter_ids() -> Callable[[], FaceClusterId]:
+    ids = (FaceClusterId(f"cluster-{i}") for i in range(1000))
     return lambda: next(ids)
 
 

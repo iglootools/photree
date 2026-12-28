@@ -29,5 +29,8 @@ GpsTrackId = NewType("GpsTrackId", str)
 GpsRecordingId = NewType("GpsRecordingId", str)
 """The internal ID of a recording of a GPS track."""
 
+FaceClusterId = NewType("FaceClusterId", str)
+"""The internal ID of a cluster of faces, kept when the faces are clustered again."""
+
 ExternalId = NewType("ExternalId", str)
 """An ID as ``<prefix>_<base58>``, whose prefix says what it is the ID of."""
