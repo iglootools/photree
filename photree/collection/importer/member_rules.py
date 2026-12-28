@@ -16,7 +16,8 @@ from enum import StrEnum, auto
 
 from photree.collection.importer.resolve import GalleryIndex, ResolvedEntry
 from photree.collection.membership import closes_cycle
-from photree.collection.store.protocol import MemberType
+from photree.collection.store.protocol import MemberId, MemberType
+from photree.foundation.ids import CollectionId
 
 
 class MemberRuleErrorKind(StrEnum):
@@ -40,11 +41,11 @@ class MemberRuleError:
     entry: str
     kind: MemberRuleErrorKind
     member_type: MemberType
-    member_id: str
+    member_id: MemberId
     date_hint: datetime | None = None
 
 
-def _private_member_ids(index: GalleryIndex) -> frozenset[str]:
+def _private_member_ids(index: GalleryIndex) -> frozenset[MemberId]:
     """Return the IDs of the private albums, their media and the private collections."""
     return frozenset(
         {
@@ -60,7 +61,7 @@ def _private_member_ids(index: GalleryIndex) -> frozenset[str]:
 
 
 def check_member_rules(
-    collection_id: str,
+    collection_id: CollectionId,
     resolved: tuple[ResolvedEntry, ...],
     index: GalleryIndex,
     *,
@@ -72,7 +73,9 @@ def check_member_rules(
     *private* is whether the collection's own name carries the
     ``[private]`` tag. Sub-collections are followed as *index* holds them.
     """
-    private_ids: frozenset[str] = frozenset() if private else _private_member_ids(index)
+    private_ids: frozenset[MemberId] = (
+        frozenset() if private else _private_member_ids(index)
+    )
     sub_collections = {col.collection_id: col.collections for col in index.collections}
     return tuple(
         MemberRuleError(
@@ -88,7 +91,11 @@ def check_member_rules(
             (
                 MemberRuleErrorKind.MEMBERSHIP_CYCLE,
                 r.member_type == MemberType.COLLECTION
-                and closes_cycle(collection_id, r.member_id, sub_collections),
+                and closes_cycle(
+                    collection_id,
+                    CollectionId(r.member_id),
+                    sub_collections,
+                ),
             ),
         )
         if broken

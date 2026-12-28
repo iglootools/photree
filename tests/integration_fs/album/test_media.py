@@ -25,6 +25,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
+from photree.foundation.ids import MediaId
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.testkit import file_names, mark_album, write_files
 
@@ -431,7 +432,7 @@ class TestMoveMedia:
             MediaMetadata(
                 media_sources={
                     "main": MediaSourceMediaMetadata(
-                        images={"id-0410": "0410", "id-0411": "0411"},
+                        images={MediaId("id-0410"): "0410", MediaId("id-0411"): "0411"},
                     ),
                 },
             ),

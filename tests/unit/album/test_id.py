@@ -24,13 +24,11 @@ class TestExternalId:
         assert parse_external_id(external, "album") == internal
 
     def test_format_starts_with_prefix(self) -> None:
-        internal = str(uuid.uuid4())
-        external = format_album_external_id(internal)
+        external = format_album_external_id(generate_album_id())
         assert external.startswith("album_")
 
     def test_reasonable_length(self) -> None:
-        internal = str(uuid.uuid4())
-        external = format_album_external_id(internal)
+        external = format_album_external_id(generate_album_id())
         # prefix (5) + underscore (1) + base58 (~22) = ~28 chars
         assert 20 < len(external) < 35
 
@@ -58,25 +56,25 @@ class TestExternalId:
 
 class TestMediaExternalId:
     def test_image_roundtrip(self) -> None:
-        internal = str(uuid.uuid4())
+        internal = generate_media_id()
         external = format_image_external_id(internal)
         assert parse_external_id(external, IMAGE_ID_PREFIX) == internal
 
     def test_video_roundtrip(self) -> None:
-        internal = str(uuid.uuid4())
+        internal = generate_media_id()
         external = format_video_external_id(internal)
         assert parse_external_id(external, VIDEO_ID_PREFIX) == internal
 
     def test_image_starts_with_prefix(self) -> None:
-        internal = str(uuid.uuid4())
+        internal = generate_media_id()
         assert format_image_external_id(internal).startswith("image_")
 
     def test_video_starts_with_prefix(self) -> None:
-        internal = str(uuid.uuid4())
+        internal = generate_media_id()
         assert format_video_external_id(internal).startswith("video_")
 
     def test_parse_image_wrong_prefix_raises(self) -> None:
-        internal = str(uuid.uuid4())
+        internal = generate_media_id()
         external = format_video_external_id(internal)
         with pytest.raises(InvalidExternalIdError) as exc_info:
             parse_external_id(external, IMAGE_ID_PREFIX)
@@ -84,7 +82,7 @@ class TestMediaExternalId:
         assert exc_info.value.value == external
 
     def test_parse_video_wrong_prefix_raises(self) -> None:
-        internal = str(uuid.uuid4())
+        internal = generate_media_id()
         external = format_image_external_id(internal)
         with pytest.raises(InvalidExternalIdError) as exc_info:
             parse_external_id(external, VIDEO_ID_PREFIX)

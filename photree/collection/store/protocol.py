@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.model import KebabValue, PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
@@ -17,6 +18,10 @@ class MemberType(StrEnum):
     COLLECTION = auto()
     IMAGE = auto()
     VIDEO = auto()
+
+
+type MemberId = AlbumId | CollectionId | MediaId
+"""The internal ID of a collection member, of the kind its :class:`MemberType` says."""
 
 
 class CollectionMembers(StrEnum):
@@ -107,17 +112,26 @@ def default_strategy(
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
-    id: str = Field(description="UUID v7 identifying the collection.")
+    id: CollectionId = Field(description="UUID v7 identifying the collection.")
     members: CollectionMembers = Field(description="How members are selected.")
     lifecycle: CollectionLifecycle = Field(description="How the collection is managed.")
     strategy: Annotated[CollectionStrategy, KebabValue()] = Field(
         default=CollectionStrategy.IMPORT,
         description="Rule for member selection.",
     )
-    albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
-    collections: list[str] = Field(
+    albums: list[AlbumId] = Field(
+        default_factory=list,
+        description="Album internal UUIDs.",
+    )
+    collections: list[CollectionId] = Field(
         default_factory=list,
         description="Collection internal UUIDs.",
     )
-    images: list[str] = Field(default_factory=list, description="Image internal UUIDs.")
-    videos: list[str] = Field(default_factory=list, description="Video internal UUIDs.")
+    images: list[MediaId] = Field(
+        default_factory=list,
+        description="Image internal UUIDs.",
+    )
+    videos: list[MediaId] = Field(
+        default_factory=list,
+        description="Video internal UUIDs.",
+    )

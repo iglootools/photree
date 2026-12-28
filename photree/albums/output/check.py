@@ -13,7 +13,7 @@ source names, paths, filenames, issue messages) is escaped with
 result with markup enabled and must not escape it again.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
 from photree.common.fs import relative_path
@@ -35,11 +35,11 @@ def batch_check_summary(passed: int, failed: int, warned: int = 0) -> str:
     return f"\nDone. {', '.join(parts)}."
 
 
-def duplicate_ids_report(
+def duplicate_ids_report[I: str](
     kind: str,
-    duplicates: dict[str, list[Path]],
+    duplicates: Mapping[I, Sequence[Path]],
     base: Path,
-    format_id: Callable[[str], str],
+    format_id: Callable[[I], str],
 ) -> str:
     """Format duplicate-ID findings. *kind* is ``"album"`` or ``"media"``."""
     return "\n".join(

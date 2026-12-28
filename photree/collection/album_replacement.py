@@ -16,6 +16,7 @@ from photree.collection.store.metadata import (
     save_collection_metadata,
 )
 from photree.collection.store.protocol import CollectionMembers, CollectionMetadata
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import COLLECTIONS_DIR
 
 
@@ -27,9 +28,9 @@ class AlbumReplacementPlan:
 
 
 def compute_replaced_albums(
-    albums: Sequence[str],
-    replacements: Mapping[str, tuple[str, ...]],
-) -> list[str]:
+    albums: Sequence[AlbumId],
+    replacements: Mapping[AlbumId, tuple[AlbumId, ...]],
+) -> list[AlbumId]:
     """Return *albums* with each ID replaced in place, listing none twice."""
     return list(
         dict.fromkeys(new for old in albums for new in replacements.get(old, (old,))),
@@ -38,7 +39,7 @@ def compute_replaced_albums(
 
 def plan_album_replacement(
     gallery_dir: Path,
-    replacements: Mapping[str, tuple[str, ...]],
+    replacements: Mapping[AlbumId, tuple[AlbumId, ...]],
 ) -> AlbumReplacementPlan:
     """
     Find the manual collections of the gallery that list an album replaced.

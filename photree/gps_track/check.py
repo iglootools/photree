@@ -8,6 +8,7 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import NamingIssue
+from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.gps_track.id import (
     format_gps_recording_external_id,
@@ -62,7 +63,7 @@ class GpsTrackCheckResult:
 
     gps_track_dir: Path
     issues: tuple[GpsTrackIssue, ...]
-    external_ids: tuple[str, ...] = ()
+    external_ids: tuple[ExternalId, ...] = ()
 
     @property
     def success(self) -> bool:
@@ -102,7 +103,7 @@ def _file_issues(
     )
 
 
-def _external_ids(metadata: GpsTrackMetadata) -> tuple[str, ...]:
+def _external_ids(metadata: GpsTrackMetadata) -> tuple[ExternalId, ...]:
     return (
         format_gps_track_external_id(metadata.id),
         *map(format_gps_recording_external_id, metadata.recordings),

@@ -4,11 +4,12 @@ import itertools
 from pathlib import Path
 
 from photree.album.store.media_metadata import load_media_metadata
+from photree.foundation.ids import MediaId
 
 
 def find_duplicate_media_ids(
     albums: list[Path],
-) -> dict[str, list[Path]]:
+) -> dict[MediaId, list[Path]]:
     """
     Find media UUIDs that appear in more than one album.
 

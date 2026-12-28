@@ -20,8 +20,9 @@ from photree.albums.cmd_handler import (
     failures_of,
     run_album_step,
 )
+from photree.foundation.ids import AlbumId, ExternalId
 
-type OnAlreadyInitialized = Callable[[str, str], None] | None
+type OnAlreadyInitialized = Callable[[str, ExternalId], None] | None
 """Called with an album's display name and its existing external ID."""
 
 
@@ -44,8 +45,8 @@ def _init_one(
     album_dir: Path,
     *,
     dry_run: bool,
-    new_id: Callable[[], str],
-) -> str | None:
+    new_id: Callable[[], AlbumId],
+) -> ExternalId | None:
     """Give *album_dir* an ID, or return the external ID it already has."""
     result = (
         plan_album_id_assignment(album_dir).result()
@@ -64,11 +65,11 @@ def _init_album(
     *,
     name: str,
     dry_run: bool,
-    new_id: Callable[[], str],
+    new_id: Callable[[], AlbumId],
     on_start: OnStart,
     on_end: OnEnd,
     on_already_initialized: OnAlreadyInitialized,
-) -> StepOutcome[str | None]:
+) -> StepOutcome[ExternalId | None]:
     """
     Initialize one album and report how it ended.
 
@@ -98,7 +99,7 @@ def batch_init(
     albums: list[Path],
     *,
     dry_run: bool = False,
-    new_id: Callable[[], str] = generate_album_id,
+    new_id: Callable[[], AlbumId] = generate_album_id,
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_start: OnStart = None,
     on_end: OnEnd = None,

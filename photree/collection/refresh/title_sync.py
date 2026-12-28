@@ -25,6 +25,7 @@ from photree.collection.store.protocol import CollectionLifecycle
 from photree.common.filechanges import rename_path
 from photree.common.journal import undone_on_failure
 from photree.common.unicode import nfc
+from photree.foundation.ids import AlbumId
 
 
 @dataclass(frozen=True)
@@ -69,7 +70,7 @@ def _synced_title(
 
 def _explicit_titles_by_album(
     existing: tuple[ExistingCollection, ...],
-) -> dict[str, frozenset[str]]:
+) -> dict[AlbumId, frozenset[str]]:
     """Map each album ID to the NFC titles of the explicit collections holding it."""
     explicit = [
         col

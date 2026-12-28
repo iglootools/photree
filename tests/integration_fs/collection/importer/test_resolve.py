@@ -24,6 +24,7 @@ from photree.collection.importer.resolve import (
     scan_gallery,
 )
 from photree.collection.importer.selection import SelectionEntry
+from photree.foundation.ids import AlbumId, MediaId
 from tests.testkit import (
     make_gallery,
     make_gallery_album,
@@ -36,7 +37,7 @@ def _entry(value: str, date_hint: datetime | None = None) -> SelectionEntry:
     return SelectionEntry(value=value, date_hint=date_hint)
 
 
-def _setup_std_album_with_image(gallery: Path, name: str, key: str) -> str:
+def _setup_std_album_with_image(gallery: Path, name: str, key: str) -> MediaId:
     """Create an album whose ``main`` media source is std. Returns the image ID."""
     album_dir = gallery / "albums" / "2024" / name
     write_file(album_dir / "std-main" / "orig-img" / f"{key}.JPG")
@@ -51,7 +52,10 @@ def _setup_std_album_with_image(gallery: Path, name: str, key: str) -> str:
     return img_id
 
 
-def _setup_album_with_media(gallery: Path, name: str) -> tuple[Path, str, str, str]:
+def _setup_album_with_media(
+    gallery: Path,
+    name: str,
+) -> tuple[Path, AlbumId, MediaId, MediaId]:
     """Create album with media metadata. Returns (dir, album_id, image_id, video_id)."""
     album_dir, album_id = make_gallery_album(gallery, name)
     img_id = generate_media_id()

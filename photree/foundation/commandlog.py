@@ -33,6 +33,7 @@ from photree.common.journal import (
 )
 from photree.common.replacement import replaced_file
 from photree.foundation.gallery_metadata import find_gallery_dir
+from photree.foundation.ids import CommandId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import (
     REBUILDABLE,
@@ -61,7 +62,7 @@ class CommandRecord(BaseModel):
 
     model_config = ConfigDict(frozen=True)
 
-    id: str
+    id: CommandId
     command: str
     """The command's name, such as ``album mv-media``."""
     params: dict[str, object]
@@ -176,9 +177,9 @@ class NoCommandError(ValueError):
         super().__init__(f"No command in {directory}")
 
 
-def new_command_id() -> str:
+def new_command_id() -> CommandId:
     """Return the ID of a new command."""
-    return str(uuid.uuid7())
+    return CommandId(str(uuid.uuid7()))
 
 
 def log_path(home: Path) -> Path:
@@ -374,14 +375,14 @@ def _find_at_home(home: Path) -> LoggedCommand | None:
 @dataclass(frozen=True)
 class _Pointer:
     home: Path
-    id: str
+    id: CommandId
 
 
 def _read_pointer(root: Path) -> _Pointer | None:
     path = _pointer_path(root)
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
-        return _Pointer(Path(raw["home"]), str(raw["id"]))
+        return _Pointer(Path(raw["home"]), CommandId(str(raw["id"])))
     except FileNotFoundError:
         return None
     except (ValueError, KeyError, TypeError) as exc:
@@ -498,7 +499,7 @@ def _write_pointer(root: Path, record: CommandRecord) -> None:
         f.write(json.dumps({"home": str(record.home), "id": record.id}).encode())
 
 
-def _drop_pointer(root: Path, command_id: str) -> None:
+def _drop_pointer(root: Path, command_id: CommandId) -> None:
     """Remove *root*'s pointer, when it leads to this command."""
     pointer = _read_pointer(root) if root.is_dir() else None
     if pointer is not None and pointer.id == command_id:
@@ -570,7 +571,7 @@ class HeldLog:
         return tuple(d for d in kept if _remove_unless_used(d))
 
 
-def _keep_undo_files(root: Path, command_id: str) -> Path:
+def _keep_undo_files(root: Path, command_id: CommandId) -> Path:
     """Move what a command deleted or replaced in *root* out of the next one's way."""
     directory = root / PHOTREE_DIR / DISCARDED_DIR / command_id
     directory.mkdir(parents=True, exist_ok=True)

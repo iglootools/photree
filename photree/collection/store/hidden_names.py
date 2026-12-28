@@ -8,10 +8,15 @@ collection taking another's vacated name both work.
 
 from pathlib import Path
 
+from photree.foundation.ids import CollectionId
 from photree.foundation.staging import StagingKind, staging_dir
 
 
-def moving_dir(gallery_dir: Path, collection_dir: Path, collection_id: str) -> Path:
+def moving_dir(
+    gallery_dir: Path,
+    collection_dir: Path,
+    collection_id: CollectionId,
+) -> Path:
     """
     Return where a refresh moves *collection_dir* through.
 

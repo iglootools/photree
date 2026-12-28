@@ -24,6 +24,7 @@ from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import find_dirs_to_rebuild
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.journal import journaling
+from photree.foundation.ids import MediaId
 from photree.foundation.linking import LinkMode
 from tests.fakes import FakeExifTool, copy_convert_single
 from tests.testkit import file_names, make_journal, mark_album, write_file
@@ -390,7 +391,7 @@ class TestRefreshVideoExtensions:
 def test_media_ids_use_injected_generator(tmp_path: Path) -> None:
     write_file(tmp_path / "ios-main/orig-img/IMG_0001.HEIC")
     write_file(tmp_path / "ios-main/orig-vid/IMG_0002.MOV")
-    ids = iter(["id-image", "id-video"])
+    ids = iter([MediaId("id-image"), MediaId("id-video")])
 
     refresh_media_metadata(tmp_path, new_id=lambda: next(ids))
 

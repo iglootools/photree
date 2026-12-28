@@ -13,6 +13,7 @@ from pathlib import Path
 from photree.album.id import format_album_external_id
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
+from photree.foundation.ids import AlbumId
 
 
 def format_missing_ids_report(
@@ -36,7 +37,7 @@ def format_missing_ids_report(
 
 
 def format_duplicate_ids_report(
-    duplicates: Mapping[str, Sequence[Path]],
+    duplicates: Mapping[AlbumId, Sequence[Path]],
     cwd: Path,
 ) -> str:
     """

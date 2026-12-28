@@ -15,6 +15,7 @@ from photree.albums.index import find_duplicate_album_ids
 from photree.albums.media_index import find_duplicate_media_ids
 from photree.common.exif import ExifTagReader
 from photree.common.progress import ItemEnd
+from photree.foundation.ids import AlbumId, MediaId
 from photree.foundation.linking import LinkMode
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
@@ -51,7 +52,7 @@ class AlbumCheckEnd:
 
     errors: tuple[CheckProblemKind, ...] = ()
     warnings: tuple[album_check.AlbumCheckWarningKind, ...] = ()
-    album_id: str | None = None
+    album_id: AlbumId | None = None
     crash: Exception | None = None
 
     @property
@@ -221,8 +222,8 @@ class CrossAlbumCheckResult:
     naming_result: BatchNamingResult | None
     colliding_albums: frozenset[Path]
     unreadable_albums: frozenset[Path]
-    duplicate_album_ids: Mapping[str, tuple[Path, ...]]
-    duplicate_media_ids: Mapping[str, tuple[Path, ...]]
+    duplicate_album_ids: Mapping[AlbumId, tuple[Path, ...]]
+    duplicate_media_ids: Mapping[MediaId, tuple[Path, ...]]
 
     @property
     def failed_albums(self) -> frozenset[Path]:

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from photree.album.store.protocol import CURATED_DIR
+from photree.foundation.ids import ExternalId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import InvalidMetadataError, load_yaml_mapping
 
@@ -45,7 +46,10 @@ def parse_gps_links(activities: dict[str, object]) -> tuple[str, ...]:
     )
 
 
-def _check_album(album_dir: Path, known_ids: Collection[str]) -> list[GpsLinkIssue]:
+def _check_album(
+    album_dir: Path,
+    known_ids: Collection[ExternalId],
+) -> list[GpsLinkIssue]:
     path = album_dir / PHOTREE_DIR / CURATED_DIR / ACTIVITIES_YAML
     try:
         activities = load_yaml_mapping(path)
@@ -60,7 +64,7 @@ def _check_album(album_dir: Path, known_ids: Collection[str]) -> list[GpsLinkIss
 
 def check_gps_links(
     album_dirs: Iterable[Path],
-    known_ids: Collection[str],
+    known_ids: Collection[ExternalId],
 ) -> tuple[GpsLinkIssue, ...]:
     """
     Find the links of *album_dirs* that lead to none of *known_ids*.

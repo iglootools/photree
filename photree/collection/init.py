@@ -16,13 +16,14 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.foundation.ids import CollectionId
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 
 class CollectionAlreadyInitializedError(Exception):
     """The collection already has metadata; its ID must not be replaced."""
 
-    def __init__(self, collection_dir: Path, existing_id: str) -> None:
+    def __init__(self, collection_dir: Path, existing_id: CollectionId) -> None:
         """Build the error from the collection's directory and the ID it already has."""
         self.collection_dir = collection_dir
         self.existing_id = existing_id
@@ -46,7 +47,7 @@ def plan_collection_init(
     lifecycle: CollectionLifecycle,
     strategy: CollectionStrategy,
     name_rules: NameRules = NO_REPLACEMENTS,
-    new_id: Callable[[], str] = generate_collection_id,
+    new_id: Callable[[], CollectionId] = generate_collection_id,
 ) -> CollectionMetadata:
     """
     Return the fresh metadata initializing *collection_dir* writes, writing nothing.
@@ -80,7 +81,7 @@ def init_collection(
     lifecycle: CollectionLifecycle,
     strategy: CollectionStrategy,
     name_rules: NameRules = NO_REPLACEMENTS,
-    new_id: Callable[[], str] = generate_collection_id,
+    new_id: Callable[[], CollectionId] = generate_collection_id,
 ) -> CollectionMetadata:
     """
     Write fresh metadata for *collection_dir* and return it.

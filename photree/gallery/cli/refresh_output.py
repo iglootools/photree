@@ -9,15 +9,16 @@ next step.
 from pathlib import Path
 
 from photree.album.id import (
-    format_album_external_id,
-    format_image_external_id,
-    format_video_external_id,
+    ALBUM_ID_PREFIX,
+    IMAGE_ID_PREFIX,
+    VIDEO_ID_PREFIX,
+    format_external_id,
 )
 from photree.album.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.resolution import format_gallery_flag
-from photree.collection.id import format_collection_external_id
+from photree.collection.id import COLLECTION_ID_PREFIX, format_collection_external_id
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -26,6 +27,7 @@ from photree.collection.refresh.result import (
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.common.output.fs import format_os_error
+from photree.foundation.ids import ExternalId
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
@@ -264,7 +266,10 @@ def format_browsable_error(
             )
         case BrowsableRefreshErrorKind.DUPLICATE_ALBUM_ID:
             return (
-                format_duplicate_ids_report({err.album_id or "?": err.albums}, cwd)
+                format_duplicate_ids_report(
+                    {err.album_id: err.albums} if err.album_id is not None else {},
+                    cwd,
+                )
                 + f"\nThen run {refresh}."
             )
         case BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID:
@@ -326,16 +331,16 @@ def _format_duplicate_collection_id(
     )
 
 
-def _member_external_id(member: DanglingMember) -> str:
-    match member.kind:
-        case DanglingMemberKind.ALBUM:
-            return format_album_external_id(member.member_id)
-        case DanglingMemberKind.COLLECTION:
-            return format_collection_external_id(member.member_id)
-        case DanglingMemberKind.IMAGE:
-            return format_image_external_id(member.member_id)
-        case DanglingMemberKind.VIDEO:
-            return format_video_external_id(member.member_id)
+_MEMBER_ID_PREFIXES = {
+    DanglingMemberKind.ALBUM: ALBUM_ID_PREFIX,
+    DanglingMemberKind.COLLECTION: COLLECTION_ID_PREFIX,
+    DanglingMemberKind.IMAGE: IMAGE_ID_PREFIX,
+    DanglingMemberKind.VIDEO: VIDEO_ID_PREFIX,
+}
+
+
+def _member_external_id(member: DanglingMember) -> ExternalId:
+    return format_external_id(_MEMBER_ID_PREFIXES[member.kind], member.member_id)
 
 
 def format_dangling_members(

@@ -5,25 +5,28 @@ from enum import StrEnum, auto
 
 from photree.common.base58 import base58_decode, base58_encode
 from photree.common.kebab import kebab
+from photree.foundation.ids import AlbumId, ExternalId, MediaId
 
 ALBUM_ID_PREFIX = "album"
 IMAGE_ID_PREFIX = "image"
 VIDEO_ID_PREFIX = "video"
 
 
-def generate_album_id() -> str:
+def generate_album_id() -> AlbumId:
     """Return a new album ID: a UUIDv7 string."""
-    return str(_uuid.uuid7())
+    return AlbumId(str(_uuid.uuid7()))
 
 
-def generate_media_id() -> str:
+def generate_media_id() -> MediaId:
     """Return a new image or video ID: a UUIDv7 string."""
-    return str(_uuid.uuid7())
+    return MediaId(str(_uuid.uuid7()))
 
 
-def format_external_id(type_prefix: str, internal_id: str) -> str:
+def format_external_id(type_prefix: str, internal_id: str) -> ExternalId:
     """Convert an internal UUID string to ``prefix_base58`` external form."""
-    return f"{type_prefix}_{base58_encode(_uuid.UUID(internal_id).bytes)}"
+    return ExternalId(
+        f"{type_prefix}_{base58_encode(_uuid.UUID(internal_id).bytes)}",
+    )
 
 
 class InvalidExternalIdKind(StrEnum):
@@ -81,16 +84,25 @@ def parse_external_id(external_id: str, expected_prefix: str) -> str:
             ) from exc
 
 
-def format_album_external_id(internal_id: str) -> str:
+def parse_album_external_id(external_id: str) -> AlbumId:
+    """
+    Return the ID of the album whose external form is *external_id*.
+
+    Raises :class:`InvalidExternalIdError` when *external_id* is not one.
+    """
+    return AlbumId(parse_external_id(external_id, ALBUM_ID_PREFIX))
+
+
+def format_album_external_id(internal_id: AlbumId) -> ExternalId:
     """Return the ``album_<base58>`` external form of an album's UUID."""
     return format_external_id(ALBUM_ID_PREFIX, internal_id)
 
 
-def format_image_external_id(internal_id: str) -> str:
+def format_image_external_id(internal_id: MediaId) -> ExternalId:
     """Return the ``image_<base58>`` external form of an image's UUID."""
     return format_external_id(IMAGE_ID_PREFIX, internal_id)
 
 
-def format_video_external_id(internal_id: str) -> str:
+def format_video_external_id(internal_id: MediaId) -> ExternalId:
     """Return the ``video_<base58>`` external form of a video's UUID."""
     return format_external_id(VIDEO_ID_PREFIX, internal_id)

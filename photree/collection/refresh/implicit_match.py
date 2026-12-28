@@ -14,6 +14,7 @@ from photree.collection.refresh.scan import ExistingCollection
 from photree.collection.refresh.series import SeriesTarget
 from photree.collection.store.protocol import CollectionLifecycle
 from photree.common.unicode import nfc
+from photree.foundation.ids import AlbumId, CollectionId
 
 
 @dataclass(frozen=True)
@@ -49,8 +50,8 @@ class ImplicitIndex:
 
 def _find_by_title_overlap(
     candidates: tuple[ExistingCollection, ...],
-    active_ids: frozenset[str],
-    album_ids: tuple[str, ...],
+    active_ids: frozenset[CollectionId],
+    album_ids: tuple[AlbumId, ...],
 ) -> ExistingCollection | None:
     """
     Find an implicit collection with the same title that shares members.
@@ -74,8 +75,8 @@ def _find_by_title_overlap(
 
 def _find_renamed_implicit(
     implicit: tuple[ExistingCollection, ...],
-    active_ids: frozenset[str],
-    album_ids: tuple[str, ...],
+    active_ids: frozenset[CollectionId],
+    album_ids: tuple[AlbumId, ...],
 ) -> ExistingCollection | None:
     """Find an implicit collection whose members match (rename detection)."""
     album_set = set(album_ids)
@@ -93,7 +94,7 @@ def _find_renamed_implicit(
 def _match_existing(
     target: SeriesTarget,
     index: ImplicitIndex,
-    active_ids: frozenset[str],
+    active_ids: frozenset[CollectionId],
 ) -> ExistingCollection | None:
     """
     Match a target to an existing implicit collection not yet claimed.

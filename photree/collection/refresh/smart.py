@@ -15,9 +15,11 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionMetadata,
     CollectionStrategy,
+    MemberId,
 )
 from photree.common.batch import run_until_failure
 from photree.dates import DateRange, date_range, range_contains
+from photree.foundation.ids import AlbumId, CollectionId
 
 
 @dataclass(frozen=True)
@@ -29,8 +31,8 @@ class SmartChanges:
 
 
 @dataclass(frozen=True)
-class _DatedMember:
-    member_id: str
+class _DatedMember[I: MemberId]:
+    member_id: I
     start: date
     end: date
     private: bool
@@ -55,8 +57,8 @@ def _is_date_derived(col: ExistingCollection) -> bool:
 
 def _smart_metadata(
     col: ExistingCollection,
-    albums: tuple[_DatedMember, ...],
-    collections: tuple[_DatedMember, ...],
+    albums: tuple[_DatedMember[AlbumId], ...],
+    collections: tuple[_DatedMember[CollectionId], ...],
 ) -> CollectionMetadata | None:
     """
     Return the members a date-range smart collection should have, or ``None``.
@@ -77,7 +79,10 @@ def _smart_metadata(
         return None
     private = parse_collection_name(col.name).private
 
-    def contained(members: tuple[_DatedMember, ...], rng: DateRange) -> list[str]:
+    def contained[I: MemberId](
+        members: tuple[_DatedMember[I], ...],
+        rng: DateRange,
+    ) -> list[I]:
         return sorted(
             m.member_id
             for m in members
@@ -99,7 +104,10 @@ def _smart_metadata(
     )
 
 
-def _outer_first(rng: DateRange, col: ExistingCollection) -> tuple[int, date, str]:
+def _outer_first(
+    rng: DateRange,
+    col: ExistingCollection,
+) -> tuple[int, date, CollectionId]:
     """
     Sort key putting wider date ranges first, ties broken by start then ID.
 
@@ -134,16 +142,16 @@ def _leave_out_cycles(
     collection pointing back up (a manual "2024 - Faves" listing "2024 -
     Year") is the one left out.
     """
-    fixed: dict[str, Sequence[str]] = {
+    fixed: dict[CollectionId, Sequence[CollectionId]] = {
         col.metadata.id: col.metadata.collections
         for col in all_collections
         if col.path not in candidates
     }
 
     def settle(
-        graph: Mapping[str, Sequence[str]],
+        graph: Mapping[CollectionId, Sequence[CollectionId]],
         col: ExistingCollection,
-    ) -> dict[str, Sequence[str]]:
+    ) -> dict[CollectionId, Sequence[CollectionId]]:
         cid = col.metadata.id
         return {
             **graph,

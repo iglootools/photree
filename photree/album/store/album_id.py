@@ -13,6 +13,7 @@ from pathlib import Path
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.foundation.ids import AlbumId
 
 
 class AlbumIdAction(StrEnum):
@@ -52,8 +53,8 @@ class AlbumIdResult:
     """
 
     action: AlbumIdAction
-    previous_id: str | None
-    album_id: str | None
+    previous_id: AlbumId | None
+    album_id: AlbumId | None
 
 
 @dataclass(frozen=True)
@@ -61,7 +62,7 @@ class AlbumIdPlan:
     """What giving an album its ID does, and the ID it had (``None``: none)."""
 
     action: AlbumIdAction
-    previous_id: str | None
+    previous_id: AlbumId | None
 
     def result(self) -> AlbumIdResult:
         """Return the result before any ID is written: what a dry run reports."""
@@ -91,7 +92,7 @@ def carry_out_album_id(
     album_dir: Path,
     plan: AlbumIdPlan,
     *,
-    new_id: Callable[[], str] = generate_album_id,
+    new_id: Callable[[], AlbumId] = generate_album_id,
 ) -> AlbumIdResult:
     """Write the ID *plan* gives the album, if any, and return the ID it has."""
     match plan.action:
@@ -107,7 +108,7 @@ def assign_album_id(
     album_dir: Path,
     *,
     replace: bool = False,
-    new_id: Callable[[], str] = generate_album_id,
+    new_id: Callable[[], AlbumId] = generate_album_id,
 ) -> AlbumIdResult:
     """
     Give *album_dir* an ID when it has none, or a new one when *replace*.

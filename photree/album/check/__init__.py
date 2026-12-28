@@ -39,6 +39,7 @@ from photree.album.store.media_sources_discovery import (
 from photree.album.store.metadata import load_album_metadata
 from photree.common.exif import ExifTagReader
 from photree.common.progress import FileEnd
+from photree.foundation.ids import AlbumId
 from photree.foundation.linking import LinkMode
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
@@ -96,7 +97,7 @@ class AlbumIdCheck:
     """Whether the album has an ID in ``.photree/album.yaml``, and which."""
 
     has_id: bool
-    album_id: str | None = None
+    album_id: AlbumId | None = None
 
 
 @dataclass(frozen=True)

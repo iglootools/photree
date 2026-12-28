@@ -11,8 +11,9 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.common.unicode import nfc
+from photree.foundation.ids import GpsRecordingId, GpsTrackId
 from photree.foundation.metadata_io import InvalidMetadataError
-from photree.gps_track.id import generate_gps_id
+from photree.gps_track.id import generate_gps_recording_id, generate_gps_track_id
 from photree.gps_track.store.discovery import list_recordings
 from photree.gps_track.store.metadata import (
     load_gps_track_metadata,
@@ -54,7 +55,7 @@ class GpsTrackRefresh:
 class GpsTrackAlreadyInitializedError(Exception):
     """The GPS track already has metadata; its IDs must not be replaced."""
 
-    def __init__(self, gps_track_dir: Path, existing_id: str) -> None:
+    def __init__(self, gps_track_dir: Path, existing_id: GpsTrackId) -> None:
         """Build the error from the track's directory and the ID it already has."""
         self.gps_track_dir = gps_track_dir
         self.existing_id = existing_id
@@ -85,7 +86,7 @@ def with_recordings(
     metadata: GpsTrackMetadata,
     files: Sequence[str],
     *,
-    new_id: Callable[[], str] = generate_gps_id,
+    new_id: Callable[[], GpsRecordingId] = generate_gps_recording_id,
 ) -> GpsTrackMetadata:
     """Return *metadata* with *files* added, each with a new ID."""
     return metadata.model_copy(
@@ -101,7 +102,8 @@ def with_recordings(
 def plan_gps_track_init(
     gps_track_dir: Path,
     *,
-    new_id: Callable[[], str] = generate_gps_id,
+    new_track_id: Callable[[], GpsTrackId] = generate_gps_track_id,
+    new_recording_id: Callable[[], GpsRecordingId] = generate_gps_recording_id,
 ) -> GpsTrackMetadata:
     """
     Return the metadata initializing *gps_track_dir* writes, writing nothing.
@@ -114,9 +116,9 @@ def plan_gps_track_init(
     if existing is not None:
         raise GpsTrackAlreadyInitializedError(gps_track_dir, existing.id)
     return with_recordings(
-        GpsTrackMetadata(id=new_id()),
+        GpsTrackMetadata(id=new_track_id()),
         list_recordings(gps_track_dir),
-        new_id=new_id,
+        new_id=new_recording_id,
     )
 
 
@@ -130,7 +132,7 @@ def init_gps_track(gps_track_dir: Path) -> GpsTrackMetadata:
 def plan_gps_track_refresh(
     gps_track_dir: Path,
     *,
-    new_id: Callable[[], str] = generate_gps_id,
+    new_id: Callable[[], GpsRecordingId] = generate_gps_recording_id,
 ) -> GpsTrackRefresh:
     """Decide which files of *gps_track_dir* get an ID, writing nothing."""
     try:

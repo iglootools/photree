@@ -15,6 +15,7 @@ from photree.album.store.album_discovery import discover_peer_albums, is_album
 from photree.album.store.metadata import load_album_metadata
 from photree.common.kebab import kebab
 from photree.dates import is_day_precision, parse_year_prefix
+from photree.foundation.ids import AlbumId
 
 
 class RegroupErrorKind(StrEnum):
@@ -77,7 +78,7 @@ class NamedAlbum:
     """An album to split or merge: where it is, its ID and its parsed name."""
 
     path: Path
-    album_id: str
+    album_id: AlbumId
     name: ParsedAlbumName
 
 

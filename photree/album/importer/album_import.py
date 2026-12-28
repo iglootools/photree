@@ -51,6 +51,7 @@ from photree.common.exif import ExifTagReader
 from photree.common.filechanges import make_dirs
 from photree.common.fs import list_files
 from photree.common.journal import undone_on_failure
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 
@@ -433,7 +434,7 @@ def _raise_on_collision(
         raise ImportCollisionError(collision)
 
 
-def _ensure_album_metadata(album_dir: Path, new_id: Callable[[], str]) -> None:
+def _ensure_album_metadata(album_dir: Path, new_id: Callable[[], AlbumId]) -> None:
     """Create the album marker and metadata so gallery commands discover it."""
     make_dirs(album_dir / PHOTREE_DIR)
     if not (album_dir / PHOTREE_DIR / ALBUM_YAML).is_file():
@@ -614,7 +615,7 @@ def carry_out_album_import(
     max_workers: int | None = None,
     exiftool: ExifTagReader | None = None,
     analyzer_factory: FaceAnalyzerFactory | None = None,
-    new_id: Callable[[], str] = generate_album_id,
+    new_id: Callable[[], AlbumId] = generate_album_id,
 ) -> AlbumImportResult:
     """
     Import every task of an album as *plan* says, then refresh its derived data.
@@ -668,7 +669,7 @@ def run_import(
     max_workers: int | None = None,
     exiftool: ExifTagReader | None = None,
     analyzer_factory: FaceAnalyzerFactory | None = None,
-    new_id: Callable[[], str] = generate_album_id,
+    new_id: Callable[[], AlbumId] = generate_album_id,
 ) -> AlbumImportResult:
     """
     Import every task of an album, then refresh its derived data.

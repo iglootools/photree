@@ -5,6 +5,7 @@ from typing import Any, cast
 import numpy as np
 import pytest
 
+from photree.foundation.ids import FaceClusterId
 from photree.gallery.faces.clustering import (
     assign_to_nearest_cluster,
     build_faiss_index,
@@ -202,10 +203,10 @@ def _reference_medoids(embeddings: np.ndarray, labels: np.ndarray) -> dict[int, 
 
 
 def _reference_matching(
-    old: tuple[np.ndarray, np.ndarray, dict[int, str]],
+    old: tuple[np.ndarray, np.ndarray, dict[int, FaceClusterId]],
     new: tuple[np.ndarray, np.ndarray],
     threshold: float,
-) -> dict[int, str]:
+) -> dict[int, FaceClusterId]:
     """
     Match each new medoid, in label order, to the nearest unused old UUID.
 
@@ -216,9 +217,9 @@ def _reference_matching(
     old_medoids = _reference_medoids(old_emb, old_labels)
 
     def with_next_match(
-        matched: dict[int, str],
+        matched: dict[int, FaceClusterId],
         new: tuple[int, int],
-    ) -> dict[int, str]:
+    ) -> dict[int, FaceClusterId]:
         new_label, new_idx = new
         similarities = {
             old_label: float(old_emb[old_idx] @ new_emb[new_idx])
@@ -256,7 +257,7 @@ class TestComputeMedoids:
 class TestMatchClustersByMedoid:
     def test_matches_identical_clusters(self) -> None:
         emb, labels = _make_clustered_embeddings([5, 5], spread=0.02)
-        old_ids = {0: "uuid-a", 1: "uuid-b"}
+        old_ids = {0: FaceClusterId("uuid-a"), 1: FaceClusterId("uuid-b")}
 
         matched = match_clusters_by_medoid(
             emb,
@@ -275,7 +276,7 @@ class TestMatchClustersByMedoid:
         new_emb = _make_embeddings(5, seed=999)
         new_labels = np.zeros(5, dtype=np.int32)
 
-        old_ids = {0: "uuid-old"}
+        old_ids = {0: FaceClusterId("uuid-old")}
         matched = match_clusters_by_medoid(
             old_emb,
             old_labels,
@@ -304,7 +305,7 @@ class TestMatchClustersByMedoid:
         matched = match_clusters_by_medoid(
             old_emb,
             old_labels,
-            {0: "uuid-a", 1: "uuid-b"},
+            {0: FaceClusterId("uuid-a"), 1: FaceClusterId("uuid-b")},
             new_emb,
             new_labels,
             threshold=0.45,
@@ -321,7 +322,11 @@ class TestMatchClustersByMedoid:
         old_labels = np.random.default_rng(4).integers(0, 120, 600).astype(np.int32)
         # Some old clusters have no UUID, and the new faces are the old ones moved
         # a little and regrouped, so new clusters compete for the same old UUIDs.
-        old_ids = {label: f"uuid-{label}" for label in range(120) if label % 7 != 0}
+        old_ids = {
+            label: FaceClusterId(f"uuid-{label}")
+            for label in range(120)
+            if label % 7 != 0
+        }
         noisy = old_emb + np.random.default_rng(5).normal(0, 0.03, old_emb.shape)
         new_emb = _normalized(noisy)
         new_labels = (old_labels * 3 // 4).astype(np.int32)
@@ -348,7 +353,7 @@ class TestMatchClustersByMedoid:
         """More new clusters compete for the same old UUIDs than one search lists."""
         old_emb = _normal_embeddings(20, seed=6)
         old_labels = np.arange(20, dtype=np.int32)
-        old_ids = {label: f"uuid-{label}" for label in range(20)}
+        old_ids = {label: FaceClusterId(f"uuid-{label}") for label in range(20)}
         noisy = old_emb[0] + np.random.default_rng(7).normal(0, 0.01, (20, 512))
         new_emb = _normalized(noisy)
 

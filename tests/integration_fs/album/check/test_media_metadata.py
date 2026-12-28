@@ -16,6 +16,7 @@ from photree.album.store.media_metadata import (
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.foundation.ids import MediaId
 from tests.testkit import write_file
 
 
@@ -183,14 +184,14 @@ class TestMediaMetadataCheckStaleMediaSource:
             MediaMetadata(
                 media_sources={
                     "main": MediaSourceMediaMetadata(
-                        images={"dup": "0410", "own": "0411"},
-                        videos={"dup": "0115"},
+                        images={MediaId("dup"): "0410", MediaId("own"): "0411"},
+                        videos={MediaId("dup"): "0115"},
                     ),
                 },
             ),
         )
 
-        result = refresh_media_metadata(album, new_id=lambda: "fresh")
+        result = refresh_media_metadata(album, new_id=lambda: MediaId("fresh"))
 
         meta = load_media_metadata(album)
         assert meta is not None
@@ -211,18 +212,18 @@ class TestMediaMetadataCheckStaleMediaSource:
             MediaMetadata(
                 media_sources={
                     "main": MediaSourceMediaMetadata(
-                        images={"dup": "0410", "own": "0411"},
-                        videos={"vid": "0115"},
+                        images={MediaId("dup"): "0410", MediaId("own"): "0411"},
+                        videos={MediaId("vid"): "0115"},
                     ),
-                    "nelu": MediaSourceMediaMetadata(images={"dup": "sunset"}),
+                    "nelu": MediaSourceMediaMetadata(images={MediaId("dup"): "sunset"}),
                 },
             ),
         )
 
-        refresh_media_metadata(album, new_id=lambda: "fresh")
+        refresh_media_metadata(album, new_id=lambda: MediaId("fresh"))
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert meta.media_sources["main"].images["dup"] == "0410"
+        assert meta.media_sources["main"].images[MediaId("dup")] == "0410"
         assert meta.media_sources["nelu"].images == {"fresh": "sunset"}
         assert check_media_metadata(album, discover_media_sources(album)).in_sync

@@ -11,7 +11,7 @@ Called by ``gallery refresh`` after album and collection refresh.
 import errno
 import os
 import shutil
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from functools import partial
@@ -28,11 +28,16 @@ from photree.album.store.metadata import load_album_metadata
 from photree.collection.naming import parse_collection_name, parse_collection_year
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
+from photree.collection.store.protocol import (
+    CollectionMetadata,
+    CollectionStrategy,
+    MemberId,
+)
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.fs import is_system_file
 from photree.common.replacement import replace_dir
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
@@ -75,9 +80,9 @@ class BrowsableRefreshError:
 
     kind: BrowsableRefreshErrorKind
     path: Path
-    collection_id: str | None = None
+    collection_id: CollectionId | None = None
     targets: tuple[Path, ...] = ()
-    album_id: str | None = None
+    album_id: AlbumId | None = None
     albums: tuple[Path, ...] = ()
     collections: tuple[Path, ...] = ()
     cause: OSError | None = None
@@ -103,7 +108,7 @@ class DanglingMember:
 
     collection_path: Path
     kind: DanglingMemberKind
-    member_id: str
+    member_id: MemberId
 
 
 @dataclass(frozen=True)
@@ -154,7 +159,7 @@ class _AlbumEntry:
     """Album info needed for rendering."""
 
     path: Path
-    album_id: str
+    album_id: AlbumId
     name: str
     private: bool
     year: str
@@ -166,15 +171,15 @@ class _CollectionEntry:
     """Collection info needed for rendering."""
 
     path: Path
-    collection_id: str
+    collection_id: CollectionId
     name: str
     private: bool
     year: str | None
     strategy: CollectionStrategy
-    album_ids: tuple[str, ...]
-    collection_ids: tuple[str, ...]
-    image_ids: tuple[str, ...]
-    video_ids: tuple[str, ...]
+    album_ids: tuple[AlbumId, ...]
+    collection_ids: tuple[CollectionId, ...]
+    image_ids: tuple[MediaId, ...]
+    video_ids: tuple[MediaId, ...]
 
 
 @dataclass(frozen=True)
@@ -222,7 +227,7 @@ def _try_scan_album(album_dir: Path) -> _AlbumEntry | BrowsableRefreshError:
     )
 
 
-def _build_media_locations(album: _AlbumEntry) -> dict[str, _MediaLocation]:
+def _build_media_locations(album: _AlbumEntry) -> dict[MediaId, _MediaLocation]:
     """Build media ID → browsable file location mappings for one album."""
     media_meta = load_media_metadata(album.path)
     ms_by_name = {ms.name: ms for ms in album.media_sources}
@@ -242,8 +247,8 @@ def _build_media_locations(album: _AlbumEntry) -> dict[str, _MediaLocation]:
 def _scan_album_entries(
     gallery_dir: Path,
 ) -> tuple[
-    dict[str, _AlbumEntry],
-    dict[str, _MediaLocation],
+    dict[AlbumId, _AlbumEntry],
+    dict[MediaId, _MediaLocation],
     tuple[BrowsableRefreshError, ...],
 ]:
     """
@@ -267,9 +272,9 @@ def _scan_album_entries(
     return albums, media_locations, errors
 
 
-def _paths_by_shared_id(
-    ids_and_paths: Iterable[tuple[str, Path]],
-) -> dict[str, tuple[Path, ...]]:
+def _paths_by_shared_id[I: str](
+    ids_and_paths: Iterable[tuple[I, Path]],
+) -> dict[I, tuple[Path, ...]]:
     """
     Map each ID that several paths share to those paths, in the order given.
 
@@ -321,7 +326,7 @@ def _collection_entry(col_dir: Path, meta: CollectionMetadata) -> _CollectionEnt
 
 def _scan_collection_entries(
     gallery_dir: Path,
-) -> tuple[dict[str, _CollectionEntry], tuple[BrowsableRefreshError, ...]]:
+) -> tuple[dict[CollectionId, _CollectionEntry], tuple[BrowsableRefreshError, ...]]:
     """
     Scan collections and index them by ID.
 
@@ -361,9 +366,9 @@ def _scan_collection_entries(
 
 
 def _dangling_members(
-    collections: Mapping[str, _CollectionEntry],
-    albums: Mapping[str, _AlbumEntry],
-    media_locations: Mapping[str, _MediaLocation],
+    collections: Mapping[CollectionId, _CollectionEntry],
+    albums: Mapping[AlbumId, _AlbumEntry],
+    media_locations: Mapping[MediaId, _MediaLocation],
 ) -> tuple[DanglingMember, ...]:
     """
     Member IDs of every collection that resolve to nothing.
@@ -374,8 +379,8 @@ def _dangling_members(
     member_lists: list[
         tuple[
             DanglingMemberKind,
-            Callable[[_CollectionEntry], tuple[str, ...]],
-            Mapping[str, object],
+            Callable[[_CollectionEntry], tuple[MemberId, ...]],
+            Container[MemberId],
         ]
     ] = [
         (DanglingMemberKind.ALBUM, lambda c: c.album_ids, albums),
@@ -469,7 +474,7 @@ class _BrowsableFiles:
 
 
 def _plan_media_files(
-    media_ids: tuple[str, ...],
+    media_ids: tuple[MediaId, ...],
     gallery: _Gallery,
     target_subdir: Path,
     pick_dir: _DirPicker,
@@ -499,9 +504,9 @@ def _plan_media_files(
 class _Gallery:
     """Everything collection rendering looks members up in."""
 
-    albums: Mapping[str, _AlbumEntry]
-    collections: Mapping[str, _CollectionEntry]
-    media_locations: Mapping[str, _MediaLocation]
+    albums: Mapping[AlbumId, _AlbumEntry]
+    collections: Mapping[CollectionId, _CollectionEntry]
+    media_locations: Mapping[MediaId, _MediaLocation]
     browsable_files: _BrowsableFiles
 
 
@@ -509,7 +514,7 @@ def _plan_collection(
     collection: _CollectionEntry,
     target_dir: Path,
     gallery: _Gallery,
-    visited: frozenset[str],
+    visited: frozenset[CollectionId],
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
     """Plan a collection's links recursively. Returns (links, errors)."""
     if collection.collection_id in visited:
@@ -553,7 +558,7 @@ def _plan_collections(
     collections: list[_CollectionEntry | None],
     target_for: Callable[[_CollectionEntry], Path],
     gallery: _Gallery,
-    visited: frozenset[str],
+    visited: frozenset[CollectionId],
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
     """
     Plan several collections; concatenate their links and gather their errors.

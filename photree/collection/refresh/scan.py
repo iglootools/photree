@@ -27,6 +27,7 @@ from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.foundation.gallery_metadata import resolve_name_rules
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
@@ -37,7 +38,7 @@ class AlbumInfo:
     """Parsed album info needed for collection refresh."""
 
     path: Path
-    album_id: str
+    album_id: AlbumId
     parsed: ParsedAlbumName
 
 

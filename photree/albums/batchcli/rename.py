@@ -31,6 +31,7 @@ from photree.foundation.gallery_metadata import (
     resolve_gallery_dir,
     resolve_name_rules,
 )
+from photree.foundation.ids import AlbumId
 
 
 def format_rename_plan_error(error: RenamePlanError) -> str:
@@ -169,7 +170,7 @@ def staging_root(album_dir: Path) -> Path:
 
 
 def run_batch_rename_from_csv(
-    index: Mapping[str, Path],
+    index: Mapping[AlbumId, Path],
     csv_file: Path,
     *,
     staging_root_fn: Callable[[Path], Path],

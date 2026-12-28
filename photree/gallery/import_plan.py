@@ -28,6 +28,7 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
 from photree.common.unicode import nfc
+from photree.foundation.ids import AlbumId
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 from photree.gallery.importer import compute_target_dir
 from photree.gallery.reimport_loss import (
@@ -82,7 +83,7 @@ class AlbumPlan:
 class SourceDuplicate:
     """A set of source albums in the batch sharing the same ID."""
 
-    album_id: str
+    album_id: AlbumId
     paths: tuple[Path, ...]
 
 
@@ -96,7 +97,7 @@ class GalleryDuplicate:
     """
 
     source: Path
-    album_id: str
+    album_id: AlbumId
     paths: tuple[Path, ...]
 
 
@@ -111,8 +112,8 @@ class ClobberConflict:
 
     source: Path
     existing: Path
-    source_id: str
-    existing_id: str | None
+    source_id: AlbumId
+    existing_id: AlbumId | None
 
 
 @dataclass(frozen=True)

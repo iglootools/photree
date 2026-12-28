@@ -56,6 +56,7 @@ from photree.dates import (
     format_days,
     is_day_precision,
 )
+from photree.foundation.ids import AlbumId
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 
 DEFAULT_MAX_MEDIA = 80
@@ -227,7 +228,7 @@ class SplitPart:
     """
 
     album_dir: Path
-    album_id: str
+    album_id: AlbumId
     counted: int
     media: tuple[tuple[str, int], ...]
     files: FilesByDir
@@ -247,7 +248,7 @@ class AlbumSplitPlan:
     """
 
     album_dir: Path
-    album_id: str
+    album_id: AlbumId
     counted: int
     parts: tuple[SplitPart, ...] = ()
     undated: tuple[tuple[str, int], ...] = ()
@@ -281,7 +282,7 @@ def plan_album_split(
     max_media: int = DEFAULT_MAX_MEDIA,
     media_source: str | None = DEFAULT_MEDIA_SOURCE,
     read_timestamps: ReadTimestampsFn = read_exif_timestamps_by_file,
-    new_id: Callable[[], str] = generate_album_id,
+    new_id: Callable[[], AlbumId] = generate_album_id,
 ) -> AlbumSplitPlan:
     """
     Decide how to split *album_dir*, changing nothing.
@@ -421,7 +422,7 @@ def _keys_of(part: Sequence[TimedItem]) -> _Keys:
 def _plan_parts(
     album_dir: Path,
     sources: Sequence[MediaSource],
-    parts: Sequence[tuple[Path, str, Sequence[TimedItem]]],
+    parts: Sequence[tuple[Path, AlbumId, Sequence[TimedItem]]],
     counted_sources: set[str],
 ) -> tuple[SplitPart, ...]:
     """Return the plan of each of *parts*: its directory, its ID and its media."""
