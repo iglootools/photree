@@ -1,10 +1,11 @@
 from pathlib import Path
 
+from photree.foundation.ids import ExternalId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import write_yaml
 from photree.gallery.gps_links import check_gps_links, parse_gps_links
 
-_KNOWN = "gps-track_known"
+_KNOWN = ExternalId("gps-track_known")
 
 
 def _album(parent: Path, name: str, activities: object) -> Path:

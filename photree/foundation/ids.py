@@ -23,5 +23,11 @@ One type for both: an album draws the IDs of its images and its videos from one
 pool, and everything but the external form handles the two alike.
 """
 
+GpsTrackId = NewType("GpsTrackId", str)
+"""The internal ID of a GPS track."""
+
+GpsRecordingId = NewType("GpsRecordingId", str)
+"""The internal ID of a recording of a GPS track."""
+
 ExternalId = NewType("ExternalId", str)
 """An ID as ``<prefix>_<base58>``, whose prefix says what it is the ID of."""

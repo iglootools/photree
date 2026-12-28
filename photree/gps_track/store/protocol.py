@@ -5,6 +5,7 @@ from uuid import UUID
 
 from pydantic import AfterValidator, Field
 
+from photree.foundation.ids import GpsRecordingId, GpsTrackId
 from photree.foundation.model import PhotreeModel
 
 GPS_TRACK_YAML = "gps-track.yaml"
@@ -16,15 +17,17 @@ def _canonical_uuid(value: str) -> str:
     return str(UUID(value))
 
 
-type InternalId = Annotated[str, AfterValidator(_canonical_uuid)]
-"""A UUID in its canonical form: another one is refused as the file loads."""
+_CANONICAL_UUID = AfterValidator(_canonical_uuid)
+"""Puts an ID in the canonical form of a UUID, refusing what is not one."""
 
 
 class GpsTrackMetadata(PhotreeModel):
     """Per-track metadata stored in ``.photree/gps-track.yaml``."""
 
-    id: InternalId = Field(description="UUID v7 identifying the GPS track.")
-    recordings: dict[InternalId, str] = Field(
+    id: Annotated[GpsTrackId, _CANONICAL_UUID] = Field(
+        description="UUID v7 identifying the GPS track.",
+    )
+    recordings: dict[Annotated[GpsRecordingId, _CANONICAL_UUID], str] = Field(
         default_factory=dict,
         description="Recording UUID -> its file, as <source>/<file name>.",
     )
