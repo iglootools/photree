@@ -5,6 +5,7 @@ from pathlib import Path
 from photree.album.faces.failures import FaceFailureStage
 from photree.album.faces.store import load_face_data
 from photree.album.id import generate_album_id
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.cmd_handler.detect_faces import (
@@ -40,7 +41,7 @@ class TestAlbumDetectFaces:
 
         assert result.exit_code == 0, result.output
         assert "main: 1 processed, 0 skipped, 1 face(s)" in result.output
-        data = load_face_data(album, "main")
+        data = load_face_data(album, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert list(data.keys) == ["0001"]
 
@@ -54,7 +55,7 @@ class TestAlbumDetectFaces:
 
         assert result.exit_code == 0, result.output
         assert "main: 1 would be processed, 0 skipped" in result.output
-        assert load_face_data(album, "main") is None
+        assert load_face_data(album, DEFAULT_MEDIA_SOURCE) is None
 
     def test_failed_image_is_listed_and_exits_one(self, tmp_path: Path) -> None:
         album = _album(
@@ -88,7 +89,10 @@ class TestAlbumsDetectFaces:
         assert "1 album(s) processed, 1 failed." in result.output
         assert "2024-08-01 - Beach" in result.output
         assert "main/0002 (detection)" in result.output
-        assert load_face_data(tmp_path / "2024-07-14 - Hiking", "main") is not None
+        assert (
+            load_face_data(tmp_path / "2024-07-14 - Hiking", DEFAULT_MEDIA_SOURCE)
+            is not None
+        )
 
 
 class TestBatchDetectFaces:

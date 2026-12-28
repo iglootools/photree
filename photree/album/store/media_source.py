@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
+from typing import NewType
 
 from photree.album.formats import (
     IMG_EXTENSIONS,
@@ -21,25 +22,33 @@ from photree.album.formats import (
 
 IOS_DIR_PREFIX = "ios-"
 STD_DIR_PREFIX = "std-"
-DEFAULT_MEDIA_SOURCE = "main"
+
+MediaSourceName = NewType("MediaSourceName", str)
+"""What a media source is called in its album: ``main``, or whose photos it holds."""
+
+DEFAULT_MEDIA_SOURCE = MediaSourceName("main")
 
 
-type KeyFn = Callable[[str], str]
-"""Key-extraction function: maps a filename to a matching key."""
+MediaKey = NewType("MediaKey", str)
+"""What the files of one photo or video share, within a media source: its image number
+on iOS, its filename stem otherwise."""
+
+type KeyFn = Callable[[str], MediaKey]
+"""Key-extraction function: maps a filename to the key of its media item."""
 
 
-def ios_img_number(filename: str) -> str:
+def ios_img_number(filename: str) -> MediaKey:
     """
     Extract the numeric portion of a filename.
 
     For example ``"0410"`` from ``"IMG_0410.HEIC"``.
     """
-    return "".join(c for c in filename if c.isdigit())
+    return MediaKey("".join(c for c in filename if c.isdigit()))
 
 
-def stem_key(filename: str) -> str:
+def stem_key(filename: str) -> MediaKey:
     """Return the stem of *filename*, the key of a std media item."""
-    return Path(filename).stem
+    return MediaKey(Path(filename).stem)
 
 
 class MediaSourceType(StrEnum):
@@ -52,7 +61,11 @@ class MediaSourceType(StrEnum):
 class WrongMediaSourceTypeError(ValueError):
     """A media source of one type was handed to code that handles only the other."""
 
-    def __init__(self, media_source: str, expected: MediaSourceType) -> None:
+    def __init__(
+        self,
+        media_source: MediaSourceName,
+        expected: MediaSourceType,
+    ) -> None:
         """Build the error from the media source's name and the type the code needs."""
         self.media_source = media_source
         self.expected = expected
@@ -75,7 +88,7 @@ class MediaSource:
     from the archive and rebuilt by refresh.
     """
 
-    name: str  # "main", "bruno"
+    name: MediaSourceName  # "main", "bruno"
     media_source_type: MediaSourceType
     archive_dir: str  # "ios-main" or "std-main"
     orig_img_dir: str  # "{archive}/orig-img"
@@ -178,7 +191,7 @@ def ios_media_source(name: str) -> MediaSource:
     """Return the iOS media source named *name*, archived under ``ios-{name}/``."""
     archive = f"{IOS_DIR_PREFIX}{name}"
     return MediaSource(
-        name=name,
+        name=MediaSourceName(name),
         media_source_type=MediaSourceType.IOS,
         archive_dir=archive,
         orig_img_dir=f"{archive}/orig-img",
@@ -202,7 +215,7 @@ def std_media_source(name: str) -> MediaSource:
     """
     archive = f"{STD_DIR_PREFIX}{name}"
     return MediaSource(
-        name=name,
+        name=MediaSourceName(name),
         media_source_type=MediaSourceType.STD,
         archive_dir=archive,
         orig_img_dir=f"{archive}/orig-img",

@@ -11,10 +11,11 @@ from pathlib import Path
 from typer.testing import Result
 
 from photree.album.staging import ios_import_dir
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from tests.fakes import invoke_cli
 from tests.testkit import make_gallery, write_file
 
-SEL_DIR = ios_import_dir("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
 
 
 def _image_capture_dir(

@@ -9,10 +9,10 @@ from photree.common.progress import FileEnd
 
 
 @dataclass(frozen=True)
-class ParallelResult[T]:
+class ParallelResult[K: str, T]:
     """Outcome of a single task within a parallel batch."""
 
-    key: str
+    key: K
     success: bool
     value: T | None = None
     # The exception itself, not its message: callers can inspect its type and
@@ -20,14 +20,14 @@ class ParallelResult[T]:
     exception: Exception | None = None
 
 
-def run_parallel[T](
-    tasks: Sequence[tuple[str, Callable[[], T]]],
+def run_parallel[K: str, T](
+    tasks: Sequence[tuple[K, Callable[[], T]]],
     *,
     max_workers: int | None = None,
     on_start: Callable[[str], None] | None = None,
     on_end: FileEnd | None = None,
     cpu_count: Callable[[], int | None] = os.cpu_count,
-) -> list[ParallelResult[T]]:
+) -> list[ParallelResult[K, T]]:
     """
     Run *tasks* in parallel via :class:`ThreadPoolExecutor`.
 
@@ -50,12 +50,12 @@ def run_parallel[T](
         return [future.result() for future in as_completed(futures)]
 
 
-def _run_task[T](
-    key: str,
+def _run_task[K: str, T](
+    key: K,
     fn: Callable[[], T],
     on_start: Callable[[str], None] | None,
     on_end: FileEnd | None,
-) -> ParallelResult[T]:
+) -> ParallelResult[K, T]:
     if on_start:
         on_start(key)
     try:

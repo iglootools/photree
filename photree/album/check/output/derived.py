@@ -18,6 +18,7 @@ from photree.album.faces.failures import FaceFailure
 from photree.album.faces.output import format_face_failures
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.output import format_jpeg_failure
+from photree.album.store.media_source import MediaSourceName
 from photree.common.output.formatting import (
     CROSS,
     indent,
@@ -26,7 +27,7 @@ from photree.common.output.formatting import (
 
 
 def jpeg_failures_report(
-    failures: tuple[tuple[str, JpegConversionFailure], ...],
+    failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...],
 ) -> str:
     """Format the files that could not be converted to JPEG, as Rich markup."""
     return "\n".join(
@@ -43,7 +44,9 @@ def jpeg_failures_report(
     )
 
 
-def face_failures_report(failures: tuple[tuple[str, FaceFailure], ...]) -> str:
+def face_failures_report(
+    failures: tuple[tuple[MediaSourceName, FaceFailure], ...],
+) -> str:
     """Format the images face detection failed on, as Rich markup."""
     return "\n".join(
         [
@@ -57,8 +60,8 @@ def face_failures_report(failures: tuple[tuple[str, FaceFailure], ...]) -> str:
 
 
 def derived_failures_report(
-    jpeg_failures: tuple[tuple[str, JpegConversionFailure], ...],
-    face_failures: tuple[tuple[str, FaceFailure], ...],
+    jpeg_failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...],
+    face_failures: tuple[tuple[MediaSourceName, FaceFailure], ...],
     album_dir: str,
 ) -> str:
     """

@@ -11,7 +11,7 @@ from photree.album.fix.removed_files import (
     removed_files,
 )
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
-from photree.album.store.media_source import KeyFn, MediaSource
+from photree.album.store.media_source import KeyFn, MediaKey, MediaSource
 from photree.common.fs import file_ext, list_files
 
 
@@ -19,12 +19,12 @@ def _extract_keys(
     directory: Path,
     media_extensions: frozenset[str],
     key_fn: KeyFn,
-) -> set[str]:
+) -> set[MediaKey]:
     return {key_fn(f) for f in list_files(directory) if file_ext(f) in media_extensions}
 
 
 def _find_orphan_files(
-    orig_keys: set[str],
+    orig_keys: set[MediaKey],
     directory: Path,
     key_fn: KeyFn,
 ) -> list[str]:
@@ -57,7 +57,7 @@ class RmOrphanPlan:
 
 def _orphans_in_dirs(
     album_dir: Path,
-    orig_keys: set[str],
+    orig_keys: set[MediaKey],
     subdirs: tuple[str, ...],
     key_fn: KeyFn,
     *,

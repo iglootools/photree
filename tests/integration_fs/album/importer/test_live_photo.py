@@ -19,10 +19,14 @@ from photree.album.live_photo import (
 )
 from photree.album.staging import ios_import_dir
 from photree.album.stats.scan import count_live_photos
-from photree.album.store.media_source import ios_img_number, ios_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    ios_img_number,
+    ios_media_source,
+)
 from photree.common.fs import list_files
 
-SEL_DIR = ios_import_dir("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
 
 
 def _setup_ic(tmp_path: Path, filenames: list[str]) -> Path:

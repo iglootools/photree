@@ -49,7 +49,7 @@ from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.id import format_album_external_id
 from photree.album.naming import BatchNamingResult
 from photree.album.output import format_naming_issue
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.common.output.formatting import (
     CHECK,
     CROSS,
@@ -133,7 +133,7 @@ def media_sources_check(summary: AlbumMediaSourceSummary) -> str:
         return f"{CHECK} media sources: {markup_escape(summary.description)}"
 
 
-def media_source_conflicts_check(conflicts: tuple[str, ...]) -> str:
+def media_source_conflicts_check(conflicts: tuple[MediaSourceName, ...]) -> str:
     """Failed media sources line for an iOS/std name clash."""
     return format_check_line(
         "media sources",

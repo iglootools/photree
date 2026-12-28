@@ -25,6 +25,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.foundation.ids import MediaId
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.testkit import file_names, mark_album, write_files
@@ -35,7 +36,7 @@ PHOTREE_DIR = ".photree"
 def _image_ids(album: Path) -> dict[str, str]:
     metadata = load_media_metadata(album)
     assert metadata is not None
-    return dict(metadata.media_sources["main"].images)
+    return dict(metadata.media_sources[DEFAULT_MEDIA_SOURCE].images)
 
 
 class _InterruptedError(Exception):
@@ -431,7 +432,7 @@ class TestMoveMedia:
             src,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={MediaId("id-0410"): "0410", MediaId("id-0411"): "0411"},
                     ),
                 },

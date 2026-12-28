@@ -36,7 +36,7 @@ from photree.album.importer.replacement import (
 )
 from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_files
 from photree.album.importer.tasks import ImportTask
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName, stem_key
 from photree.common.filechanges import delete_path
 from photree.common.fs import file_ext, list_files
 
@@ -81,7 +81,7 @@ class StdImportResult:
     *imported* counts the media files copied.
     """
 
-    media_source_name: str
+    media_source_name: MediaSourceName
     imported: int
 
 
@@ -102,7 +102,7 @@ def _entry_name(path: Path, staging: Path) -> str:
 class MissingStagingDirError(ValueError):
     """A std import task carries no ``to-import-std`` staging directory."""
 
-    def __init__(self, task: str) -> None:
+    def __init__(self, task: MediaSourceName) -> None:
         """Build the error from the name of the task that lacks one."""
         self.task = task
         super().__init__(f"std import task '{task}' has no to-import-std staging dir")
@@ -250,7 +250,13 @@ def _other_original_collision(
         ArchiveCollision(
             ms,
             tuple(
-                sorted({s.stem for s, _ in copies if folded_stem(s.name) in stems}),
+                sorted(
+                    {
+                        stem_key(s.name)
+                        for s, _ in copies
+                        if folded_stem(s.name) in stems
+                    },
+                ),
             ),
             ArchiveCollisionErrorKind.OTHER_ORIGINAL,
         )
@@ -287,7 +293,7 @@ def find_std_collision(
     ]
     return build_archive_collision(
         ms,
-        sorted({src.stem for src, _ in colliding}),
+        sorted({stem_key(src.name) for src, _ in colliding}),
         colliding,
     )
 

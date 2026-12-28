@@ -30,6 +30,11 @@ from photree.album.faces.store import (
     state_path,
 )
 from photree.album.faces.testkit import write_legacy_face_data
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+)
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import (
     FAKE_ORIGINAL_SIZE,
@@ -91,13 +96,13 @@ class TestDetection:
         ((_, source),) = result.by_media_source
         assert (source.processed, source.skipped, source.faces_detected) == (1, 0, 1)
         assert source.failures == ()
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert list(data.keys) == ["0410"]
         assert data.embeddings.shape == (1, 512)
-        state = load_face_state(tmp_path, "main")
+        state = load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert state is not None
-        entry = state.processed_keys["0410"]
+        entry = state.processed_keys[MediaKey("0410")]
         assert entry.face_count == 1
         assert (entry.orig_width, entry.orig_height) == FAKE_ORIGINAL_SIZE
         assert (entry.thumb_width, entry.thumb_height) == FAKE_THUMBNAIL_SIZE
@@ -136,7 +141,7 @@ class TestDetection:
 
         ((_, source),) = result.by_media_source
         assert (source.processed, source.faces_detected) == (1, 1)
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert data.count == 1, "re-detection replaces the faces, not adds to them"
 
@@ -151,11 +156,11 @@ class TestDetection:
             analyzer_factory=FakeFaceDetector,
             make_thumbnail=fake_make_thumbnail(),
         )
-        regenerated: list[str] = []
+        regenerated: list[MediaKey] = []
         make = fake_make_thumbnail()
 
         def _recording_thumbnail(
-            key: str,
+            key: MediaKey,
             file_name: str,
             src: Path,
             dst: Path,
@@ -173,7 +178,7 @@ class TestDetection:
         assert regenerated == ["0410"]
         ((_, source),) = result.by_media_source
         assert (source.processed, source.faces_detected) == (1, 1)
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert data.count == 1, "re-detection replaces the faces, not adds to them"
 
@@ -193,7 +198,7 @@ class TestDetection:
             make_thumbnail=fake_make_thumbnail(),
         )
 
-        data = load_face_data(tmp_path, "main")
+        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert list(data.keys) == ["0411"]
         assert not (tmp_path / ".photree/cache/faces/main-thumbs/0410.jpg").exists()
@@ -221,7 +226,7 @@ class TestNeedsProcessing:
         (orig_dir / "IMG_0410.HEIC").write_text("data")
 
         state = FaceProcessingState()
-        assert needs_processing("0410", "IMG_0410.HEIC", orig_dir, state)
+        assert needs_processing(MediaKey("0410"), "IMG_0410.HEIC", orig_dir, state)
 
     def test_unchanged_file_skipped(self, tmp_path: Path) -> None:
         orig_dir = tmp_path / "orig-img"
@@ -231,7 +236,7 @@ class TestNeedsProcessing:
 
         state = FaceProcessingState(
             processed_keys={
-                "0410": FaceProcessedKey(
+                MediaKey("0410"): FaceProcessedKey(
                     mtime=src.stat().st_mtime,
                     file_name="IMG_0410.HEIC",
                     face_count=1,
@@ -242,7 +247,7 @@ class TestNeedsProcessing:
                 ),
             },
         )
-        assert not needs_processing("0410", "IMG_0410.HEIC", orig_dir, state)
+        assert not needs_processing(MediaKey("0410"), "IMG_0410.HEIC", orig_dir, state)
 
     def test_changed_mtime_needs_processing(self, tmp_path: Path) -> None:
         orig_dir = tmp_path / "orig-img"
@@ -251,7 +256,7 @@ class TestNeedsProcessing:
 
         state = FaceProcessingState(
             processed_keys={
-                "0410": FaceProcessedKey(
+                MediaKey("0410"): FaceProcessedKey(
                     mtime=0.0,  # different from actual mtime
                     file_name="IMG_0410.HEIC",
                     face_count=1,
@@ -262,7 +267,7 @@ class TestNeedsProcessing:
                 ),
             },
         )
-        assert needs_processing("0410", "IMG_0410.HEIC", orig_dir, state)
+        assert needs_processing(MediaKey("0410"), "IMG_0410.HEIC", orig_dir, state)
 
 
 class TestKeysNeedingProcessing:
@@ -271,7 +276,7 @@ class TestKeysNeedingProcessing:
         orig_dir.mkdir()
         (orig_dir / "IMG_0410.HEIC").write_text("data")
 
-        files = {"0410": "IMG_0410.HEIC", "0411": "IMG_0411.HEIC"}
+        files = {MediaKey("0410"): "IMG_0410.HEIC", MediaKey("0411"): "IMG_0411.HEIC"}
         state = FaceProcessingState()
         result = keys_needing_processing(
             files,
@@ -286,7 +291,7 @@ class TestKeysNeedingProcessing:
         orig_dir = tmp_path / "orig-img"
         orig_dir.mkdir()
 
-        files = {"0410": "IMG_0410.HEIC"}
+        files = {MediaKey("0410"): "IMG_0410.HEIC"}
         state = FaceProcessingState()
         result = keys_needing_processing(
             files,
@@ -306,7 +311,7 @@ class TestKeysNeedingProcessing:
 
         state = FaceProcessingState(
             processed_keys={
-                "0410": FaceProcessedKey(
+                MediaKey("0410"): FaceProcessedKey(
                     mtime=src.stat().st_mtime,
                     file_name="IMG_0410.HEIC",
                     face_count=1,
@@ -318,7 +323,7 @@ class TestKeysNeedingProcessing:
             },
         )
         result = keys_needing_processing(
-            {"0410": "IMG_0410.HEIC", "0411": "IMG_0411.HEIC"},
+            {MediaKey("0410"): "IMG_0410.HEIC", MediaKey("0411"): "IMG_0411.HEIC"},
             orig_dir,
             state,
             model_changed=False,
@@ -344,7 +349,7 @@ class TestFailureReporting:
                 raise RuntimeError(message)
 
         tr = ThumbnailResult(
-            key="0410",
+            key=MediaKey("0410"),
             file_name="IMG_0410.HEIC",
             thumb_path=Path("/nonexistent/0410.jpg"),
             orig_width=4032,
@@ -363,7 +368,7 @@ class TestFailureReporting:
 
     def test_result_exposes_failures_per_media_source(self) -> None:
         failure = FaceFailure(
-            key="0410",
+            key=MediaKey("0410"),
             stage=FaceFailureStage.THUMBNAIL,
             kind=FaceFailureKind.ERROR,
             cause=OSError("sips said no"),
@@ -371,7 +376,7 @@ class TestFailureReporting:
         result = FaceRefreshResult(
             by_media_source=(
                 (
-                    "main",
+                    DEFAULT_MEDIA_SOURCE,
                     FaceSourceRefreshResult(
                         processed=1,
                         skipped=0,
@@ -380,7 +385,7 @@ class TestFailureReporting:
                     ),
                 ),
                 (
-                    "bruno",
+                    MediaSourceName("bruno"),
                     FaceSourceRefreshResult(processed=2, skipped=0, faces_detected=3),
                 ),
             ),
@@ -410,7 +415,7 @@ class TestFailureAccounting:
         orig_dir = tmp_path / "orig"
         write_file(orig_dir / "IMG_0410.HEIC")
         tr = ThumbnailResult(
-            key="0410",
+            key=MediaKey("0410"),
             file_name="IMG_0410.HEIC",
             thumb_path=thumb,
             orig_width=4032,
@@ -451,7 +456,12 @@ class TestFailureAccounting:
 
 class TestReuseThumbnail:
     def test_without_previous_state_is_a_failure(self, tmp_path: Path) -> None:
-        result = reuse_thumbnail("0410", "IMG_0410.HEIC", tmp_path / "x.jpg", None)
+        result = reuse_thumbnail(
+            MediaKey("0410"),
+            "IMG_0410.HEIC",
+            tmp_path / "x.jpg",
+            None,
+        )
 
         assert isinstance(result, FaceFailure)
         assert result.stage == FaceFailureStage.THUMBNAIL
@@ -459,7 +469,7 @@ class TestReuseThumbnail:
     def test_keeps_original_dimensions_from_state(self, tmp_path: Path) -> None:
         """Reused thumbnails used to record a 0x0 original."""
         result = reuse_thumbnail(
-            "0410",
+            MediaKey("0410"),
             "IMG_0410.HEIC",
             tmp_path / "0410.jpg",
             _processed(4032, 3024),
@@ -476,7 +486,7 @@ class TestDetectSingle:
         orig_dir = tmp_path / "orig"
         write_file(orig_dir / "IMG_0410.HEIC")
         tr = ThumbnailResult(
-            key="0410",
+            key=MediaKey("0410"),
             file_name="IMG_0410.HEIC",
             thumb_path=thumb,
             orig_width=4032,
@@ -538,7 +548,7 @@ def _readable_thumbnail(tmp_path: Path) -> ThumbnailResult:
     cv2.imwrite(str(thumb), np.zeros((48, 64, 3), dtype=np.uint8))
     write_file(tmp_path / "orig" / "IMG_0410.HEIC")
     return ThumbnailResult(
-        key="0410",
+        key=MediaKey("0410"),
         file_name="IMG_0410.HEIC",
         thumb_path=thumb,
         orig_width=4032,
@@ -568,9 +578,11 @@ def _save_processed_state(album_dir: Path) -> None:
     src = album_dir / "ios-main" / "orig-img" / "IMG_0410.HEIC"
     save_face_state(
         album_dir,
-        "main",
+        DEFAULT_MEDIA_SOURCE,
         FaceProcessingState(
-            processed_keys={"0410": _processed(4032, 3024, mtime=src.stat().st_mtime)},
+            processed_keys={
+                MediaKey("0410"): _processed(4032, 3024, mtime=src.stat().st_mtime),
+            },
         ),
     )
 
@@ -578,7 +590,7 @@ def _save_processed_state(album_dir: Path) -> None:
 class TestCorruptOrLegacyCache:
     def test_redetect_replaces_corrupt_state(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
-        write_file(state_path(tmp_path, "main"))
+        write_file(state_path(tmp_path, DEFAULT_MEDIA_SOURCE))
 
         refresh_face_data(
             tmp_path,
@@ -586,11 +598,11 @@ class TestCorruptOrLegacyCache:
             redetect=True,
         )
 
-        assert load_face_state(tmp_path, "main") is not None
+        assert load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE) is not None
 
     def test_redetect_replaces_truncated_data(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
-        write_file(data_path(tmp_path, "main"))
+        write_file(data_path(tmp_path, DEFAULT_MEDIA_SOURCE))
 
         refresh_face_data(
             tmp_path,
@@ -598,14 +610,14 @@ class TestCorruptOrLegacyCache:
             redetect=True,
         )
 
-        assert load_face_data(tmp_path, "main") is not None
+        assert load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE) is not None
 
     def test_truncated_data_raises_as_derived_without_redetect(
         self,
         tmp_path: Path,
     ) -> None:
         _make_ios_source(tmp_path)
-        write_file(data_path(tmp_path, "main"))
+        write_file(data_path(tmp_path, DEFAULT_MEDIA_SOURCE))
 
         with pytest.raises(InvalidMetadataError) as exc_info:
             refresh_face_data(tmp_path, analyzer_factory=_never_invoked_factory)
@@ -615,7 +627,7 @@ class TestCorruptOrLegacyCache:
     def test_legacy_data_makes_every_image_due(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
         _save_processed_state(tmp_path)
-        write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
+        write_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, np.array(["0410"]))
 
         plan = plan_face_refresh(tmp_path)
 
@@ -625,8 +637,8 @@ class TestCorruptOrLegacyCache:
     def test_legacy_data_is_replaced(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
         _save_processed_state(tmp_path)
-        write_legacy_face_data(tmp_path, "main", np.array(["0410"]))
+        write_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE, np.array(["0410"]))
 
         refresh_face_data(tmp_path, analyzer_factory=_never_invoked_factory)
 
-        assert not has_legacy_face_data(tmp_path, "main")
+        assert not has_legacy_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)

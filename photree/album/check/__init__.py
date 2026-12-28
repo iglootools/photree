@@ -31,7 +31,11 @@ from photree.album.check.unexpected_dirs import (
 )
 from photree.album.naming import check_album_naming, parse_album_name
 from photree.album.store.album_discovery import discover_albums
-from photree.album.store.media_source import MediaSource, MediaSourceType
+from photree.album.store.media_source import (
+    MediaSource,
+    MediaSourceName,
+    MediaSourceType,
+)
 from photree.album.store.media_sources_discovery import (
     discover_media_sources,
     find_media_source_conflicts,
@@ -165,7 +169,7 @@ class AlbumPreflightResult:
     face_state_check: FaceStateCheck | None = None
     exif_cache_check: ExifCacheStateCheck | None = None
     leftovers_check: AlbumLeftoversCheck | None = None
-    media_source_conflicts: tuple[str, ...] = ()
+    media_source_conflicts: tuple[MediaSourceName, ...] = ()
     """Names backed by both ``ios-<name>/`` and ``std-<name>/``.
 
     When non-empty, the media-source-based checks (structure, integrity,
@@ -488,7 +492,7 @@ def run_album_check(
 
 def _conflicted_album_result(
     album_dir: Path,
-    conflicts: tuple[str, ...],
+    conflicts: tuple[MediaSourceName, ...],
     *,
     check_naming_flag: bool,
     name_rules: NameRules,

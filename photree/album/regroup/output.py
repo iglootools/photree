@@ -7,6 +7,7 @@ from photree.album.output import format_naming_issue
 from photree.album.regroup.merge import AlbumMergePlan
 from photree.album.regroup.rules import RegroupError, RegroupErrorKind
 from photree.album.regroup.split import AlbumSplitPlan, SplitPart
+from photree.album.store.media_source import MediaSourceName
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 
@@ -96,7 +97,7 @@ def _format_problem(exc: RegroupError, cwd: Path) -> str:
             )
 
 
-def _format_media(media: Sequence[tuple[str, int]]) -> str:
+def _format_media(media: Sequence[tuple[MediaSourceName, int]]) -> str:
     return ", ".join(f"{name}: {count}" for name, count in media)
 
 

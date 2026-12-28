@@ -9,6 +9,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.albums.media_index import find_duplicate_media_ids
 from tests.testkit import make_album
 
@@ -34,7 +35,7 @@ class TestFindDuplicateMediaIds:
                 album_dir,
                 MediaMetadata(
                     media_sources={
-                        "main": MediaSourceMediaMetadata(
+                        DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                             images={shared_id: "0001"},
                         ),
                     },
@@ -70,7 +71,7 @@ class TestFindDuplicateMediaIds:
                 album_dir,
                 MediaMetadata(
                     media_sources={
-                        "main": MediaSourceMediaMetadata(
+                        DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                             videos={shared_id: "0115"},
                         ),
                     },

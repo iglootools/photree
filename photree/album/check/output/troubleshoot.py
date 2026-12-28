@@ -18,10 +18,11 @@ from textwrap import dedent
 from photree.album.check import AlbumPreflightResult
 from photree.album.check.output.fixes import suggest_fixes
 from photree.album.naming import NamingIssueCode
+from photree.album.store.media_source import MediaSourceName
 from photree.common.output.formatting import markup_escape
 
 
-def media_source_conflicts_troubleshoot(conflicts: tuple[str, ...]) -> str:
+def media_source_conflicts_troubleshoot(conflicts: tuple[MediaSourceName, ...]) -> str:
     """Return the troubleshooting text for media source name clashes."""
     names = markup_escape(", ".join(conflicts))
     return (

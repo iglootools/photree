@@ -35,6 +35,7 @@ from photree.album.store.hidden_names import (
     reimport_staging_dir,
 )
 from photree.album.store.media_metadata import load_media_metadata, save_media_metadata
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.exif import ExifTagReader
@@ -51,8 +52,8 @@ STAGE_COPY = "copy"
 STAGE_ID = "id"
 STAGE_REFRESH_DERIVED = "refresh-derived"
 
-type JpegFailures = tuple[tuple[str, JpegConversionFailure], ...]
-type FaceFailures = tuple[tuple[str, FaceFailure], ...]
+type JpegFailures = tuple[tuple[MediaSourceName, JpegConversionFailure], ...]
+type FaceFailures = tuple[tuple[MediaSourceName, FaceFailure], ...]
 
 
 class TargetExistsError(ValueError):

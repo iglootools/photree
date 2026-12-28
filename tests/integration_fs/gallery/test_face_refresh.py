@@ -7,6 +7,7 @@ import pytest
 
 from photree.album.faces.store import FaceData, save_face_data
 from photree.album.id import generate_album_id
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.foundation.ids import FaceClusterId
@@ -59,7 +60,7 @@ def _save_faces(album_dir: Path, axes: list[int]) -> None:
     n = len(axes)
     save_face_data(
         album_dir,
-        "main",
+        DEFAULT_MEDIA_SOURCE,
         FaceData(
             keys=np.array(["0001"] * n, dtype=object),
             face_indices=np.arange(n, dtype=np.int32),
@@ -187,7 +188,7 @@ class TestCheckFaceClusters:
         result = check_face_clusters(gallery)
 
         assert result is not None
-        assert result.issues == (AlbumFaceDataNotIndexed(added, "main"),)
+        assert result.issues == (AlbumFaceDataNotIndexed(added, DEFAULT_MEDIA_SOURCE),)
 
     def test_no_clustering_data_is_not_checked(self, tmp_path: Path) -> None:
         assert check_face_clusters(make_gallery(tmp_path)) is None
@@ -252,7 +253,7 @@ class TestCheckFaceClusters:
         result = check_face_clusters(gallery)
 
         assert result is not None
-        assert result.issues == (AlbumFaceDataChanged(album, "main"),)
+        assert result.issues == (AlbumFaceDataChanged(album, DEFAULT_MEDIA_SOURCE),)
 
 
 def _loaded_clusters(gallery: Path) -> FaceClusteringResult:

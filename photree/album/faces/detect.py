@@ -23,6 +23,7 @@ from photree.album.faces.model import (
     resolve_model_archive,
 )
 from photree.album.faces.protocol import DEFAULT_MODEL_NAME, THUMB_MAX_DIMENSION
+from photree.album.store.media_source import MediaKey
 from photree.common.native_stderr import filter_native_stderr
 from photree.common.sips import get_dimensions, resize_to_jpeg
 
@@ -189,19 +190,19 @@ class ThumbnailResult:
     rather than here, which would cost a ``sips`` run per thumbnail.
     """
 
-    key: str
+    key: MediaKey
     file_name: str
     thumb_path: Path
     orig_width: int
     orig_height: int
 
 
-type MakeThumbnailFn = Callable[[str, str, Path, Path], ThumbnailResult]
+type MakeThumbnailFn = Callable[[MediaKey, str, Path, Path], ThumbnailResult]
 """Writes the thumbnail of ``(key, file_name, src, dst)``, as generate_thumbnail."""
 
 
 def generate_thumbnail(
-    key: str,
+    key: MediaKey,
     file_name: str,
     src: Path,
     dst: Path,
@@ -228,7 +229,7 @@ def generate_thumbnail(
 class DetectedFace:
     """One face found in an image: detection score, box, landmarks and embedding."""
 
-    key: str
+    key: MediaKey
     face_index: int
     det_score: float
     bbox: np.ndarray  # (4,) float32
@@ -288,7 +289,7 @@ def _face_embedding(face: InsightFace) -> np.ndarray:
 
 
 def detect_faces(
-    key: str,
+    key: MediaKey,
     image_path: Path,
     analyzer: FaceDetector,
 ) -> FaceDetectionResult:
@@ -339,6 +340,6 @@ def detect_faces(
     )
 
 
-def thumb_filename(key: str) -> str:
+def thumb_filename(key: MediaKey) -> str:
     """Return the thumbnail filename for a media key (e.g. ``"0410.jpg"``)."""
     return f"{key}.jpg"

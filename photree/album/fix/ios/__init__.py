@@ -35,6 +35,7 @@ from photree.album.fix.removed_files import (
     planned_paths,
     removed_files,
 )
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 
 __all__ = [
@@ -213,7 +214,7 @@ def _miscategorized_counts(
 
 
 def _by_dir(
-    planned: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None,
+    planned: tuple[tuple[MediaSourceName, tuple[DirectoryFiles, ...]], ...] | None,
 ) -> tuple[tuple[str, tuple[str, ...]], ...] | None:
     return (
         tuple(
@@ -237,11 +238,13 @@ class FixIosPlan:
     it leave. ``None`` means the fix was not requested.
     """
 
-    rm_orphan_sidecar: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None = None
-    prefer_higher_quality: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None = (
-        None
-    )
-    miscategorized: tuple[tuple[str, MiscategorizedPlan], ...] | None = None
+    rm_orphan_sidecar: (
+        tuple[tuple[MediaSourceName, tuple[DirectoryFiles, ...]], ...] | None
+    ) = None
+    prefer_higher_quality: (
+        tuple[tuple[MediaSourceName, tuple[DirectoryFiles, ...]], ...] | None
+    ) = None
+    miscategorized: tuple[tuple[MediaSourceName, MiscategorizedPlan], ...] | None = None
     no_ios_media_sources: bool = False
 
     def result(self) -> FixIosResult:
@@ -262,7 +265,7 @@ class FixIosPlan:
 
 
 def _deleted_by(
-    planned: tuple[tuple[str, tuple[DirectoryFiles, ...]], ...] | None,
+    planned: tuple[tuple[MediaSourceName, tuple[DirectoryFiles, ...]], ...] | None,
 ) -> frozenset[str]:
     return frozenset(
         path for _, files in planned or () for path in planned_paths(files)

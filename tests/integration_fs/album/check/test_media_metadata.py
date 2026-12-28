@@ -13,6 +13,11 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+)
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -79,7 +84,11 @@ class TestMediaMetadataCheckNewFiles:
 
         assert not result.in_sync
         assert len(result.new_keys) == 1
-        assert result.new_keys[0] == UnmatchedKey("main", MediaType.IMAGE, "0412")
+        assert result.new_keys[0] == UnmatchedKey(
+            DEFAULT_MEDIA_SOURCE,
+            MediaType.IMAGE,
+            MediaKey("0412"),
+        )
 
     def test_new_video_detected(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
@@ -95,7 +104,11 @@ class TestMediaMetadataCheckNewFiles:
 
         assert not result.in_sync
         assert len(result.new_keys) == 1
-        assert result.new_keys[0] == UnmatchedKey("main", MediaType.VIDEO, "0200")
+        assert result.new_keys[0] == UnmatchedKey(
+            DEFAULT_MEDIA_SOURCE,
+            MediaType.VIDEO,
+            MediaKey("0200"),
+        )
 
 
 class TestMediaMetadataCheckStaleFiles:
@@ -113,7 +126,11 @@ class TestMediaMetadataCheckStaleFiles:
 
         assert not result.in_sync
         assert len(result.stale_keys) == 1
-        assert result.stale_keys[0] == UnmatchedKey("main", MediaType.IMAGE, "0410")
+        assert result.stale_keys[0] == UnmatchedKey(
+            DEFAULT_MEDIA_SOURCE,
+            MediaType.IMAGE,
+            MediaKey("0410"),
+        )
 
 
 class TestMediaMetadataCheckDuplicateIds:
@@ -127,7 +144,7 @@ class TestMediaMetadataCheckDuplicateIds:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={dup_id: "0410"},
                         videos={dup_id: "0115"},
                     ),
@@ -155,11 +172,11 @@ class TestMediaMetadataCheckStaleMediaSource:
         # Add entries for a media source that no longer exists
         meta = MediaMetadata(
             media_sources={
-                "main": MediaSourceMediaMetadata(
+                DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                     images={generate_media_id(): "0410", generate_media_id(): "0411"},
                     videos={generate_media_id(): "0115"},
                 ),
-                "deleted": MediaSourceMediaMetadata(
+                MediaSourceName("deleted"): MediaSourceMediaMetadata(
                     images={generate_media_id(): "9999"},
                     videos={},
                 ),
@@ -183,7 +200,7 @@ class TestMediaMetadataCheckStaleMediaSource:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={MediaId("dup"): "0410", MediaId("own"): "0411"},
                         videos={MediaId("dup"): "0115"},
                     ),
@@ -195,9 +212,12 @@ class TestMediaMetadataCheckStaleMediaSource:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert meta.media_sources["main"].images == {"dup": "0410", "own": "0411"}
-        assert meta.media_sources["main"].videos == {"fresh": "0115"}
-        assert dict(result.by_media_source)["main"].reassigned == 1
+        assert meta.media_sources[DEFAULT_MEDIA_SOURCE].images == {
+            "dup": "0410",
+            "own": "0411",
+        }
+        assert meta.media_sources[DEFAULT_MEDIA_SOURCE].videos == {"fresh": "0115"}
+        assert dict(result.by_media_source)[DEFAULT_MEDIA_SOURCE].reassigned == 1
         assert check_media_metadata(album, discover_media_sources(album)).in_sync
 
     def test_refresh_reassigns_an_id_shared_across_media_sources(
@@ -211,11 +231,13 @@ class TestMediaMetadataCheckStaleMediaSource:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={MediaId("dup"): "0410", MediaId("own"): "0411"},
                         videos={MediaId("vid"): "0115"},
                     ),
-                    "nelu": MediaSourceMediaMetadata(images={MediaId("dup"): "sunset"}),
+                    MediaSourceName("nelu"): MediaSourceMediaMetadata(
+                        images={MediaId("dup"): "sunset"},
+                    ),
                 },
             ),
         )
@@ -224,6 +246,6 @@ class TestMediaMetadataCheckStaleMediaSource:
 
         meta = load_media_metadata(album)
         assert meta is not None
-        assert meta.media_sources["main"].images[MediaId("dup")] == "0410"
-        assert meta.media_sources["nelu"].images == {"fresh": "sunset"}
+        assert meta.media_sources[DEFAULT_MEDIA_SOURCE].images[MediaId("dup")] == "0410"
+        assert meta.media_sources[MediaSourceName("nelu")].images == {"fresh": "sunset"}
         assert check_media_metadata(album, discover_media_sources(album)).in_sync

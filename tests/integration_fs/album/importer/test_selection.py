@@ -15,9 +15,10 @@ from photree.album.importer.selection import (
     write_selection_csv,
 )
 from photree.album.staging import ios_import_csv, ios_import_dir
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 
-SEL_DIR = ios_import_dir("main")
-SEL_CSV = ios_import_csv("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
+SEL_CSV = ios_import_csv(DEFAULT_MEDIA_SOURCE)
 
 
 class TestReadSelectionCsv:

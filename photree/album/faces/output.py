@@ -1,6 +1,7 @@
 """Text for the face pipeline's failures (plain text, unindented)."""
 
 from photree.album.faces.failures import FaceFailure, FaceFailureKind
+from photree.album.store.media_source import MediaSourceName
 
 
 def format_face_failure_reason(failure: FaceFailure) -> str:
@@ -15,7 +16,7 @@ def format_face_failure_reason(failure: FaceFailure) -> str:
 
 
 def format_face_failures(
-    failures: tuple[tuple[str, FaceFailure], ...],
+    failures: tuple[tuple[MediaSourceName, FaceFailure], ...],
 ) -> list[str]:
     """One unindented ``source/key (stage): reason`` line per failed image."""
     return [

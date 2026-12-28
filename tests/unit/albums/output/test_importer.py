@@ -13,7 +13,11 @@ from photree.album.importer.collision import (
     MediaSourceClashErrorKind,
 )
 from photree.album.jpeg import JpegConversionFailure
-from photree.album.store.media_source import std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    std_media_source,
+)
 from photree.albums.cmd_handler.importer import AlbumFailure
 from photree.albums.output.importer import batch_failures, failure_reason
 
@@ -77,13 +81,16 @@ class TestFailureReason:
             tmp_path / "A",
             unprocessed=("IMG_0001.HEIC",),
             jpeg_failures=(
-                ("main", JpegConversionFailure("IMG_0002.HEIC", OSError("bad"))),
+                (
+                    DEFAULT_MEDIA_SOURCE,
+                    JpegConversionFailure("IMG_0002.HEIC", OSError("bad")),
+                ),
             ),
             face_failures=(
                 (
-                    "main",
+                    DEFAULT_MEDIA_SOURCE,
                     FaceFailure(
-                        "0003",
+                        MediaKey("0003"),
                         FaceFailureStage.DETECTION,
                         FaceFailureKind.ERROR,
                         ValueError("boom"),

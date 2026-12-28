@@ -13,6 +13,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import (
@@ -46,7 +47,9 @@ def _setup_std_album_with_image(gallery: Path, name: str, key: str) -> MediaId:
     save_media_metadata(
         album_dir,
         MediaMetadata(
-            media_sources={"main": MediaSourceMediaMetadata(images={img_id: key})},
+            media_sources={
+                DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(images={img_id: key}),
+            },
         ),
     )
     return img_id
@@ -64,7 +67,7 @@ def _setup_album_with_media(
         album_dir,
         MediaMetadata(
             media_sources={
-                "main": MediaSourceMediaMetadata(
+                DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                     images={img_id: "0001"},
                     videos={vid_id: "0002"},
                 ),
@@ -176,7 +179,9 @@ class TestResolveByMediaFilename:
             album1,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={img_id1: "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={img_id1: "0410"},
+                    ),
                 },
             ),
         )
@@ -184,7 +189,9 @@ class TestResolveByMediaFilename:
             album2,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={img_id2: "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={img_id2: "0410"},
+                    ),
                 },
             ),
         )
@@ -204,7 +211,9 @@ class TestResolveByMediaFilename:
             album1,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={img_id1: "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={img_id1: "0410"},
+                    ),
                 },
             ),
         )
@@ -212,7 +221,9 @@ class TestResolveByMediaFilename:
             album2,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={img_id2: "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={img_id2: "0410"},
+                    ),
                 },
             ),
         )
@@ -242,7 +253,9 @@ class TestResolveByMediaFilename:
                 album,
                 MediaMetadata(
                     media_sources={
-                        "main": MediaSourceMediaMetadata(images={img_id: "0410"}),
+                        DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                            images={img_id: "0410"},
+                        ),
                     },
                 ),
             )
@@ -266,7 +279,9 @@ class TestResolveByMediaFilename:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={img_id: "0410"}),
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                        images={img_id: "0410"},
+                    ),
                 },
             ),
         )
@@ -463,7 +478,7 @@ class TestResolveErrors:
             album_dir,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={img_id: "0003"},
                         videos={vid_id: "0003"},
                     ),

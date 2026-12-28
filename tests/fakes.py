@@ -19,6 +19,7 @@ from photree.album.importer import album_import
 from photree.album.jpeg import jpeg_name
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.album.regroup.split import ReadTimestampsFn
+from photree.album.store.media_source import MediaKey
 from photree.cli import app
 from photree.cli.collections_update import plan_collections_update
 from photree.cli.gallery_refresh import refresh_changed_albums, refresh_changed_gallery
@@ -142,7 +143,7 @@ def fake_make_thumbnail(*, broken: frozenset[str] = frozenset()) -> MakeThumbnai
     reports as failed.
     """
 
-    def make(key: str, file_name: str, src: Path, dst: Path) -> ThumbnailResult:  # noqa: ARG001 - MakeThumbnailFn's signature
+    def make(key: MediaKey, file_name: str, src: Path, dst: Path) -> ThumbnailResult:  # noqa: ARG001 - MakeThumbnailFn's signature
         dst.parent.mkdir(parents=True, exist_ok=True)
         width, height = FAKE_THUMBNAIL_SIZE
         if key in broken:

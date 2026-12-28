@@ -32,6 +32,7 @@ from photree.album.fix.rm_upstream import (
     rm_upstream,
     rm_upstream_paths,
 )
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.foundation.linking import LinkMode
 
@@ -164,8 +165,8 @@ class FixPlan:
     not requested.
     """
 
-    rm_upstream: tuple[tuple[str, RmUpstreamResult], ...] | None = None
-    rm_orphan: tuple[tuple[str, RmOrphanPlan], ...] | None = None
+    rm_upstream: tuple[tuple[MediaSourceName, RmUpstreamResult], ...] | None = None
+    rm_orphan: tuple[tuple[MediaSourceName, RmOrphanPlan], ...] | None = None
     no_media_sources: bool = False
 
     def result(self) -> FixResult:

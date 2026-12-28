@@ -6,6 +6,7 @@ from photree.album.importer.album_import import AlbumImportResult
 from photree.album.importer.archive_copy import IMPORT_IN_PROGRESS_DIR
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.albums.cmd_handler.importer import (
     AlbumFailure,
     ImportFailureStage,
@@ -23,8 +24,8 @@ from photree.foundation.metadata_io import InvalidMetadataError, MetadataErrorKi
 from tests.fakes import noop_convert
 from tests.testkit import make_album
 
-SEL_DIR = ios_import_dir("main")
-SEL_CSV = ios_import_csv("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
+SEL_CSV = ios_import_csv(DEFAULT_MEDIA_SOURCE)
 
 
 def _setup_image_capture_dir(tmp_path: Path, filenames: list[str]) -> Path:
@@ -341,7 +342,11 @@ class TestBatchImport:
         albums_dir.mkdir()
         ic_dir = _setup_image_capture_dir(tmp_path, ["IMG_0001.HEIC"])
         # std staging dir with files placed directly (not under orig/ or edit/)
-        stray = albums_dir / "2024-07-01 - Trip" / std_import_dir("gabriela")
+        stray = (
+            albums_dir
+            / "2024-07-01 - Trip"
+            / std_import_dir(MediaSourceName("gabriela"))
+        )
         stray.mkdir(parents=True)
         (stray / "photo.jpg").write_text("data")
         # album with no staging dir at all
@@ -436,7 +441,10 @@ class TestBatchImportFailures:
 class TestResultFailure:
     def test_jpeg_failure_is_a_jpeg_stage_failure(self, tmp_path: Path) -> None:
         jpeg_failures = (
-            ("main", JpegConversionFailure("IMG_0001.HEIC", OSError("bad"))),
+            (
+                DEFAULT_MEDIA_SOURCE,
+                JpegConversionFailure("IMG_0001.HEIC", OSError("bad")),
+            ),
         )
 
         failure = result_failure(

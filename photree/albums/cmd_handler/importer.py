@@ -24,6 +24,7 @@ from photree.album.importer.tasks import (
 )
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.store.album_discovery import AlbumSelectionError, is_album
+from photree.album.store.media_source import MediaSourceName
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files, matching_subdirectories
 from photree.common.journal import item_done, undone_on_failure
@@ -116,8 +117,8 @@ class AlbumFailure:
     album_dir: Path
     error: OSError | ValueError | None = None
     unprocessed: tuple[str, ...] = ()
-    jpeg_failures: tuple[tuple[str, JpegConversionFailure], ...] = ()
-    face_failures: tuple[tuple[str, FaceFailure], ...] = ()
+    jpeg_failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...] = ()
+    face_failures: tuple[tuple[MediaSourceName, FaceFailure], ...] = ()
 
     @property
     def stages(self) -> frozenset[ImportFailureStage]:

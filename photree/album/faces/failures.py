@@ -8,6 +8,8 @@ report failures without importing the face-detection stack at CLI startup.
 from dataclasses import dataclass
 from enum import StrEnum, auto
 
+from photree.album.store.media_source import MediaKey
+
 
 class FaceFailureStage(StrEnum):
     """The step of the face pipeline at which an image failed."""
@@ -31,7 +33,7 @@ class FaceFailureKind(StrEnum):
 class FaceFailure:
     """One image that could not be thumbnailed or analysed, and how."""
 
-    key: str
+    key: MediaKey
     stage: FaceFailureStage
     kind: FaceFailureKind
     cause: Exception | None = None

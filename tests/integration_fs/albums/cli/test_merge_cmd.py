@@ -7,6 +7,7 @@ import pytest
 from typer.testing import Result
 
 from photree.album.store.media_metadata import load_media_metadata
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
 from photree.album.store.protocol import CURATED_DIR
@@ -179,10 +180,10 @@ class TestMerge:
 
         merged = load_media_metadata(parent / "2024-07-14--2024-07-15 - A")
         assert merged is not None
-        assert merged.media_sources["main"].images == {
+        assert merged.media_sources[DEFAULT_MEDIA_SOURCE].images == {
             key: value
             for m in ids
-            for key, value in m.media_sources["main"].images.items()
+            for key, value in m.media_sources[DEFAULT_MEDIA_SOURCE].images.items()
         }
 
     def test_undoes_a_split(self, tmp_path: Path) -> None:

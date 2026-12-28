@@ -11,6 +11,7 @@ from photree.album.exif_cache.protocol import (
     ExifCacheEntry,
 )
 from photree.album.exif_cache.store import save_exif_cache
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from tests.fakes import FakeExifTool
 from tests.testkit import write_file
 
@@ -209,7 +210,7 @@ class TestTimestampSource:
         _std_album(tmp_path)
         save_exif_cache(
             tmp_path,
-            "main",
+            DEFAULT_MEDIA_SOURCE,
             ExifCache(
                 version=EXIF_CACHE_VERSION,
                 files={

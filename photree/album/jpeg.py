@@ -200,7 +200,7 @@ def _run_sequential(
     *,
     on_start: Callable[[str], None] | None,
     on_end: FileEnd | None,
-) -> list[ParallelResult[Path | None]]:
+) -> list[ParallelResult[str, Path | None]]:
     """Run *tasks* one by one, with the same per-file contract as run_parallel."""
     return [_run_one(key, fn, on_start=on_start, on_end=on_end) for key, fn in tasks]
 
@@ -211,7 +211,7 @@ def _run_one(
     *,
     on_start: Callable[[str], None] | None,
     on_end: FileEnd | None,
-) -> ParallelResult[Path | None]:
+) -> ParallelResult[str, Path | None]:
     if on_start:
         on_start(key)
     result = _attempt(key, fn)
@@ -223,7 +223,7 @@ def _run_one(
 def _attempt(
     key: str,
     fn: Callable[[], Path | None],
-) -> ParallelResult[Path | None]:
+) -> ParallelResult[str, Path | None]:
     """
     Return *fn*'s value, or the failure of the file it converts.
 
@@ -237,7 +237,7 @@ def _attempt(
 
 
 def _summarize(
-    results: Sequence[ParallelResult[Path | None]],
+    results: Sequence[ParallelResult[str, Path | None]],
     *,
     skipped: int,
 ) -> RefreshResult:

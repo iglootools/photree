@@ -18,7 +18,7 @@ from photree.album.fix.helpers import require_archive
 from photree.album.formats import IMG_EXTENSIONS
 from photree.album.jpeg import jpeg_name
 from photree.album.store.file_matching import find_files_by_key
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
 from photree.album.store.needs_rebuild import needs_rebuild
 from photree.common.filechanges import delete_files
 from photree.common.fs import list_files
@@ -42,7 +42,7 @@ class SignalSkipReason(StrEnum):
 class RmUpstreamSkip:
     """A browsable directory ignored as a deletion signal, and why."""
 
-    media_source: str
+    media_source: MediaSourceName
     directory: str  # album-relative, e.g. "main-jpg"
     reason: SignalSkipReason
 
@@ -54,7 +54,12 @@ class RmUpstreamRefusedError(ValueError):
     Raised before anything is deleted. Pass ``force`` to proceed.
     """
 
-    def __init__(self, media_source: str, kind: MediaKind, key_count: int) -> None:
+    def __init__(
+        self,
+        media_source: MediaSourceName,
+        kind: MediaKind,
+        key_count: int,
+    ) -> None:
         """Build the error from the media source, the media kind and its key count."""
         self.media_source = media_source
         self.kind = kind
@@ -74,7 +79,11 @@ class RmUpstreamRebuildNeededError(ValueError):
     Refreshing the album rebuilds the directories.
     """
 
-    def __init__(self, media_source: str, directories: tuple[str, ...]) -> None:
+    def __init__(
+        self,
+        media_source: MediaSourceName,
+        directories: tuple[str, ...],
+    ) -> None:
         """Build the error from the media source and the directories to rebuild."""
         self.media_source = media_source
         self.directories = directories
@@ -115,7 +124,7 @@ class RmUpstreamResult:
 class _Signal:
     """Keys a browsable directory says were deleted, or why it was ignored."""
 
-    keys: frozenset[str] = frozenset()
+    keys: frozenset[MediaKey] = frozenset()
     skip: RmUpstreamSkip | None = None
 
 
@@ -124,10 +133,10 @@ class RmUpstreamPlan:
     """Keys to delete for one media source, computed without touching disk."""
 
     ms: MediaSource
-    image_keys: frozenset[str]
-    video_keys: frozenset[str]
-    archive_image_keys: frozenset[str]
-    archive_video_keys: frozenset[str]
+    image_keys: frozenset[MediaKey]
+    video_keys: frozenset[MediaKey]
+    archive_image_keys: frozenset[MediaKey]
+    archive_video_keys: frozenset[MediaKey]
     skipped: tuple[RmUpstreamSkip, ...]
     dirs_to_rebuild: tuple[str, ...]
 
@@ -161,8 +170,8 @@ def _signal_skip(
     directory: Path,
     subdir: str,
     *,
-    expected: frozenset[str],
-    present: frozenset[str],
+    expected: frozenset[MediaKey],
+    present: frozenset[MediaKey],
     require_expected: bool,
     force: bool,
 ) -> RmUpstreamSkip | None:
@@ -185,8 +194,8 @@ def _deleted_keys(
     directory: Path,
     subdir: str,
     *,
-    expected: frozenset[str],
-    present: frozenset[str],
+    expected: frozenset[MediaKey],
+    present: frozenset[MediaKey],
     force: bool,
     require_expected: bool = False,
 ) -> _Signal:
@@ -203,7 +212,7 @@ def _deleted_keys(
     return _Signal(skip=skip) if skip is not None else _Signal(keys=expected - present)
 
 
-def _keys_in(directory: Path, ms: MediaSource) -> frozenset[str]:
+def _keys_in(directory: Path, ms: MediaSource) -> frozenset[MediaKey]:
     return frozenset(ms.key_fn(f) for f in list_files(directory))
 
 
@@ -316,7 +325,7 @@ def check_rm_upstream_plans(plans: list[RmUpstreamPlan], *, force: bool) -> None
 
 
 def _files_with_keys(
-    keys: frozenset[str],
+    keys: frozenset[MediaKey],
     directory: Path,
     ms: MediaSource,
 ) -> tuple[str, ...]:

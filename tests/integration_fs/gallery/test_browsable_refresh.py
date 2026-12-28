@@ -9,6 +9,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     save_media_metadata,
 )
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
@@ -375,7 +376,9 @@ class TestBrowsableRefreshMediaMembers:
             album_dir,
             MediaMetadata(
                 media_sources={
-                    "cam": MediaSourceMediaMetadata(images={image_id: "IMG_1234"}),
+                    MediaSourceName("cam"): MediaSourceMediaMetadata(
+                        images={image_id: "IMG_1234"},
+                    ),
                 },
             ),
         )
@@ -413,7 +416,7 @@ class TestBrowsableRefreshMediaMembers:
             album_dir,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(
+                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
                         images={mid: key for key, mid in ids.items()},
                     ),
                 },

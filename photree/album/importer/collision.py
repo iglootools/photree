@@ -27,6 +27,7 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.store.media_source import (
+    MediaKey,
     MediaSource,
     MediaSourceType,
     ios_media_source,
@@ -59,7 +60,7 @@ class ArchiveCollision:
     """
 
     media_source: MediaSource
-    keys: tuple[str, ...]
+    keys: tuple[MediaKey, ...]
     kind: ArchiveCollisionErrorKind
 
 
@@ -80,7 +81,7 @@ class ImportCollisionError(ValueError):
 
 def build_archive_collision(
     ms: MediaSource,
-    keys: Sequence[str],
+    keys: Sequence[MediaKey],
     copies: Sequence[tuple[Path, Path]],
 ) -> ArchiveCollision | None:
     """

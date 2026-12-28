@@ -12,6 +12,7 @@ from photree.album.faces.detect import (
 )
 from photree.album.faces.failures import FaceFailure
 from photree.album.faces.refresh import plan_face_refresh, refresh_face_data
+from photree.album.store.media_source import MediaSourceName
 from photree.albums.cmd_handler import (
     BatchFailure,
     OnEnd,
@@ -29,7 +30,10 @@ class IncompleteFaceDetectionError(Exception):
     :class:`FaceFailure`; the output layer words them.
     """
 
-    def __init__(self, failures: tuple[tuple[str, FaceFailure], ...]) -> None:
+    def __init__(
+        self,
+        failures: tuple[tuple[MediaSourceName, FaceFailure], ...],
+    ) -> None:
         """Keep the *failures* that leave the album's face data incomplete."""
         self.failures = failures
         super().__init__(f"face detection failed for {len(failures)} image(s)")

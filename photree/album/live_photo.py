@@ -13,7 +13,7 @@ from pathlib import Path
 
 from photree.album.browsable import place_file
 from photree.album.store.file_matching import dedup_media_dict
-from photree.album.store.media_source import KeyFn
+from photree.album.store.media_source import KeyFn, MediaKey
 from photree.common.fs import file_ext, list_files
 from photree.foundation.linking import LinkMode
 
@@ -23,7 +23,7 @@ def detect_live_photo_keys(
     img_extensions: frozenset[str],
     vid_extensions: frozenset[str],
     key_fn: KeyFn,
-) -> frozenset[str]:
+) -> frozenset[MediaKey]:
     """
     Return the keys in *directory* that have both an image and a video.
 

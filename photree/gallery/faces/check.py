@@ -11,6 +11,7 @@ from pathlib import Path
 
 from photree.album.faces.protocol import FACES_DIR
 from photree.album.store.album_discovery import discover_gallery_albums
+from photree.album.store.media_source import MediaSourceName
 from photree.album.store.metadata import load_album_metadata
 from photree.common.replacement import read_whole
 from photree.foundation.ids import AlbumId, FaceClusterId
@@ -55,7 +56,7 @@ class AlbumFaceDataNotIndexed:
     """An album's face data was never ingested into the gallery index."""
 
     album_dir: Path
-    media_source: str
+    media_source: MediaSourceName
 
 
 @dataclass(frozen=True)
@@ -63,7 +64,7 @@ class AlbumFaceDataChanged:
     """An album's face data changed since the gallery index ingested it."""
 
     album_dir: Path
-    media_source: str
+    media_source: MediaSourceName
 
 
 type FaceClusterIssue = (
@@ -189,7 +190,7 @@ def _album_checksum_issues(
 
 def _single_album_issues(
     album_dir: Path,
-    stored_albums: dict[AlbumId, dict[str, str]],
+    stored_albums: dict[AlbumId, dict[MediaSourceName, str]],
 ) -> list[FaceClusterIssue]:
     meta = load_album_metadata(album_dir)
     faces_dir = album_dir / PHOTREE_DIR / FACES_DIR
@@ -207,12 +208,13 @@ def _single_album_issues(
 def _checksum_issue(
     album_dir: Path,
     npz_file: Path,
-    album_checksums: dict[str, str],
+    album_checksums: dict[MediaSourceName, str],
 ) -> FaceClusterIssue | None:
-    match album_checksums.get(npz_file.stem):
+    media_source = MediaSourceName(npz_file.stem)
+    match album_checksums.get(media_source):
         case None:
-            return AlbumFaceDataNotIndexed(album_dir, npz_file.stem)
+            return AlbumFaceDataNotIndexed(album_dir, media_source)
         case ck if ck != compute_npz_checksum(npz_file):
-            return AlbumFaceDataChanged(album_dir, npz_file.stem)
+            return AlbumFaceDataChanged(album_dir, media_source)
         case _:
             return None

@@ -15,6 +15,7 @@ from photree.album.faces.protocol import (
     THUMBS_DIR_SUFFIX,
     FaceProcessingState,
 )
+from photree.album.store.media_source import MediaKey, MediaSourceName
 from photree.common.filechanges import derived_change
 from photree.common.replacement import replaced_file
 from photree.foundation.layout import PHOTREE_DIR
@@ -37,22 +38,25 @@ def faces_dir(album_dir: Path) -> Path:
     return album_dir / PHOTREE_DIR / FACES_DIR
 
 
-def state_path(album_dir: Path, media_source_name: str) -> Path:
+def state_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     """Return the path of a media source's face processing state YAML."""
     return faces_dir(album_dir) / f"{media_source_name}{FACES_STATE_SUFFIX}"
 
 
-def data_path(album_dir: Path, media_source_name: str) -> Path:
+def data_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     """Return the path of a media source's face data ``.npz`` file."""
     return faces_dir(album_dir) / f"{media_source_name}{FACES_DATA_SUFFIX}"
 
 
-def thumbs_dir(album_dir: Path, media_source_name: str) -> Path:
+def thumbs_dir(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     """Return the directory holding a media source's face thumbnails."""
     return faces_dir(album_dir) / f"{media_source_name}{THUMBS_DIR_SUFFIX}"
 
 
-def drop_stale_face_data(album_dir: Path, media_sources: Iterable[str]) -> None:
+def drop_stale_face_data(
+    album_dir: Path,
+    media_sources: Iterable[MediaSourceName],
+) -> None:
     """
     Delete the face cache of every media source but *media_sources*, by name.
 
@@ -177,7 +181,7 @@ def _read_keys_header(path: Path) -> tuple[tuple[int, ...], np.dtype[np.generic]
         raise _face_data_error(path, exc) from exc
 
 
-def has_legacy_face_data(album_dir: Path, media_source_name: str) -> bool:
+def has_legacy_face_data(album_dir: Path, media_source_name: MediaSourceName) -> bool:
     """
     Return whether the media source's face data file is in the legacy format.
 
@@ -189,7 +193,10 @@ def has_legacy_face_data(album_dir: Path, media_source_name: str) -> bool:
     return path.is_file() and _read_keys_header(path)[1].hasobject
 
 
-def load_face_data(album_dir: Path, media_source_name: str) -> FaceData | None:
+def load_face_data(
+    album_dir: Path,
+    media_source_name: MediaSourceName,
+) -> FaceData | None:
     """
     Load ``.photree/cache/faces/{name}.npz``, or return ``None`` if missing.
 
@@ -220,7 +227,11 @@ def load_face_data(album_dir: Path, media_source_name: str) -> FaceData | None:
         raise _face_data_error(path, exc) from exc
 
 
-def save_face_data(album_dir: Path, media_source_name: str, data: FaceData) -> None:
+def save_face_data(
+    album_dir: Path,
+    media_source_name: MediaSourceName,
+    data: FaceData,
+) -> None:
     """
     Write *data* to the media source's ``.npz`` file, replacing it.
 
@@ -247,7 +258,7 @@ def save_face_data(album_dir: Path, media_source_name: str, data: FaceData) -> N
 
 def load_face_state(
     album_dir: Path,
-    media_source_name: str,
+    media_source_name: MediaSourceName,
 ) -> FaceProcessingState | None:
     """
     Load the face state, or return ``None`` when it is absent.
@@ -270,7 +281,7 @@ def load_face_state(
 
 def save_face_state(
     album_dir: Path,
-    media_source_name: str,
+    media_source_name: MediaSourceName,
     state: FaceProcessingState,
 ) -> None:
     """
@@ -283,7 +294,7 @@ def save_face_state(
     write_yaml(path, state.model_dump(by_alias=True, mode="json"), derived=True)
 
 
-def filter_face_data(data: FaceData, *, keep_keys: set[str]) -> FaceData:
+def filter_face_data(data: FaceData, *, keep_keys: set[MediaKey]) -> FaceData:
     """Return *data* restricted to the faces of the images in *keep_keys*."""
     import numpy as np  # noqa: PLC0415 - numpy, kept out of CLI startup
 

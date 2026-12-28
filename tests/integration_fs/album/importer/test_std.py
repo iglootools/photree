@@ -21,7 +21,12 @@ from photree.album.importer.std import (
 )
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.staging import ios_import_dir, std_import_dir
-from photree.album.store.media_source import std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+    std_media_source,
+)
 from photree.common.fs import list_files
 from tests.fakes import noop_convert
 from tests.testkit import write_file
@@ -34,7 +39,7 @@ def _setup_std_staging(
     orig: list[str] | None = None,
     edit: list[str] | None = None,
 ) -> Path:
-    staging = album / std_import_dir(name)
+    staging = album / std_import_dir(MediaSourceName(name))
     for sub, files in (("orig", orig or []), ("edit", edit or [])):
         if files:
             (staging / sub).mkdir(parents=True)
@@ -56,7 +61,7 @@ class TestValidateStdTask:
 
     def test_empty_reports_error(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
-        (album / std_import_dir("nelu")).mkdir(parents=True)
+        (album / std_import_dir(MediaSourceName("nelu"))).mkdir(parents=True)
         errors = validate_std_task(_std_task(album, "nelu"))
         assert errors == (StdNoMediaError(),)
 
@@ -186,7 +191,11 @@ class TestImportStdSource:
         _setup_std_staging(album, "nelu", orig=["a.jpg"])
 
         assert find_std_collision(album, _std_task(album, "nelu")) == (
-            ArchiveCollision(ms, ("a",), ArchiveCollisionErrorKind.CONFLICTING)
+            ArchiveCollision(
+                ms,
+                (MediaKey("a"),),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            )
         )
         with pytest.raises(ImportCollisionError) as exc_info:
             run_import(
@@ -197,7 +206,9 @@ class TestImportStdSource:
         assert exc_info.value.media_source == ms
         assert exc_info.value.keys == ("a",)
         # Refused before any mutation: the staging dir is still there.
-        assert (album / std_import_dir("nelu") / "orig" / "a.jpg").exists()
+        assert (
+            album / std_import_dir(MediaSourceName("nelu")) / "orig" / "a.jpg"
+        ).exists()
 
     def test_collision_ignores_case(self, tmp_path: Path) -> None:
         album = tmp_path / "album"
@@ -206,7 +217,11 @@ class TestImportStdSource:
         _setup_std_staging(album, "nelu", orig=["photo.jpg"])
 
         assert find_std_collision(album, _std_task(album, "nelu")) == (
-            ArchiveCollision(ms, ("photo",), ArchiveCollisionErrorKind.CONFLICTING)
+            ArchiveCollision(
+                ms,
+                (MediaKey("photo"),),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            )
         )
 
 
@@ -227,12 +242,12 @@ class TestRunImportStd:
         assert len(result.std_results) == 1
         assert (album / ".photree" / "album.yaml").is_file()
         assert "photo.jpg" in list_files(album / ms.img_dir)
-        assert not (album / std_import_dir("nelu")).exists()
+        assert not (album / std_import_dir(MediaSourceName("nelu"))).exists()
 
     def test_mixed_ios_and_std_in_one_run(self, tmp_path: Path) -> None:
         album = tmp_path / "2024-01-01 - Trip"
         album.mkdir()
-        sel = album / ios_import_dir("main")
+        sel = album / ios_import_dir(DEFAULT_MEDIA_SOURCE)
         sel.mkdir(parents=True)
         (sel / "IMG_0001.HEIC").write_text("data")
         _setup_std_staging(album, "nelu", orig=["photo.jpg"])
@@ -293,7 +308,7 @@ class TestInterruptedImportCollision:
         assert find_std_collision(album, _std_task(album, "nelu")) == (
             ArchiveCollision(
                 std_media_source("nelu"),
-                ("a",),
+                (MediaKey("a"),),
                 ArchiveCollisionErrorKind.ALREADY_IMPORTED,
             )
         )
@@ -303,7 +318,9 @@ class TestInterruptedImportCollision:
         tmp_path: Path,
     ) -> None:
         album = self._imported_then_restaged(tmp_path)
-        (album / std_import_dir("nelu") / "edit" / "a.jpg").write_text("retouched")
+        (album / std_import_dir(MediaSourceName("nelu")) / "edit" / "a.jpg").write_text(
+            "retouched",
+        )
 
         collision = find_std_collision(album, _std_task(album, "nelu"))
 
@@ -326,4 +343,6 @@ class TestInterruptedImportCollision:
         assert exc_info.value.collision.kind == (
             ArchiveCollisionErrorKind.ALREADY_IMPORTED
         )
-        assert (album / std_import_dir("nelu") / "orig" / "a.jpg").is_file()
+        assert (
+            album / std_import_dir(MediaSourceName("nelu")) / "orig" / "a.jpg"
+        ).is_file()

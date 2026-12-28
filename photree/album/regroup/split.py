@@ -20,6 +20,7 @@ from pathlib import Path
 from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.id import generate_album_id
 from photree.album.media import (
+    KeysByKind,
     compute_media_id_transfer,
     find_variant_files,
     remove_empty_dirs,
@@ -42,7 +43,12 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSource
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSource,
+    MediaSourceName,
+)
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
@@ -74,8 +80,8 @@ type ReadTimestampsFn = Callable[[list[Path]], list[tuple[Path, datetime]]]
 class MediaItem:
     """One photo or video of a media source, whatever its variants."""
 
-    media_source: str
-    key: str
+    media_source: MediaSourceName
+    key: MediaKey
     is_video: bool
 
 
@@ -230,7 +236,7 @@ class SplitPart:
     album_dir: Path
     album_id: AlbumId
     counted: int
-    media: tuple[tuple[str, int], ...]
+    media: tuple[tuple[MediaSourceName, int], ...]
     files: FilesByDir
     media_ids: MediaMetadata | None
     to_rebuild: tuple[str, ...]
@@ -251,8 +257,8 @@ class AlbumSplitPlan:
     album_id: AlbumId
     counted: int
     parts: tuple[SplitPart, ...] = ()
-    undated: tuple[tuple[str, int], ...] = ()
-    out_of_range: tuple[tuple[str, int], ...] = ()
+    undated: tuple[tuple[MediaSourceName, int], ...] = ()
+    out_of_range: tuple[tuple[MediaSourceName, int], ...] = ()
 
 
 def _scan_items(album_dir: Path, ms: MediaSource) -> list[tuple[MediaItem, Path]]:
@@ -271,7 +277,9 @@ def _scan_items(album_dir: Path, ms: MediaSource) -> list[tuple[MediaItem, Path]
     )
 
 
-def _count_by_source(items: Sequence[TimedItem]) -> tuple[tuple[str, int], ...]:
+def _count_by_source(
+    items: Sequence[TimedItem],
+) -> tuple[tuple[MediaSourceName, int], ...]:
     return tuple(sorted(Counter(t.item.media_source for t in items).items()))
 
 
@@ -280,7 +288,7 @@ def plan_album_split(
     *,
     gallery_dir: Path | None = None,
     max_media: int = DEFAULT_MAX_MEDIA,
-    media_source: str | None = DEFAULT_MEDIA_SOURCE,
+    media_source: MediaSourceName | None = DEFAULT_MEDIA_SOURCE,
     read_timestamps: ReadTimestampsFn = read_exif_timestamps_by_file,
     new_id: Callable[[], AlbumId] = generate_album_id,
 ) -> AlbumSplitPlan:
@@ -386,7 +394,7 @@ def _is_outside(timed: TimedItem, days: DateRange) -> bool:
 
 
 def _read_items(
-    scanned: dict[str, list[tuple[MediaItem, Path]]],
+    scanned: dict[MediaSourceName, list[tuple[MediaItem, Path]]],
     days: DateRange | None,
     read_timestamps: ReadTimestampsFn,
 ) -> list[TimedItem]:
@@ -403,11 +411,7 @@ def _read_items(
     ]
 
 
-type _Keys = dict[tuple[str, bool], frozenset[str]]
-"""Media keys by media source name and kind (whether they are videos)."""
-
-
-def _keys_of(part: Sequence[TimedItem]) -> _Keys:
+def _keys_of(part: Sequence[TimedItem]) -> KeysByKind:
     groups = {(t.item.media_source, t.item.is_video) for t in part}
     return {
         (source, is_video): frozenset(
@@ -423,7 +427,7 @@ def _plan_parts(
     album_dir: Path,
     sources: Sequence[MediaSource],
     parts: Sequence[tuple[Path, AlbumId, Sequence[TimedItem]]],
-    counted_sources: set[str],
+    counted_sources: set[MediaSourceName],
 ) -> tuple[SplitPart, ...]:
     """Return the plan of each of *parts*: its directory, its ID and its media."""
     keys = [_keys_of(items) for _, _, items in parts]
@@ -457,8 +461,8 @@ def _plan_parts(
 
 def _find_files(
     album_dir: Path,
-    sources: Mapping[str, MediaSource],
-    keys: _Keys,
+    sources: Mapping[MediaSourceName, MediaSource],
+    keys: KeysByKind,
 ) -> FilesByDir:
     return tuple(
         found
@@ -478,7 +482,7 @@ def _derived_dirs(ms: MediaSource, *, is_video: bool) -> tuple[str, ...]:
 
 def _split_media_ids(
     album_ids: MediaMetadata | None,
-    keys: Sequence[_Keys],
+    keys: Sequence[KeysByKind],
 ) -> tuple[MediaMetadata | None, ...]:
     """Return the media IDs of each part, whose *keys* are given."""
     if album_ids is None:

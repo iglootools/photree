@@ -43,7 +43,11 @@ from photree.album.importer.std import (
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
-from photree.album.store.media_source import MediaSource, MediaSourceType
+from photree.album.store.media_source import (
+    MediaSource,
+    MediaSourceName,
+    MediaSourceType,
+)
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import ALBUM_YAML, AlbumMetadata
@@ -320,8 +324,8 @@ class AlbumImportResult:
 
     ios_results: tuple[IosSourceImportResult, ...] = ()
     std_results: tuple[StdImportResult, ...] = ()
-    jpeg_failures: tuple[tuple[str, JpegConversionFailure], ...] = ()
-    face_failures: tuple[tuple[str, FaceFailure], ...] = ()
+    jpeg_failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...] = ()
+    face_failures: tuple[tuple[MediaSourceName, FaceFailure], ...] = ()
 
     @property
     def unprocessed(self) -> tuple[str, ...]:

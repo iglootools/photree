@@ -9,18 +9,19 @@ from photree.album.faces.failures import FaceFailure
 from photree.album.faces.output import format_face_failures
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.output import format_jpeg_failure
+from photree.album.store.media_source import MediaSourceName
 
 
 def format_jpeg_failures(
-    failures: tuple[tuple[str, JpegConversionFailure], ...],
+    failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...],
 ) -> list[str]:
     """One unindented ``source/file: reason`` line per JPEG that failed to convert."""
     return [format_jpeg_failure(source, failure) for source, failure in failures]
 
 
 def format_derived_failures(
-    jpeg_failures: tuple[tuple[str, JpegConversionFailure], ...],
-    face_failures: tuple[tuple[str, FaceFailure], ...],
+    jpeg_failures: tuple[tuple[MediaSourceName, JpegConversionFailure], ...],
+    face_failures: tuple[tuple[MediaSourceName, FaceFailure], ...],
 ) -> list[str]:
     """One phrase per kind of derived data that failed, naming every file."""
     jpeg = "; ".join(format_jpeg_failures(jpeg_failures))

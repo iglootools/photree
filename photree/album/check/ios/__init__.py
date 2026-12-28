@@ -18,6 +18,7 @@ from photree.album.live_photo import (
 )
 from photree.album.store.file_matching import ios_file_prefix, ios_is_media
 from photree.album.store.media_source import (
+    MediaKey,
     MediaSource,
     MediaSourceType,
     WrongMediaSourceTypeError,
@@ -38,7 +39,7 @@ class DuplicateNumber:
     """
 
     directory: str
-    img_number: str
+    img_number: MediaKey
     files: tuple[str, ...]
 
 
@@ -109,7 +110,7 @@ class IosMediaSourceIntegrityResult:
 def _duplicate_key(
     filename: str,
     img_extensions: frozenset[str],
-) -> tuple[str, str, str]:
+) -> tuple[str, MediaKey, str]:
     """
     ``(prefix, number, media category)`` — what makes two files duplicates.
 

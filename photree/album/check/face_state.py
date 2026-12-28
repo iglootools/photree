@@ -23,7 +23,7 @@ from photree.album.faces.store import (
     load_face_state,
     state_path,
 )
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 
 
 class FaceSyncIssueKind(StrEnum):
@@ -44,7 +44,7 @@ class FaceSyncIssueKind(StrEnum):
 class FaceSyncIssue:
     """A .npz/.yaml inconsistency for one media source."""
 
-    media_source: str
+    media_source: MediaSourceName
     kind: FaceSyncIssueKind
 
 
@@ -147,7 +147,7 @@ def _check_source(
 
 
 def _check_npz_yaml_sync(
-    ms_name: str,
+    ms_name: MediaSourceName,
     state: FaceProcessingState,
     face_data: FaceData | None,
 ) -> tuple[FaceSyncIssue, ...]:

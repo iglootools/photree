@@ -13,7 +13,7 @@ from photree.album.exif_cache.protocol import (
     ExifCacheEntry,
 )
 from photree.album.exif_cache.store import load_exif_cache, save_exif_cache
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.exif import (
     POSITION_TAGS,
@@ -50,7 +50,7 @@ class ExifCacheSourceResult:
 class ExifCacheRefreshResult:
     """The outcome of an album's EXIF cache refresh, per media source name."""
 
-    by_media_source: tuple[tuple[str, ExifCacheSourceResult], ...]
+    by_media_source: tuple[tuple[MediaSourceName, ExifCacheSourceResult], ...]
 
     @property
     def changed(self) -> bool:

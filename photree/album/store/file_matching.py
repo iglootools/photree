@@ -10,7 +10,6 @@ Also includes iOS-specific (``ios_find_files_by_number``) and std-specific
 themselves live with :class:`~.media_source.MediaSource`.
 """
 
-from collections.abc import Callable
 from itertools import groupby
 from pathlib import Path
 
@@ -19,7 +18,7 @@ from photree.album.formats import (
     IOS_VID_EXTENSIONS,
     PICTURE_PRIORITY_EXTENSIONS,
 )
-from photree.album.store.media_source import ios_img_number
+from photree.album.store.media_source import KeyFn, MediaKey, ios_img_number, stem_key
 from photree.common.fs import file_ext, list_files
 
 
@@ -39,8 +38,8 @@ def pick_media_priority(candidates: list[str]) -> str:
 def group_by_key(
     files: list[str],
     media_extensions: frozenset[str],
-    key_fn: Callable[[str], str],
-) -> dict[str, list[str]]:
+    key_fn: KeyFn,
+) -> dict[MediaKey, list[str]]:
     """
     Group files by key.
 
@@ -55,8 +54,8 @@ def group_by_key(
 def dedup_media_dict(
     files: list[str],
     media_extensions: frozenset[str],
-    key_fn: Callable[[str], str],
-) -> dict[str, str]:
+    key_fn: KeyFn,
+) -> dict[MediaKey, str]:
     """Build a key->filename dict, preferring DNG > HEIC when duplicates exist."""
     return {
         key: (pick_media_priority(candidates) if len(candidates) > 1 else candidates[0])
@@ -67,16 +66,16 @@ def dedup_media_dict(
 def scan_media_keys(
     directory: Path,
     media_extensions: frozenset[str],
-    key_fn: Callable[[str], str],
-) -> set[str]:
+    key_fn: KeyFn,
+) -> set[MediaKey]:
     """Return the keys of the media files in *directory* (none if it is missing)."""
     return set(dedup_media_dict(list_files(directory), media_extensions, key_fn))
 
 
 def find_files_by_key(
-    keys: set[str],
+    keys: set[MediaKey],
     directory: Path,
-    key_fn: Callable[[str], str],
+    key_fn: KeyFn,
 ) -> list[str]:
     """Return the sorted names of the files in *directory* whose key is in *keys*."""
     return sorted(f for f in list_files(directory) if key_fn(f) in keys)
@@ -105,7 +104,7 @@ def ios_file_prefix(filename: str) -> str:
 
 
 def ios_find_files_by_number(
-    numbers: set[str],
+    numbers: set[MediaKey],
     directory: Path,
 ) -> list[str]:
     """Return the sorted names of the files in *directory* numbered in *numbers*."""
@@ -113,8 +112,8 @@ def ios_find_files_by_number(
 
 
 def std_find_files_by_stem(
-    stems: set[str],
+    stems: set[MediaKey],
     directory: Path,
 ) -> list[str]:
     """Return the sorted names of the files in *directory* with a stem in *stems*."""
-    return sorted(f for f in list_files(directory) if Path(f).stem in stems)
+    return find_files_by_key(stems, directory, stem_key)

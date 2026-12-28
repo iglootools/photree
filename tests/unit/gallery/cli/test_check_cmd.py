@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.foundation.ids import FaceClusterId
 from photree.gallery.cli.check_cmd import format_face_issue
 from photree.gallery.faces.check import (
@@ -37,14 +38,20 @@ class TestFormatFaceIssue:
                 ),
             ),
             (
-                AlbumFaceDataNotIndexed(album_dir=_ALBUM, media_source="main"),
+                AlbumFaceDataNotIndexed(
+                    album_dir=_ALBUM,
+                    media_source=DEFAULT_MEDIA_SOURCE,
+                ),
                 (
                     "albums/2024/2024-06-15 - Hiking (main):"
                     " face data not in gallery index"
                 ),
             ),
             (
-                AlbumFaceDataChanged(album_dir=_ALBUM, media_source="main"),
+                AlbumFaceDataChanged(
+                    album_dir=_ALBUM,
+                    media_source=DEFAULT_MEDIA_SOURCE,
+                ),
                 (
                     "albums/2024/2024-06-15 - Hiking (main): checksum mismatch"
                     " (album face data changed)"

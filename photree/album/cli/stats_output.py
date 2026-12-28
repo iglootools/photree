@@ -23,7 +23,7 @@ from photree.album.stats.models import (
     SizeStats,
     YearStats,
 )
-from photree.album.store.media_source import MediaSourceType
+from photree.album.store.media_source import MediaSourceName, MediaSourceType
 from photree.common.output.formatting import indent, markup_escape
 
 _UNITS = ("B", "KiB", "MiB", "GiB", "TiB")
@@ -195,7 +195,7 @@ def _overview_counts(
     agg: AggregateStats,
     *,
     album_count: int | None,
-    unique_media_source_names: tuple[str, ...] | None,
+    unique_media_source_names: tuple[MediaSourceName, ...] | None,
 ) -> list[tuple[str, str]]:
     """Key/value rows describing what the stats cover."""
     ms_desc = (
@@ -262,7 +262,7 @@ def _overview_panel(
     agg: AggregateStats,
     *,
     album_count: int | None = None,
-    unique_media_source_names: tuple[str, ...] | None = None,
+    unique_media_source_names: tuple[MediaSourceName, ...] | None = None,
     cache_storage: SizeStats | None = None,
 ) -> Panel:
     table = Table(show_header=False, box=None, padding=(0, 2))
@@ -443,7 +443,7 @@ def _format_aggregate_tables(
     agg: AggregateStats,
     *,
     album_count: int | None = None,
-    unique_media_source_names: tuple[str, ...] | None = None,
+    unique_media_source_names: tuple[MediaSourceName, ...] | None = None,
     media_sources: tuple[MediaSourceStats, ...] = (),
     cache_storage: SizeStats | None = None,
 ) -> list[Panel | Table | Text]:

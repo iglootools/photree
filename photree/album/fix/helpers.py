@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaSource, MediaSourceName
 
 
 class MissingArchiveError(FileNotFoundError):
@@ -27,7 +27,7 @@ class MissingArchiveError(FileNotFoundError):
 class NotAnIosMediaSourceError(ValueError):
     """An iOS-only fix was asked to run on a std media source."""
 
-    def __init__(self, media_source: str) -> None:
+    def __init__(self, media_source: MediaSourceName) -> None:
         """Build the error from the std media source's name."""
         self.media_source = media_source
         super().__init__(f"Media source {media_source!r} is not an iOS media source")

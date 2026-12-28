@@ -6,7 +6,7 @@ from pathlib import Path
 from photree.album.importer.album_import import AlbumImportResult
 from photree.album.importer.archive_copy import IMPORT_IN_PROGRESS_DIR
 from photree.album.importer.image_capture import ImportPlan, IosSourceImportResult
-from photree.album.store.media_source import std_media_source
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, std_media_source
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.layout import PHOTREE_DIR
 from tests.fakes import fake_album_runtime, invoke_cli
@@ -54,7 +54,7 @@ class TestAlbumImport:
         result = AlbumImportResult(
             ios_results=(
                 IosSourceImportResult(
-                    media_source_name="main",
+                    media_source_name=DEFAULT_MEDIA_SOURCE,
                     plan=ImportPlan(matches=(), unmatched=()),
                     processed=frozenset(),
                     unprocessed=("IMG_0001.HEIC",),

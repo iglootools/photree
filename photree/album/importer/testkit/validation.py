@@ -3,7 +3,11 @@
 from photree.album.check.std import DuplicateStem
 from photree.album.importer.album_import import TaskIssue
 from photree.album.importer.image_capture import ValidationError, ValidationErrorKind
-from photree.album.store.media_source import ios_media_source, std_media_source
+from photree.album.store.media_source import (
+    MediaKey,
+    ios_media_source,
+    std_media_source,
+)
 
 VALIDATION_ERRORS = [
     TaskIssue(
@@ -15,7 +19,7 @@ VALIDATION_ERRORS = [
         ValidationError(
             "IMG_0410.HEIC",
             ValidationErrorKind.ORPHAN_RENDERED_SIDECAR,
-            img_number="0410",
+            img_number=MediaKey("0410"),
             files=("IMG_O0410.AAE",),
         ),
     ),

@@ -24,6 +24,7 @@ from photree.album.check.testkit import (
 )
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.naming import check_album_naming
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 
 # One failing value per check, each applied alone to an album that passes.
 _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
@@ -70,7 +71,11 @@ _FAILING_CHECKS: tuple[tuple[AlbumCheckFailureKind, dict[str, Any]], ...] = (
     ),
     (
         AlbumCheckFailureKind.STALE_EXIF_CACHE,
-        {"exif_cache_check": ExifCacheStateCheck(missing_sources=("main",))},
+        {
+            "exif_cache_check": ExifCacheStateCheck(
+                missing_sources=(DEFAULT_MEDIA_SOURCE,),
+            ),
+        },
     ),
     (
         AlbumCheckFailureKind.DIRS_TO_REBUILD,

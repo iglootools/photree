@@ -16,7 +16,12 @@ from photree.album.importer.collision import (
     MediaSourceClashErrorKind,
 )
 from photree.album.staging import ios_import_dir, std_import_dir
-from photree.album.store.media_source import ios_media_source, std_media_source
+from photree.album.store.media_source import (
+    MediaKey,
+    MediaSourceName,
+    ios_media_source,
+    std_media_source,
+)
 from photree.album.store.metadata import load_album_metadata
 from photree.foundation.layout import PHOTREE_DIR
 from tests.fakes import noop_convert
@@ -24,7 +29,7 @@ from tests.testkit import write_file
 
 
 def _stage_std(album: Path, name: str, filename: str = "photo.jpg") -> Path:
-    staged = album / std_import_dir(name) / "orig" / filename
+    staged = album / std_import_dir(MediaSourceName(name)) / "orig" / filename
     write_file(staged)
     return staged
 
@@ -38,7 +43,7 @@ def _run_std_import(tmp_path: Path, album: Path) -> None:
 
 
 def _stage_ios(album: Path, name: str) -> None:
-    write_file(album / ios_import_dir(name) / "IMG_0001.HEIC")
+    write_file(album / ios_import_dir(MediaSourceName(name)) / "IMG_0001.HEIC")
 
 
 def _image_capture_dir(tmp_path: Path) -> Path:
@@ -64,7 +69,11 @@ class TestValidateAlbumImport:
         assert validation.errors == (
             TaskIssue(
                 ms,
-                ArchiveCollision(ms, ("0001",), ArchiveCollisionErrorKind.CONFLICTING),
+                ArchiveCollision(
+                    ms,
+                    (MediaKey("0001"),),
+                    ArchiveCollisionErrorKind.CONFLICTING,
+                ),
             ),
         )
 

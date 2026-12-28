@@ -25,14 +25,20 @@ from photree.album.importer.image_capture import (
 )
 from photree.album.importer.selection import read_selection_csv
 from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
-from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MAIN_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+    std_media_source,
+)
 from photree.common.fs import list_files
 from photree.foundation.linking import LinkMode
 from tests.fakes import noop_convert
 from tests.testkit import write_file
 
-SEL_DIR = ios_import_dir("main")
-SEL_CSV = ios_import_csv("main")
+SEL_DIR = ios_import_dir(DEFAULT_MEDIA_SOURCE)
+SEL_CSV = ios_import_csv(DEFAULT_MEDIA_SOURCE)
 STAGE_IMPORT_IOS_MAIN = "import-ios-main"
 
 
@@ -321,9 +327,11 @@ class TestValidateImportPlan:
         )
         errors, _warnings = validate_import_plan(plan)
         assert not any(e.kind == ValidationErrorKind.MULTIPLE_RENDERED for e in errors)
-        assert DedupWarning("0410", kept="IMG_E0410.HEIC", dropped="IMG_E0410.JPG") in (
-            plan.dedup_warnings
-        )
+        assert DedupWarning(
+            MediaKey("0410"),
+            kept="IMG_E0410.HEIC",
+            dropped="IMG_E0410.JPG",
+        ) in (plan.dedup_warnings)
         rendered_media = [
             f for f in plan.matches[0].rendered_files if f.endswith((".HEIC", ".JPG"))
         ]
@@ -366,7 +374,7 @@ class TestPlanImportProRaw:
 
         assert errors == []
         assert plan.dedup_warnings == (
-            DedupWarning("0235", kept="IMG_0235.DNG", dropped=processed),
+            DedupWarning(MediaKey("0235"), kept="IMG_0235.DNG", dropped=processed),
         )
         orig_media = [f for f in plan.matches[0].orig_files if f != "IMG_0235.AAE"]
         assert orig_media == ["IMG_0235.DNG"]
@@ -801,8 +809,10 @@ class TestCollisionBeforeMutation:
         nelu = std_media_source("nelu")
         (album / nelu.orig_img_dir).mkdir(parents=True)
         (album / nelu.orig_img_dir / "a.jpg").write_text("existing")
-        (album / std_import_dir("nelu") / "orig").mkdir(parents=True)
-        (album / std_import_dir("nelu") / "orig" / "a.jpg").write_text("incoming")
+        (album / std_import_dir(MediaSourceName("nelu")) / "orig").mkdir(parents=True)
+        (album / std_import_dir(MediaSourceName("nelu")) / "orig" / "a.jpg").write_text(
+            "incoming",
+        )
         return album, ic_dir
 
     def test_validation_reports_collision(self, tmp_path: Path) -> None:
@@ -817,7 +827,7 @@ class TestCollisionBeforeMutation:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 std_media_source("nelu"),
-                ("a",),
+                (MediaKey("a"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ]
@@ -855,7 +865,7 @@ class TestCollisionBeforeMutation:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 MAIN_MEDIA_SOURCE,
-                ("0001",),
+                (MediaKey("0001"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ]
@@ -885,7 +895,7 @@ class TestInterruptedImportCollision:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 MAIN_MEDIA_SOURCE,
-                ("0001",),
+                (MediaKey("0001"),),
                 ArchiveCollisionErrorKind.ALREADY_IMPORTED,
             ),
         ]
@@ -906,7 +916,7 @@ class TestInterruptedImportCollision:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 MAIN_MEDIA_SOURCE,
-                ("0001",),
+                (MediaKey("0001"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ]

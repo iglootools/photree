@@ -22,7 +22,7 @@ from photree.album.store.file_matching import (
     ios_find_files_by_number,
     std_find_files_by_stem,
 )
-from photree.album.store.media_source import MediaSource, ios_img_number
+from photree.album.store.media_source import MediaSource, ios_img_number, stem_key
 from photree.album.store.media_sources_discovery import (
     discover_browsable_media_files,
     discover_media_sources,
@@ -122,7 +122,7 @@ def _resolve_upstream_files(
         return (
             ios_find_files_by_number({ios_img_number(filename)}, directory)
             if ms.is_ios
-            else std_find_files_by_stem({Path(filename).stem}, directory)
+            else std_find_files_by_stem({stem_key(filename)}, directory)
         )
 
     dirs = _upstream_dirs(ms, is_video=file_ext(filename) in VID_EXTENSIONS)
