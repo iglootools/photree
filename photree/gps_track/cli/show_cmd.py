@@ -10,37 +10,11 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.gps_track.cli.app import app
 from photree.gps_track.cli.options import GPS_TRACK_DIR_OPTION
-from photree.gps_track.id import (
-    format_gps_recording_external_id,
-    format_gps_track_external_id,
-)
-from photree.gps_track.naming import ParsedGpsTrackName, parse_gps_track_name
+from photree.gps_track.output import format_gps_track_contents
 from photree.gps_track.store.metadata import (
     gps_track_metadata_path,
     load_gps_track_metadata,
 )
-from photree.gps_track.store.protocol import GpsTrackMetadata
-
-
-def _format_details(
-    metadata: GpsTrackMetadata,
-    parsed: ParsedGpsTrackName | None,
-) -> list[str]:
-    return [
-        f"id: {format_gps_track_external_id(metadata.id)}",
-        *([f"date: {parsed.date}"] if parsed is not None else []),
-        *(
-            [f"part: {parsed.part}"]
-            if parsed is not None and parsed.part is not None
-            else []
-        ),
-        *([f"title: {parsed.title}"] if parsed is not None and parsed.title else []),
-        f"recordings: {len(metadata.recordings)}",
-        *(
-            indent(f"{file}: {format_gps_recording_external_id(i)}")
-            for i, file in metadata.recordings.items()
-        ),
-    ]
 
 
 @app.command("show")
@@ -48,7 +22,7 @@ def show_cmd(
     ctx: typer.Context,
     gps_track_dir: GPS_TRACK_DIR_OPTION = Path(),
 ) -> None:
-    """Display a GPS track's ID, its parsed name and its recordings."""
+    """Display a GPS track's ID, and what each of its recordings says."""
     cwd = runtime_of(ctx).cwd()
     metadata = load_gps_track_metadata(gps_track_dir)
     if metadata is None:
@@ -60,6 +34,5 @@ def show_cmd(
             markup=False,
         )
         raise typer.Exit(code=1)
-    parsed = parse_gps_track_name(gps_track_dir.resolve().name)
     typer.echo(f"GPS track: {relative_path(gps_track_dir, cwd)}")
-    typer.echo(indent("\n".join(_format_details(metadata, parsed))))
+    typer.echo(indent("\n".join(format_gps_track_contents(metadata))))

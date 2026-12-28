@@ -419,44 +419,30 @@ the export. Importing never deletes a curated file.
 
 ### Keep GPS Tracks
 
-Create a directory for the outing, named after the day it started. Put its
-recordings in a `to-import-<source>/` directory, where the source is the device
-or app they are from, as for an album's photos. Then import them:
+Import the recordings of your outings, as FIT, GPX, TCX, KML or KMZ files, or as
+the ZIP files Garmin Connect gives:
+
+```bash
+photree gps-tracks import ~/Downloads/12345678901.zip ~/Downloads/morning.gpx
+```
+
+Each gets a directory named after what it says, and an ID:
 
 ```text
-gps-tracks/2024/2024-07-14 - Hiking the Rockies/
-  to-import-oregon-550/
-    Track_ROCKIES.gpx
-  to-import-strava/
-    morning_hike.fit
+gps-tracks/2024/20240714T133000Z - hiking - 6h40 - 13.4km - 980m/
+  12345678901_ACTIVITY.fit
 ```
 
-```bash
-# Into one track
-photree gps-track import -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
+You can import the same file twice: a recording the gallery has already is left
+out. A planned route, whose points have no times, is refused.
 
-# Into every track of the gallery that has something to import
-photree gps-tracks import
-```
+When a watch had the wrong activity, or to note what an outing was, edit the
+track's `.photree/gps-track.yaml`, then run `photree gps-tracks refresh`, which
+renames the track:
 
-The files move to `oregon-550/` and `strava/` under their own names, the
-`to-import-<source>/` directories are removed, and the IDs of the track and of
-each recording are printed.
-
-To copy a single file from elsewhere, which also creates the track, name it and
-its source:
-
-```bash
-photree gps-track import ~/Downloads/Track_ROCKIES.gpx --source oregon-550 \
-  -t "gps-tracks/2024/2024-07-14 - Hiking the Rockies"
-```
-
-You can also put files straight into a track's source directories. Then give
-them their IDs, and check them:
-
-```bash
-photree gps-tracks init
-photree gps-tracks check
+```yaml
+title: Hiking the Rockies
+activities: [hiking]
 ```
 
 To say that an album shows an outing, write the ID in the `recorded` list of the

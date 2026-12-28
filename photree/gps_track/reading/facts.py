@@ -51,6 +51,8 @@ class RecordingErrorKind(StrEnum):
     """It is not what its extension says, or it is damaged."""
     NO_TIME = auto()
     """No point says when it was reached: it is a route, not an outing."""
+    OTHER_FILES = auto()
+    """An archive that holds more than recordings."""
 
 
 class RecordingError(ValueError):

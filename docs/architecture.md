@@ -101,6 +101,7 @@ graph TD
     gps_track --> foundation
     gps_tracks --> clihelpers
     gps_tracks --> common
+    gps_tracks --> foundation
     gps_tracks --> gps_track
 ```
 <!-- END MODULE OVERVIEW -->
@@ -237,7 +238,7 @@ side; output modules live next to the logic they render (`output.py` or
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `reading/` (what a recording's file says, one module per family of formats),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
-  `importer.py` (`gps-track import`), `check.py`.
+  `check.py`.
 - **`albums/`** — `cmd_handler/` holds the pure batch logic, one module per
   operation, including the batch import (`importer.py`) and export
   (`exporter.py`) that `albums import`, `albums export` and `gallery export`
@@ -251,8 +252,9 @@ side; output modules live next to the logic they render (`output.py` or
   normalize names.
 - **`collections/`** — `cmd_handler/` holds the pure batch logic
   (`collections import`); `cli/` the `collections` commands, which render it.
-- **`gps_tracks/`** — `cmd_handler.py` initializes and refreshes every GPS track
-  of a gallery; `cli/` the `gps-tracks` commands.
+- **`gps_tracks/`** — `cmd_handler.py` initializes, refreshes and names every
+  GPS track of a gallery; `importer.py` brings recordings into them; `cli/` the
+  `gps-tracks` commands.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
   (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
