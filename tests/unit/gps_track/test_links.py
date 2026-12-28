@@ -1,9 +1,16 @@
 from pathlib import Path
 
+import pytest
+
+from photree.foundation.activity import Activity
 from photree.foundation.ids import ExternalId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import write_yaml
-from photree.gps_track.links import check_gps_links, parse_gps_links
+from photree.gps_track.links import (
+    check_gps_links,
+    find_album_activities,
+    parse_gps_links,
+)
 
 _KNOWN = ExternalId("gps-track_known")
 
@@ -24,6 +31,34 @@ class TestParseGpsLinks:
     def test_any_other_shape_has_none(self) -> None:
         assert parse_gps_links({"activities": [{"type": "hiking"}]}) == ()
         assert parse_gps_links({"recorded": "text"}) == ()
+
+
+class TestFindAlbumActivities:
+    @pytest.mark.parametrize(
+        ("entry", "expected"),
+        [
+            ({}, {"meal", "cycling", "hiking"}),
+            ({"activities": ["hiking"]}, {"meal", "hiking"}),
+            ({"activities": []}, {"meal"}),
+        ],
+        ids=["of-the-track", "of-the-entry", "none-counts"],
+    )
+    def test_adds_those_of_its_tracks(
+        self,
+        entry: dict[str, object],
+        expected: set[str],
+    ) -> None:
+        raw: dict[str, object] = {
+            "activities": [{"type": "meal"}],
+            "recorded": [{"gps-track": _KNOWN, **entry}, {"gps-track": "gone"}],
+        }
+
+        found = find_album_activities(
+            raw,
+            {_KNOWN: (Activity("cycling"), Activity("hiking"))},
+        )
+
+        assert found == expected
 
 
 class TestCheckGpsLinks:

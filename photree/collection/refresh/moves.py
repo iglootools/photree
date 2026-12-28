@@ -1,12 +1,15 @@
-"""Rename event directories, all or none."""
+"""Rename collection directories, all or none."""
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from photree.album.naming import MAX_NAME_BYTES
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
 )
+from photree.collection.refresh.scan import ExistingCollection
 from photree.collection.store.hidden_names import moving_dir
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import make_dirs, rename_path
@@ -15,8 +18,8 @@ from photree.foundation.staging import StagingKind, prune_staging_dir
 
 
 @dataclass(frozen=True)
-class EventMove:
-    """An event directory to rename: from *path* to *target*."""
+class CollectionMove:
+    """A collection directory to rename: from *path* to *target*."""
 
     collection_id: CollectionId
     path: Path
@@ -31,19 +34,49 @@ def _is_taken(target: Path, vacated: tuple[Path, ...]) -> bool:
     Whether *target* is occupied by something the moves do not vacate.
 
     Compared with ``samefile`` so that, on a case-insensitive filesystem, a
-    case-only rename does not find the event itself in its way.
+    case-only rename does not find the collection itself in its way.
     """
     return target.exists() and not any(target.samefile(v) for v in vacated)
 
 
-def check_move_targets(
-    moves: tuple[EventMove, ...],
+def plan_moves(
+    renamed: Iterable[tuple[ExistingCollection, ExistingCollection]],
+) -> tuple[CollectionMove, ...]:
+    """Return the moves from each collection to itself *renamed*, if it changed."""
+    return tuple(
+        CollectionMove(old.metadata.id, old.path, new.path)
+        for old, new in renamed
+        if old.path != new.path
+    )
+
+
+def check_moves(
+    moves: tuple[CollectionMove, ...],
 ) -> tuple[CollectionRefreshError, ...]:
     """
-    Return an error for each of *moves* whose target is taken.
+    Return an error for each of *moves* whose target is too long a name, or taken.
 
     By a directory none of the moves takes away, or by another move.
     """
+    return (*_too_long(moves), *_taken_targets(moves))
+
+
+def _too_long(
+    moves: tuple[CollectionMove, ...],
+) -> tuple[CollectionRefreshError, ...]:
+    return tuple(
+        CollectionRefreshError(
+            CollectionRefreshErrorKind.DATED_NAME_TOO_LONG,
+            path=m.path,
+        )
+        for m in moves
+        if len(m.target.name.encode("utf-8")) > MAX_NAME_BYTES
+    )
+
+
+def _taken_targets(
+    moves: tuple[CollectionMove, ...],
+) -> tuple[CollectionRefreshError, ...]:
     vacated = tuple(m.path for m in moves)
     targets = [m.target for m in moves]
     return tuple(
@@ -77,7 +110,7 @@ def _undo(moves: list[_Move]) -> tuple[_Move, ...]:
 
 
 def _move_failed(
-    move: EventMove,
+    move: CollectionMove,
     exc: OSError,
     stranded: tuple[_Move, ...],
 ) -> CollectionRefreshError:
@@ -90,15 +123,15 @@ def _move_failed(
     )
 
 
-def move_events(
+def move_collections(
     gallery_dir: Path,
-    moves: tuple[EventMove, ...],
+    moves: tuple[CollectionMove, ...],
 ) -> CollectionRefreshError | None:
     """
-    Move each event to its target, all or nothing (best effort).
+    Move each collection to its target, all or nothing (best effort).
 
     Moves go through ``.photree/staging/moving/<id>/<name>`` first, so a
-    case-only rename and one event taking another's vacated name both
+    case-only rename and one collection taking another's vacated name both
     work. On a failure, the moves done are rolled back, and the error lists
     what could not be. With ``collections/`` on another filesystem, the first
     move fails, and nothing has moved.
@@ -116,7 +149,7 @@ def move_events(
 
 
 def _moved_or_rolled_back(
-    moves: tuple[EventMove, ...],
+    moves: tuple[CollectionMove, ...],
     to_temporary: list[_Move],
     to_final: list[_Move],
 ) -> CollectionRefreshError | None:
@@ -127,7 +160,7 @@ def _moved_or_rolled_back(
     if exc is None:
         return None
     unrestored = {final for final, _ in _undo(to_final[:done])}
-    # An event whose final move could not be undone is not at its temporary name
+    # A collection whose final move could not be undone is not at its temporary name
     # either: it is left at its new name, and belongs back at its old one. Only
     # the others are moved back from their temporary name.
     restorable = [

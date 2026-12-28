@@ -4,15 +4,13 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.album.naming import MAX_NAME_BYTES
 from photree.collection.event_dates import compute_event_dates
 from photree.collection.membership import closes_cycle, compute_holders
 from photree.collection.naming import (
+    dated_name,
     event_target_dir,
-    parse_collection_name,
-    reconstruct_collection_name,
 )
-from photree.collection.refresh.moves import EventMove, check_move_targets
+from photree.collection.refresh.moves import CollectionMove, check_moves, plan_moves
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -26,7 +24,7 @@ from photree.foundation.ids import AlbumId, CollectionId
 class EventsPlan:
     """The events to rename, and every collection as the renames leave it."""
 
-    moves: tuple[EventMove, ...]
+    moves: tuple[CollectionMove, ...]
     collections: tuple[ExistingCollection, ...]
 
 
@@ -70,31 +68,6 @@ def _cycles(
     )
 
 
-def _dated_name(event: ExistingCollection, event_date: str | None) -> str:
-    """Return the event's name with its members' date, its own when it has none."""
-    return (
-        reconstruct_collection_name(
-            replace(parse_collection_name(event.name), date=event_date),
-        )
-        if event_date is not None
-        else event.name
-    )
-
-
-def _too_long(
-    renamed: tuple[ExistingCollection, ...],
-    events: Mapping[CollectionId, ExistingCollection],
-) -> tuple[CollectionRefreshError, ...]:
-    return tuple(
-        CollectionRefreshError(
-            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
-            path=events[event.metadata.id].path,
-        )
-        for event in renamed
-        if len(event.name.encode("utf-8")) > MAX_NAME_BYTES
-    )
-
-
 def plan_events(
     gallery_dir: Path,
     albums: tuple[AlbumInfo, ...],
@@ -121,14 +94,14 @@ def plan_events(
     renamed = tuple(
         replace(event, name=name, path=event_target_dir(gallery_dir, name))
         for event_id, event in events.items()
-        for name in [_dated_name(event, dates.get(event_id))]
+        for name in [
+            dated_name(event.name, dates[event_id])
+            if event_id in dates
+            else event.name,
+        ]
     )
-    moves = tuple(
-        EventMove(event.metadata.id, events[event.metadata.id].path, event.path)
-        for event in renamed
-        if event.path != events[event.metadata.id].path
-    )
-    return (*_too_long(renamed, events), *check_move_targets(moves)) or EventsPlan(
+    moves = plan_moves((events[event.metadata.id], event) for event in renamed)
+    return check_moves(moves) or EventsPlan(
         moves=moves,
         collections=(
             *renamed,

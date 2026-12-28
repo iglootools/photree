@@ -60,7 +60,7 @@ class TestGalleryFixNormalizeNames:
 
         assert result.exit_code == 0, result.output
         assert "Normalized 3 name(s)." in result.output
-        assert "no changes" in result.output
+        assert "renamed:" not in result.output
         assert _names(gallery / "albums" / "2024") == [
             "2024-06-15 - Banff → Jasper - Hike",
             "2024-06-16 - Banff → Jasper - Lake @ Jasper NP, AB",

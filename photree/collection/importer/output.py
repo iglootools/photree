@@ -29,7 +29,13 @@ from photree.collection.importer.selection import (
     SelectionError,
     SelectionErrorKind,
 )
-from photree.collection.output import format_not_allowed, format_without_kind
+from photree.collection.output import (
+    format_era_settings_command,
+    format_filtered_theme,
+    format_not_allowed,
+    format_without_kind,
+)
+from photree.collection.store.protocol import ThemeFilter
 from photree.common.fs import relative_path
 
 
@@ -45,6 +51,15 @@ def format_import_error(exc: CollectionImportError, cwd: Path) -> str:
             )
         case CollectionImportErrorKind.NO_KIND:
             return format_without_kind(exc.collection_dir, cwd)
+        case CollectionImportErrorKind.COMPUTED_MEMBERS:
+            return (
+                f"{path} is an era: it holds the albums and events that start "
+                "during its periods\n"
+                f"Run '{format_era_settings_command(exc.collection_dir, cwd)}' to "
+                "change them."
+            )
+        case CollectionImportErrorKind.FILTERED_THEME:
+            return format_filtered_theme(str(path), exc.theme_filter or ThemeFilter())
         case CollectionImportErrorKind.NO_SELECTION:
             return (
                 f"No selection entries found in {path}: add files to "

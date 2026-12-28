@@ -25,6 +25,9 @@ class CollectionRefreshErrorKind(StrEnum):
     COLLECTION_WITHOUT_KIND = auto()
     """``path``: collection outside the directories of the kinds."""
 
+    THEME_WITHOUT_CATEGORY = auto()
+    """``path``: theme outside the directories of the categories."""
+
     DATE_COLLISION = auto()
     """``name``: the date; ``album_names``: the colliding albums."""
 
@@ -34,19 +37,28 @@ class CollectionRefreshErrorKind(StrEnum):
     EVENT_CYCLE = auto()
     """``path``: event that contains itself, directly or through its events."""
 
-    EVENT_NAME_TOO_LONG = auto()
-    """``path``: event whose name, once dated, is over the filesystem's limit."""
+    DATED_NAME_TOO_LONG = auto()
+    """``path``: event or era whose name, once dated, is over the limit."""
+
+    INCOMPLETE_ERA = auto()
+    """``path``: era whose ``collection.yaml`` has no thread or no period."""
 
     COLLECTION_TARGET_EXISTS = auto()
-    """``path``: event being renamed; ``target``: the name already taken."""
+    """``path``: event or era being renamed; ``target``: the name already taken."""
 
     COLLECTION_MOVE_FAILED = auto()
     """
-    ``path``: event being renamed; ``target``; ``cause``.
+    ``path``: event or era being renamed; ``target``; ``cause``.
 
     The moves done before the failure are rolled back; ``stranded`` lists
     the directories that could not be put back, each with where it belongs.
     """
+
+    CATEGORY_NOT_CREATED = auto()
+    """``path``: directory of a theme category; ``cause``."""
+
+    MEMBERS_NOT_WRITTEN = auto()
+    """``path``: era or theme whose members could not be saved; ``cause``."""
 
 
 @dataclass(frozen=True)
@@ -75,7 +87,9 @@ class CollectionRefreshError:
 class CollectionRefreshResult:
     """What a collection refresh changed, by name, and the errors that stopped it."""
 
-    renamed: tuple[tuple[str, str], ...] = ()  # old name, then new name
+    renamed: tuple[tuple[str, str], ...] = ()  # events, eras: old name, new name
+    updated: tuple[str, ...] = ()  # eras and themes whose members changed
+    created: tuple[str, ...] = ()  # directories of theme categories
     errors: tuple[CollectionRefreshError, ...] = ()
 
     @property

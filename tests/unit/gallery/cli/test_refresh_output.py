@@ -40,12 +40,18 @@ class TestFormatCollectionChanges:
     def test_no_change_says_so(self) -> None:
         assert format_collection_changes(CollectionRefreshResult()) == ["no changes"]
 
-    def test_every_rename_is_listed(self) -> None:
-        result = CollectionRefreshResult(renamed=(("A", "B"), ("C", "D")))
+    def test_every_change_is_listed(self) -> None:
+        result = CollectionRefreshResult(
+            renamed=(("A", "B"), ("C", "D")),
+            updated=("E",),
+            created=("People", "Celebrations"),
+        )
 
         assert format_collection_changes(result) == [
             "renamed: A -> B",
             "renamed: C -> D",
+            "updated: E",
+            "new theme categories: People, Celebrations",
         ]
 
 
@@ -134,7 +140,7 @@ class TestFormatCollectionRefreshError:
         assert format_collection_refresh_error(error, CWD, CWD) == (
             "cannot rename collections/events/2024/2024-07 - Summer: "
             "collections/events/2024/2024-07 - Taken is already taken\n"
-            "Rename one of the two events, then run 'photree gallery refresh'."
+            "Rename one of the two, then run 'photree gallery refresh'."
         )
 
     def test_in_several_events_lists_them(self) -> None:
@@ -162,19 +168,20 @@ class TestFormatCollectionRefreshError:
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
             "collections/2024/2024 - Trip is in no directory of a collection "
-            "kind.\nMove it into collections/events/ or collections/selections/ "
-            "of the gallery.\nThen run 'photree gallery refresh'."
+            "kind.\nMove it into collections/events/, collections/eras/, "
+            "collections/themes/ or collections/selections/ of the gallery.\nThen run "
+            "'photree gallery refresh'."
         )
 
     def test_name_too_long_asks_for_a_shorter_title(self) -> None:
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
+            CollectionRefreshErrorKind.DATED_NAME_TOO_LONG,
             path=COLLECTION,
         )
 
         assert format_collection_refresh_error(error, CWD, CWD) == (
-            "event collections/events/2024/2024-07 - Summer: with the dates of "
-            "what it holds, its name would be over 255 bytes\n"
+            "collections/events/2024/2024-07 - Summer: with its dates, the name "
+            "would be over 255 bytes\n"
             "Shorten its title, then run 'photree gallery refresh'."
         )
 
@@ -382,7 +389,7 @@ class TestGalleryFlagInSuggestions:
 
     def test_refresh_suggestion_names_the_gallery_relative_to_cwd(self) -> None:
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
+            CollectionRefreshErrorKind.DATED_NAME_TOO_LONG,
             path=COLLECTION,
         )
 
@@ -392,7 +399,7 @@ class TestGalleryFlagInSuggestions:
 
     def test_suggestions_omit_the_gallery_when_run_inside_it(self) -> None:
         error = CollectionRefreshError(
-            CollectionRefreshErrorKind.EVENT_NAME_TOO_LONG,
+            CollectionRefreshErrorKind.DATED_NAME_TOO_LONG,
             path=COLLECTION,
         )
 

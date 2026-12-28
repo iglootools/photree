@@ -453,6 +453,11 @@ recorded:
   - gps-track: gps-track_CGfDXY8hcYzXeZjaxPrrn
 ```
 
+The themes then count what the track recorded among the activities of the album,
+unless it is only a walk, which may just be the way to a restaurant.
+When that is wrong for this album, say what counts beside the link, such as
+`activities: [hiking]`, or `activities: []` for nothing.
+
 `photree gallery check` reports a link that leads to no track. See
 [domain.md — GPS Track](./domain.md#gps-track) for the naming rules.
 
@@ -522,10 +527,11 @@ another command runs.
 
 ### Collections
 
-A collection is an **event** (the albums of a trip, a wedding, a week of skiing)
-or a **selection** (photos and videos picked by hand). The directory it is in
-says which. See [domain.md — Collection](./domain.md#collection) for what each
-may hold.
+A collection is an **event** (the albums of a trip, a wedding, a week of
+skiing), an **era** (the years in a city, a job), a **theme** (what keeps coming
+back, such as a sport) or a **selection** (photos and
+videos picked by hand). The directory it is in says which. See
+[domain.md — Collection](./domain.md#collection) for what each may hold.
 
 **Make an event of a few albums:**
 
@@ -549,11 +555,73 @@ such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
 
+**Make an era:**
+
+```bash
+mkdir -p "collections/eras/Living in Lisbon"
+photree collection init -c "collections/eras/Living in Lisbon" \
+  --thread place --period 2019-09--2021-06 --period 2024-07--
+
+# Change its thread, or all of its periods
+photree collection metadata set -c "collections/eras/2019-- - Living in Lisbon" \
+  --period "2019-09--2021-06 - First flat" --period 2024-07--2025-01-15
+```
+
+The gallery refresh that follows names it after the years of its periods, such
+as `collections/eras/2019-- - Living in Lisbon`, and lists in it every album and
+event that starts during one of them. A period without an end (`2024-07--`) is
+for an era that still lasts. Eras of one thread (`place`, `occupation`,
+`lifestyle` or `relationship`) are shown together.
+
+**Make a theme:**
+
+```bash
+mkdir -p "collections/themes/Outdoors and sports/Canoe camping"
+photree collection init -c "collections/themes/Outdoors and sports/Canoe camping" \
+  --activity canoeing --activity canoe-camping
+
+# Replace its activities
+photree collection metadata set -c "collections/themes/Outdoors and sports/Canoe camping" \
+  --activity canoe-camping
+```
+
+The directory of `collections/themes/` it is in is its category, one of the
+seven that `gallery refresh` creates there. To change it, move the theme and
+refresh.
+
+The gallery refresh that follows lists in it the albums and events with one of
+the activities. Those of an album are in its `.photree/curated/activities.yaml`
+and in the GPS tracks it links to. An event has its own:
+
+```bash
+# The themes that look for "trip" show this event whole
+photree collection metadata set \
+  -c "collections/events/2024/2024-07-14--2024-07-28 - Iceland" --activity trip
+```
+
+A theme has either a filter or a list. Without a filter, list its albums and
+events with `collection import`, as for an event. To give it a filter later:
+
+```bash
+# Shows the albums and events of the list that the filter does not match
+photree collection metadata set -c "collections/themes/People/Paddling club" \
+  --activity canoeing
+
+# Once they have the activity, drops the list
+photree collection metadata set -c "collections/themes/People/Paddling club" \
+  --activity canoeing --discard-list
+```
+
 **Pick photos into a selection:**
 
 ```bash
 mkdir -p "collections/selections/Best of 2024"
 photree collection init -c "collections/selections/Best of 2024"
+
+# One that shows the best of an event, an era or a theme is shown inside it too;
+# --of-period is for one period of an era
+photree collection metadata set -c "collections/selections/Best of 2024" \
+  --of "collections/eras/2019--2025 - Living in Lisbon" --of-period "First flat"
 
 # Media filenames; the date tells apart files of one name in several albums
 cat > "collections/selections/Best of 2024/to-import.csv" <<'EOF'

@@ -36,6 +36,8 @@ workflows are in [usage.md](./usage.md), and every command and option in the
 - [Collection](#collection)
   - [Collection Naming](#collection-naming)
   - [Event](#event)
+  - [Era](#era)
+  - [Theme](#theme)
   - [Selection](#selection)
   - [Private Collections](#private-collections)
 - [GPS Track](#gps-track)
@@ -78,7 +80,7 @@ graph LR
     album["Album<br/><i>one event, day or period</i>"]
     ms["Media source<br/><i>one person or device</i>"]
     item["Media item<br/><i>image or video</i>"]
-    col["Collection<br/><i>an event or a selection</i>"]
+    col["Collection<br/><i>an event, an era or a selection</i>"]
     gps["GPS track<br/><i>one outing</i>"]
 
     gallery -- "albums/" --> album
@@ -100,7 +102,9 @@ graph LR
   exist as several files, its **variants**.
 - A **collection** groups what belongs together without moving or copying it: it
   lists IDs. An **event** groups the albums of something that happened, such as
-  a trip. A **selection** holds photos and videos picked by hand.
+  a trip. An **era** is a part of a life, such as the years in a city, and
+  holds what happened then. A **selection** holds photos and videos picked by
+  hand.
 - A **GPS track** holds the recordings of one outing. See
   [GPS Track](#gps-track).
 
@@ -119,9 +123,9 @@ graph LR
    `albums/YYYY/`, where collections, the browsable tree and face clustering
    see it.
 5. **Keep the gallery consistent.** `gallery refresh` dates each event after its
-   albums, rebuilds the browsable tree, and clusters faces. A command that
-   changes an album already in the gallery ends with the same refresh, so photos
-   can keep being added there.
+   albums, fills the eras, rebuilds the browsable tree, and clusters faces. A
+   command that changes an album already in the gallery ends with the same
+   refresh, so photos can keep being added there.
 6. **Check it.** The check commands verify names, structure, the archive
    against its views, and capture dates. See [Checks](#checks).
 7. **Share or back it up.** Export mirrors albums into a share directory. See
@@ -133,9 +137,12 @@ A gallery is a directory marked by `.photree/gallery.yaml`, with three managed
 subtrees:
 
 - `albums/YYYY/<album-name>/`: albums, under the year of their date.
-- `collections/events/YYYY/<event-name>/`: events, under the year they started,
-  and `collections/selections/<selection-name>/`: selections. The directory is
-  what says which [kind](#collection) a collection is.
+- `collections/events/YYYY/<event-name>/`: events, under the year they started;
+  `collections/eras/<era-name>/`: eras;
+  `collections/themes/<category>/<theme-name>/`: themes, under their
+  [category](#theme); and `collections/selections/<selection-name>/`:
+  selections. The directory is what says which [kind](#collection) a collection
+  is.
 - `gps-tracks/YYYY/<gps-track-name>/`: GPS tracks, under the year they started.
 
 Content placed elsewhere in the gallery is not managed by photree. Gallery-wide
@@ -579,11 +586,13 @@ photos of a year. It refers to its members by ID, and never moves or copies
 them. The list is in the collection, not in the albums, so grouping albums
 changes none of them.
 
-There are two kinds, and the directory a collection is in sets its kind:
+There are four kinds, and the directory a collection is in sets its kind:
 
 | Kind | Directory | Holds | Example |
 |---|---|---|---|
 | [Event](#event) | `collections/events/YYYY/` | albums and other events | `2024-07-14--2024-07-28 - Iceland` |
+| [Era](#era) | `collections/eras/` | what starts during its periods | `2009-- - Living in Lisbon` |
+| [Theme](#theme) | `collections/themes/<category>/` | what its filter matches, or what was added by hand | `Canoe camping` |
 | [Selection](#selection) | `collections/selections/` | images and videos | `Best of 2024` |
 
 **Why the directory:** the kind is then visible with `ls`, and cannot disagree
@@ -596,9 +605,10 @@ with a setting. Making an event of a directory is moving it there.
 ```
 
 The date is optional. When present, it follows the album date grammar, ranges
-included. Title, location and tags follow the album rules, and are checked the
-same way: `collection init` refuses an invalid name, the checks report one, and
-`gallery refresh` stops on one.
+included; only that of an era may have no end (`2024--`). Title, location and
+tags follow the album rules, and are checked the same way: `collection init`
+refuses an invalid name, the checks report one, and `gallery refresh` stops on
+one.
 
 ### Event
 
@@ -614,6 +624,11 @@ a weekend at the sea, which holds its own albums.
   the narrowest date covering its albums and nested events, and files it under
   the year it starts. So the date may be left out of a new event's name. An
   event that holds no album yet keeps the name it was given.
+- **It may have activities**, which say what it was as a whole, such as `trip`
+  or `wedding`. The [themes](#theme) that look for one show the event, so a
+  theme of all the trips fills itself. They are the user's to write, in the
+  `activities` of its `collection.yaml`: neither its length nor the activities
+  of its albums tell a trip from a week of dinners.
 
 #### Why one event at most
 
@@ -622,6 +637,141 @@ then be read as one timeline, in which each album appears once. When two events
 seem to claim an album, one of them is usually part of the other, and nesting
 says so.
 
+### Era
+
+An era is a part of a life: living in a city, a job, the years at university.
+Nobody lists what is in it. It has **periods**, and `gallery refresh` works out
+its members from them:
+
+- **An album or an event belongs to the era when it starts during one of its
+  periods**, and belongs whole, whenever it ends. Christmas in Lisbon is part
+  of the Lisbon era even if it ends in the new year.
+- **What is in an event follows the event.** An era lists the event, not its
+  albums.
+
+An era also has a **thread**, which says what it is about. Each thread is one
+way to cut the same years into parts, so eras of different threads overlap
+freely: the last months in Oslo may be the first of a job.
+
+| Thread | What its eras are | Example |
+|---|---|---|
+| `place` | where the user lived, or stayed | `Living in Lisbon` |
+| `occupation` | studies, jobs, and the time between them | `University` |
+| `lifestyle` | how the user lived | `On the road` |
+| `relationship` | whom the user shared their life with | `Together with Ana` |
+
+**There is no other thread**, so a typo cannot start one of its own.
+
+```yaml
+# collections/eras/2009-- - Living in Lisbon/.photree/collection.yaml
+thread: place
+periods:
+- dates: 2009-09--2012-06
+  title: First flat
+- dates: 2014-01-15--2016
+- dates: 2024-07--
+```
+
+- **Several periods** are for what stops and starts again: a place returned to
+  each summer is one era, with a period for each stay. The periods of one era do
+  not overlap.
+- **A period's dates** follow the album date grammar, or have no end
+  (`2024-07--`) while the era lasts.
+- **A period may have a title**, which names it when the era is browsed, so it
+  follows the rules of [Portable Names](#portable-names).
+- **Its name has the years of its periods**, from the first to the last:
+  `2009--2016`, `2009` for a single year, or `2009--` while the era lasts.
+  `gallery refresh` renames each era to them, as it does events, so they may be
+  left out of a new era's name, and a gap between two periods does not show.
+
+#### Why an era is computed and an event is not
+
+An era covers everything in its years, so its dates say all there is to know. An
+event does not: a dinner with friends may fall in the middle of a trip without
+being part of it. Only a person knows, so an event lists its albums.
+
+### Theme
+
+A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
+colleagues of one job. Dates cannot tell it apart, since other things happened
+in the same weeks. It is filled in one of two ways, never both:
+
+- **By a filter**, which `gallery refresh` applies to the whole gallery: the
+  `activities` it looks for, among those of the albums and of the events. An
+  album has the ones written in its `curated/activities.yaml` and those of the
+  [GPS tracks](#gps-track) it links to, and an event [its own](#event).
+- **By hand**, with `collection import`, for what no activity tells, such as the
+  dinners with old colleagues. It has no filter then.
+
+```yaml
+# collections/themes/Outdoors and sports/Canoe camping/.photree/collection.yaml
+filter:
+  activities:
+  - canoeing
+  - canoe-camping
+```
+
+- **One of the activities is enough.**
+- **An activity counts for what it is written about.** The one hike of a city
+  trip is in `Hiking` by itself, without the rest of the trip, and a theme that
+  looks for `trip` shows the trip, not each of its albums on its own.
+- **An event whose every album fits is shown whole**, without an activity of its
+  own: the ascent, the ridge and the descent of one hike are one entry of
+  `Hiking`. Add the album of the dinner to that event, and the theme shows the
+  three albums on their own again.
+- **An event of the theme is shown whole**, with the albums and events in it
+  that have nothing to do with the theme. So give an event an activity when it
+  fits as a whole, such as a canoe camping trip in `Canoe camping`; otherwise
+  leave it to the albums that do.
+- **What an event of the theme holds is shown inside it only**, even when the
+  theme also lists it or its filter matches it.
+- **To take out what the filter matched**, or to add what it missed, correct the
+  activities of the album or the event.
+- An album or an event may be in **any number of themes**.
+
+#### Why a theme is not filled both ways
+
+An album added by hand to a theme with a filter hides that its activity is
+missing: the other themes that look for the activity miss it too, and nobody
+finds out. The list also goes stale, since correcting the activities of an album
+does not take it off. So `collection import` refuses to add to a theme with a
+filter, and the check reports a theme that has both.
+
+A theme filled by hand may get a filter later. `collection metadata set` then
+shows which albums and events of the list the filter does not match, so that
+they get their activity first, and drops the list only with `--discard-list`.
+
+#### Theme categories
+
+A theme is of one **category**, the directory of `collections/themes/` it is in,
+and the [browsable tree](#browsable-tree) shows the themes by category too:
+
+| Category | Its themes | Example |
+|---|---|---|
+| `Celebrations` | holidays and family occasions | `Birthdays` |
+| `Everyday life` | home, work and hobbies | `Life at home` |
+| `Food and parties` | meals, bars, parties and games | `Barbecues` |
+| `Music and shows` | concerts, festivals, theatre | `Concerts` |
+| `Outdoors and sports` | what is done outside, and sports | `Canoe camping` |
+| `People` | family, friends and colleagues | `Family` |
+| `Places and trips` | a place gone back to, and ways of travelling | `Road trips` |
+
+- **There is no other category**, so a typo cannot start one of its own: a theme
+  anywhere else fails the checks and stops `gallery refresh`.
+- **`gallery refresh` creates the seven directories**, so the categories are
+  there to see before they have a theme.
+- **Moving a theme to another category** is moving its directory. What refers to
+  it uses its ID.
+- **A theme's name is its own across all categories**, so a name is enough to
+  tell which theme is meant. The checks report two of one name.
+
+#### Why a refresh does not look at names
+
+An activity was written about the album on purpose, so an album either has it or
+does not. A word in a title is a guess: "Orange" may be a company, a town or a
+fruit. A refresh that acted on it would list albums that do not belong, and
+renaming an album would silently move it from one theme to another.
+
 ### Selection
 
 A selection holds images and videos picked by hand, from any album: the best of
@@ -629,20 +779,26 @@ a year, or the photos to print. It holds no album and no event, and a photo may
 be in any number of selections. Nothing changes its name or its members but the
 user.
 
+It may say what it is **of**: an event, an era, one period of an era, or a
+theme. It is then shown inside it too, so the best photos of a trip are beside
+the trip's albums, and those of a summer inside that summer. A selection of
+nothing in particular, such as the best photos of all time, is shown only with
+the other selections.
+
 ### Private Collections
 
 The `[private]` tag keeps an album or a collection out of `browsable/public/`.
 
-- **A public event may hold private albums and events.** They are left out of
-  the event under `browsable/public/`.
+- **A public event, era or theme may hold private albums and events.** They are
+  left out of it under `browsable/public/`.
 - **A public selection holds no media from a private album.** `collection
   import` refuses it, and the check reports it.
 - **A private collection** may hold public members, which stay public
   themselves.
 
-**Why the two differ:** an album is private by its own name, so an event that
-lists it reveals nothing. A photo has no tag of its own, and is easily picked
-without noticing where it came from.
+**Why selections are stricter:** an album is private by its own name, so an
+event that lists it reveals nothing. A photo has no tag of its own, and is
+easily picked without noticing where it came from.
 
 ## GPS Track
 
@@ -669,6 +825,14 @@ outing may have several albums, or none: every outing can be kept.
   once and keeps the answer beside the recording's ID, so nothing has to be
   copied into an album. It reads FIT, GPX, TCX, KML and KMZ. When a watch had
   the wrong activity, the `activities` of the track correct it.
+- **What a track says was done counts for the albums that link to it**, so an
+  album linked to a hike is in the theme that looks for hiking with nothing more
+  to write. When a track says too much for one album, such as the ride to the
+  trailhead for the album of the summit, `activities` in the entry that links to
+  it says what counts there, and an empty list that nothing does.
+- **A walk that only a recording tells of counts for no album.** A watch also
+  records the way to a restaurant. When the walk is what the album shows, write
+  `walk` in its activities, or in those of the track.
 - **No export includes them**: they show where a person lives and goes.
 
 ## Derived Views
@@ -776,10 +940,11 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Browsable tree | `browsable/` at the gallery root: symlinked view of albums and collections |
 | Cache | `.photree/cache/`: EXIF timestamps and face data, rebuilt by refresh |
 | Cluster | Anonymous set of faces believed to be one person, with a UUID |
-| Collection | Event or selection: a group of members, referenced by ID |
+| Collection | Event, era or selection: a group of members, referenced by ID |
 | Date collision | Non-private single-day albums on one date that their parts do not tell apart |
 | Derived | `<name>-jpg/`: the browsable images as JPEG |
 | Directory to rebuild | Browsable or derived directory a refresh did not finish rebuilding, marked in the album's `.photree/needs-rebuild/` |
+| Era | Collection of what started during its periods, such as the years in a city |
 | Event | Collection of the albums, and smaller events, of something that happened |
 | Export profile | Named share directory, layouts and link mode in the config file |
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
@@ -790,7 +955,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Internal ID | UUID v7 form of an ID, stored in the YAML files |
 | Key | Identifier of a media item within its source: image number or filename stem |
-| Kind | What a collection is, an event or a selection, set by the directory it is in |
+| Kind | What a collection is, an event, an era or a selection, set by the directory it is in |
 | Light check | Naming rules and date collisions only |
 | Link mode | How a browsable file refers to its archive file: hardlink, symlink or copy |
 | Live Photo | iOS image plus a companion video sharing its image number |
@@ -798,6 +963,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Media source | Named archive of one person's or device's media within an album |
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
+| Period | Dates of a stretch of an era, possibly without an end |
 | Private | `[private]` tag; keeps an album or a collection out of the public browsable tree |
 | Recording | One file of a GPS track, made by a device or an app |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
@@ -811,6 +977,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
 | Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
 | Stranded | An album or collection left hidden in the staging area by a command that was discarded |
+| Thread | What an era is about: `place`, `occupation`, `lifestyle` or `relationship`; eras of different threads overlap |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
 | Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
 

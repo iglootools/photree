@@ -32,6 +32,7 @@ from photree.collection.store.protocol import (
     CollectionKind,
     CollectionMetadata,
     MemberId,
+    ThemeFilter,
 )
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, remove_empty_dir
@@ -44,6 +45,8 @@ class CollectionImportErrorKind(StrEnum):
 
     NO_METADATA = auto()
     NO_KIND = auto()
+    COMPUTED_MEMBERS = auto()
+    FILTERED_THEME = auto()  # *theme_filter*: what it looks for
     NO_SELECTION = auto()
 
 
@@ -56,10 +59,17 @@ class CollectionImportError(Exception):
     :func:`photree.collection.importer.output.format_import_error`.
     """
 
-    def __init__(self, kind: CollectionImportErrorKind, collection_dir: Path) -> None:
+    def __init__(
+        self,
+        kind: CollectionImportErrorKind,
+        collection_dir: Path,
+        *,
+        theme_filter: ThemeFilter | None = None,
+    ) -> None:
         """Build the error from why the import is refused and the collection's path."""
         self.kind = kind
         self.collection_dir = collection_dir
+        self.theme_filter = theme_filter
         super().__init__(f"{kebab(kind)}: {collection_dir}")
 
 
@@ -116,7 +126,11 @@ def _cleanup_selection(collection_dir: Path) -> None:
 def _load_importable(
     collection_dir: Path,
 ) -> tuple[CollectionMetadata, CollectionKind]:
-    """Load the collection's metadata and kind, refusing one that has none."""
+    """
+    Load the collection's metadata and kind, refusing one that has none.
+
+    And an era, or a theme with a filter: a refresh works out what they hold.
+    """
     match (
         load_collection_metadata(collection_dir),
         find_collection_kind(collection_dir.resolve()),
@@ -130,6 +144,20 @@ def _load_importable(
             raise CollectionImportError(
                 CollectionImportErrorKind.NO_KIND,
                 collection_dir,
+            )
+        case (_, CollectionKind.ERA):
+            raise CollectionImportError(
+                CollectionImportErrorKind.COMPUTED_MEMBERS,
+                collection_dir,
+            )
+        case (
+            CollectionMetadata(filter=ThemeFilter() as theme_filter),
+            CollectionKind.THEME,
+        ):
+            raise CollectionImportError(
+                CollectionImportErrorKind.FILTERED_THEME,
+                collection_dir,
+                theme_filter=theme_filter,
             )
         case (metadata, kind):
             return metadata, kind
@@ -179,7 +207,8 @@ def plan_collection_import(
     collection must not hold (see :mod:`.member_rules`).
 
     Raises :class:`CollectionImportError` when the collection has no
-    metadata, is in no kind's directory, or has no selection entries.
+    metadata, is in no kind's directory, is an era or a theme with a filter, or
+    has no selection entries.
     """
     metadata, kind = _load_importable(collection_dir)
 
