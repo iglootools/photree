@@ -11,7 +11,7 @@ Called by ``gallery refresh`` after album and collection refresh.
 import errno
 import os
 import shutil
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from functools import partial
@@ -33,6 +33,7 @@ from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.fs import is_system_file
 from photree.common.replacement import replace_dir
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
@@ -77,7 +78,7 @@ class BrowsableRefreshError:
     path: Path
     collection_id: str | None = None
     targets: tuple[Path, ...] = ()
-    album_id: str | None = None
+    album_id: AlbumId | None = None
     albums: tuple[Path, ...] = ()
     collections: tuple[Path, ...] = ()
     cause: OSError | None = None
@@ -154,7 +155,7 @@ class _AlbumEntry:
     """Album info needed for rendering."""
 
     path: Path
-    album_id: str
+    album_id: AlbumId
     name: str
     private: bool
     year: str
@@ -171,7 +172,7 @@ class _CollectionEntry:
     private: bool
     year: str | None
     strategy: CollectionStrategy
-    album_ids: tuple[str, ...]
+    album_ids: tuple[AlbumId, ...]
     collection_ids: tuple[str, ...]
     image_ids: tuple[str, ...]
     video_ids: tuple[str, ...]
@@ -242,7 +243,7 @@ def _build_media_locations(album: _AlbumEntry) -> dict[str, _MediaLocation]:
 def _scan_album_entries(
     gallery_dir: Path,
 ) -> tuple[
-    dict[str, _AlbumEntry],
+    dict[AlbumId, _AlbumEntry],
     dict[str, _MediaLocation],
     tuple[BrowsableRefreshError, ...],
 ]:
@@ -267,9 +268,9 @@ def _scan_album_entries(
     return albums, media_locations, errors
 
 
-def _paths_by_shared_id(
-    ids_and_paths: Iterable[tuple[str, Path]],
-) -> dict[str, tuple[Path, ...]]:
+def _paths_by_shared_id[I: str](
+    ids_and_paths: Iterable[tuple[I, Path]],
+) -> dict[I, tuple[Path, ...]]:
     """
     Map each ID that several paths share to those paths, in the order given.
 
@@ -362,7 +363,7 @@ def _scan_collection_entries(
 
 def _dangling_members(
     collections: Mapping[str, _CollectionEntry],
-    albums: Mapping[str, _AlbumEntry],
+    albums: Mapping[AlbumId, _AlbumEntry],
     media_locations: Mapping[str, _MediaLocation],
 ) -> tuple[DanglingMember, ...]:
     """
@@ -375,7 +376,7 @@ def _dangling_members(
         tuple[
             DanglingMemberKind,
             Callable[[_CollectionEntry], tuple[str, ...]],
-            Mapping[str, object],
+            Container[str],
         ]
     ] = [
         (DanglingMemberKind.ALBUM, lambda c: c.album_ids, albums),
@@ -499,7 +500,7 @@ def _plan_media_files(
 class _Gallery:
     """Everything collection rendering looks members up in."""
 
-    albums: Mapping[str, _AlbumEntry]
+    albums: Mapping[AlbumId, _AlbumEntry]
     collections: Mapping[str, _CollectionEntry]
     media_locations: Mapping[str, _MediaLocation]
     browsable_files: _BrowsableFiles

@@ -1,11 +1,12 @@
 from pathlib import Path
 
 from photree.album.id import format_album_external_id
+from photree.foundation.ids import AlbumId
 from tests.fakes import invoke_cli
 from tests.testkit import make_gallery, make_gallery_album
 
 
-def _rename_csv(tmp_path: Path, album_id: str, title: str) -> Path:
+def _rename_csv(tmp_path: Path, album_id: AlbumId, title: str) -> Path:
     csv_file = tmp_path / "rename.csv"
     csv_file.write_text(
         f"id,series,title,location\n{format_album_external_id(album_id)},,{title},\n",

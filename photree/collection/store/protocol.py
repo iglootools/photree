@@ -5,6 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
+from photree.foundation.ids import AlbumId
 from photree.foundation.model import KebabValue, PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
@@ -114,7 +115,10 @@ class CollectionMetadata(PhotreeModel):
         default=CollectionStrategy.IMPORT,
         description="Rule for member selection.",
     )
-    albums: list[str] = Field(default_factory=list, description="Album internal UUIDs.")
+    albums: list[AlbumId] = Field(
+        default_factory=list,
+        description="Album internal UUIDs.",
+    )
     collections: list[str] = Field(
         default_factory=list,
         description="Collection internal UUIDs.",

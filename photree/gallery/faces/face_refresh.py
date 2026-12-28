@@ -15,6 +15,7 @@ from photree.album.faces.protocol import EMBEDDING_DIM, FACES_DIR
 from photree.album.faces.store import load_face_data, read_face_count
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.gallery.faces.clustering import (
     add_to_index,
@@ -101,7 +102,7 @@ class _SourceStatus(StrEnum):
 
 @dataclass(frozen=True)
 class _AlbumFaceSource:
-    album_id: str
+    album_id: AlbumId
     album_dir: Path
     media_source: str
     npz_path: Path
@@ -112,7 +113,7 @@ class _AlbumFaceSource:
 class _ChangeSet:
     new_sources: tuple[_AlbumFaceSource, ...]
     modified_sources: tuple[_AlbumFaceSource, ...]
-    removed_album_sources: tuple[tuple[str, str], ...]  # album ID, then media source
+    removed_album_sources: tuple[tuple[AlbumId, str], ...]
     unchanged_sources: tuple[_AlbumFaceSource, ...]
 
     @property

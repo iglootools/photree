@@ -5,18 +5,19 @@ The core reports kinds and fields; this module turns them into messages.
 Formatters return unindented lines, the caller indents.
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.id import (
-    format_album_external_id,
-    format_image_external_id,
-    format_video_external_id,
+    ALBUM_ID_PREFIX,
+    IMAGE_ID_PREFIX,
+    VIDEO_ID_PREFIX,
+    format_external_id,
 )
 from photree.album.naming import NamingIssueCode
 from photree.album.output import format_naming_issue
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
-from photree.collection.id import format_collection_external_id
+from photree.collection.id import COLLECTION_ID_PREFIX
 from photree.collection.store.protocol import (
     COLLECTION_YAML,
     CollectionLifecycle,
@@ -65,28 +66,25 @@ def format_invalid_collection_config(
     )
 
 
-def _safe_fmt(fmt: Callable[[str], str]) -> Callable[[str], str]:
-    def _inner(mid: str) -> str:
-        try:
-            return fmt(mid)
-        except ValueError:
-            return mid
-
-    return _inner
-
-
-# An ID that is not a valid UUID is shown as written rather than raising.
-_ID_FORMATTERS: dict[MemberType, Callable[[str], str]] = {
-    MemberType.ALBUM: _safe_fmt(format_album_external_id),
-    MemberType.COLLECTION: _safe_fmt(format_collection_external_id),
-    MemberType.IMAGE: _safe_fmt(format_image_external_id),
-    MemberType.VIDEO: _safe_fmt(format_video_external_id),
+_ID_PREFIXES = {
+    MemberType.ALBUM: ALBUM_ID_PREFIX,
+    MemberType.COLLECTION: COLLECTION_ID_PREFIX,
+    MemberType.IMAGE: IMAGE_ID_PREFIX,
+    MemberType.VIDEO: VIDEO_ID_PREFIX,
 }
+
+
+def _shown_id(member_type: MemberType, member_id: str) -> str:
+    """Return the external ID, or one that is not a valid UUID as it is written."""
+    try:
+        return format_external_id(_ID_PREFIXES[member_type], member_id)
+    except ValueError:
+        return member_id
 
 
 def format_member(member_type: MemberType, member_id: str) -> str:
     """Return ``<type> <external ID>``, e.g. ``album album_3K8vJxNm2cYpR7qWz5FhG``."""
-    return f"{member_type} {_ID_FORMATTERS[member_type](member_id)}"
+    return f"{member_type} {_shown_id(member_type, member_id)}"
 
 
 def _issue_member(issue: CollectionCheckIssue) -> str:

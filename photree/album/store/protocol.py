@@ -2,6 +2,7 @@
 
 from pydantic import Field
 
+from photree.foundation.ids import AlbumId
 from photree.foundation.model import PhotreeModel
 
 ALBUM_YAML = "album.yaml"
@@ -14,4 +15,4 @@ NEEDS_REBUILD_DIR = "needs-rebuild"
 class AlbumMetadata(PhotreeModel):
     """Per-album metadata stored in ``.photree/album.yaml``."""
 
-    id: str = Field(description="UUID v7 identifying the album.")
+    id: AlbumId = Field(description="UUID v7 identifying the album.")

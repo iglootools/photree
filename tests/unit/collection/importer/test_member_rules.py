@@ -11,14 +11,15 @@ from photree.collection.importer.resolve import (
     ScannedMedia,
 )
 from photree.collection.store.protocol import MemberType
+from photree.foundation.ids import AlbumId
 
 _SECRET_PHOTO = ScannedMedia("photo-1", MemberType.IMAGE, None, "0001")
 
 _INDEX = GalleryIndex(
     albums=(
-        ScannedAlbum("trip", "2024-07-14 - Trip", "2024-07-14", ()),
+        ScannedAlbum(AlbumId("trip"), "2024-07-14 - Trip", "2024-07-14", ()),
         ScannedAlbum(
-            "secret",
+            AlbumId("secret"),
             "2024-07-15 - Secret [private]",
             "2024-07-15",
             (_SECRET_PHOTO,),

@@ -27,6 +27,7 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.common.filechanges import make_dirs, replacing
 from photree.common.fs import matching_subdirectories, temp_path
 from photree.common.replacement import replaced_file
+from photree.foundation.ids import AlbumId
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,7 @@ class CuratedAlbum:
     """The curated files of the album at *album_dir*, by path relative to it."""
 
     album_dir: Path
-    album_id: str | None
+    album_id: AlbumId | None
     files: Mapping[Path, bytes]
 
 
@@ -123,7 +124,7 @@ def find_curated_dirs(copy_dir: Path) -> list[Path]:
 
 def plan_curated_import(
     albums: Sequence[CuratedAlbum],
-    current: Mapping[str, CuratedAlbum],
+    current: Mapping[AlbumId, CuratedAlbum],
     *,
     overwrite: bool,
 ) -> CuratedImportPlan | CuratedImportRefusal:
@@ -163,15 +164,15 @@ def plan_curated_import(
     return CuratedImportPlan(changes, unchanged=len(files) - len(changes))
 
 
-def _find_duplicate_ids(albums: Sequence[CuratedAlbum]) -> frozenset[str]:
+def _find_duplicate_ids(albums: Sequence[CuratedAlbum]) -> frozenset[AlbumId]:
     ids = sorted(a.album_id for a in albums if a.album_id is not None)
     return frozenset(i for i, group in groupby(ids) if len(list(group)) > 1)
 
 
 def _check_album(
     album: CuratedAlbum,
-    current: Mapping[str, CuratedAlbum],
-    duplicates: frozenset[str],
+    current: Mapping[AlbumId, CuratedAlbum],
+    duplicates: frozenset[AlbumId],
     *,
     overwrite: bool,
 ) -> list[CuratedImportProblem]:

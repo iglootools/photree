@@ -24,6 +24,7 @@ from photree.collection.store.protocol import (
 from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.common.journal import Journal
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
@@ -56,9 +57,9 @@ def file_names(directory: Path) -> set[str]:
     return {f.name for f in directory.iterdir() if f.is_file()}
 
 
-def mark_album(album_dir: Path, album_id: str | None = None) -> str:
+def mark_album(album_dir: Path, album_id: str | None = None) -> AlbumId:
     """Write the album's ``album.yaml`` with *album_id*, or a new ID; return the ID."""
-    aid = album_id if album_id is not None else generate_album_id()
+    aid = AlbumId(album_id) if album_id is not None else generate_album_id()
     save_album_metadata(album_dir, AlbumMetadata(id=aid))
     return aid
 
@@ -134,7 +135,7 @@ def make_album(
     name: str,
     *,
     album_id: str | None = None,
-) -> tuple[Path, str]:
+) -> tuple[Path, AlbumId]:
     """
     Create album *name* under *parent*, with a minimal iOS media source.
 
@@ -207,7 +208,7 @@ def make_gallery_album(
     name: str,
     *,
     album_id: str | None = None,
-) -> tuple[Path, str]:
+) -> tuple[Path, AlbumId]:
     """:func:`make_album` in the gallery's year directory, ``albums/<year>/``."""
     return make_album(gallery / ALBUMS_DIR / name[:4], name, album_id=album_id)
 

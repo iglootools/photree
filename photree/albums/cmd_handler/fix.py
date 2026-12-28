@@ -21,6 +21,7 @@ from photree.albums.cmd_handler import (
     run_album_step,
 )
 from photree.common.journal import is_item_done
+from photree.foundation.ids import AlbumId
 
 
 @dataclass(frozen=True)
@@ -48,7 +49,7 @@ class _FixOptions:
     rm_orphan: bool
     dry_run: bool
     force: bool
-    generate_id: Callable[[], str]
+    generate_id: Callable[[], AlbumId]
 
 
 @dataclass(frozen=True)
@@ -102,7 +103,7 @@ def batch_fix(
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_start: OnStart = None,
     on_end: OnEnd = None,
-    generate_id: Callable[[], str] = generate_album_id,
+    generate_id: Callable[[], AlbumId] = generate_album_id,
 ) -> BatchFixResult:
     """
     Fix multiple albums and return aggregated results.

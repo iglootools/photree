@@ -18,6 +18,7 @@ from photree.collection.store.protocol import (
 )
 from photree.common.batch import run_until_failure
 from photree.dates import DateRange, date_range, range_contains
+from photree.foundation.ids import AlbumId
 
 
 @dataclass(frozen=True)
@@ -29,8 +30,8 @@ class SmartChanges:
 
 
 @dataclass(frozen=True)
-class _DatedMember:
-    member_id: str
+class _DatedMember[I: str]:
+    member_id: I
     start: date
     end: date
     private: bool
@@ -55,8 +56,8 @@ def _is_date_derived(col: ExistingCollection) -> bool:
 
 def _smart_metadata(
     col: ExistingCollection,
-    albums: tuple[_DatedMember, ...],
-    collections: tuple[_DatedMember, ...],
+    albums: tuple[_DatedMember[AlbumId], ...],
+    collections: tuple[_DatedMember[str], ...],
 ) -> CollectionMetadata | None:
     """
     Return the members a date-range smart collection should have, or ``None``.
@@ -77,7 +78,10 @@ def _smart_metadata(
         return None
     private = parse_collection_name(col.name).private
 
-    def contained(members: tuple[_DatedMember, ...], rng: DateRange) -> list[str]:
+    def contained[I: str](
+        members: tuple[_DatedMember[I], ...],
+        rng: DateRange,
+    ) -> list[I]:
         return sorted(
             m.member_id
             for m in members

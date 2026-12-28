@@ -21,6 +21,7 @@ from platformdirs import site_config_dir, user_config_dir
 from photree.common.sysdeps import WhichFn
 from photree.config import PhotreeConfig, load_config
 from photree.config.loader import ConfigDirFn
+from photree.foundation.ids import AlbumId
 
 
 @dataclass(frozen=True)
@@ -60,7 +61,7 @@ class CollectionsUpdate:
 
 
 type PlanCollectionsUpdateFn = Callable[
-    [Path, Mapping[str, tuple[str, ...]]],
+    [Path, Mapping[AlbumId, tuple[AlbumId, ...]]],
     CollectionsUpdate,
 ]
 """Plans replacing album IDs, each by others, in the collections of a gallery."""

@@ -58,6 +58,7 @@ from photree.common.output.formatting import (
     indent,
     markup_escape,
 )
+from photree.foundation.ids import AlbumId
 
 
 def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> str:
@@ -149,7 +150,7 @@ def media_source_conflicts_check(conflicts: tuple[str, ...]) -> str:
     )
 
 
-def album_id_check_line(*, has_id: bool, album_id: str | None = None) -> str:
+def album_id_check_line(*, has_id: bool, album_id: AlbumId | None = None) -> str:
     """Format the album ID line, as Rich markup."""
     if has_id and album_id is not None:
         return f"{CHECK} album id: {format_album_external_id(album_id)}"

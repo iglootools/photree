@@ -6,6 +6,7 @@ from photree.albums.cmd_handler.check import (
     CrossAlbumCheckResult,
     compute_batch_check_summary,
 )
+from photree.foundation.ids import AlbumId
 
 _A, _B, _C, _D = (Path(name) for name in ("A", "B", "C", "D"))
 
@@ -14,7 +15,7 @@ def _cross_album(
     *,
     colliding: frozenset[Path] = frozenset(),
     unreadable: frozenset[Path] = frozenset(),
-    duplicate_album_ids: dict[str, tuple[Path, ...]] | None = None,
+    duplicate_album_ids: dict[AlbumId, tuple[Path, ...]] | None = None,
 ) -> CrossAlbumCheckResult:
     return CrossAlbumCheckResult(
         naming_result=None,
@@ -30,7 +31,7 @@ class TestCrossAlbumCheckResult:
         result = _cross_album(
             colliding=frozenset({_A}),
             unreadable=frozenset({_B}),
-            duplicate_album_ids={"x": (_C, _D)},
+            duplicate_album_ids={AlbumId("x"): (_C, _D)},
         )
 
         assert result.failed_albums == {_A, _B, _C, _D}
@@ -61,7 +62,7 @@ class TestComputeBatchCheckSummary:
         summary = compute_batch_check_summary(
             [_A, _B, _C],
             BatchCheckResult(passed=3, warned=0),
-            _cross_album(duplicate_album_ids={"x": (_C, _A)}),
+            _cross_album(duplicate_album_ids={AlbumId("x"): (_C, _A)}),
         )
 
         assert summary.failed_albums == (_A, _C)

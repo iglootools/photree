@@ -3,6 +3,7 @@
 from uuid import uuid7
 
 from photree.album.id import format_external_id, parse_external_id
+from photree.foundation.ids import ExternalId
 
 COLLECTION_ID_PREFIX = "collection"
 
@@ -12,7 +13,7 @@ def generate_collection_id() -> str:
     return str(uuid7())
 
 
-def format_collection_external_id(internal_id: str) -> str:
+def format_collection_external_id(internal_id: str) -> ExternalId:
     """Convert an internal UUID string to ``collection_base58`` external form."""
     return format_external_id(COLLECTION_ID_PREFIX, internal_id)
 

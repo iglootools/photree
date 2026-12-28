@@ -23,6 +23,7 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionMetadata,
 )
+from photree.foundation.ids import AlbumId
 from photree.foundation.linking import LinkMode
 from tests.fakes import invoke_cli
 from tests.testkit import make_gallery, write_file
@@ -121,7 +122,7 @@ class TestEmptyCsvListings:
 class _Gallery:
     root: Path
     album: Path
-    album_id: str
+    album_id: AlbumId
     collection: Path
 
 

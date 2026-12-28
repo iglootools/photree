@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.id import ALBUM_ID_PREFIX, InvalidExternalIdError, parse_external_id
+from photree.album.id import InvalidExternalIdError, parse_album_external_id
 from photree.album.naming import (
     NamingIssue,
     ParsedAlbumName,
@@ -23,6 +23,7 @@ from photree.album.store.hidden_names import (
 from photree.common.filechanges import make_dirs, rename_path
 from photree.common.kebab import kebab
 from photree.common.unicode import nfc
+from photree.foundation.ids import AlbumId
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
@@ -151,9 +152,9 @@ def _has_mutable_changes(
     )
 
 
-def _parse_album_id(external_id: str) -> str | None:
+def _parse_album_id(external_id: str) -> AlbumId | None:
     try:
-        return parse_external_id(external_id, ALBUM_ID_PREFIX)
+        return parse_album_external_id(external_id)
     except InvalidExternalIdError:
         return None
 
@@ -161,7 +162,7 @@ def _parse_album_id(external_id: str) -> str | None:
 def _locate(
     row_number: int,
     external_id: str,
-    index: Mapping[str, Path],
+    index: Mapping[AlbumId, Path],
 ) -> Path | RenamePlanError:
     """Return the album a row refers to, or why it cannot be found."""
     if not external_id:
@@ -184,7 +185,7 @@ def _row_id(row: Mapping[str, str]) -> str:
 def _plan_row(
     row_number: int,
     row: Mapping[str, str],
-    index: Mapping[str, Path],
+    index: Mapping[AlbumId, Path],
     name_rules_for: NameRulesFor,
 ) -> RenameAction | RenamePlanError | None:
     """
@@ -324,7 +325,7 @@ def _plan_rename(
 
 def plan_renames_from_csv(
     rows: list[dict[str, str]],
-    index: Mapping[str, Path],
+    index: Mapping[AlbumId, Path],
     name_rules_for: NameRulesFor = lambda _: NO_REPLACEMENTS,
 ) -> tuple[tuple[RenameAction, ...], tuple[RenamePlanError, ...]]:
     """

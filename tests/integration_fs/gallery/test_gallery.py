@@ -5,10 +5,9 @@ from pathlib import Path
 import pytest
 
 from photree.album.id import (
-    ALBUM_ID_PREFIX,
     format_album_external_id,
     generate_album_id,
-    parse_external_id,
+    parse_album_external_id,
 )
 from photree.album.naming import NameField, NamingIssueCode, parse_album_name
 from photree.album.stats.testkit import ALBUMS_STATS
@@ -18,6 +17,7 @@ from photree.albums.index import (
     resolve_album_path_by_id,
 )
 from photree.albums.renamer import RenamePlanErrorKind, plan_renames_from_csv
+from photree.foundation.ids import AlbumId
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.gallery.index import build_album_id_to_path_index
 from photree.gallery.stats import compute_gallery_stats
@@ -120,7 +120,7 @@ class TestResolveAlbumPathById:
         dir1, aid1 = make_album(tmp_path, "2024-06-15 - Trip")
         index = build_album_index([dir1])
         external_id = format_album_external_id(aid1)
-        internal_id = parse_external_id(external_id, ALBUM_ID_PREFIX)
+        internal_id = parse_album_external_id(external_id)
         assert resolve_album_path_by_id(index.id_to_path, internal_id) == dir1
 
     def test_resolves_by_internal_id(self, tmp_path: Path) -> None:
@@ -131,14 +131,14 @@ class TestResolveAlbumPathById:
     def test_raises_for_unknown_id(self, tmp_path: Path) -> None:
         dir1, _ = make_album(tmp_path, "2024-06-15 - Trip")
         index = build_album_index([dir1])
-        unknown = format_album_external_id(generate_album_id())
+        unknown = generate_album_id()
         with pytest.raises(AlbumIdNotFoundError) as info:
             resolve_album_path_by_id(index.id_to_path, unknown)
         assert info.value.album_id == unknown
 
 
 class TestPlanRenamesFromCsv:
-    def _make_index(self, tmp_path: Path) -> dict[str, Path]:
+    def _make_index(self, tmp_path: Path) -> dict[AlbumId, Path]:
         dir1, aid1 = make_album(tmp_path, "2024-06-15 - Trip to Paris")
         dir2, aid2 = make_album(tmp_path, "2024-07-20 - Beach Vacation")
         return {aid1: dir1, aid2: dir2}

@@ -48,6 +48,7 @@ from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, MemberType
 from photree.common.fs import file_ext
 from photree.dates import is_valid_date, timestamp_in_range
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 
@@ -56,7 +57,7 @@ from photree.foundation.metadata_io import InvalidMetadataError
 class ResolvedMembers:
     """The internal IDs of the albums, collections, images and videos resolved."""
 
-    albums: tuple[str, ...]
+    albums: tuple[AlbumId, ...]
     collections: tuple[str, ...]
     images: tuple[str, ...]
     videos: tuple[str, ...]
@@ -178,7 +179,7 @@ class ScannedMedia:
 class ScannedAlbum:
     """An album as seen by resolution: its ID, folder name, date and media."""
 
-    album_id: str
+    album_id: AlbumId
     dir_name: str
     album_date: str | None
     media: tuple[ScannedMedia, ...]
@@ -655,7 +656,7 @@ def _build_results(
     accepted = [m for _, m in resolved]
     return ResolutionResult(
         members=ResolvedMembers(
-            albums=_members_of(accepted, MemberType.ALBUM),
+            albums=tuple(map(AlbumId, _members_of(accepted, MemberType.ALBUM))),
             collections=_members_of(accepted, MemberType.COLLECTION),
             images=_members_of(accepted, MemberType.IMAGE),
             videos=_members_of(accepted, MemberType.VIDEO),

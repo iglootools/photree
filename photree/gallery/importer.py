@@ -39,6 +39,7 @@ from photree.album.store.metadata import load_album_metadata, save_album_metadat
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, make_dirs, rename_path
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import (
@@ -109,7 +110,7 @@ class ImportPipeline:
     exiftool: ExifTagReader | None = None
     analyzer_factory: FaceAnalyzerFactory | None = None
     refresh: RefreshFn = refresh_album_derived_data
-    new_id: Callable[[], str] = generate_album_id
+    new_id: Callable[[], AlbumId] = generate_album_id
     on_stage_start: Callable[[str], None] | None = None
     on_stage_end: Callable[[str], None] | None = None
 

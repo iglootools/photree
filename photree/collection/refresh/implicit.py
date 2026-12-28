@@ -37,6 +37,7 @@ from photree.common.filechanges import (
     remove_empty_dir,
     rename_path,
 )
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
@@ -60,7 +61,7 @@ class ImplicitChanges:
 
 def _implicit_metadata(
     base: CollectionMetadata,
-    album_ids: tuple[str, ...],
+    album_ids: tuple[AlbumId, ...],
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id=base.id,

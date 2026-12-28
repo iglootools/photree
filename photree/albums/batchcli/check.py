@@ -1,6 +1,6 @@
 """``albums check`` / ``gallery check`` wrapper."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -289,21 +289,32 @@ def _print_cross_album(cross_album: CrossAlbumCheckResult, cwd: Path) -> None:
         console.print(
             album_output.format_batch_naming_issues(cross_album.naming_result),
         )
-    for kind, duplicates, format_id in (
-        ("album", cross_album.duplicate_album_ids, format_album_external_id),
-        ("media", cross_album.duplicate_media_ids, format_image_external_id),
-    ):
-        if duplicates:
-            err_console.print(
-                batch_output.duplicate_ids_report(
-                    kind,
-                    {k: list(v) for k, v in duplicates.items()},
-                    cwd,
-                    format_id,
-                ),
-            )
-        else:
-            console.print(batch_output.no_duplicate_ids_line(kind))
+    _print_duplicate_ids(
+        "album",
+        cross_album.duplicate_album_ids,
+        format_album_external_id,
+        cwd,
+    )
+    _print_duplicate_ids(
+        "media",
+        cross_album.duplicate_media_ids,
+        format_image_external_id,
+        cwd,
+    )
+
+
+def _print_duplicate_ids[I: str](
+    kind: str,
+    duplicates: Mapping[I, Sequence[Path]],
+    format_id: Callable[[I], str],
+    cwd: Path,
+) -> None:
+    if duplicates:
+        err_console.print(
+            batch_output.duplicate_ids_report(kind, duplicates, cwd, format_id),
+        )
+    else:
+        console.print(batch_output.no_duplicate_ids_line(kind))
 
 
 def _report(

@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from photree.common.replacement import ExchangeFn, exchange_paths
+from photree.foundation.ids import AlbumId
 from photree.foundation.staging import StagingKind, staging_dir
 from photree.gallery.faces.clustering import build_faiss_index, load_faiss_index
 from photree.gallery.faces.manifest import (
@@ -41,7 +42,7 @@ def _state(face_count: int) -> GalleryFaceState:
             ],
         ),
         clusters=FaceClusteringResult(threshold=0.45, face_count=face_count),
-        checksums=AlbumFaceChecksums(albums={"album": {"main": "checksum"}}),
+        checksums=AlbumFaceChecksums(albums={AlbumId("album"): {"main": "checksum"}}),
     )
 
 

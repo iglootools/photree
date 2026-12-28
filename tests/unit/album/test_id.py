@@ -24,13 +24,11 @@ class TestExternalId:
         assert parse_external_id(external, "album") == internal
 
     def test_format_starts_with_prefix(self) -> None:
-        internal = str(uuid.uuid4())
-        external = format_album_external_id(internal)
+        external = format_album_external_id(generate_album_id())
         assert external.startswith("album_")
 
     def test_reasonable_length(self) -> None:
-        internal = str(uuid.uuid4())
-        external = format_album_external_id(internal)
+        external = format_album_external_id(generate_album_id())
         # prefix (5) + underscore (1) + base58 (~22) = ~28 chars
         assert 20 < len(external) < 35
 

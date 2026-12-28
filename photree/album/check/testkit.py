@@ -31,6 +31,7 @@ from photree.album.check.std import DuplicateStem, StdMediaSourceIntegrityResult
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.naming import parse_album_name
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
+from photree.foundation.ids import AlbumId
 
 _STD_MEDIA_SOURCE = std_media_source("nelu")
 
@@ -248,7 +249,7 @@ PREFLIGHT_OK = AlbumPreflightResult(
     dir_check=_IOS_DIR_CHECK_OK,
     album_id_check=AlbumIdCheck(
         has_id=True,
-        album_id="01234567-89ab-7def-8123-456789abcdef",
+        album_id=AlbumId("01234567-89ab-7def-8123-456789abcdef"),
     ),
     unexpected_dirs_check=UnexpectedDirsCheck(unexpected=()),
     integrity=INTEGRITY_OK,
@@ -280,7 +281,7 @@ PREFLIGHT_STD = AlbumPreflightResult(
     ),
     album_id_check=AlbumIdCheck(
         has_id=True,
-        album_id="01234567-89ab-7def-8123-456789abcdef",
+        album_id=AlbumId("01234567-89ab-7def-8123-456789abcdef"),
     ),
     unexpected_dirs_check=UnexpectedDirsCheck(unexpected=()),
     integrity=AlbumIntegrityResult(

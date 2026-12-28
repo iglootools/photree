@@ -88,7 +88,7 @@ class CollectionImportResult:
 _EMPTY_MEMBERS = ResolvedMembers(albums=(), collections=(), images=(), videos=())
 
 
-def _merge_ids(existing: list[str], new: tuple[str, ...]) -> list[str]:
+def _merge_ids[I: str](existing: list[I], new: tuple[I, ...]) -> list[I]:
     """Merge new IDs into existing list, preserving order and avoiding duplicates."""
     seen = set(existing)
     return [

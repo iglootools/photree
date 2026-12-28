@@ -19,6 +19,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     CollectionStrategy,
 )
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import BROWSABLE_DIR
 from photree.gallery.browsable_refresh import (
     BrowsablePlan,
@@ -38,7 +39,7 @@ def _setup_album(
     name: str,
     *,
     private: bool = False,
-) -> tuple[Path, str]:
+) -> tuple[Path, AlbumId]:
     tag = " [private]" if private else ""
     full_name = f"{name}{tag}"
     album_dir = gallery / "albums" / "2024" / full_name

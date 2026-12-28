@@ -5,6 +5,7 @@ from pathlib import Path
 
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.curated import read_curated_files
+from photree.foundation.ids import AlbumId
 from photree.gallery.curated import (
     CuratedAlbum,
     CuratedImportPlan,
@@ -36,7 +37,7 @@ def export_curated(
 
 def import_curated(
     copy_dir: Path,
-    id_to_path: Mapping[str, Path],
+    id_to_path: Mapping[AlbumId, Path],
     *,
     overwrite: bool = False,
     dry_run: bool = False,

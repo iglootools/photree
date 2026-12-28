@@ -9,6 +9,7 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     CollectionRefreshResult,
 )
+from photree.foundation.ids import AlbumId
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
@@ -281,13 +282,13 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.DUPLICATE_ALBUM_ID,
             ALBUM,
-            album_id=SOME_ID,
+            album_id=AlbumId(SOME_ID),
             albums=(ALBUM, copy),
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
             "Duplicate album IDs found:\n"
-            f"  {format_album_external_id(SOME_ID)}:\n"
+            f"  {format_album_external_id(AlbumId(SOME_ID))}:\n"
             "    albums/2024/2024-07-14 - Trip\n"
             "    albums/2024/2024-07-15 - Trip copy\n"
             "\n"
@@ -395,7 +396,7 @@ class TestFormatDanglingMembers:
         assert format_dangling_members(members, CWD, CWD) == (
             "2 collection member(s) not found in the gallery (skipped):\n"
             "  collections/2024/2024-07 - Summer: album "
-            f"{format_album_external_id(SOME_ID)}\n"
+            f"{format_album_external_id(AlbumId(SOME_ID))}\n"
             "  collections/2024/2024-07 - Summer: image "
             f"{format_image_external_id(SOME_ID)}\n"
             "To investigate, run:\n"

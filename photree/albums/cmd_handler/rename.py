@@ -17,6 +17,7 @@ from photree.albums.renamer import (
     plan_renames_from_csv,
     validate_rename_csv_columns,
 )
+from photree.foundation.ids import AlbumId
 from photree.foundation.name_rules import NO_REPLACEMENTS
 
 
@@ -63,7 +64,7 @@ def _read_csv(csv_file: Path) -> tuple[list[dict[str, str]], Sequence[str] | Non
 
 
 def batch_rename_from_csv(
-    index: Mapping[str, Path],
+    index: Mapping[AlbumId, Path],
     csv_file: Path,
     *,
     staging_root_fn: Callable[[Path], Path],

@@ -14,11 +14,12 @@ from photree.collection.album_replacement import (
     carry_out_album_replacement,
     plan_album_replacement,
 )
+from photree.foundation.ids import AlbumId
 
 
 def plan_collections_update(
     gallery_dir: Path,
-    replacements: Mapping[str, tuple[str, ...]],
+    replacements: Mapping[AlbumId, tuple[AlbumId, ...]],
 ) -> CollectionsUpdate:
     """Plan replacing album IDs in the manual collections of *gallery_dir*."""
     plan = plan_album_replacement(gallery_dir, replacements)

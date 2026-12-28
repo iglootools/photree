@@ -6,16 +6,17 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from photree.album.store.metadata import load_album_metadata
+from photree.foundation.ids import AlbumId
 
 
 @dataclass(frozen=True)
 class AlbumIndex:
     """Album paths by album ID, with the IDs that several albums share."""
 
-    id_to_path: Mapping[str, Path]
+    id_to_path: Mapping[AlbumId, Path]
     """Internal UUID → album path (first occurrence when duplicates exist)."""
 
-    duplicates: Mapping[str, tuple[Path, ...]]
+    duplicates: Mapping[AlbumId, tuple[Path, ...]]
     """IDs that map to more than one album path."""
 
 
@@ -60,7 +61,7 @@ def build_album_index(albums: list[Path]) -> AlbumIndex:
 
 def find_duplicate_album_ids(
     albums: list[Path],
-) -> dict[str, list[Path]]:
+) -> dict[AlbumId, list[Path]]:
     """
     Find albums that share the same ID.
 
@@ -83,13 +84,13 @@ def find_duplicate_album_ids(
 class AlbumIdNotFoundError(KeyError):
     """An album ID is absent from the gallery index (``album_id`` attribute)."""
 
-    def __init__(self, album_id: str) -> None:
+    def __init__(self, album_id: AlbumId) -> None:
         """Build the error from the album ID that was not found."""
         self.album_id = album_id
         super().__init__(f"Album ID not found in gallery index: {album_id}")
 
 
-def resolve_album_path_by_id(index: Mapping[str, Path], album_id: str) -> Path:
+def resolve_album_path_by_id(index: Mapping[AlbumId, Path], album_id: AlbumId) -> Path:
     """
     Look up an album path by internal UUID.
 

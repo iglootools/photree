@@ -38,6 +38,7 @@ from photree.common.filechanges import delete_path, make_dirs, move_files, renam
 from photree.common.fs import file_ext, is_system_file, list_files
 from photree.dates import compute_covering_date, is_day_precision
 from photree.foundation.commandlog import DISCARDED_DIR
+from photree.foundation.ids import AlbumId
 from photree.foundation.layout import PHOTREE_DIR
 
 
@@ -46,7 +47,7 @@ class MergedAlbum:
     """An album that goes into another, with the files it brings."""
 
     album_dir: Path
-    album_id: str
+    album_id: AlbumId
     files: tuple[tuple[str, tuple[str, ...]], ...]
 
 
@@ -60,7 +61,7 @@ class AlbumMergePlan:
     """
 
     album_dir: Path
-    album_id: str
+    album_id: AlbumId
     target: Path
     merged: tuple[MergedAlbum, ...]
     media_ids: MediaMetadata | None

@@ -8,6 +8,7 @@ from photree.collection.naming import parse_collection_name, reconstruct_collect
 from photree.collection.refresh.scan import AlbumInfo
 from photree.common.unicode import nfc
 from photree.dates import date_range
+from photree.foundation.ids import AlbumId
 
 
 def _compute_date_string(dates: list[str]) -> str:
@@ -74,7 +75,7 @@ class SeriesTarget:
 
     series_title: str
     collection_name: str
-    album_ids: tuple[str, ...]
+    album_ids: tuple[AlbumId, ...]
     album_names: tuple[str, ...] = ()
 
 
