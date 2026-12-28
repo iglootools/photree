@@ -26,7 +26,7 @@ from photree.album.faces.store import (
     state_path,
 )
 from photree.album.faces.testkit import write_legacy_face_data
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.foundation.metadata_io import InvalidMetadataError
 
 
@@ -81,7 +81,7 @@ class TestFaceStateIO:
             model_name=DEFAULT_MODEL_NAME,
             model_version=DEFAULT_MODEL_VERSION,
             processed_keys={
-                "0410": FaceProcessedKey(
+                MediaKey("0410"): FaceProcessedKey(
                     mtime=1712345678.123,
                     file_name="IMG_0410.HEIC",
                     face_count=2,
@@ -99,8 +99,8 @@ class TestFaceStateIO:
         assert loaded is not None
         assert loaded.model_name == DEFAULT_MODEL_NAME
         assert "0410" in loaded.processed_keys
-        assert loaded.processed_keys["0410"].face_count == 2
-        assert loaded.processed_keys["0410"].orig_width == 4032
+        assert loaded.processed_keys[MediaKey("0410")].face_count == 2
+        assert loaded.processed_keys[MediaKey("0410")].orig_width == 4032
 
     def test_load_missing_returns_none(self, tmp_path: Path) -> None:
         assert load_face_state(tmp_path, DEFAULT_MEDIA_SOURCE) is None
@@ -109,7 +109,10 @@ class TestFaceStateIO:
 class TestFilterFaceData:
     def test_keeps_only_matching_keys(self) -> None:
         data = _sample_face_data(["0410", "0410", "0411", "0412"], [0, 1, 0, 0])
-        filtered = filter_face_data(data, keep_keys={"0410", "0412"})
+        filtered = filter_face_data(
+            data,
+            keep_keys={MediaKey("0410"), MediaKey("0412")},
+        )
 
         assert filtered.count == 3
         assert set(filtered.keys) == {"0410", "0412"}
@@ -121,7 +124,7 @@ class TestFilterFaceData:
 
     def test_filter_empty_data_returns_empty(self) -> None:
         data = FaceData.empty()
-        filtered = filter_face_data(data, keep_keys={"0410"})
+        filtered = filter_face_data(data, keep_keys={MediaKey("0410")})
         assert filtered.count == 0
 
 

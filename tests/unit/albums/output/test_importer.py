@@ -13,7 +13,11 @@ from photree.album.importer.collision import (
     MediaSourceClashErrorKind,
 )
 from photree.album.jpeg import JpegConversionFailure
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, std_media_source
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    std_media_source,
+)
 from photree.albums.cmd_handler.importer import AlbumFailure
 from photree.albums.output.importer import batch_failures, failure_reason
 
@@ -86,7 +90,7 @@ class TestFailureReason:
                 (
                     DEFAULT_MEDIA_SOURCE,
                     FaceFailure(
-                        "0003",
+                        MediaKey("0003"),
                         FaceFailureStage.DETECTION,
                         FaceFailureKind.ERROR,
                         ValueError("boom"),

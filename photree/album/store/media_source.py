@@ -29,22 +29,26 @@ MediaSourceName = NewType("MediaSourceName", str)
 DEFAULT_MEDIA_SOURCE = MediaSourceName("main")
 
 
-type KeyFn = Callable[[str], str]
-"""Key-extraction function: maps a filename to a matching key."""
+MediaKey = NewType("MediaKey", str)
+"""What the files of one photo or video share, within a media source: its image number
+on iOS, its filename stem otherwise."""
+
+type KeyFn = Callable[[str], MediaKey]
+"""Key-extraction function: maps a filename to the key of its media item."""
 
 
-def ios_img_number(filename: str) -> str:
+def ios_img_number(filename: str) -> MediaKey:
     """
     Extract the numeric portion of a filename.
 
     For example ``"0410"`` from ``"IMG_0410.HEIC"``.
     """
-    return "".join(c for c in filename if c.isdigit())
+    return MediaKey("".join(c for c in filename if c.isdigit()))
 
 
-def stem_key(filename: str) -> str:
+def stem_key(filename: str) -> MediaKey:
     """Return the stem of *filename*, the key of a std media item."""
-    return Path(filename).stem
+    return MediaKey(Path(filename).stem)
 
 
 class MediaSourceType(StrEnum):

@@ -15,7 +15,7 @@ from photree.album.faces.protocol import (
     THUMBS_DIR_SUFFIX,
     FaceProcessingState,
 )
-from photree.album.store.media_source import MediaSourceName
+from photree.album.store.media_source import MediaKey, MediaSourceName
 from photree.common.filechanges import derived_change
 from photree.common.replacement import replaced_file
 from photree.foundation.layout import PHOTREE_DIR
@@ -294,7 +294,7 @@ def save_face_state(
     write_yaml(path, state.model_dump(by_alias=True, mode="json"), derived=True)
 
 
-def filter_face_data(data: FaceData, *, keep_keys: set[str]) -> FaceData:
+def filter_face_data(data: FaceData, *, keep_keys: set[MediaKey]) -> FaceData:
     """Return *data* restricted to the faces of the images in *keep_keys*."""
     import numpy as np  # noqa: PLC0415 - numpy, kept out of CLI startup
 

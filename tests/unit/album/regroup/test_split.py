@@ -12,11 +12,15 @@ from photree.album.regroup.split import (
     compute_parts,
     compute_placed_items,
 )
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+)
 
 
 def _item(key: str, source: str = DEFAULT_MEDIA_SOURCE) -> MediaItem:
-    return MediaItem(MediaSourceName(source), key, is_video=False)
+    return MediaItem(MediaSourceName(source), MediaKey(key), is_video=False)
 
 
 def _timed(

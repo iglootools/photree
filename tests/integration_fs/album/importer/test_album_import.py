@@ -17,6 +17,7 @@ from photree.album.importer.collision import (
 )
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.album.store.media_source import (
+    MediaKey,
     MediaSourceName,
     ios_media_source,
     std_media_source,
@@ -68,7 +69,11 @@ class TestValidateAlbumImport:
         assert validation.errors == (
             TaskIssue(
                 ms,
-                ArchiveCollision(ms, ("0001",), ArchiveCollisionErrorKind.CONFLICTING),
+                ArchiveCollision(
+                    ms,
+                    (MediaKey("0001"),),
+                    ArchiveCollisionErrorKind.CONFLICTING,
+                ),
             ),
         )
 

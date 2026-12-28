@@ -14,7 +14,7 @@ import numpy as np
 from photree.album.faces.protocol import EMBEDDING_DIM, FACES_DIR
 from photree.album.faces.store import load_face_data, read_face_count
 from photree.album.store.album_discovery import discover_gallery_albums
-from photree.album.store.media_source import MediaSourceName
+from photree.album.store.media_source import MediaKey, MediaSourceName
 from photree.album.store.metadata import load_album_metadata
 from photree.foundation.ids import AlbumId, FaceClusterId
 from photree.foundation.layout import PHOTREE_DIR
@@ -587,7 +587,7 @@ def _load_source_faces(
         FaceReference(
             album_id=src.album_id,
             media_source=src.media_source,
-            media_key=str(data.keys[i]),
+            media_key=MediaKey(str(data.keys[i])),
             face_index=int(data.face_indices[i]),
         )
         for i in range(data.count)

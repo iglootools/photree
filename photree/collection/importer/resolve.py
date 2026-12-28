@@ -34,6 +34,7 @@ from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import (
     IOS_DIR_PREFIX,
     STD_DIR_PREFIX,
+    MediaKey,
     MediaSourceName,
     MediaSourceType,
     ios_img_number,
@@ -173,7 +174,7 @@ class ScannedMedia:
     media_id: MediaId
     media_type: MemberType  # IMAGE or VIDEO
     source_type: MediaSourceType | None
-    key: str
+    key: MediaKey
 
 
 @dataclass(frozen=True)
@@ -384,7 +385,10 @@ class _PendingLookups:
     wanted_names: Mapping[str, tuple[int, ...]]
     # media source type → media key in that type → every media entry
     # requesting that key, in order
-    wanted_media_keys: Mapping[MediaSourceType, Mapping[str, tuple[_MediaRequest, ...]]]
+    wanted_media_keys: Mapping[
+        MediaSourceType,
+        Mapping[MediaKey, tuple[_MediaRequest, ...]],
+    ]
 
 
 @dataclass(frozen=True)
@@ -409,7 +413,7 @@ class _KeyRequest:
     ``IMG_1234``, an iOS source keys the same name ``1234``.
     """
 
-    keys: Mapping[MediaSourceType, str]
+    keys: Mapping[MediaSourceType, MediaKey]
     request: _MediaRequest
 
 
@@ -445,7 +449,7 @@ def _classify(index: int, value: str) -> _Request | None:
             return _NameRequest(value, index)
 
 
-def _grouped[V](pairs: Iterable[tuple[str, V]]) -> dict[str, tuple[V, ...]]:
+def _grouped[K: str, V](pairs: Iterable[tuple[K, V]]) -> dict[K, tuple[V, ...]]:
     """Group *pairs* by key, keeping every value in its original order."""
     # sorted() is stable, so values keep their order within a key.
     return {

@@ -1,3 +1,4 @@
+from photree.album.store.media_source import MediaKey
 from photree.collection.importer.member_rules import (
     MemberRuleError,
     MemberRuleErrorKind,
@@ -22,7 +23,7 @@ _PARENT = CollectionId("parent")
 _GRANDPARENT = CollectionId("grandparent")
 _SIBLING = CollectionId("sibling")
 
-_PRIVATE_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, "0001")
+_PRIVATE_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, MediaKey("0001"))
 
 _INDEX = GalleryIndex(
     albums=(

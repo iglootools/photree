@@ -2,6 +2,7 @@
 
 from pydantic import Field
 
+from photree.album.store.media_source import MediaKey
 from photree.foundation.model import PhotreeModel
 
 FACES_DIR = "cache/faces"
@@ -43,4 +44,4 @@ class FaceProcessingState(PhotreeModel):
 
     model_name: str = Field(default=DEFAULT_MODEL_NAME)
     model_version: str = Field(default=DEFAULT_MODEL_VERSION)
-    processed_keys: dict[str, FaceProcessedKey] = Field(default_factory=dict)
+    processed_keys: dict[MediaKey, FaceProcessedKey] = Field(default_factory=dict)

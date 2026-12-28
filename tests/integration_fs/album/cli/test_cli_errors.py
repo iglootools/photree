@@ -21,7 +21,7 @@ from photree.album.importer.collision import (
     MediaSourceClashError,
     MediaSourceClashErrorKind,
 )
-from photree.album.store.media_source import std_media_source
+from photree.album.store.media_source import MediaKey, std_media_source
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.layout import SHARE_SENTINEL
 from photree.foundation.metadata_io import InvalidMetadataError
@@ -65,7 +65,7 @@ _IMPORT_REFUSALS: list[tuple[Callable[[Path], Exception], str]] = [
         lambda _album: ImportCollisionError(
             ArchiveCollision(
                 std_media_source("nelu"),
-                ("DSC_0001",),
+                (MediaKey("DSC_0001"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ),

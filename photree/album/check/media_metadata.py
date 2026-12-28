@@ -10,7 +10,7 @@ from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     load_media_metadata,
 )
-from photree.album.store.media_source import MediaSource, MediaSourceName
+from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
 from photree.foundation.ids import MediaId
 
 
@@ -27,7 +27,7 @@ class UnmatchedKey:
 
     media_source: MediaSourceName
     media_type: MediaType
-    key: str
+    key: MediaKey
 
 
 @dataclass(frozen=True)
@@ -64,8 +64,8 @@ class MediaMetadataCheck:
 
 
 def _diff_keys(
-    existing_keys: set[str],
-    disk_keys: set[str],
+    existing_keys: set[MediaKey],
+    disk_keys: set[MediaKey],
     ms_name: MediaSourceName,
     media_type: MediaType,
 ) -> tuple[tuple[UnmatchedKey, ...], tuple[UnmatchedKey, ...]]:

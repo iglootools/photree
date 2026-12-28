@@ -12,7 +12,7 @@ from dataclasses import dataclass, replace
 from functools import reduce
 from pathlib import Path
 
-from photree.album.media import compute_media_id_transfer
+from photree.album.media import KeysByKind, compute_media_id_transfer
 from photree.album.naming import ParsedAlbumName, reconstruct_name
 from photree.album.regroup.rules import (
     NamedAlbum,
@@ -31,7 +31,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import MediaSource, MediaSourceName
+from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
 from photree.common.filechanges import delete_path, make_dirs, move_files, rename_path
@@ -289,7 +289,7 @@ def _merge_media_ids(contents: Sequence[_Contents]) -> MediaMetadata | None:
     )
 
 
-def _keys_of(contents: _Contents) -> dict[tuple[MediaSourceName, bool], frozenset[str]]:
+def _keys_of(contents: _Contents) -> KeysByKind:
     """Return the keys of the album's original media, by source and kind."""
     files = dict(contents.files)
     return {

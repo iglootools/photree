@@ -14,7 +14,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from photree.album.store.media_source import MediaSourceName
+from photree.album.store.media_source import MediaKey, MediaSourceName
 from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.common.filechanges import delete_path, make_dirs
 from photree.foundation.ids import MediaId
@@ -32,11 +32,11 @@ from photree.foundation.model import PhotreeModel
 class MediaSourceMediaMetadata(PhotreeModel):
     """The media IDs of one media source's images and videos."""
 
-    images: dict[MediaId, str] = Field(
+    images: dict[MediaId, MediaKey] = Field(
         default_factory=dict,
         description="UUID -> key (image number for iOS, stem for std).",
     )
-    videos: dict[MediaId, str] = Field(
+    videos: dict[MediaId, MediaKey] = Field(
         default_factory=dict,
         description="UUID -> key (image number for iOS, stem for std).",
     )

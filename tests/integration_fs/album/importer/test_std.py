@@ -23,6 +23,7 @@ from photree.album.importer.tasks import ImportTask, discover_import_tasks
 from photree.album.staging import ios_import_dir, std_import_dir
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
+    MediaKey,
     MediaSourceName,
     std_media_source,
 )
@@ -190,7 +191,11 @@ class TestImportStdSource:
         _setup_std_staging(album, "nelu", orig=["a.jpg"])
 
         assert find_std_collision(album, _std_task(album, "nelu")) == (
-            ArchiveCollision(ms, ("a",), ArchiveCollisionErrorKind.CONFLICTING)
+            ArchiveCollision(
+                ms,
+                (MediaKey("a"),),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            )
         )
         with pytest.raises(ImportCollisionError) as exc_info:
             run_import(
@@ -212,7 +217,11 @@ class TestImportStdSource:
         _setup_std_staging(album, "nelu", orig=["photo.jpg"])
 
         assert find_std_collision(album, _std_task(album, "nelu")) == (
-            ArchiveCollision(ms, ("photo",), ArchiveCollisionErrorKind.CONFLICTING)
+            ArchiveCollision(
+                ms,
+                (MediaKey("photo"),),
+                ArchiveCollisionErrorKind.CONFLICTING,
+            )
         )
 
 
@@ -299,7 +308,7 @@ class TestInterruptedImportCollision:
         assert find_std_collision(album, _std_task(album, "nelu")) == (
             ArchiveCollision(
                 std_media_source("nelu"),
-                ("a",),
+                (MediaKey("a"),),
                 ArchiveCollisionErrorKind.ALREADY_IMPORTED,
             )
         )

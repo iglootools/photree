@@ -22,7 +22,7 @@ from pathlib import Path
 from photree.album.naming import parse_album_name
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import load_media_metadata
-from photree.album.store.media_source import MediaSource
+from photree.album.store.media_source import MediaKey, MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.collection.naming import parse_collection_name, parse_collection_year
@@ -188,7 +188,7 @@ class _MediaLocation:
 
     album_path: Path
     media_source: MediaSource
-    key: str
+    key: MediaKey
 
 
 type _DirPicker = Callable[[MediaSource], str]
@@ -428,7 +428,7 @@ def _plan_album(album: _AlbumEntry, target_dir: Path) -> list[_Link]:
 def _files_by_key(
     browsable_dir: Path,
     media_source: MediaSource,
-) -> dict[str, tuple[Path, ...]]:
+) -> dict[MediaKey, tuple[Path, ...]]:
     """
     Index the files of *browsable_dir* by media key, by its source's key rule.
 
@@ -460,7 +460,7 @@ class _BrowsableFiles:
 
     def __init__(self) -> None:
         """Start with no directory listed."""
-        self._by_dir: dict[Path, dict[str, tuple[Path, ...]]] = {}
+        self._by_dir: dict[Path, dict[MediaKey, tuple[Path, ...]]] = {}
 
     def matching(self, loc: _MediaLocation, pick_dir: _DirPicker) -> tuple[Path, ...]:
         """Return one media item's files in the directory *pick_dir* names."""

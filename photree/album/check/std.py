@@ -1,6 +1,5 @@
 """Integrity checks specific to std media sources."""
 
-from collections.abc import Callable
 from dataclasses import dataclass
 from itertools import groupby
 from pathlib import Path
@@ -9,6 +8,7 @@ from typing import TypedDict
 from photree.album.check.browsable import BrowsableDirCheck, check_browsable_dir
 from photree.album.check.jpeg import JpegCheck, check_jpeg_dir
 from photree.album.store.media_source import (
+    KeyFn,
     MediaSource,
     MediaSourceType,
     WrongMediaSourceTypeError,
@@ -136,7 +136,7 @@ class StdMediaSourceIntegrityResult:
 
 
 class _BrowsableOptions(TypedDict):
-    key_fn: Callable[[str], str]
+    key_fn: KeyFn
     link_mode: LinkMode
     checksum: bool
     on_file_checked: FileEnd | None

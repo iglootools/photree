@@ -20,7 +20,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import MediaSource, MediaSourceName
+from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common import filechanges
 from photree.common.filechanges import (
@@ -34,6 +34,9 @@ from photree.foundation.ids import MediaId
 
 # Moves one file from its first path to its second, like filechanges.move_file.
 type MoveFileFn = Callable[[Path, Path], object]
+
+type KeysByKind = dict[tuple[MediaSourceName, bool], frozenset[MediaKey]]
+"""Media keys by media source name and kind (whether they are videos)."""
 
 # A media file sits in a directory: at least the directory and the file name.
 _MIN_PATH_PARTS = 2
@@ -101,7 +104,7 @@ def _build_dir_to_media_source(
 def _find_matching_files(
     album_dir: Path,
     subdir: str,
-    keys: set[str],
+    keys: set[MediaKey],
     ms: MediaSource,
 ) -> list[str]:
     directory = album_dir / subdir
@@ -113,7 +116,7 @@ def _find_matching_files(
 def find_variant_files(
     album_dir: Path,
     ms: MediaSource,
-    keys: set[str],
+    keys: set[MediaKey],
     *,
     is_video: bool,
 ) -> tuple[tuple[str, tuple[str, ...]], ...]:
@@ -136,7 +139,7 @@ class _Target:
 
     ms: MediaSource
     is_video: bool
-    key: str
+    key: MediaKey
 
 
 def _locate(
@@ -338,7 +341,7 @@ def _validate_move(groups: list[_MediaGroup], dest_album: Path) -> None:
 
 def _moved_keys(
     groups: list[_MediaGroup],
-) -> dict[tuple[MediaSourceName, bool], frozenset[str]]:
+) -> KeysByKind:
     return {
         (g.ms.name, g.is_video): frozenset(
             g.ms.key_fn(f) for _, files in g.variants for f in files
@@ -347,19 +350,25 @@ def _moved_keys(
     }
 
 
-def _without_keys(ids: dict[MediaId, str], keys: frozenset[str]) -> dict[MediaId, str]:
+def _without_keys(
+    ids: dict[MediaId, MediaKey],
+    keys: frozenset[MediaKey],
+) -> dict[MediaId, MediaKey]:
     return {uuid: key for uuid, key in ids.items() if key not in keys}
 
 
-def _with_keys(ids: dict[MediaId, str], keys: frozenset[str]) -> dict[MediaId, str]:
+def _with_keys(
+    ids: dict[MediaId, MediaKey],
+    keys: frozenset[MediaKey],
+) -> dict[MediaId, MediaKey]:
     return {uuid: key for uuid, key in ids.items() if key in keys}
 
 
 def _transfer_ids(
     source_ms: MediaSourceMediaMetadata,
     dest_ms: MediaSourceMediaMetadata,
-    image_keys: frozenset[str],
-    video_keys: frozenset[str],
+    image_keys: frozenset[MediaKey],
+    video_keys: frozenset[MediaKey],
 ) -> tuple[MediaSourceMediaMetadata, MediaSourceMediaMetadata]:
     return (
         MediaSourceMediaMetadata(
@@ -382,7 +391,7 @@ def _transfer_ids(
 def compute_media_id_transfer(
     source: MediaMetadata,
     dest: MediaMetadata,
-    moved_keys: dict[tuple[MediaSourceName, bool], frozenset[str]],
+    moved_keys: KeysByKind,
 ) -> tuple[MediaMetadata, MediaMetadata]:
     """
     Return the source's and destination's media IDs after a move.
@@ -437,7 +446,7 @@ class MediaMovePlan:
     source_album: Path
     dest_album: Path
     files_by_dir: tuple[tuple[str, tuple[str, ...]], ...]
-    moved_keys: dict[tuple[MediaSourceName, bool], frozenset[str]]
+    moved_keys: KeysByKind
     source_ids: MediaMetadata | None
     dest_ids: MediaMetadata | None
 
@@ -587,7 +596,7 @@ def _save_transferred_media_ids(
     dest_album: Path,
     source_ids: MediaMetadata | None,
     dest_ids: MediaMetadata | None,
-    moved_keys: dict[tuple[MediaSourceName, bool], frozenset[str]],
+    moved_keys: KeysByKind,
 ) -> None:
     """Write the media IDs after the move, leaving untouched any that did not change."""
     source_before = source_ids or MediaMetadata()

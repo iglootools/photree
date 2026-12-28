@@ -28,6 +28,7 @@ from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
     MAIN_MEDIA_SOURCE,
+    MediaKey,
     MediaSourceName,
     std_media_source,
 )
@@ -326,9 +327,11 @@ class TestValidateImportPlan:
         )
         errors, _warnings = validate_import_plan(plan)
         assert not any(e.kind == ValidationErrorKind.MULTIPLE_RENDERED for e in errors)
-        assert DedupWarning("0410", kept="IMG_E0410.HEIC", dropped="IMG_E0410.JPG") in (
-            plan.dedup_warnings
-        )
+        assert DedupWarning(
+            MediaKey("0410"),
+            kept="IMG_E0410.HEIC",
+            dropped="IMG_E0410.JPG",
+        ) in (plan.dedup_warnings)
         rendered_media = [
             f for f in plan.matches[0].rendered_files if f.endswith((".HEIC", ".JPG"))
         ]
@@ -371,7 +374,7 @@ class TestPlanImportProRaw:
 
         assert errors == []
         assert plan.dedup_warnings == (
-            DedupWarning("0235", kept="IMG_0235.DNG", dropped=processed),
+            DedupWarning(MediaKey("0235"), kept="IMG_0235.DNG", dropped=processed),
         )
         orig_media = [f for f in plan.matches[0].orig_files if f != "IMG_0235.AAE"]
         assert orig_media == ["IMG_0235.DNG"]
@@ -824,7 +827,7 @@ class TestCollisionBeforeMutation:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 std_media_source("nelu"),
-                ("a",),
+                (MediaKey("a"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ]
@@ -862,7 +865,7 @@ class TestCollisionBeforeMutation:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 MAIN_MEDIA_SOURCE,
-                ("0001",),
+                (MediaKey("0001"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ]
@@ -892,7 +895,7 @@ class TestInterruptedImportCollision:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 MAIN_MEDIA_SOURCE,
-                ("0001",),
+                (MediaKey("0001"),),
                 ArchiveCollisionErrorKind.ALREADY_IMPORTED,
             ),
         ]
@@ -913,7 +916,7 @@ class TestInterruptedImportCollision:
         assert [i.detail for i in validation.errors] == [
             ArchiveCollision(
                 MAIN_MEDIA_SOURCE,
-                ("0001",),
+                (MediaKey("0001"),),
                 ArchiveCollisionErrorKind.CONFLICTING,
             ),
         ]

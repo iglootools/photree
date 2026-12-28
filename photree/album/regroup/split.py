@@ -20,6 +20,7 @@ from pathlib import Path
 from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.id import generate_album_id
 from photree.album.media import (
+    KeysByKind,
     compute_media_id_transfer,
     find_variant_files,
     remove_empty_dirs,
@@ -44,6 +45,7 @@ from photree.album.store.media_metadata import (
 )
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
+    MediaKey,
     MediaSource,
     MediaSourceName,
 )
@@ -79,7 +81,7 @@ class MediaItem:
     """One photo or video of a media source, whatever its variants."""
 
     media_source: MediaSourceName
-    key: str
+    key: MediaKey
     is_video: bool
 
 
@@ -409,11 +411,7 @@ def _read_items(
     ]
 
 
-type _Keys = dict[tuple[MediaSourceName, bool], frozenset[str]]
-"""Media keys by media source name and kind (whether they are videos)."""
-
-
-def _keys_of(part: Sequence[TimedItem]) -> _Keys:
+def _keys_of(part: Sequence[TimedItem]) -> KeysByKind:
     groups = {(t.item.media_source, t.item.is_video) for t in part}
     return {
         (source, is_video): frozenset(
@@ -464,7 +462,7 @@ def _plan_parts(
 def _find_files(
     album_dir: Path,
     sources: Mapping[MediaSourceName, MediaSource],
-    keys: _Keys,
+    keys: KeysByKind,
 ) -> FilesByDir:
     return tuple(
         found
@@ -484,7 +482,7 @@ def _derived_dirs(ms: MediaSource, *, is_video: bool) -> tuple[str, ...]:
 
 def _split_media_ids(
     album_ids: MediaMetadata | None,
-    keys: Sequence[_Keys],
+    keys: Sequence[KeysByKind],
 ) -> tuple[MediaMetadata | None, ...]:
     """Return the media IDs of each part, whose *keys* are given."""
     if album_ids is None:

@@ -38,6 +38,7 @@ from photree.album.importer.staging_cleanup import remove_dir_if_only_hidden_fil
 from photree.album.importer.tasks import ImportTask
 from photree.album.store.file_matching import pick_media_priority
 from photree.album.store.media_source import (
+    MediaKey,
     MediaSource,
     MediaSourceName,
     ios_img_number,
@@ -93,7 +94,7 @@ class SelectionMatch:
     """
 
     selection_file: str
-    img_number: str
+    img_number: MediaKey
     media_type: MediaType
     orig_files: tuple[str, ...]
     rendered_files: tuple[str, ...]
@@ -117,7 +118,7 @@ class DedupWarning:
     ``_dedup_one_capture``); any other set of files is refused as a collision.
     """
 
-    img_number: str
+    img_number: MediaKey
     kept: str
     dropped: str
 
@@ -159,12 +160,13 @@ class ValidationError:
     A selection that cannot be imported.
 
     *files* are the Image Capture files involved (e.g. the colliding
-    originals for ``MULTIPLE_ORIGINALS``).
+    originals for ``MULTIPLE_ORIGINALS``), and *img_number* the number they
+    share, if any was found.
     """
 
     selection_file: str
     kind: ValidationErrorKind
-    img_number: str = ""
+    img_number: MediaKey | None = None
     files: tuple[str, ...] = ()
 
 
@@ -195,13 +197,13 @@ class IosSourceImportResult:
     unprocessed: tuple[str, ...]
 
 
-def _group_by_number(files: Iterable[str]) -> dict[str, list[str]]:
+def _group_by_number(files: Iterable[str]) -> dict[MediaKey, list[str]]:
     """Group filenames by image number, preserving their relative order."""
     by_number = sorted(files, key=ios_img_number)
     return {num: list(group) for num, group in groupby(by_number, key=ios_img_number)}
 
 
-def _build_ic_index(image_capture_files: list[str]) -> dict[str, list[str]]:
+def _build_ic_index(image_capture_files: list[str]) -> dict[MediaKey, list[str]]:
     return _group_by_number(f for f in image_capture_files if _is_img_prefixed(f))
 
 
@@ -358,7 +360,7 @@ def _build_match(
 
 def _match_selection_file(
     sel_file: str,
-    ic_index: dict[str, list[str]],
+    ic_index: dict[MediaKey, list[str]],
 ) -> tuple[SelectionMatch | None, tuple[DedupWarning, ...]]:
     """
     Match a single selection file to its IC files.
@@ -509,7 +511,7 @@ def validate_import_plan(
     return errors, warnings
 
 
-def _archive_numbers(directory: Path) -> set[str]:
+def _archive_numbers(directory: Path) -> set[MediaKey]:
     return {
         ios_img_number(f)
         for f in list_files(directory)
@@ -651,7 +653,7 @@ def _match_copies(
 def _consume_selection(
     task: ImportTask,
     sources: SelectionSources,
-    processed_numbers: frozenset[str],
+    processed_numbers: frozenset[MediaKey],
 ) -> None:
     """
     Remove every selection entry whose image number was imported.
@@ -681,7 +683,7 @@ def _consume_selection(
 
 def _leftover_entries(
     task: ImportTask,
-    processed_numbers: frozenset[str],
+    processed_numbers: frozenset[MediaKey],
 ) -> tuple[str, ...]:
     """Return the selection entries still present for a number that was imported."""
     sources = read_selection(task.selection_dir, task.selection_csv)
@@ -716,7 +718,7 @@ class IosSourceImportPlan:
     replaces: bool = False
 
     @property
-    def processed_numbers(self) -> frozenset[str]:
+    def processed_numbers(self) -> frozenset[MediaKey]:
         """Return the image numbers the import brings in."""
         return frozenset(m.img_number for m in self.matches.matches)
 

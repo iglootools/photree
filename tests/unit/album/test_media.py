@@ -1,6 +1,10 @@
 from photree.album.media import compute_media_id_transfer
 from photree.album.store.media_metadata import MediaMetadata, MediaSourceMediaMetadata
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+)
 from photree.foundation.ids import MediaId
 
 _IMAGE = False
@@ -30,7 +34,7 @@ class TestComputeMediaIdTransfer:
         source_after, dest_after = compute_media_id_transfer(
             source,
             dest,
-            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({"0001"})},
+            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({MediaKey("0001")})},
         )
 
         assert source_after.media_sources[DEFAULT_MEDIA_SOURCE].images == {"u2": "0002"}
@@ -52,7 +56,7 @@ class TestComputeMediaIdTransfer:
         source_after, dest_after = compute_media_id_transfer(
             source,
             MediaMetadata(),
-            {(DEFAULT_MEDIA_SOURCE, _VIDEO): frozenset({"0001"})},
+            {(DEFAULT_MEDIA_SOURCE, _VIDEO): frozenset({MediaKey("0001")})},
         )
 
         assert source_after.media_sources[DEFAULT_MEDIA_SOURCE] == _ids(
@@ -75,7 +79,7 @@ class TestComputeMediaIdTransfer:
         _, dest_after = compute_media_id_transfer(
             source,
             dest,
-            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({"0001"})},
+            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({MediaKey("0001")})},
         )
 
         assert dest_after.media_sources[DEFAULT_MEDIA_SOURCE].images == {"u1": "0001"}
@@ -90,7 +94,7 @@ class TestComputeMediaIdTransfer:
         source_after, dest_after = compute_media_id_transfer(
             MediaMetadata(),
             dest,
-            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({"0001"})},
+            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({MediaKey("0001")})},
         )
 
         assert source_after == MediaMetadata()
@@ -107,7 +111,7 @@ class TestComputeMediaIdTransfer:
         source_after, dest_after = compute_media_id_transfer(
             source,
             MediaMetadata(),
-            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({"0001"})},
+            {(DEFAULT_MEDIA_SOURCE, _IMAGE): frozenset({MediaKey("0001")})},
         )
 
         assert source_after.media_sources[MediaSourceName("bruno")] == _ids(

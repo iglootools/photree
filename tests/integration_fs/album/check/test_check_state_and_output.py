@@ -55,6 +55,7 @@ from photree.album.faces.testkit import write_legacy_face_data
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
+    MediaKey,
     MediaSourceName,
     ios_media_source,
     std_media_source,
@@ -69,7 +70,7 @@ def _state(face_count: int) -> FaceProcessingState:
         model_name=DEFAULT_MODEL_NAME,
         model_version=DEFAULT_MODEL_VERSION,
         processed_keys={
-            "0410": FaceProcessedKey(
+            MediaKey("0410"): FaceProcessedKey(
                 mtime=1.0,
                 file_name="IMG_0410.HEIC",
                 face_count=face_count,
@@ -243,7 +244,7 @@ class TestIosIntegrityFailureOutput:
                 duplicate_numbers=(
                     DuplicateNumber(
                         "edit-img",
-                        "7658",
+                        MediaKey("7658"),
                         ("IMG_E7658 [1].HEIC", "IMG_E7658.JPG"),
                     ),
                 ),
@@ -387,7 +388,7 @@ class TestDerivedFailuresReport:
                 (
                     DEFAULT_MEDIA_SOURCE,
                     FaceFailure(
-                        "0002",
+                        MediaKey("0002"),
                         FaceFailureStage.DETECTION,
                         FaceFailureKind.ERROR,
                         ValueError("bad image"),

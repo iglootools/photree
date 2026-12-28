@@ -13,7 +13,11 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
+from photree.album.store.media_source import (
+    DEFAULT_MEDIA_SOURCE,
+    MediaKey,
+    MediaSourceName,
+)
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
@@ -83,7 +87,7 @@ class TestMediaMetadataCheckNewFiles:
         assert result.new_keys[0] == UnmatchedKey(
             DEFAULT_MEDIA_SOURCE,
             MediaType.IMAGE,
-            "0412",
+            MediaKey("0412"),
         )
 
     def test_new_video_detected(self, tmp_path: Path) -> None:
@@ -103,7 +107,7 @@ class TestMediaMetadataCheckNewFiles:
         assert result.new_keys[0] == UnmatchedKey(
             DEFAULT_MEDIA_SOURCE,
             MediaType.VIDEO,
-            "0200",
+            MediaKey("0200"),
         )
 
 
@@ -125,7 +129,7 @@ class TestMediaMetadataCheckStaleFiles:
         assert result.stale_keys[0] == UnmatchedKey(
             DEFAULT_MEDIA_SOURCE,
             MediaType.IMAGE,
-            "0410",
+            MediaKey("0410"),
         )
 
 

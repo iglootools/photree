@@ -38,7 +38,7 @@ from photree.album.faces.store import (
     thumbs_dir,
 )
 from photree.album.store.file_matching import dedup_media_dict
-from photree.album.store.media_source import MediaSource, MediaSourceName
+from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.filechanges import derived_change
 from photree.common.fs import list_files
@@ -154,16 +154,16 @@ class FaceSourcePlan:
     """What one media source's face refresh does, decided before any detection."""
 
     existing_state: FaceProcessingState
-    current_files: Mapping[str, str]  # key -> orig filename
-    keys_to_process: tuple[str, ...]
-    stale_keys: frozenset[str]
+    current_files: Mapping[MediaKey, str]  # key -> orig filename
+    keys_to_process: tuple[MediaKey, ...]
+    stale_keys: frozenset[MediaKey]
     model_changed: bool
     # Every image is detected again, so the old face data is neither read
     # nor kept: --redetect-faces, or a file in the legacy format.
     rebuild: bool
 
     @property
-    def current_keys(self) -> frozenset[str]:
+    def current_keys(self) -> frozenset[MediaKey]:
         """Return the keys of every image the source holds."""
         return frozenset(self.current_files)
 
@@ -371,7 +371,7 @@ def _detect_and_save(
     )
 
 
-def _scan_current_images(album_dir: Path, ms: MediaSource) -> dict[str, str]:
+def _scan_current_images(album_dir: Path, ms: MediaSource) -> dict[MediaKey, str]:
     """Scan ``orig-img/`` and return deduplicated ``{key: filename}`` mapping."""
     return dedup_media_dict(
         list_files(album_dir / ms.orig_img_dir),
@@ -389,13 +389,13 @@ def _model_version_changed(
 
 
 def keys_needing_processing(
-    current_files: Mapping[str, str],
+    current_files: Mapping[MediaKey, str],
     orig_dir: Path,
     state: FaceProcessingState,
     *,
     model_changed: bool,
     redetect: bool,
-) -> list[str]:
+) -> list[MediaKey]:
     """
     Return the sorted keys of *current_files* that need face detection.
 
@@ -413,7 +413,7 @@ def keys_needing_processing(
 
 
 def needs_processing(
-    key: str,
+    key: MediaKey,
     filename: str,
     orig_dir: Path,
     state: FaceProcessingState,
@@ -434,15 +434,19 @@ def needs_processing(
 def _run_detection(
     album_dir: Path,
     ms: MediaSource,
-    current_files: Mapping[str, str],
-    keys_to_process: list[str],
+    current_files: Mapping[MediaKey, str],
+    keys_to_process: list[MediaKey],
     *,
     existing_state: FaceProcessingState,
     refresh_thumbs: bool,
     get_analyzer: FaceAnalyzerFactory,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
-) -> tuple[list[DetectedFace], dict[str, FaceProcessedKey], tuple[FaceFailure, ...]]:
+) -> tuple[
+    list[DetectedFace],
+    dict[MediaKey, FaceProcessedKey],
+    tuple[FaceFailure, ...],
+]:
     """Return ``(new_faces, new_state_keys, failures)``."""
     thumb_dir = thumbs_dir(album_dir, ms.name)
     thumb_results, thumb_failures = _generate_thumbnails(
@@ -528,14 +532,14 @@ def detect_single(
 
 
 def _keys_needing_thumbnail(
-    keys: list[str],
-    current_files: Mapping[str, str],
+    keys: list[MediaKey],
+    current_files: Mapping[MediaKey, str],
     orig_dir: Path,
     thumb_dir: Path,
     *,
     existing_state: FaceProcessingState,
     regenerate: bool,
-) -> list[str]:
+) -> list[MediaKey]:
     return [
         key
         for key in keys
@@ -546,16 +550,16 @@ def _keys_needing_thumbnail(
 
 
 def _generate_new_thumbnails(
-    keys: list[str],
-    current_files: Mapping[str, str],
+    keys: list[MediaKey],
+    current_files: Mapping[MediaKey, str],
     orig_dir: Path,
     thumb_dir: Path,
     *,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
-) -> list[ParallelResult[ThumbnailResult]]:
+) -> list[ParallelResult[MediaKey, ThumbnailResult]]:
     """Generate thumbnails for *keys* in parallel (sips is CPU-bound)."""
-    tasks: list[tuple[str, Callable[[], ThumbnailResult]]] = [
+    tasks: list[tuple[MediaKey, Callable[[], ThumbnailResult]]] = [
         (
             key,
             partial(
@@ -572,7 +576,7 @@ def _generate_new_thumbnails(
 
 
 def _thumbnail_failure(
-    key: str,
+    key: MediaKey,
     kind: FaceFailureKind,
     cause: Exception | None = None,
 ) -> FaceFailure:
@@ -580,8 +584,8 @@ def _thumbnail_failure(
 
 
 def _generate_thumbnails(
-    keys: list[str],
-    current_files: Mapping[str, str],
+    keys: list[MediaKey],
+    current_files: Mapping[MediaKey, str],
     orig_dir: Path,
     thumb_dir: Path,
     *,
@@ -637,13 +641,13 @@ def _generate_thumbnails(
 
 
 def _successes(
-    generated: list[ParallelResult[ThumbnailResult]],
+    generated: list[ParallelResult[MediaKey, ThumbnailResult]],
 ) -> list[ThumbnailResult]:
     return [pr.value for pr in generated if pr.success and pr.value is not None]
 
 
 def _failures(
-    generated: list[ParallelResult[ThumbnailResult]],
+    generated: list[ParallelResult[MediaKey, ThumbnailResult]],
 ) -> list[FaceFailure]:
     return [
         (
@@ -657,7 +661,7 @@ def _failures(
 
 
 def reuse_thumbnail(
-    key: str,
+    key: MediaKey,
     file_name: str,
     thumb_path: Path,
     previous: FaceProcessedKey | None,
@@ -683,7 +687,7 @@ def reuse_thumbnail(
         )
 
 
-def _delete_stale_thumbnails(thumb_dir: Path, stale_keys: set[str]) -> None:
+def _delete_stale_thumbnails(thumb_dir: Path, stale_keys: set[MediaKey]) -> None:
     for key in stale_keys:
         stale_thumb = thumb_dir / thumb_filename(key)
         if stale_thumb.is_file():
@@ -696,11 +700,11 @@ def _save_updated_state(
     existing_data: FaceData,
     existing_state: FaceProcessingState,
     *,
-    current_keys: set[str],
-    keys_to_process: list[str],
-    stale_keys: set[str],
+    current_keys: set[MediaKey],
+    keys_to_process: list[MediaKey],
+    stale_keys: set[MediaKey],
     new_faces: list[DetectedFace],
-    new_state_keys: dict[str, FaceProcessedKey],
+    new_state_keys: dict[MediaKey, FaceProcessedKey],
     model_name: str,
     model_version: str,
 ) -> None:

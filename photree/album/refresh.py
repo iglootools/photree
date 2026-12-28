@@ -36,7 +36,12 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
     save_media_metadata,
 )
-from photree.album.store.media_source import KeyFn, MediaSource, MediaSourceName
+from photree.album.store.media_source import (
+    KeyFn,
+    MediaKey,
+    MediaSource,
+    MediaSourceName,
+)
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.needs_rebuild import (
     drop_stale_marks,
@@ -112,7 +117,7 @@ class ReconcileResult:
     got a new ID and the IDs dropped because their key is gone.
     """
 
-    updated: dict[MediaId, str]
+    updated: dict[MediaId, MediaKey]
     new_count: int
     removed_count: int
 
@@ -153,8 +158,8 @@ class RefreshResult:
 
 
 def _reconcile(
-    existing: dict[MediaId, str],
-    current_keys: set[str],
+    existing: dict[MediaId, MediaKey],
+    current_keys: set[MediaKey],
     *,
     new_id: Callable[[], MediaId] = generate_media_id,
 ) -> ReconcileResult:
@@ -229,10 +234,10 @@ def _reassign_duplicate_ids(
 
     def remint(
         name: MediaSourceName,
-        ids: dict[MediaId, str],
+        ids: dict[MediaId, MediaKey],
         *,
         is_video: bool,
-    ) -> dict[MediaId, str]:
+    ) -> dict[MediaId, MediaKey]:
         return {
             (new_id() if (name, is_video, uuid) in duplicates else uuid): key
             for uuid, key in ids.items()

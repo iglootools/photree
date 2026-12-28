@@ -47,6 +47,7 @@ from photree.album.importer.testkit.preflight import (
 from photree.album.importer.testkit.validation import VALIDATION_ERRORS
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
+    MediaKey,
     ios_media_source,
     std_media_source,
 )
@@ -77,7 +78,7 @@ class TestFormatTaskIssue:
                 ValidationError(
                     "IMG_1.HEIC",
                     ValidationErrorKind.MULTIPLE_ORIGINALS,
-                    img_number="0001",
+                    img_number=MediaKey("0001"),
                     files=("IMG_0001.HEIC", "IMG_0001.JPG"),
                 ),
                 (
@@ -89,7 +90,7 @@ class TestFormatTaskIssue:
                 ValidationError(
                     "IMG_1.HEIC",
                     ValidationErrorKind.MULTIPLE_RENDERED,
-                    img_number="0001",
+                    img_number=MediaKey("0001"),
                     files=("IMG_E0001.HEIC", "IMG_E0001.JPG"),
                 ),
                 "expected at most 1 rendered media file for number 0001 but found 2",
@@ -106,7 +107,7 @@ class TestFormatTaskIssue:
                 ValidationError(
                     "IMG_1.HEIC",
                     ValidationErrorKind.MULTIPLE_LIVE_PHOTO_COMPANIONS,
-                    img_number="0001",
+                    img_number=MediaKey("0001"),
                     files=("IMG_0001.MOV", "IMG_0001.MP4"),
                 ),
                 "expected 1 Live Photo companion for number 0001 but found 2",
@@ -115,7 +116,7 @@ class TestFormatTaskIssue:
                 ValidationError(
                     "IMG_1.HEIC",
                     ValidationErrorKind.MULTIPLE_RENDERED_LIVE_PHOTO_COMPANIONS,
-                    img_number="0001",
+                    img_number=MediaKey("0001"),
                     files=("IMG_E0001.MOV", "IMG_E0001.MP4"),
                 ),
                 "expected at most 1 rendered Live Photo companion for number 0001",
@@ -137,7 +138,11 @@ class TestFormatTaskIssue:
                 "rendered file (IMG_E0001.HEIC) has no rendered sidecar (IMG_O*.AAE)",
             ),
             (
-                DedupWarning("0001", kept="IMG_0001.HEIC", dropped="IMG_0001.JPG"),
+                DedupWarning(
+                    MediaKey("0001"),
+                    kept="IMG_0001.HEIC",
+                    dropped="IMG_0001.JPG",
+                ),
                 "IMG_0001.JPG dropped in favor of IMG_0001.HEIC (duplicate number",
             ),
         ],
@@ -176,7 +181,7 @@ class TestFormatTaskIssue:
         ms = std_media_source("nelu")
         collision = ArchiveCollision(
             ms,
-            ("a",),
+            (MediaKey("a"),),
             ArchiveCollisionErrorKind.CONFLICTING,
         )
         assert _render(format_task_issue(TaskIssue(ms, collision))) == (
@@ -192,7 +197,7 @@ class TestFormatTaskIssue:
         ms = std_media_source("nelu")
         collision = ArchiveCollision(
             ms,
-            ("a", "b"),
+            (MediaKey("a"), MediaKey("b")),
             ArchiveCollisionErrorKind.ALREADY_IMPORTED,
         )
         assert _render(format_task_issue(TaskIssue(ms, collision))) == (
@@ -208,7 +213,7 @@ class TestFormatTaskIssue:
         ms = ios_media_source("main")
         collision = ArchiveCollision(
             ms,
-            ("0001",),
+            (MediaKey("0001"),),
             ArchiveCollisionErrorKind.ALREADY_IMPORTED,
         )
         rendered = _render(format_task_issue(TaskIssue(ms, collision)))
@@ -220,7 +225,7 @@ class TestFormatTaskIssue:
         ms = ios_media_source("main")
         collision = ArchiveCollision(
             ms,
-            ("0001",),
+            (MediaKey("0001"),),
             ArchiveCollisionErrorKind.OTHER_ORIGINAL,
         )
         rendered = _render(format_task_issue(TaskIssue(ms, collision)))
@@ -301,7 +306,9 @@ class TestValidationWarnings:
                 ),
             ),
             dedup_warnings=(
-                _ios_issue(DedupWarning("0002", "IMG_0002.HEIC", "IMG_0002.JPG")),
+                _ios_issue(
+                    DedupWarning(MediaKey("0002"), "IMG_0002.HEIC", "IMG_0002.JPG"),
+                ),
             ),
         )
         rendered = _render(validation_warnings(validation) or "")

@@ -5,7 +5,7 @@ from dataclasses import dataclass, replace
 from pathlib import Path
 
 from photree.album.store.file_matching import dedup_media_dict
-from photree.album.store.media_source import KeyFn
+from photree.album.store.media_source import KeyFn, MediaKey
 from photree.common.fs import list_files
 from photree.common.progress import FileEnd
 from photree.foundation.linking import LinkMode
@@ -228,8 +228,8 @@ def _classify_expected_file(
 
 
 def _expected_files(
-    orig_by_key: dict[str, str],
-    edit_by_key: dict[str, str],
+    orig_by_key: dict[MediaKey, str],
+    edit_by_key: dict[MediaKey, str],
     orig_dir: Path,
     edit_dir: Path,
 ) -> dict[str, tuple[str, Path]]:
@@ -253,8 +253,8 @@ def _expected_files(
 
 
 def _wrong_sources(
-    orig_by_key: dict[str, str],
-    edit_by_key: dict[str, str],
+    orig_by_key: dict[MediaKey, str],
+    edit_by_key: dict[MediaKey, str],
     browsable_files: set[str],
 ) -> tuple[WrongSource, ...]:
     """Originals present in the browsable dir although an edited version exists."""

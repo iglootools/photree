@@ -7,7 +7,7 @@ from photree.album.store.file_matching import (
     group_by_key,
     pick_media_priority,
 )
-from photree.album.store.media_source import ios_img_number, stem_key
+from photree.album.store.media_source import MediaKey, ios_img_number, stem_key
 from tests.testkit import write_files
 
 
@@ -81,7 +81,7 @@ class TestFindFilesByKey:
             tmp_path,
             ["IMG_0001.HEIC", "IMG_0001.AAE", "IMG_0002.HEIC"],
         )
-        result = find_files_by_key({"0001"}, tmp_path, ios_img_number)
+        result = find_files_by_key({MediaKey("0001")}, tmp_path, ios_img_number)
         assert result == ["IMG_0001.AAE", "IMG_0001.HEIC"]
 
     def test_finds_by_stem(self, tmp_path: Path) -> None:
@@ -89,7 +89,7 @@ class TestFindFilesByKey:
             tmp_path,
             ["sunset.heic", "sunset.jpg", "beach.png"],
         )
-        result = find_files_by_key({"sunset"}, tmp_path, stem_key)
+        result = find_files_by_key({MediaKey("sunset")}, tmp_path, stem_key)
         assert result == ["sunset.heic", "sunset.jpg"]
 
     def test_multiple_keys(self, tmp_path: Path) -> None:
@@ -97,16 +97,24 @@ class TestFindFilesByKey:
             tmp_path,
             ["sunset.heic", "beach.png", "mountains.jpg"],
         )
-        result = find_files_by_key({"sunset", "beach"}, tmp_path, stem_key)
+        result = find_files_by_key(
+            {MediaKey("sunset"), MediaKey("beach")},
+            tmp_path,
+            stem_key,
+        )
         assert result == ["beach.png", "sunset.heic"]
 
     def test_no_matches(self, tmp_path: Path) -> None:
         write_files(tmp_path, ["sunset.heic"])
-        result = find_files_by_key({"unknown"}, tmp_path, stem_key)
+        result = find_files_by_key({MediaKey("unknown")}, tmp_path, stem_key)
         assert result == []
 
     def test_missing_directory(self, tmp_path: Path) -> None:
-        result = find_files_by_key({"sunset"}, tmp_path / "nonexistent", stem_key)
+        result = find_files_by_key(
+            {MediaKey("sunset")},
+            tmp_path / "nonexistent",
+            stem_key,
+        )
         assert result == []
 
 

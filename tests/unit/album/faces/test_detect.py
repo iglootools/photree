@@ -7,6 +7,7 @@ import numpy as np
 
 from photree.album.faces import detect
 from photree.album.faces.protocol import EMBEDDING_DIM
+from photree.album.store.media_source import MediaKey
 from tests.fakes import FakeFace
 
 
@@ -44,7 +45,7 @@ class TestDetectFacesLandmarks:
         )
 
         result = detect.detect_faces(
-            "0410",
+            MediaKey("0410"),
             _thumbnail(tmp_path),
             _OneFaceDetector(face),
         )

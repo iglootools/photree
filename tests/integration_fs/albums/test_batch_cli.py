@@ -8,7 +8,7 @@ from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailu
 from photree.album.id import format_album_external_id
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.refresh import refresh_album_derived_data
-from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.cli.import_cmd import retry_commands
 from photree.albums.cmd_handler import run_album_step
@@ -453,7 +453,7 @@ class TestBatchImportRetryCommands:
                 (
                     DEFAULT_MEDIA_SOURCE,
                     FaceFailure(
-                        "0001",
+                        MediaKey("0001"),
                         FaceFailureStage.DETECTION,
                         FaceFailureKind.ERROR,
                         ValueError("boom"),
