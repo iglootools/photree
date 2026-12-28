@@ -23,6 +23,7 @@ from photree.collection.store.protocol import (
     CollectionLifecycle,
     CollectionMembers,
     CollectionStrategy,
+    MemberId,
     MemberType,
 )
 from photree.common.fs import relative_path
@@ -74,7 +75,7 @@ _ID_PREFIXES = {
 }
 
 
-def _shown_id(member_type: MemberType, member_id: str) -> str:
+def _shown_id(member_type: MemberType, member_id: MemberId) -> str:
     """Return the external ID, or one that is not a valid UUID as it is written."""
     try:
         return format_external_id(_ID_PREFIXES[member_type], member_id)
@@ -82,7 +83,7 @@ def _shown_id(member_type: MemberType, member_id: str) -> str:
         return member_id
 
 
-def format_member(member_type: MemberType, member_id: str) -> str:
+def format_member(member_type: MemberType, member_id: MemberId) -> str:
     """Return ``<type> <external ID>``, e.g. ``album album_3K8vJxNm2cYpR7qWz5FhG``."""
     return f"{member_type} {_shown_id(member_type, member_id)}"
 

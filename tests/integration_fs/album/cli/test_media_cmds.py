@@ -19,7 +19,7 @@ from photree.album.store.media_metadata import (
 )
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, MediaId
 from tests.fakes import invoke_cli
 from tests.testkit import write_file
 
@@ -165,7 +165,7 @@ class TestMvMedia:
         assert (src / "ios-main/orig-img/IMG_0001.HEIC").exists()
 
 
-def _album_with_ids(path: Path) -> tuple[Path, AlbumId, str, str]:
+def _album_with_ids(path: Path) -> tuple[Path, AlbumId, MediaId, MediaId]:
     """Create an album with one image and one video ID; return it and the IDs."""
     album_id = generate_album_id()
     image_id = generate_media_id()

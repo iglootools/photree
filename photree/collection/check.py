@@ -37,11 +37,12 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionMetadata,
     CollectionStrategy,
+    MemberId,
     MemberType,
     is_valid_collection_config,
 )
 from photree.dates import date_range, range_contains, ranges_overlap
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
@@ -93,7 +94,7 @@ class CollectionCheckIssue:
 
     code: CollectionIssueCode
     member_type: MemberType | None = None
-    member_id: str | None = None
+    member_id: MemberId | None = None
     member_date: str | None = None
     collection_date: str | None = None
     other_chapter: str | None = None
@@ -139,10 +140,10 @@ class _GalleryLookup:
     collection_private: Mapping[CollectionId, bool]
     # Each collection's sub-collections, for the cycle check.
     collection_members: Mapping[CollectionId, tuple[CollectionId, ...]]
-    image_ids: frozenset[str]
-    video_ids: frozenset[str]
-    # media_id → album_id (for checking if media comes from a private album)
-    media_album: Mapping[str, AlbumId]
+    image_ids: frozenset[MediaId]
+    video_ids: frozenset[MediaId]
+    # The album holding each media item, to tell whether it is private.
+    media_album: Mapping[MediaId, AlbumId]
     # The range of every dated chapter in the gallery. Built
     # gallery-wide (not per year directory) so chapters filed under different
     # ``collections/YYYY/`` directories are still compared with each other.
@@ -249,7 +250,7 @@ def _chapter_range(collection_name: str) -> _ChapterRange | None:
             return None
 
 
-def _media_owners(albums: list[_AlbumEntry], *, videos: bool) -> dict[str, AlbumId]:
+def _media_owners(albums: list[_AlbumEntry], *, videos: bool) -> dict[MediaId, AlbumId]:
     """Map each image (or video) ID to the ID of the album holding it."""
     return {
         mid: album.id
@@ -295,7 +296,7 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
     )
 
 
-def _check_missing_ids[I: str](
+def _check_missing_ids[I: MemberId](
     ids: list[I],
     known: frozenset[I],
     code: CollectionIssueCode,

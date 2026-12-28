@@ -15,5 +15,13 @@ AlbumId = NewType("AlbumId", str)
 CollectionId = NewType("CollectionId", str)
 """The internal ID of a collection."""
 
+MediaId = NewType("MediaId", str)
+"""
+The internal ID of an image or a video.
+
+One type for both: an album draws the IDs of its images and its videos from one
+pool, and everything but the external form handles the two alike.
+"""
+
 ExternalId = NewType("ExternalId", str)
 """An ID as ``<prefix>_<base58>``, whose prefix says what it is the ID of."""

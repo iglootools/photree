@@ -13,6 +13,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
     MemberType,
 )
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 
 
 class TestFormatCollectionIssue:
@@ -32,7 +33,7 @@ class TestFormatCollectionIssue:
         issue = CollectionCheckIssue(
             CollectionIssueCode.MISSING_IMAGE,
             member_type=MemberType.IMAGE,
-            member_id="not-a-uuid",
+            member_id=MediaId("not-a-uuid"),
         )
 
         assert format_collection_issue(issue) == "image not-a-uuid not found in gallery"
@@ -41,7 +42,7 @@ class TestFormatCollectionIssue:
         issue = CollectionCheckIssue(
             CollectionIssueCode.DATE_NOT_COVERED,
             member_type=MemberType.COLLECTION,
-            member_id="x",
+            member_id=CollectionId("x"),
             member_date="2023-05",
             collection_date="2024",
         )
@@ -54,7 +55,7 @@ class TestFormatCollectionIssue:
         issue = CollectionCheckIssue(
             CollectionIssueCode.MEMBERSHIP_CYCLE,
             member_type=MemberType.COLLECTION,
-            member_id="x",
+            member_id=CollectionId("x"),
         )
 
         assert format_collection_issue(issue) == (
@@ -113,7 +114,7 @@ class TestFormatIssueSuggestions:
         issue = CollectionCheckIssue(
             CollectionIssueCode.MISSING_ALBUM,
             member_type=MemberType.ALBUM,
-            member_id="x",
+            member_id=AlbumId("x"),
         )
 
         assert format_issue_suggestions([issue], Path("c"), Path()) == []

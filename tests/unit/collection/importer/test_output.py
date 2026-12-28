@@ -10,6 +10,7 @@ from photree.collection.importer.output import (
 )
 from photree.collection.importer.resolve import ResolutionError, ResolutionErrorKind
 from photree.collection.store.protocol import MemberType
+from photree.foundation.ids import AlbumId, CollectionId
 
 
 class TestFormatResolutionError:
@@ -38,7 +39,7 @@ class TestFormatMemberRuleError:
             "2024-07-15 - Secret [private]",
             MemberRuleErrorKind.PRIVATE_MEMBER,
             MemberType.ALBUM,
-            "secret",
+            AlbumId("secret"),
         )
 
         assert format_member_rule_error(error) == (
@@ -51,7 +52,7 @@ class TestFormatMemberRuleError:
             "2024 - Faves",
             MemberRuleErrorKind.MEMBERSHIP_CYCLE,
             MemberType.COLLECTION,
-            "faves",
+            CollectionId("faves"),
         )
 
         assert format_member_rule_error(error) == (

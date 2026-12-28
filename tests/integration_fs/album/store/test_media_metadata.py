@@ -12,6 +12,7 @@ from photree.album.store.media_metadata import (
     save_media_metadata,
 )
 from photree.album.store.protocol import MEDIA_IDS_DIR
+from photree.foundation.ids import MediaId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.testkit import write_file
@@ -47,8 +48,10 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={"id1": "0410"}),
-                    "bruno": MediaSourceMediaMetadata(images={"id2": "DSC_1234"}),
+                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
+                    "bruno": MediaSourceMediaMetadata(
+                        images={MediaId("id2"): "DSC_1234"},
+                    ),
                 },
             ),
         )
@@ -64,7 +67,7 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={"id1": "0410"}),
+                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
                 },
             ),
         )
@@ -90,7 +93,7 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={"id1": "0410"}),
+                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
                 },
             ),
         )
@@ -110,11 +113,11 @@ class TestMediaMetadata:
         meta = MediaMetadata(
             media_sources={
                 "main": MediaSourceMediaMetadata(
-                    images={"id1": "0410", "id2": "0411"},
-                    videos={"id3": "0115"},
+                    images={MediaId("id1"): "0410", MediaId("id2"): "0411"},
+                    videos={MediaId("id3"): "0115"},
                 ),
                 "bruno": MediaSourceMediaMetadata(
-                    images={"id4": "DSC_1234"},
+                    images={MediaId("id4"): "DSC_1234"},
                     videos={},
                 ),
             },
@@ -135,8 +138,10 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={"id1": "0410"}),
-                    "bruno": MediaSourceMediaMetadata(images={"id2": "DSC_1234"}),
+                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
+                    "bruno": MediaSourceMediaMetadata(
+                        images={MediaId("id2"): "DSC_1234"},
+                    ),
                 },
             ),
         )
@@ -145,7 +150,7 @@ class TestMediaMetadata:
             album,
             MediaMetadata(
                 media_sources={
-                    "main": MediaSourceMediaMetadata(images={"id1": "0410"}),
+                    "main": MediaSourceMediaMetadata(images={MediaId("id1"): "0410"}),
                 },
             ),
         )

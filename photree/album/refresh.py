@@ -46,6 +46,7 @@ from photree.album.store.needs_rebuild import (
 )
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files
+from photree.foundation.ids import MediaId
 from photree.foundation.linking import LinkMode
 
 
@@ -111,7 +112,7 @@ class ReconcileResult:
     got a new ID and the IDs dropped because their key is gone.
     """
 
-    updated: dict[str, str]
+    updated: dict[MediaId, str]
     new_count: int
     removed_count: int
 
@@ -152,10 +153,10 @@ class RefreshResult:
 
 
 def _reconcile(
-    existing: dict[str, str],
+    existing: dict[MediaId, str],
     current_keys: set[str],
     *,
-    new_id: Callable[[], str] = generate_media_id,
+    new_id: Callable[[], MediaId] = generate_media_id,
 ) -> ReconcileResult:
     existing_keys = set(existing.values())
     new_keys = sorted(current_keys - existing_keys)
@@ -178,7 +179,7 @@ def _refresh_media_source(
     ms: MediaSource,
     existing_ms: MediaSourceMediaMetadata,
     *,
-    new_id: Callable[[], str],
+    new_id: Callable[[], MediaId],
 ) -> tuple[MediaSourceMediaMetadata, MediaSourceRefreshResult]:
     img = _reconcile(
         existing_ms.images,
@@ -205,7 +206,7 @@ def _refresh_media_source(
 def _reassign_duplicate_ids(
     metadata: MediaMetadata,
     *,
-    new_id: Callable[[], str],
+    new_id: Callable[[], MediaId],
 ) -> tuple[MediaMetadata, dict[str, int]]:
     """
     Give a new ID to every item whose ID an earlier item of the album holds.
@@ -226,7 +227,12 @@ def _reassign_duplicate_ids(
         if first_slot[uuid] != i
     }
 
-    def remint(name: str, ids: dict[str, str], *, is_video: bool) -> dict[str, str]:
+    def remint(
+        name: str,
+        ids: dict[MediaId, str],
+        *,
+        is_video: bool,
+    ) -> dict[MediaId, str]:
         return {
             (new_id() if (name, is_video, uuid) in duplicates else uuid): key
             for uuid, key in ids.items()
@@ -252,7 +258,7 @@ def _reassign_duplicate_ids(
 def refresh_media_metadata(
     album_dir: Path,
     *,
-    new_id: Callable[[], str] = generate_media_id,
+    new_id: Callable[[], MediaId] = generate_media_id,
 ) -> RefreshResult:
     """
     Bring the media IDs in sync with the files on disk.

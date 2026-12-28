@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.model import KebabValue, PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
@@ -18,6 +18,10 @@ class MemberType(StrEnum):
     COLLECTION = auto()
     IMAGE = auto()
     VIDEO = auto()
+
+
+type MemberId = AlbumId | CollectionId | MediaId
+"""The internal ID of a collection member, of the kind its :class:`MemberType` says."""
 
 
 class CollectionMembers(StrEnum):
@@ -123,5 +127,11 @@ class CollectionMetadata(PhotreeModel):
         default_factory=list,
         description="Collection internal UUIDs.",
     )
-    images: list[str] = Field(default_factory=list, description="Image internal UUIDs.")
-    videos: list[str] = Field(default_factory=list, description="Video internal UUIDs.")
+    images: list[MediaId] = Field(
+        default_factory=list,
+        description="Image internal UUIDs.",
+    )
+    videos: list[MediaId] = Field(
+        default_factory=list,
+        description="Video internal UUIDs.",
+    )

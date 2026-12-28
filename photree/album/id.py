@@ -5,7 +5,7 @@ from enum import StrEnum, auto
 
 from photree.common.base58 import base58_decode, base58_encode
 from photree.common.kebab import kebab
-from photree.foundation.ids import AlbumId, ExternalId
+from photree.foundation.ids import AlbumId, ExternalId, MediaId
 
 ALBUM_ID_PREFIX = "album"
 IMAGE_ID_PREFIX = "image"
@@ -17,9 +17,9 @@ def generate_album_id() -> AlbumId:
     return AlbumId(str(_uuid.uuid7()))
 
 
-def generate_media_id() -> str:
+def generate_media_id() -> MediaId:
     """Return a new image or video ID: a UUIDv7 string."""
-    return str(_uuid.uuid7())
+    return MediaId(str(_uuid.uuid7()))
 
 
 def format_external_id(type_prefix: str, internal_id: str) -> ExternalId:
@@ -98,11 +98,11 @@ def format_album_external_id(internal_id: AlbumId) -> ExternalId:
     return format_external_id(ALBUM_ID_PREFIX, internal_id)
 
 
-def format_image_external_id(internal_id: str) -> ExternalId:
+def format_image_external_id(internal_id: MediaId) -> ExternalId:
     """Return the ``image_<base58>`` external form of an image's UUID."""
     return format_external_id(IMAGE_ID_PREFIX, internal_id)
 
 
-def format_video_external_id(internal_id: str) -> ExternalId:
+def format_video_external_id(internal_id: MediaId) -> ExternalId:
     """Return the ``video_<base58>`` external form of a video's UUID."""
     return format_external_id(VIDEO_ID_PREFIX, internal_id)

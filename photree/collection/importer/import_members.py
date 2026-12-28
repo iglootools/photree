@@ -31,6 +31,7 @@ from photree.collection.store.protocol import (
     CollectionLifecycle,
     CollectionMembers,
     CollectionMetadata,
+    MemberId,
 )
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, remove_empty_dir
@@ -89,7 +90,7 @@ class CollectionImportResult:
 _EMPTY_MEMBERS = ResolvedMembers(albums=(), collections=(), images=(), videos=())
 
 
-def _merge_ids[I: str](existing: list[I], new: tuple[I, ...]) -> list[I]:
+def _merge_ids[I: MemberId](existing: list[I], new: tuple[I, ...]) -> list[I]:
     """Merge new IDs into existing list, preserving order and avoiding duplicates."""
     seen = set(existing)
     return [

@@ -10,18 +10,19 @@ from photree.collection.importer.resolve import (
     ScannedCollection,
     ScannedMedia,
 )
-from photree.collection.store.protocol import MemberType
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.collection.store.protocol import MemberId, MemberType
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 
 _TRIP = AlbumId("trip")
 _SECRET = AlbumId("secret")
+_PHOTO = MediaId("photo-1")
 _TARGET = CollectionId("target")
 _HIDDEN = CollectionId("hidden")
 _PARENT = CollectionId("parent")
 _GRANDPARENT = CollectionId("grandparent")
 _SIBLING = CollectionId("sibling")
 
-_SECRET_PHOTO = ScannedMedia("photo-1", MemberType.IMAGE, None, "0001")
+_PRIVATE_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, "0001")
 
 _INDEX = GalleryIndex(
     albums=(
@@ -30,7 +31,7 @@ _INDEX = GalleryIndex(
             _SECRET,
             "2024-07-15 - Secret [private]",
             "2024-07-15",
-            (_SECRET_PHOTO,),
+            (_PRIVATE_MEDIA,),
             private=True,
         ),
     ),
@@ -44,7 +45,7 @@ _INDEX = GalleryIndex(
 )
 
 
-def _entry(member_type: MemberType, member_id: str) -> ResolvedEntry:
+def _entry(member_type: MemberType, member_id: MemberId) -> ResolvedEntry:
     return ResolvedEntry(member_id, None, member_type, member_id)
 
 
@@ -62,12 +63,12 @@ class TestPrivateMembers:
     def test_private_members_are_refused_in_a_non_private_collection(self) -> None:
         assert _kinds(
             _entry(MemberType.ALBUM, _SECRET),
-            _entry(MemberType.IMAGE, "photo-1"),
+            _entry(MemberType.IMAGE, _PHOTO),
             _entry(MemberType.COLLECTION, _HIDDEN),
             _entry(MemberType.ALBUM, _TRIP),
         ) == [
             (_SECRET, MemberRuleErrorKind.PRIVATE_MEMBER),
-            ("photo-1", MemberRuleErrorKind.PRIVATE_MEMBER),
+            (_PHOTO, MemberRuleErrorKind.PRIVATE_MEMBER),
             (_HIDDEN, MemberRuleErrorKind.PRIVATE_MEMBER),
         ]
 
@@ -75,7 +76,7 @@ class TestPrivateMembers:
         assert (
             _kinds(
                 _entry(MemberType.ALBUM, _SECRET),
-                _entry(MemberType.IMAGE, "photo-1"),
+                _entry(MemberType.IMAGE, _PHOTO),
                 private=True,
             )
             == []

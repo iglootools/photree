@@ -11,6 +11,7 @@ from photree.album.store.media_metadata import (
     load_media_metadata,
 )
 from photree.album.store.media_source import MediaSource
+from photree.foundation.ids import MediaId
 
 
 class MediaType(StrEnum):
@@ -33,7 +34,7 @@ class UnmatchedKey:
 class DuplicateId:
     """A media UUID that appears more than once within the album."""
 
-    uuid: str
+    uuid: MediaId
     count: int
 
 
@@ -82,7 +83,7 @@ def _diff_keys(
 class _SourceCheckResult:
     new: tuple[UnmatchedKey, ...]
     stale: tuple[UnmatchedKey, ...]
-    uuids: tuple[str, ...]
+    uuids: tuple[MediaId, ...]
     image_count: int
     video_count: int
 
@@ -137,7 +138,7 @@ def _stale_source_result(
     )
 
 
-def _find_duplicate_ids(uuids: list[str]) -> tuple[DuplicateId, ...]:
+def _find_duplicate_ids(uuids: list[MediaId]) -> tuple[DuplicateId, ...]:
     counts = Counter(uuids)
     return tuple(
         DuplicateId(uuid=uuid, count=count)

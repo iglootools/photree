@@ -45,10 +45,10 @@ from photree.collection.importer.selection import SelectionEntry
 from photree.collection.naming import parse_collection_name
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, MemberType
+from photree.collection.store.protocol import CollectionMetadata, MemberId, MemberType
 from photree.common.fs import file_ext
 from photree.dates import is_valid_date, timestamp_in_range
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 
@@ -59,8 +59,8 @@ class ResolvedMembers:
 
     albums: tuple[AlbumId, ...]
     collections: tuple[CollectionId, ...]
-    images: tuple[str, ...]
-    videos: tuple[str, ...]
+    images: tuple[MediaId, ...]
+    videos: tuple[MediaId, ...]
 
 
 class ResolutionErrorKind(StrEnum):
@@ -108,7 +108,7 @@ class ResolvedEntry:
     entry: str
     date_hint: datetime | None
     member_type: MemberType
-    member_id: str
+    member_id: MemberId
 
 
 @dataclass(frozen=True)
@@ -169,7 +169,7 @@ class ScannedMedia:
     source has no archive directory to tell, so the item matches by ID only.
     """
 
-    media_id: str
+    media_id: MediaId
     media_type: MemberType  # IMAGE or VIDEO
     source_type: MediaSourceType | None
     key: str
@@ -355,7 +355,7 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
 @dataclass(frozen=True)
 class _Match:
     member_type: MemberType
-    internal_id: str
+    internal_id: MemberId
     album_date: str | None = None  # for date-hint filtering on media matches
 
 
@@ -637,7 +637,7 @@ def _flag_duplicates(
     ]
 
 
-def _members_of(matches: list[_Match], member_type: MemberType) -> tuple[str, ...]:
+def _members_of(matches: list[_Match], member_type: MemberType) -> tuple[MemberId, ...]:
     return tuple(m.internal_id for m in matches if m.member_type == member_type)
 
 
@@ -660,8 +660,8 @@ def _build_results(
             collections=tuple(
                 map(CollectionId, _members_of(accepted, MemberType.COLLECTION)),
             ),
-            images=_members_of(accepted, MemberType.IMAGE),
-            videos=_members_of(accepted, MemberType.VIDEO),
+            images=tuple(map(MediaId, _members_of(accepted, MemberType.IMAGE))),
+            videos=tuple(map(MediaId, _members_of(accepted, MemberType.VIDEO))),
         ),
         errors=tuple(o for o in outcomes if isinstance(o, ResolutionError)),
         warnings=tuple(w for e, m in resolved for w in _check_date_mismatch(e, m)),

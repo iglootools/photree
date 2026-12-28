@@ -30,6 +30,7 @@ from photree.common.filechanges import (
     remove_empty_dir,
 )
 from photree.common.kebab import kebab
+from photree.foundation.ids import MediaId
 
 # Moves one file from its first path to its second, like filechanges.move_file.
 type MoveFileFn = Callable[[Path, Path], object]
@@ -344,11 +345,11 @@ def _moved_keys(groups: list[_MediaGroup]) -> dict[tuple[str, bool], frozenset[s
     }
 
 
-def _without_keys(ids: dict[str, str], keys: frozenset[str]) -> dict[str, str]:
+def _without_keys(ids: dict[MediaId, str], keys: frozenset[str]) -> dict[MediaId, str]:
     return {uuid: key for uuid, key in ids.items() if key not in keys}
 
 
-def _with_keys(ids: dict[str, str], keys: frozenset[str]) -> dict[str, str]:
+def _with_keys(ids: dict[MediaId, str], keys: frozenset[str]) -> dict[MediaId, str]:
     return {uuid: key for uuid, key in ids.items() if key in keys}
 
 

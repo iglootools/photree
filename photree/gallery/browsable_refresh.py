@@ -28,12 +28,16 @@ from photree.album.store.metadata import load_album_metadata
 from photree.collection.naming import parse_collection_name, parse_collection_year
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, CollectionStrategy
+from photree.collection.store.protocol import (
+    CollectionMetadata,
+    CollectionStrategy,
+    MemberId,
+)
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.fs import is_system_file
 from photree.common.replacement import replace_dir
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
@@ -104,7 +108,7 @@ class DanglingMember:
 
     collection_path: Path
     kind: DanglingMemberKind
-    member_id: str
+    member_id: MemberId
 
 
 @dataclass(frozen=True)
@@ -174,8 +178,8 @@ class _CollectionEntry:
     strategy: CollectionStrategy
     album_ids: tuple[AlbumId, ...]
     collection_ids: tuple[CollectionId, ...]
-    image_ids: tuple[str, ...]
-    video_ids: tuple[str, ...]
+    image_ids: tuple[MediaId, ...]
+    video_ids: tuple[MediaId, ...]
 
 
 @dataclass(frozen=True)
@@ -223,7 +227,7 @@ def _try_scan_album(album_dir: Path) -> _AlbumEntry | BrowsableRefreshError:
     )
 
 
-def _build_media_locations(album: _AlbumEntry) -> dict[str, _MediaLocation]:
+def _build_media_locations(album: _AlbumEntry) -> dict[MediaId, _MediaLocation]:
     """Build media ID → browsable file location mappings for one album."""
     media_meta = load_media_metadata(album.path)
     ms_by_name = {ms.name: ms for ms in album.media_sources}
@@ -244,7 +248,7 @@ def _scan_album_entries(
     gallery_dir: Path,
 ) -> tuple[
     dict[AlbumId, _AlbumEntry],
-    dict[str, _MediaLocation],
+    dict[MediaId, _MediaLocation],
     tuple[BrowsableRefreshError, ...],
 ]:
     """
@@ -364,7 +368,7 @@ def _scan_collection_entries(
 def _dangling_members(
     collections: Mapping[CollectionId, _CollectionEntry],
     albums: Mapping[AlbumId, _AlbumEntry],
-    media_locations: Mapping[str, _MediaLocation],
+    media_locations: Mapping[MediaId, _MediaLocation],
 ) -> tuple[DanglingMember, ...]:
     """
     Member IDs of every collection that resolve to nothing.
@@ -375,8 +379,8 @@ def _dangling_members(
     member_lists: list[
         tuple[
             DanglingMemberKind,
-            Callable[[_CollectionEntry], tuple[str, ...]],
-            Container[str],
+            Callable[[_CollectionEntry], tuple[MemberId, ...]],
+            Container[MemberId],
         ]
     ] = [
         (DanglingMemberKind.ALBUM, lambda c: c.album_ids, albums),
@@ -470,7 +474,7 @@ class _BrowsableFiles:
 
 
 def _plan_media_files(
-    media_ids: tuple[str, ...],
+    media_ids: tuple[MediaId, ...],
     gallery: _Gallery,
     target_subdir: Path,
     pick_dir: _DirPicker,
@@ -502,7 +506,7 @@ class _Gallery:
 
     albums: Mapping[AlbumId, _AlbumEntry]
     collections: Mapping[CollectionId, _CollectionEntry]
-    media_locations: Mapping[str, _MediaLocation]
+    media_locations: Mapping[MediaId, _MediaLocation]
     browsable_files: _BrowsableFiles
 
 

@@ -9,7 +9,7 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     CollectionRefreshResult,
 )
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
@@ -27,6 +27,9 @@ CWD = Path("/gallery")
 ALBUM = CWD / "albums" / "2024" / "2024-07-14 - Trip"
 COLLECTION = CWD / "collections" / "2024" / "2024-07 - Summer"
 SOME_ID = "00000000-0000-0000-0000-000000000001"
+ALBUM_ID = AlbumId(SOME_ID)
+COLLECTION_ID = CollectionId(SOME_ID)
+MEDIA_ID = MediaId(SOME_ID)
 ALBUM_CHECK = "'photree album check --album-dir \"albums/2024/2024-07-14 - Trip\"'"
 COLLECTION_CHECK = (
     "'photree collection check --dir \"collections/2024/2024-07 - Summer\"'"
@@ -282,13 +285,13 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.DUPLICATE_ALBUM_ID,
             ALBUM,
-            album_id=AlbumId(SOME_ID),
+            album_id=ALBUM_ID,
             albums=(ALBUM, copy),
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
             "Duplicate album IDs found:\n"
-            f"  {format_album_external_id(AlbumId(SOME_ID))}:\n"
+            f"  {format_album_external_id(ALBUM_ID)}:\n"
             "    albums/2024/2024-07-14 - Trip\n"
             "    albums/2024/2024-07-15 - Trip copy\n"
             "\n"
@@ -340,13 +343,13 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
             COLLECTION,
-            collection_id=CollectionId(SOME_ID),
+            collection_id=COLLECTION_ID,
             collections=(COLLECTION, copy),
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
             "Duplicate collection IDs found:\n"
-            f"  {format_collection_external_id(CollectionId(SOME_ID))}:\n"
+            f"  {format_collection_external_id(COLLECTION_ID)}:\n"
             "    collections/2024/2024-07 - Summer\n"
             "    collections/2024/2024-07 - Summer copy\n"
             "A copied collection directory keeps its original's ID: keep one of "
@@ -357,12 +360,12 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.CYCLE,
             COLLECTION,
-            collection_id=CollectionId(SOME_ID),
+            collection_id=COLLECTION_ID,
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
             "cycle detected: collection collections/2024/2024-07 - Summer "
-            f"({format_collection_external_id(CollectionId(SOME_ID))}) contains itself "
+            f"({format_collection_external_id(COLLECTION_ID)}) contains itself "
             f"through its members\nRun {COLLECTION_CHECK} to investigate."
         )
 
@@ -389,16 +392,16 @@ class TestFormatBrowsableError:
 class TestFormatDanglingMembers:
     def test_lists_each_member_and_one_check_per_collection(self) -> None:
         members = (
-            DanglingMember(COLLECTION, DanglingMemberKind.ALBUM, SOME_ID),
-            DanglingMember(COLLECTION, DanglingMemberKind.IMAGE, SOME_ID),
+            DanglingMember(COLLECTION, DanglingMemberKind.ALBUM, ALBUM_ID),
+            DanglingMember(COLLECTION, DanglingMemberKind.IMAGE, MEDIA_ID),
         )
 
         assert format_dangling_members(members, CWD, CWD) == (
             "2 collection member(s) not found in the gallery (skipped):\n"
             "  collections/2024/2024-07 - Summer: album "
-            f"{format_album_external_id(AlbumId(SOME_ID))}\n"
+            f"{format_album_external_id(ALBUM_ID)}\n"
             "  collections/2024/2024-07 - Summer: image "
-            f"{format_image_external_id(SOME_ID)}\n"
+            f"{format_image_external_id(MEDIA_ID)}\n"
             "To investigate, run:\n"
             f"  {COLLECTION_CHECK}"
         )
@@ -410,7 +413,7 @@ class TestGalleryFlagInSuggestions:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.CYCLE,
             COLLECTION,
-            collection_id=CollectionId(SOME_ID),
+            collection_id=COLLECTION_ID,
         )
 
         assert format_browsable_error(error, outside, CWD).endswith(

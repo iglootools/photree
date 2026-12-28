@@ -15,6 +15,7 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionMetadata,
     CollectionStrategy,
+    MemberId,
 )
 from photree.common.batch import run_until_failure
 from photree.dates import DateRange, date_range, range_contains
@@ -30,7 +31,7 @@ class SmartChanges:
 
 
 @dataclass(frozen=True)
-class _DatedMember[I: str]:
+class _DatedMember[I: MemberId]:
     member_id: I
     start: date
     end: date
@@ -78,7 +79,7 @@ def _smart_metadata(
         return None
     private = parse_collection_name(col.name).private
 
-    def contained[I: str](
+    def contained[I: MemberId](
         members: tuple[_DatedMember[I], ...],
         rng: DateRange,
     ) -> list[I]:
