@@ -56,8 +56,7 @@ class TestGalleryRefreshStages:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "albums"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07-14 - Trip"
             / "cam-jpg"

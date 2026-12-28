@@ -93,6 +93,7 @@ graph TD
     gallery --> clihelpers
     gallery --> collection
     gallery --> common
+    gallery --> dates
     gallery --> foundation
     gallery --> gps_track
     gallery --> gps_tracks
@@ -260,7 +261,7 @@ side; output modules live next to the logic they render (`output.py` or
   `gps-tracks` commands.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
-  (the `browsable/` tree),
+  (the `browsable/` tree), with `browsable_layout.py` (what goes where in it),
   `settings.py` (`gallery init` and
   `gallery metadata set`), `names.py` and `name_suggestions.py` (normalizing
   names, and suggesting better ones), `faces/` (clustering),
