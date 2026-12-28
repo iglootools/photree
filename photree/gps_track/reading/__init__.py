@@ -27,6 +27,10 @@ _READERS: dict[str, Callable[[IO[bytes]], RecordingFacts | None]] = {
 }
 
 
+RECORDING_EXTENSIONS = frozenset(_READERS)
+"""The extensions of the formats photree reads, in lower case."""
+
+
 @contextmanager
 def _open(path: Path) -> Generator[IO[bytes]]:
     """Open *path*, or the document a KMZ file is the archive of."""
