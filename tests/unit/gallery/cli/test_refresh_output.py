@@ -9,12 +9,12 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     CollectionRefreshResult,
 )
+from photree.collection.store.protocol import MemberType
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
     DanglingMember,
-    DanglingMemberKind,
 )
 from photree.gallery.cli.refresh_output import (
     format_browsable_error,
@@ -392,8 +392,8 @@ class TestFormatBrowsableError:
 class TestFormatDanglingMembers:
     def test_lists_each_member_and_one_check_per_collection(self) -> None:
         members = (
-            DanglingMember(COLLECTION, DanglingMemberKind.ALBUM, ALBUM_ID),
-            DanglingMember(COLLECTION, DanglingMemberKind.IMAGE, MEDIA_ID),
+            DanglingMember(COLLECTION, MemberType.ALBUM, ALBUM_ID),
+            DanglingMember(COLLECTION, MemberType.IMAGE, MEDIA_ID),
         )
 
         assert format_dangling_members(members, CWD, CWD) == (
@@ -402,6 +402,17 @@ class TestFormatDanglingMembers:
             f"{format_album_external_id(ALBUM_ID)}\n"
             "  collections/2024/2024-07 - Summer: image "
             f"{format_image_external_id(MEDIA_ID)}\n"
+            "To investigate, run:\n"
+            f"  {COLLECTION_CHECK}"
+        )
+
+    def test_id_that_is_not_a_uuid_is_shown_as_written(self) -> None:
+        """Regression: formatting the ID raised, and hid which one was wrong."""
+        members = (DanglingMember(COLLECTION, MemberType.ALBUM, AlbumId("not-a-uuid")),)
+
+        assert format_dangling_members(members, CWD, CWD) == (
+            "1 collection member(s) not found in the gallery (skipped):\n"
+            "  collections/2024/2024-07 - Summer: album not-a-uuid\n"
             "To investigate, run:\n"
             f"  {COLLECTION_CHECK}"
         )

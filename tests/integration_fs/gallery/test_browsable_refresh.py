@@ -19,6 +19,7 @@ from photree.collection.store.protocol import (
     CollectionMembers,
     CollectionMetadata,
     CollectionStrategy,
+    MemberType,
 )
 from photree.foundation.ids import AlbumId
 from photree.foundation.layout import BROWSABLE_DIR
@@ -28,7 +29,6 @@ from photree.gallery.browsable_refresh import (
     BrowsableRefreshErrorKind,
     BrowsableRefreshResult,
     DanglingMember,
-    DanglingMemberKind,
     plan_browsable,
     refresh_browsable,
 )
@@ -459,8 +459,8 @@ class TestBrowsableRefreshDanglingMembers:
 
         assert result.success
         assert result.dangling_members == (
-            DanglingMember(col_dir, DanglingMemberKind.ALBUM, missing_album),
-            DanglingMember(col_dir, DanglingMemberKind.IMAGE, missing_image),
+            DanglingMember(col_dir, MemberType.ALBUM, missing_album),
+            DanglingMember(col_dir, MemberType.IMAGE, missing_image),
         )
 
 
