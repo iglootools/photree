@@ -18,7 +18,7 @@ from photree.collection.store.protocol import (
 )
 from photree.common.batch import run_until_failure
 from photree.dates import DateRange, date_range, range_contains
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 
 
 @dataclass(frozen=True)
@@ -57,7 +57,7 @@ def _is_date_derived(col: ExistingCollection) -> bool:
 def _smart_metadata(
     col: ExistingCollection,
     albums: tuple[_DatedMember[AlbumId], ...],
-    collections: tuple[_DatedMember[str], ...],
+    collections: tuple[_DatedMember[CollectionId], ...],
 ) -> CollectionMetadata | None:
     """
     Return the members a date-range smart collection should have, or ``None``.
@@ -103,7 +103,10 @@ def _smart_metadata(
     )
 
 
-def _outer_first(rng: DateRange, col: ExistingCollection) -> tuple[int, date, str]:
+def _outer_first(
+    rng: DateRange,
+    col: ExistingCollection,
+) -> tuple[int, date, CollectionId]:
     """
     Sort key putting wider date ranges first, ties broken by start then ID.
 
@@ -138,16 +141,16 @@ def _leave_out_cycles(
     collection pointing back up (a manual "2024 - Faves" listing "2024 -
     Year") is the one left out.
     """
-    fixed: dict[str, Sequence[str]] = {
+    fixed: dict[CollectionId, Sequence[CollectionId]] = {
         col.metadata.id: col.metadata.collections
         for col in all_collections
         if col.path not in candidates
     }
 
     def settle(
-        graph: Mapping[str, Sequence[str]],
+        graph: Mapping[CollectionId, Sequence[CollectionId]],
         col: ExistingCollection,
-    ) -> dict[str, Sequence[str]]:
+    ) -> dict[CollectionId, Sequence[CollectionId]]:
         cid = col.metadata.id
         return {
             **graph,

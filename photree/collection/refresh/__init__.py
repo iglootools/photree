@@ -49,6 +49,7 @@ from photree.collection.refresh.title_sync import (
     plan_title_sync,
     planned_title_sync,
 )
+from photree.foundation.ids import CollectionId
 
 # Refresh stage names (for progress callbacks)
 STAGE_SCAN_ALBUMS = "scan-albums"
@@ -86,7 +87,7 @@ def plan_collection_refresh(
     *,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
-    new_id: Callable[[], str] = generate_collection_id,
+    new_id: Callable[[], CollectionId] = generate_collection_id,
 ) -> CollectionRefreshPlan | CollectionRefreshResult:
     """
     Plan a refresh of all collections in the gallery, writing nothing.
@@ -204,7 +205,7 @@ def refresh_collections(
     *,
     on_stage_start: Callable[[str], None] | None = None,
     on_stage_end: Callable[[str], None] | None = None,
-    new_id: Callable[[], str] = generate_collection_id,
+    new_id: Callable[[], CollectionId] = generate_collection_id,
 ) -> CollectionRefreshResult:
     """
     Refresh all collections in the gallery: plan the refresh, then carry it out.

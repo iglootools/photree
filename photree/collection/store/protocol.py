@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import Field
 
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.model import KebabValue, PhotreeModel
 
 COLLECTION_YAML = "collection.yaml"
@@ -108,7 +108,7 @@ def default_strategy(
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
-    id: str = Field(description="UUID v7 identifying the collection.")
+    id: CollectionId = Field(description="UUID v7 identifying the collection.")
     members: CollectionMembers = Field(description="How members are selected.")
     lifecycle: CollectionLifecycle = Field(description="How the collection is managed.")
     strategy: Annotated[CollectionStrategy, KebabValue()] = Field(
@@ -119,7 +119,7 @@ class CollectionMetadata(PhotreeModel):
         default_factory=list,
         description="Album internal UUIDs.",
     )
-    collections: list[str] = Field(
+    collections: list[CollectionId] = Field(
         default_factory=list,
         description="Collection internal UUIDs.",
     )

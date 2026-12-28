@@ -9,7 +9,7 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
     CollectionRefreshResult,
 )
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.gallery.browsable_refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
@@ -340,13 +340,13 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID,
             COLLECTION,
-            collection_id=SOME_ID,
+            collection_id=CollectionId(SOME_ID),
             collections=(COLLECTION, copy),
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
             "Duplicate collection IDs found:\n"
-            f"  {format_collection_external_id(SOME_ID)}:\n"
+            f"  {format_collection_external_id(CollectionId(SOME_ID))}:\n"
             "    collections/2024/2024-07 - Summer\n"
             "    collections/2024/2024-07 - Summer copy\n"
             "A copied collection directory keeps its original's ID: keep one of "
@@ -357,12 +357,12 @@ class TestFormatBrowsableError:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.CYCLE,
             COLLECTION,
-            collection_id=SOME_ID,
+            collection_id=CollectionId(SOME_ID),
         )
 
         assert format_browsable_error(error, CWD, CWD) == (
             "cycle detected: collection collections/2024/2024-07 - Summer "
-            f"({format_collection_external_id(SOME_ID)}) contains itself "
+            f"({format_collection_external_id(CollectionId(SOME_ID))}) contains itself "
             f"through its members\nRun {COLLECTION_CHECK} to investigate."
         )
 
@@ -410,7 +410,7 @@ class TestGalleryFlagInSuggestions:
         error = BrowsableRefreshError(
             BrowsableRefreshErrorKind.CYCLE,
             COLLECTION,
-            collection_id=SOME_ID,
+            collection_id=CollectionId(SOME_ID),
         )
 
         assert format_browsable_error(error, outside, CWD).endswith(

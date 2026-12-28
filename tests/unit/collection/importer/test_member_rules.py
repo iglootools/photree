@@ -11,15 +11,23 @@ from photree.collection.importer.resolve import (
     ScannedMedia,
 )
 from photree.collection.store.protocol import MemberType
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
+
+_TRIP = AlbumId("trip")
+_SECRET = AlbumId("secret")
+_TARGET = CollectionId("target")
+_HIDDEN = CollectionId("hidden")
+_PARENT = CollectionId("parent")
+_GRANDPARENT = CollectionId("grandparent")
+_SIBLING = CollectionId("sibling")
 
 _SECRET_PHOTO = ScannedMedia("photo-1", MemberType.IMAGE, None, "0001")
 
 _INDEX = GalleryIndex(
     albums=(
-        ScannedAlbum(AlbumId("trip"), "2024-07-14 - Trip", "2024-07-14", ()),
+        ScannedAlbum(_TRIP, "2024-07-14 - Trip", "2024-07-14", ()),
         ScannedAlbum(
-            AlbumId("secret"),
+            _SECRET,
             "2024-07-15 - Secret [private]",
             "2024-07-15",
             (_SECRET_PHOTO,),
@@ -27,11 +35,11 @@ _INDEX = GalleryIndex(
         ),
     ),
     collections=(
-        ScannedCollection("target", "2024 - Target"),
-        ScannedCollection("hidden", "2024 - Hidden [private]", private=True),
-        ScannedCollection("parent", "2024 - Parent", collections=("target",)),
-        ScannedCollection("grandparent", "Grandparent", collections=("parent",)),
-        ScannedCollection("sibling", "2024 - Sibling"),
+        ScannedCollection(_TARGET, "2024 - Target"),
+        ScannedCollection(_HIDDEN, "2024 - Hidden [private]", private=True),
+        ScannedCollection(_PARENT, "2024 - Parent", collections=(_TARGET,)),
+        ScannedCollection(_GRANDPARENT, "Grandparent", collections=(_PARENT,)),
+        ScannedCollection(_SIBLING, "2024 - Sibling"),
     ),
 )
 
@@ -46,27 +54,27 @@ def _kinds(
 ) -> list[tuple[str, MemberRuleErrorKind]]:
     return [
         (e.entry, e.kind)
-        for e in check_member_rules("target", entries, _INDEX, private=private)
+        for e in check_member_rules(_TARGET, entries, _INDEX, private=private)
     ]
 
 
 class TestPrivateMembers:
     def test_private_members_are_refused_in_a_non_private_collection(self) -> None:
         assert _kinds(
-            _entry(MemberType.ALBUM, "secret"),
+            _entry(MemberType.ALBUM, _SECRET),
             _entry(MemberType.IMAGE, "photo-1"),
-            _entry(MemberType.COLLECTION, "hidden"),
-            _entry(MemberType.ALBUM, "trip"),
+            _entry(MemberType.COLLECTION, _HIDDEN),
+            _entry(MemberType.ALBUM, _TRIP),
         ) == [
-            ("secret", MemberRuleErrorKind.PRIVATE_MEMBER),
+            (_SECRET, MemberRuleErrorKind.PRIVATE_MEMBER),
             ("photo-1", MemberRuleErrorKind.PRIVATE_MEMBER),
-            ("hidden", MemberRuleErrorKind.PRIVATE_MEMBER),
+            (_HIDDEN, MemberRuleErrorKind.PRIVATE_MEMBER),
         ]
 
     def test_private_collection_takes_private_members(self) -> None:
         assert (
             _kinds(
-                _entry(MemberType.ALBUM, "secret"),
+                _entry(MemberType.ALBUM, _SECRET),
                 _entry(MemberType.IMAGE, "photo-1"),
                 private=True,
             )
@@ -77,24 +85,24 @@ class TestPrivateMembers:
 class TestMembershipCycles:
     def test_collection_containing_the_target_is_refused(self) -> None:
         assert _kinds(
-            _entry(MemberType.COLLECTION, "parent"),
-            _entry(MemberType.COLLECTION, "grandparent"),
-            _entry(MemberType.COLLECTION, "target"),
-            _entry(MemberType.COLLECTION, "sibling"),
+            _entry(MemberType.COLLECTION, _PARENT),
+            _entry(MemberType.COLLECTION, _GRANDPARENT),
+            _entry(MemberType.COLLECTION, _TARGET),
+            _entry(MemberType.COLLECTION, _SIBLING),
         ) == [
-            ("parent", MemberRuleErrorKind.MEMBERSHIP_CYCLE),
-            ("grandparent", MemberRuleErrorKind.MEMBERSHIP_CYCLE),
-            ("target", MemberRuleErrorKind.MEMBERSHIP_CYCLE),
+            (_PARENT, MemberRuleErrorKind.MEMBERSHIP_CYCLE),
+            (_GRANDPARENT, MemberRuleErrorKind.MEMBERSHIP_CYCLE),
+            (_TARGET, MemberRuleErrorKind.MEMBERSHIP_CYCLE),
         ]
 
     def test_error_names_the_member(self) -> None:
-        entry = ResolvedEntry("2024 - Parent", None, MemberType.COLLECTION, "parent")
+        entry = ResolvedEntry("2024 - Parent", None, MemberType.COLLECTION, _PARENT)
 
-        assert check_member_rules("target", (entry,), _INDEX, private=False) == (
+        assert check_member_rules(_TARGET, (entry,), _INDEX, private=False) == (
             MemberRuleError(
                 "2024 - Parent",
                 MemberRuleErrorKind.MEMBERSHIP_CYCLE,
                 MemberType.COLLECTION,
-                "parent",
+                _PARENT,
             ),
         )

@@ -35,6 +35,7 @@ from photree.collection.store.protocol import (
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, remove_empty_dir
 from photree.common.kebab import kebab
+from photree.foundation.ids import CollectionId
 
 
 class CollectionImportErrorKind(StrEnum):
@@ -67,7 +68,7 @@ class CollectionImportResult:
     """The outcome of importing one collection's selection, written or not."""
 
     collection_dir: Path
-    collection_id: str
+    collection_id: CollectionId
     members: ResolvedMembers
     errors: tuple[ResolutionError, ...]
     warnings: tuple[ResolutionWarning, ...] = ()

@@ -48,7 +48,7 @@ from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata, MemberType
 from photree.common.fs import file_ext
 from photree.dates import is_valid_date, timestamp_in_range
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 
@@ -58,7 +58,7 @@ class ResolvedMembers:
     """The internal IDs of the albums, collections, images and videos resolved."""
 
     albums: tuple[AlbumId, ...]
-    collections: tuple[str, ...]
+    collections: tuple[CollectionId, ...]
     images: tuple[str, ...]
     videos: tuple[str, ...]
 
@@ -197,10 +197,10 @@ class ScannedCollection:
     contain the collection back.
     """
 
-    collection_id: str
+    collection_id: CollectionId
     dir_name: str
     private: bool = False
-    collections: tuple[str, ...] = ()
+    collections: tuple[CollectionId, ...] = ()
 
 
 def _source_type(album_dir: Path, source_name: str) -> MediaSourceType | None:
@@ -266,8 +266,8 @@ class GalleryIndex:
 
 def with_collection_members(
     index: GalleryIndex,
-    collection_id: str,
-    collections: Iterable[str],
+    collection_id: CollectionId,
+    collections: Iterable[CollectionId],
 ) -> GalleryIndex:
     """Return *index* with *collections* added to *collection_id*'s sub-collections."""
     added = tuple(collections)
@@ -657,7 +657,9 @@ def _build_results(
     return ResolutionResult(
         members=ResolvedMembers(
             albums=tuple(map(AlbumId, _members_of(accepted, MemberType.ALBUM))),
-            collections=_members_of(accepted, MemberType.COLLECTION),
+            collections=tuple(
+                map(CollectionId, _members_of(accepted, MemberType.COLLECTION)),
+            ),
             images=_members_of(accepted, MemberType.IMAGE),
             videos=_members_of(accepted, MemberType.VIDEO),
         ),

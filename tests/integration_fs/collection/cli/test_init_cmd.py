@@ -15,6 +15,7 @@ from photree.collection.store.protocol import (
     CollectionStrategy,
 )
 from photree.common.kebab import kebab
+from photree.foundation.ids import CollectionId
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.fakes import invoke_cli
 
@@ -215,7 +216,7 @@ class TestInitCollection:
             members=CollectionMembers.MANUAL,
             lifecycle=CollectionLifecycle.EXPLICIT,
             strategy=CollectionStrategy.IMPORT,
-            new_id=lambda: "fixed-id",
+            new_id=lambda: CollectionId("fixed-id"),
         )
         assert metadata.id == "fixed-id"
         loaded = load_collection_metadata(tmp_path)

@@ -24,7 +24,7 @@ from photree.collection.store.protocol import (
 from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.common.journal import Journal
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
@@ -236,7 +236,7 @@ def make_collection(
     collections: Sequence[str] = (),
     images: Sequence[str] = (),
     videos: Sequence[str] = (),
-) -> tuple[Path, str]:
+) -> tuple[Path, CollectionId]:
     """
     Create collection *name* under *parent* with its ``collection.yaml``.
 
@@ -266,7 +266,7 @@ def make_gallery_collection(
     gallery: Path,
     name: str,
     **fields: Unpack[CollectionFields],
-) -> tuple[Path, str]:
+) -> tuple[Path, CollectionId]:
     """:func:`make_collection` in the gallery's ``collections/<year>/``."""
     return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
 

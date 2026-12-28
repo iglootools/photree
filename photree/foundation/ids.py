@@ -12,5 +12,8 @@ from typing import NewType
 AlbumId = NewType("AlbumId", str)
 """The internal ID of an album."""
 
+CollectionId = NewType("CollectionId", str)
+"""The internal ID of a collection."""
+
 ExternalId = NewType("ExternalId", str)
 """An ID as ``<prefix>_<base58>``, whose prefix says what it is the ID of."""

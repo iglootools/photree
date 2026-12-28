@@ -33,7 +33,7 @@ from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.fs import is_system_file
 from photree.common.replacement import replace_dir
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
@@ -76,7 +76,7 @@ class BrowsableRefreshError:
 
     kind: BrowsableRefreshErrorKind
     path: Path
-    collection_id: str | None = None
+    collection_id: CollectionId | None = None
     targets: tuple[Path, ...] = ()
     album_id: AlbumId | None = None
     albums: tuple[Path, ...] = ()
@@ -167,13 +167,13 @@ class _CollectionEntry:
     """Collection info needed for rendering."""
 
     path: Path
-    collection_id: str
+    collection_id: CollectionId
     name: str
     private: bool
     year: str | None
     strategy: CollectionStrategy
     album_ids: tuple[AlbumId, ...]
-    collection_ids: tuple[str, ...]
+    collection_ids: tuple[CollectionId, ...]
     image_ids: tuple[str, ...]
     video_ids: tuple[str, ...]
 
@@ -322,7 +322,7 @@ def _collection_entry(col_dir: Path, meta: CollectionMetadata) -> _CollectionEnt
 
 def _scan_collection_entries(
     gallery_dir: Path,
-) -> tuple[dict[str, _CollectionEntry], tuple[BrowsableRefreshError, ...]]:
+) -> tuple[dict[CollectionId, _CollectionEntry], tuple[BrowsableRefreshError, ...]]:
     """
     Scan collections and index them by ID.
 
@@ -362,7 +362,7 @@ def _scan_collection_entries(
 
 
 def _dangling_members(
-    collections: Mapping[str, _CollectionEntry],
+    collections: Mapping[CollectionId, _CollectionEntry],
     albums: Mapping[AlbumId, _AlbumEntry],
     media_locations: Mapping[str, _MediaLocation],
 ) -> tuple[DanglingMember, ...]:
@@ -501,7 +501,7 @@ class _Gallery:
     """Everything collection rendering looks members up in."""
 
     albums: Mapping[AlbumId, _AlbumEntry]
-    collections: Mapping[str, _CollectionEntry]
+    collections: Mapping[CollectionId, _CollectionEntry]
     media_locations: Mapping[str, _MediaLocation]
     browsable_files: _BrowsableFiles
 
@@ -510,7 +510,7 @@ def _plan_collection(
     collection: _CollectionEntry,
     target_dir: Path,
     gallery: _Gallery,
-    visited: frozenset[str],
+    visited: frozenset[CollectionId],
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
     """Plan a collection's links recursively. Returns (links, errors)."""
     if collection.collection_id in visited:
@@ -554,7 +554,7 @@ def _plan_collections(
     collections: list[_CollectionEntry | None],
     target_for: Callable[[_CollectionEntry], Path],
     gallery: _Gallery,
-    visited: frozenset[str],
+    visited: frozenset[CollectionId],
 ) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
     """
     Plan several collections; concatenate their links and gather their errors.

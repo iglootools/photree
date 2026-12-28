@@ -17,6 +17,7 @@ from enum import StrEnum, auto
 from photree.collection.importer.resolve import GalleryIndex, ResolvedEntry
 from photree.collection.membership import closes_cycle
 from photree.collection.store.protocol import MemberType
+from photree.foundation.ids import CollectionId
 
 
 class MemberRuleErrorKind(StrEnum):
@@ -60,7 +61,7 @@ def _private_member_ids(index: GalleryIndex) -> frozenset[str]:
 
 
 def check_member_rules(
-    collection_id: str,
+    collection_id: CollectionId,
     resolved: tuple[ResolvedEntry, ...],
     index: GalleryIndex,
     *,
@@ -88,7 +89,11 @@ def check_member_rules(
             (
                 MemberRuleErrorKind.MEMBERSHIP_CYCLE,
                 r.member_type == MemberType.COLLECTION
-                and closes_cycle(collection_id, r.member_id, sub_collections),
+                and closes_cycle(
+                    collection_id,
+                    CollectionId(r.member_id),
+                    sub_collections,
+                ),
             ),
         )
         if broken

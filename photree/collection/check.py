@@ -41,7 +41,7 @@ from photree.collection.store.protocol import (
     is_valid_collection_config,
 )
 from photree.dates import date_range, range_contains, ranges_overlap
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
@@ -134,19 +134,19 @@ class _GalleryLookup:
     album_ids: frozenset[AlbumId]
     album_dates: Mapping[AlbumId, str]
     album_private: Mapping[AlbumId, bool]
-    collection_ids: frozenset[str]
-    collection_dates: Mapping[str, str | None]  # collection_id → date or None
-    collection_private: Mapping[str, bool]  # collection_id → private flag
-    # collection_id → the IDs of its sub-collections, for the cycle check
-    collection_members: Mapping[str, tuple[str, ...]]
+    collection_ids: frozenset[CollectionId]
+    collection_dates: Mapping[CollectionId, str | None]
+    collection_private: Mapping[CollectionId, bool]
+    # Each collection's sub-collections, for the cycle check.
+    collection_members: Mapping[CollectionId, tuple[CollectionId, ...]]
     image_ids: frozenset[str]
     video_ids: frozenset[str]
     # media_id → album_id (for checking if media comes from a private album)
     media_album: Mapping[str, AlbumId]
-    # collection_id → range, for every dated chapter in the gallery. Built
+    # The range of every dated chapter in the gallery. Built
     # gallery-wide (not per year directory) so chapters filed under different
     # ``collections/YYYY/`` directories are still compared with each other.
-    chapters: Mapping[str, _ChapterRange]
+    chapters: Mapping[CollectionId, _ChapterRange]
     # Albums whose album or media metadata cannot be read: what they hold is
     # missing from the lookup, so a member they hold may read as missing.
     unreadable_albums: tuple[Path, ...] = ()

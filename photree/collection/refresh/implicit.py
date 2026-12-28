@@ -37,7 +37,7 @@ from photree.common.filechanges import (
     remove_empty_dir,
     rename_path,
 )
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
@@ -160,7 +160,7 @@ def _plan_update(
 def _plan_create(
     gallery_dir: Path,
     target: SeriesTarget,
-    new_id: Callable[[], str],
+    new_id: Callable[[], CollectionId],
 ) -> _Create:
     return _Create(
         name=target.collection_name,
@@ -179,7 +179,7 @@ def _plan(
     gallery_dir: Path,
     existing: tuple[ExistingCollection, ...],
     matches: list[GroupMatch],
-    new_id: Callable[[], str],
+    new_id: Callable[[], CollectionId],
 ) -> ImplicitPlan:
     index = ImplicitIndex.build(existing)
     kept = {m.existing.metadata.id for m in matches if m.existing is not None}
@@ -498,7 +498,7 @@ def plan_implicit_collections(
     albums: tuple[AlbumInfo, ...],
     existing: tuple[ExistingCollection, ...],
     *,
-    new_id: Callable[[], str],
+    new_id: Callable[[], CollectionId],
 ) -> ImplicitPlan | tuple[CollectionRefreshError, ...]:
     """
     Plan the implicit collections to create, update, rename, and delete.

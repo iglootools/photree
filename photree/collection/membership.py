@@ -9,14 +9,19 @@ refresh and ``collection import`` all ask the same question of this graph.
 
 from collections.abc import Mapping, Sequence
 
+from photree.foundation.ids import CollectionId
+
 
 def reachable_collections(
-    start: str,
-    members: Mapping[str, Sequence[str]],
-) -> frozenset[str]:
+    start: CollectionId,
+    members: Mapping[CollectionId, Sequence[CollectionId]],
+) -> frozenset[CollectionId]:
     """Return *start* and every collection reachable from it through *members*."""
 
-    def walk(frontier: frozenset[str], seen: frozenset[str]) -> frozenset[str]:
+    def walk(
+        frontier: frozenset[CollectionId],
+        seen: frozenset[CollectionId],
+    ) -> frozenset[CollectionId]:
         new = frontier - seen
         return (
             walk(
@@ -31,9 +36,9 @@ def reachable_collections(
 
 
 def closes_cycle(
-    collection_id: str,
-    member_id: str,
-    members: Mapping[str, Sequence[str]],
+    collection_id: CollectionId,
+    member_id: CollectionId,
+    members: Mapping[CollectionId, Sequence[CollectionId]],
 ) -> bool:
     """
     Tell whether listing *member_id* in *collection_id* closes a membership cycle.
