@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from photree.album.check import (
     AlbumCheckFailureKind,
     AlbumCheckWarningKind,
+    AlbumIdCheck,
     AlbumIntegrityResult,
     AlbumMediaSourceSummary,
     AlbumPreflightResult,
@@ -58,7 +59,7 @@ from photree.common.output.formatting import (
     indent,
     markup_escape,
 )
-from photree.foundation.ids import AlbumId
+from photree.foundation.ids import MediaId
 
 
 def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> str:
@@ -70,10 +71,14 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "missing dirs"
         case AlbumCheckFailureKind.MISSING_ALBUM_ID:
             return "missing album id"
+        case AlbumCheckFailureKind.INVALID_ALBUM_ID:
+            return "invalid album id"
         case AlbumCheckFailureKind.UNEXPECTED_DIRS:
             return "unexpected dirs"
         case AlbumCheckFailureKind.STALE_MEDIA_METADATA:
             return "media metadata stale"
+        case AlbumCheckFailureKind.INVALID_MEDIA_IDS:
+            return "invalid media ids"
         case AlbumCheckFailureKind.INTEGRITY:
             return "integrity errors"
         case AlbumCheckFailureKind.JPEG:
@@ -150,12 +155,25 @@ def media_source_conflicts_check(conflicts: tuple[MediaSourceName, ...]) -> str:
     )
 
 
-def album_id_check_line(*, has_id: bool, album_id: AlbumId | None = None) -> str:
+def album_id_check_line(check: AlbumIdCheck) -> str:
     """Format the album ID line, as Rich markup."""
-    if has_id and album_id is not None:
-        return f"{CHECK} album id: {format_album_external_id(album_id)}"
-    else:
+    if check.album_id is None:
         return f"{CROSS} album id: missing (.photree/album.yaml)"
+    elif check.is_invalid:
+        return (
+            f"{CROSS} album id: {markup_escape(check.album_id)} is not a valid ID "
+            "(.photree/album.yaml)"
+        )
+    else:
+        return f"{CHECK} album id: {format_album_external_id(check.album_id)}"
+
+
+def invalid_media_ids_line(invalid_ids: Sequence[MediaId]) -> str:
+    """Format the image and video IDs that are not valid ones, as Rich markup."""
+    return (
+        f"{CROSS} media ids: {markup_escape(', '.join(invalid_ids))} not valid "
+        "(.photree/media-ids/)"
+    )
 
 
 def media_metadata_check_line(check: MediaMetadataCheck) -> str:
@@ -779,10 +797,7 @@ def _format_structure_section(
             "Structure:",
             *(
                 [
-                    album_id_check_line(
-                        has_id=id_check.has_id,
-                        album_id=id_check.album_id,
-                    ),
+                    album_id_check_line(id_check),
                 ]
                 if id_check is not None
                 else []
@@ -805,6 +820,12 @@ def _format_structure_section(
             *(
                 [media_metadata_check_line(result.media_metadata_check)]
                 if result.media_metadata_check is not None
+                else []
+            ),
+            *(
+                [invalid_media_ids_line(result.media_metadata_check.invalid_ids)]
+                if result.media_metadata_check is not None
+                and result.media_metadata_check.invalid_ids
                 else []
             ),
             *(

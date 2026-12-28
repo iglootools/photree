@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 from rich.console import Console
 
-from photree.album.check import AlbumIntegrityResult
+from photree.album.check import AlbumIdCheck, AlbumIntegrityResult
 from photree.album.check.exif_cache_state import (
     ExifCacheStateCheck,
     check_exif_cache_state,
@@ -25,9 +25,11 @@ from photree.album.check.ios import (
     MiscategorizedKind,
 )
 from photree.album.check.output.album import (
+    album_id_check_line,
     format_exif_cache_check,
     format_face_state_check,
     format_integrity_checks,
+    invalid_media_ids_line,
 )
 from photree.album.check.output.derived import derived_failures_report
 from photree.album.check.output.troubleshoot import (
@@ -61,6 +63,7 @@ from photree.album.store.media_source import (
     std_media_source,
 )
 from photree.albums.output.check import duplicate_ids_report
+from photree.foundation.ids import AlbumId, MediaId
 
 MAIN = ios_media_source("main")
 
@@ -408,6 +411,18 @@ class TestDerivedFailuresReport:
         assert "✗ face detection failed for 1 image(s)" in output
         assert "main/0002 (detection): bad image" in output
         assert "Run 'photree album detect-faces --album-dir \"2024 [trip]\"'" in output
+
+
+class TestInvalidIdLines:
+    def test_ids_are_shown_as_written(self) -> None:
+        check = AlbumIdCheck(has_id=True, album_id=AlbumId("[bad]"))
+
+        assert _render(album_id_check_line(check)) == (
+            "✗ album id: [bad] is not a valid ID (.photree/album.yaml)\n"
+        )
+        assert _render(invalid_media_ids_line([MediaId("[a]"), MediaId("b")])) == (
+            "✗ media ids: [a], b not valid (.photree/media-ids/)\n"
+        )
 
 
 class TestDuplicateIdsReport:

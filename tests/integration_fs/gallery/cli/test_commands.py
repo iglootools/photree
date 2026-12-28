@@ -1,9 +1,16 @@
 from collections.abc import Callable
 from pathlib import Path
+from typing import Literal
 
 import pytest
 
 from photree.album.id import generate_album_id
+from photree.album.store.media_metadata import (
+    MediaMetadata,
+    MediaSourceMediaMetadata,
+    save_media_metadata,
+)
+from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
@@ -17,9 +24,16 @@ from photree.foundation.gallery_metadata import (
     GALLERY_YAML,
     load_gallery_metadata,
 )
+from photree.foundation.ids import CollectionId, MediaId
 from photree.foundation.layout import PHOTREE_DIR, SHARE_SENTINEL
 from tests.fakes import invoke_cli
-from tests.testkit import make_gallery, write_file
+from tests.testkit import (
+    CollectionFields,
+    make_gallery,
+    make_gallery_album,
+    make_gallery_collection,
+    write_file,
+)
 
 
 def _setup_album(gallery: Path, name: str) -> Path:
@@ -78,6 +92,78 @@ class TestGalleryCheckPhases:
             "'photree collection check --dir "
             '"gallery/collections/2024/2024-07 - Summer" --gallery-dir "gallery"\''
         ) in result.output
+
+    @pytest.mark.parametrize(
+        ("field", "member"),
+        [
+            ("albums", "album"),
+            ("collections", "collection"),
+            ("images", "image"),
+            ("videos", "video"),
+        ],
+    )
+    def test_member_id_that_is_not_a_uuid_fails(
+        self,
+        tmp_path: Path,
+        field: Literal["albums", "collections", "images", "videos"],
+        member: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        fields: CollectionFields = {}
+        fields[field] = ["not-a-uuid"]
+        make_gallery_collection(gallery, "2024-07 - Summer", **fields)
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert f"{member} not-a-uuid is not a valid ID" in result.output
+        assert "Face clusters:" in result.output
+
+    def test_collection_id_that_is_not_a_uuid_fails(self, tmp_path: Path) -> None:
+        """Regression: the collection passed."""
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        col_dir, _ = make_gallery_collection(gallery, "2024-07 - Summer")
+        save_collection_metadata(
+            col_dir,
+            CollectionMetadata(
+                id=CollectionId("not-a-uuid"),
+                members=CollectionMembers.MANUAL,
+                lifecycle=CollectionLifecycle.EXPLICIT,
+            ),
+        )
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "id: not-a-uuid is not a valid ID" in result.output
+
+    def test_album_and_media_ids_that_are_not_uuids_fail(self, tmp_path: Path) -> None:
+        """Regression: the album said "badly formed", its duplicate a traceback."""
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        for name in ("2024-07-14 - Trip", "2024-07-15 - Hike"):
+            album_dir, _ = make_gallery_album(gallery, name, album_id="not-a-uuid")
+            save_media_metadata(
+                album_dir,
+                MediaMetadata(
+                    media_sources={
+                        DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                            images={MediaId("[bad]"): MediaKey("0001")},
+                        ),
+                    },
+                ),
+            )
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert isinstance(result.exception, SystemExit)
+        # The labels wrap at the width of the terminal.
+        output = " ".join(result.output.split())
+        assert "invalid album id" in output
+        assert "invalid media ids" in output
+        assert "duplicate album id: not-a-uuid" in result.output
+        assert "duplicate media id: [bad]" in result.output
+        assert "Face clusters:" in result.output
 
     def test_temp_file_a_killed_write_left_is_reported(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)

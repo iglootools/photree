@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from photree.album.id import generate_media_id
+from photree.album.id import generate_album_id, generate_media_id
 from photree.album.naming import NamingIssueCode
 from photree.album.store.media_metadata import (
     MediaMetadata,
@@ -52,7 +52,7 @@ class TestCheckMemberExistence:
         col_dir, _ = make_gallery_collection(
             gallery,
             "2024-07 - July",
-            albums=["nonexistent-id"],
+            albums=[generate_album_id()],
         )
 
         lookup = build_gallery_lookup(gallery)
@@ -65,7 +65,7 @@ class TestCheckMemberExistence:
         col_dir, _ = make_gallery_collection(
             gallery,
             "2024-07 - July",
-            images=["nonexistent-id"],
+            images=[generate_media_id()],
         )
 
         lookup = build_gallery_lookup(gallery)
@@ -98,7 +98,7 @@ class TestCheckMemberExistence:
         col_dir, _ = make_gallery_collection(
             gallery,
             "2024-07 - July",
-            collections=["nonexistent-id"],
+            collections=[generate_collection_id()],
         )
 
         lookup = build_gallery_lookup(gallery)
