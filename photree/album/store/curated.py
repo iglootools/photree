@@ -174,7 +174,7 @@ def _with_entries(text: str, key: str, field: str, values: Sequence[str]) -> str
     return f"{before}{separator}{header}{entries}{rest}"
 
 
-def _checked(path: Path, text: str, wanted: Mapping[str, object]) -> str:
+def check_curated_text(path: Path, text: str, wanted: Mapping[str, object]) -> str:
     """
     Return *text*, the new content of *path*, when it says what is *wanted*.
 
@@ -190,7 +190,8 @@ def _checked(path: Path, text: str, wanted: Mapping[str, object]) -> str:
     return text
 
 
-def _write_text(path: Path, text: str) -> None:
+def write_curated_text(path: Path, text: str) -> None:
+    """Write *text* to the curated file at *path*, so that the command can undo it."""
     make_dirs(path.parent)
     with replacing(path), replaced_file(path) as f:
         f.write(text.encode())
@@ -220,14 +221,14 @@ def plan_entries(
         return None
     updated = _with_entries(text, key, field, missing)
     wanted = {**before, key: [*({field: v} for v in missing), *listed]}
-    return _checked(path, updated, wanted)
+    return check_curated_text(path, updated, wanted)
 
 
 def add_entries(album_dir: Path, key: str, field: str, values: Sequence[str]) -> None:
     """Add to ``activities.yaml`` what :func:`plan_entries` says it lacks."""
     updated = plan_entries(album_dir, key, field, values)
     if updated is not None:
-        _write_text(activities_path(album_dir), updated)
+        write_curated_text(activities_path(album_dir), updated)
 
 
 def add_activities(album_dir: Path, types: Sequence[Activity]) -> None:
@@ -310,14 +311,14 @@ def plan_activities_removal(album_dir: Path, types: Sequence[Activity]) -> str |
         else kept
     )
     left = [e for e, is_gone in zip(entries, removed, strict=True) if not is_gone]
-    return _checked(path, updated, {**before, "activities": left})
+    return check_curated_text(path, updated, {**before, "activities": left})
 
 
 def remove_activities(album_dir: Path, types: Sequence[Activity]) -> None:
     """Remove the entries of *types* from the activities of *album_dir*."""
     updated = plan_activities_removal(album_dir, types)
     if updated is not None:
-        _write_text(activities_path(album_dir), updated)
+        write_curated_text(activities_path(album_dir), updated)
 
 
 def plan_activity_rename(album_dir: Path, old: Activity, new: Activity) -> str | None:
@@ -352,14 +353,14 @@ def plan_activity_rename(album_dir: Path, old: Activity, new: Activity) -> str |
         {**e, "type": new} if isinstance(e, dict) and e.get("type") == old else e
         for e in (listed if isinstance(listed, list) else [])
     ]
-    return _checked(path, updated, {**before, "activities": renamed})
+    return check_curated_text(path, updated, {**before, "activities": renamed})
 
 
 def rename_activity(album_dir: Path, old: Activity, new: Activity) -> None:
     """Make the change :func:`plan_activity_rename` plans."""
     updated = plan_activity_rename(album_dir, old, new)
     if updated is not None:
-        _write_text(activities_path(album_dir), updated)
+        write_curated_text(activities_path(album_dir), updated)
 
 
 def plan_album_kind(album_dir: Path, kind: AlbumKind) -> str | None:
@@ -383,7 +384,7 @@ def plan_album_kind(album_dir: Path, kind: AlbumKind) -> str | None:
         flags=re.MULTILINE,
     )
     separator = "\n" if text and not text.endswith("\n") else ""
-    return _checked(
+    return check_curated_text(
         path,
         updated if found else f"{text}{separator}{line}\n",
         {**before, "kind": str(kind)},
@@ -394,7 +395,7 @@ def set_album_kind(album_dir: Path, kind: AlbumKind) -> None:
     """Write the *kind* of *album_dir* in its ``metadata.yaml``."""
     updated = plan_album_kind(album_dir, kind)
     if updated is not None:
-        _write_text(curated_metadata_path(album_dir), updated)
+        write_curated_text(curated_metadata_path(album_dir), updated)
 
 
 def find_curated_files(album_dir: Path) -> list[Path]:
