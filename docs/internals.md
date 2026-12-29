@@ -1354,13 +1354,19 @@ a face is to be detected, from the URL and sha256 pinned in
 
 Detection runs on a thumbnail, not the original, since OpenCV cannot read HEIC
 or DNG: `sips` resizes each image of `orig-img/` (videos are never scanned) to
-640 pixels on its longest side, into a temporary directory. The thumbnails are
-made in parallel, then each is analyzed in turn:
+1600 pixels on its longest side, never enlarging it, into a temporary directory.
+The thumbnails are made in parallel, then each is analyzed in turn:
 
 1. **RetinaFace** finds each face: its bounding box, a detection score, and 5
-   landmarks (eyes, nose, mouth corners).
+   landmarks (eyes, nose, mouth corners). It looks at the thumbnail fitted in a
+   square of 1280 pixels.
 2. **ArcFace** turns each face into a 512-dimensional, L2-normalized embedding:
    faces of one person give nearby vectors.
+
+The sizes are what tells the faces of a group photo apart. At 640 pixels for
+both, the usual values, the faces at the back are a few pixels wide: some are
+missed, and the embedding of many of the others is like nobody's. Larger ones
+take about as long as making the thumbnail, and find little more.
 
 InsightFace runs on `CoreMLExecutionProvider` where it is available (Apple
 silicon), falling back to the CPU. Boxes and landmarks are in thumbnail pixels;
@@ -1401,7 +1407,7 @@ Processing state:
 
 ```yaml
 model-name: buffalo_l
-model-version: "1.0"
+model-version: "1.1"
 processed-keys:
   "0410":
     mtime: 1712345678.123
@@ -1409,8 +1415,8 @@ processed-keys:
     face-count: 2
     orig-width: 4032
     orig-height: 3024
-    thumb-width: 640
-    thumb-height: 480
+    thumb-width: 1600
+    thumb-height: 1200
 ```
 
 A face data or state file that exists but cannot be read is an error, never
@@ -1907,7 +1913,7 @@ arguments, never through a shell.
 | Command                                                                              | Purpose                                                                                                                 |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | `sips -s format jpeg <src> --out <dst>`                                              | Convert a HEIC, HEIF or DNG image to JPEG for `<name>-jpg/`                                                             |
-| `sips -s format jpeg --resampleHeightWidthMax 640 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
+| `sips -s format jpeg --resampleHeightWidthMax 1600 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
 | `sips -g pixelWidth -g pixelHeight <path>`                                           | Read an image's size, to scale face boxes                                                                               |
 | `exiftool -stay_open True -@ - -common_args -G -n` (started by PyExifTool)           | Read capture timestamps during refresh and checks, one process for the whole run                                        |
 | `exiftool -json -<tag>… -@ -`                                                        | Read each file's timestamp for `fix-exif`'s plan                                                                        |

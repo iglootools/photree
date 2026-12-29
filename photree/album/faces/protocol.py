@@ -17,11 +17,15 @@ FACES_DATA_SUFFIX = ".npz"
 OLD_THUMBS_DIR_SUFFIX = "-thumbs"
 """Suffix of the directories older versions kept thumbnails in: only deleted now."""
 
-THUMB_MAX_DIMENSION = 640
+THUMB_MAX_DIMENSION = 1600
 """Maximum pixel dimension for face detection thumbnails."""
 
+DETECTOR_SIZE = 1280
+"""The side, in pixels, of the square a thumbnail is fitted in to find its faces."""
+
 DEFAULT_MODEL_NAME = "buffalo_l"
-DEFAULT_MODEL_VERSION = "1.0"
+DEFAULT_MODEL_VERSION = "1.1"
+"""Changed with the model, or with the sizes above: every image is detected again."""
 
 # InsightFace embedding dimension for buffalo_l / ArcFace
 EMBEDDING_DIM = 512
