@@ -197,6 +197,13 @@ class TestCheckCollectionNaming:
                 "2024-07 - Trip",
             ),
             ("A" * 256, NamingIssueCode.NAME_TOO_LONG, ""),
+            ("Trip : Day 1", NamingIssueCode.UNPORTABLE_CHARACTER, "Trip : Day 1"),
+            (
+                "To be continued...",
+                NamingIssueCode.UNPORTABLE_ENDING,
+                "To be continued...",
+            ),
+            ("Nul", NamingIssueCode.DEVICE_NAME, "Nul"),
         ],
     )
     def test_name_breaking_a_rule_reports_its_issue(

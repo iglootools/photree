@@ -3,7 +3,11 @@
 from collections.abc import Mapping
 
 from photree.foundation.metadata_io import InvalidMetadataError, MetadataErrorKind
-from photree.foundation.name_rules import InvalidReplacementError, ReplacementProblem
+from photree.foundation.name_rules import (
+    UNPORTABLE_CHARACTERS,
+    InvalidReplacementError,
+    ReplacementProblem,
+)
 
 
 def format_metadata_problem(exc: InvalidMetadataError) -> str:
@@ -51,6 +55,8 @@ def format_invalid_replacement(exc: InvalidReplacementError) -> str:
                 "both sides must be written as names are: single spaces, plain "
                 "quotes and dashes, → for an arrow"
             )
+        case ReplacementProblem.UNPORTABLE:
+            reason = f"names cannot hold any of {' '.join(UNPORTABLE_CHARACTERS)}"
         case ReplacementProblem.UNSTABLE:
             reason = f'another replacement would change "{exc.target}" again'
         case ReplacementProblem.SEVERAL_PLACES:

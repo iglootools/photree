@@ -80,6 +80,8 @@ Enforce and validate a structured naming convention for album directories.
 - Normalized names: one way to write arrows, quotes, dashes, spaces and accents,
   plus the gallery's own replacements (`National Park` → `NP`, `Alberta` →
   `AB`), checked everywhere and applied by `--normalize-names`
+- Portable names: refuses what Windows drives, WSL2 or MEGA cannot store, such
+  as `:` and `?`
 - Cross-album date collision detection (warns when unrelated albums share the
   same date)
 - EXIF timestamp validation: checks that media file timestamps match the album
