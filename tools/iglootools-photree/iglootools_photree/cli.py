@@ -1,10 +1,9 @@
 """The `iglootools-photree` command."""
 
 from pathlib import Path
-from typing import Annotated
 
 import typer
-from iglootools.api import regenerate_sections, warn
+from iglootools.api import CHECK_OPTION, regenerate_sections, warn
 
 from iglootools_photree import configdocs
 
@@ -26,10 +25,7 @@ def _docs() -> None:
 @docs_app.command("config-reference")
 def generate_config_reference(
     *,
-    check: Annotated[
-        bool,
-        typer.Option("--check", help="Fail if the document is out of date."),
-    ] = False,
+    check: CHECK_OPTION = False,
 ) -> None:
     """Regenerate the field tables of docs/config-reference.md."""
     try:

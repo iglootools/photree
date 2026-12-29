@@ -17,6 +17,8 @@ from pathlib import Path
 from types import NoneType, UnionType
 from typing import TYPE_CHECKING
 
+from iglootools.api import render_table
+
 from photree.common.kebab import kebab
 from photree.config.protocol import ExporterProfile, ImporterConfig, toml_key
 
@@ -100,22 +102,19 @@ def generate_table(config_cls: type[DataclassInstance]) -> str:
     """
     hints = typing.get_type_hints(config_cls)
 
-    def row(field: dataclasses.Field[object]) -> str:
+    def row(field: dataclasses.Field[object]) -> tuple[str, ...]:
         annotation = _non_optional(hints[field.name])
         required = field.default is dataclasses.MISSING
         return (
-            f"| `{toml_key(field.name)}`"
-            f" | {_format_type(annotation, required=required)}"
-            f" | {_format_default(field)}"
-            f" | {_format_description(field, annotation)} |"
+            f"`{toml_key(field.name)}`",
+            _format_type(annotation, required=required),
+            _format_default(field),
+            _format_description(field, annotation),
         )
 
-    return "\n".join(
-        [
-            "| Key | Type | Default | Description |",
-            "|---|---|---|---|",
-            *(row(f) for f in dataclasses.fields(config_cls)),
-        ],
+    return render_table(
+        ("Key", "Type", "Default", "Description"),
+        map(row, dataclasses.fields(config_cls)),
     )
 
 
