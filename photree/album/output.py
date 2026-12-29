@@ -23,6 +23,7 @@ from photree.album.naming import (
 from photree.album.store.media_source import MediaSourceName
 from photree.common.fs import relative_path
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.name_rules import find_unportable_characters
 from photree.foundation.output import format_metadata_problem
 
 
@@ -84,6 +85,25 @@ def format_naming_issue(issue: NamingIssue) -> str:
             return (
                 f'"{issue.text}" has a long dash beside a space: write " - " to '
                 'separate two fields, or "-" without spaces inside one'
+            )
+        case NamingIssueCode.UNPORTABLE_CHARACTER:
+            found = " ".join(
+                character if character.isprintable() else repr(character)
+                for character in find_unportable_characters(issue.text)
+            )
+            return (
+                f'{issue.field} "{issue.text}" contains {found}, which Windows '
+                "drives and some cloud storage refuse: write it another way"
+            )
+        case NamingIssueCode.UNPORTABLE_ENDING:
+            return (
+                f'"{issue.text}" ends with a dot or a space, which Windows drops: '
+                "remove it"
+            )
+        case NamingIssueCode.DEVICE_NAME:
+            return (
+                f'"{issue.text}" is the name of a device on Windows: write it '
+                "another way"
             )
         case NamingIssueCode.EMPTY_TITLE:
             return "title is required but empty"

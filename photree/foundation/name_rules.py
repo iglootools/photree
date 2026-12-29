@@ -1,12 +1,16 @@
 """
 The rules that give a name one way to be written.
 
-Two sets of rules, applied by the album and collection naming modules:
+Applied by the album and collection naming modules:
 
 - **The text rules** (:func:`normalize_text`) hold everywhere: one form for
   accents, arrows, quotes, dashes and spaces.
 - **The replacements** (:class:`NameRules`) are a gallery's own, such as ``NP``
   for ``National Park``.
+
+It also finds what a name cannot hold because some place it may be copied to
+refuses it: :func:`find_unportable_characters`, :func:`has_unportable_ending` and
+:func:`is_device_name`.
 
 They live in the foundation layer because ``gallery.yaml`` holds the
 replacements and checks them as it loads.
@@ -33,8 +37,8 @@ _INVISIBLE_RE = re.compile(
 _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(pattern), replacement)
     for pattern, replacement in (
-        (r"[\u2018\u2019\u201b]", "'"),
-        (r"[\u201c\u201d\u201e\u201f]", '"'),
+        # Double quotes too: Windows refuses '"' in a name.
+        (r"[\u2018\u2019\u201b\u201c\u201d\u201e\u201f\"]", "'"),
         (r"\u2026", "..."),
         # Two-way arrows first: they contain a one-way arrow.
         (rf"\s*(?:<[-={_LONG_DASHES}]+>|\u2194)\s*", " \u2194 "),
@@ -59,6 +63,24 @@ _TEXT_RULES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
 _SPACED_DASH_RE = re.compile(rf"\S*(?:\s[{_LONG_DASHES}]|[{_LONG_DASHES}]\s)\S*")
 
 
+UNPORTABLE_CHARACTERS = ':<>\\|?*"'
+"""
+The characters a name cannot hold, besides the ``/`` of paths and control characters.
+
+Windows refuses each of them, on its own drives and through WSL2, and rclone
+cannot open a folder of MEGA with a ``:`` in its name. :func:`normalize_text`
+replaces the ``"``, so only a name that is not normalized holds one.
+"""
+
+_UNPORTABLE_RE = re.compile(rf"[{re.escape(UNPORTABLE_CHARACTERS)}\x00-\x1f\x7f]")
+
+# With an extension as without: Windows reads "NUL.old" as the device too.
+_DEVICE_NAME_RE = re.compile(
+    r"(?:CON|PRN|AUX|NUL|(?:COM|LPT)[0-9\u00b9\u00b2\u00b3]) *(?:\..*)?",
+    re.IGNORECASE,
+)
+
+
 def normalize_text(text: str) -> str:
     """Return *text* as the text rules write it. Applying it again changes nothing."""
     result = _INVISIBLE_RE.sub("", nfc(text))
@@ -73,6 +95,21 @@ def find_spaced_dashes(text: str) -> tuple[str, ...]:
     return tuple(m.group(0).strip() for m in _SPACED_DASH_RE.finditer(text))
 
 
+def find_unportable_characters(text: str) -> tuple[str, ...]:
+    """Return each character of *text* that a name cannot hold, once."""
+    return tuple(dict.fromkeys(_UNPORTABLE_RE.findall(text)))
+
+
+def has_unportable_ending(name: str) -> bool:
+    """Return whether *name* ends with a dot or a space, which Windows drops."""
+    return name.endswith((".", " "))
+
+
+def is_device_name(name: str) -> bool:
+    """Return whether Windows reads *name* as a device, such as ``NUL`` or ``COM1``."""
+    return _DEVICE_NAME_RE.fullmatch(name) is not None
+
+
 class ReplacementProblem(StrEnum):
     """Why a replacement cannot be used."""
 
@@ -81,6 +118,8 @@ class ReplacementProblem(StrEnum):
     """It holds text with a meaning in a name: a separator, ``@``, ``/``, a tag."""
     NOT_NORMALIZED = auto()
     """The text rules would rewrite it, so it would never match, or never stay."""
+    UNPORTABLE = auto()
+    """It holds a character that names cannot."""
     UNSTABLE = auto()
     """Another replacement would rewrite its result."""
     SEVERAL_PLACES = auto()
@@ -181,6 +220,8 @@ class NameRules:
                 return ReplacementProblem.RESERVED_TEXT
             case _ if any(normalize_text(t) != t for t in texts):
                 return ReplacementProblem.NOT_NORMALIZED
+            case _ if any(find_unportable_characters(t) for t in texts):
+                return ReplacementProblem.UNPORTABLE
             case _ if is_place and any("," in t for t in texts):
                 return ReplacementProblem.SEVERAL_PLACES
             case _ if rewritten != target:

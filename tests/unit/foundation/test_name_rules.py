@@ -7,6 +7,9 @@ from photree.foundation.name_rules import (
     NameRules,
     ReplacementProblem,
     find_spaced_dashes,
+    find_unportable_characters,
+    has_unportable_ending,
+    is_device_name,
     normalize_text,
 )
 
@@ -18,7 +21,8 @@ _CASES = [
     pytest.param("A --> B => C", "A → B → C", id="longer arrows"),
     pytest.param("A <-> B", "A ↔ B", id="two-way arrow"),
     pytest.param("L\u2019été", "L'été", id="apostrophe"),
-    pytest.param("\u201cBe\u201d", '"Be"', id="quotes"),
+    pytest.param("\u201cBe\u201d", "'Be'", id="curly double quotes"),
+    pytest.param('"Be"', "'Be'", id="straight double quotes"),
     pytest.param("Wait\u2026", "Wait...", id="ellipsis"),
     pytest.param("Paris\u2013Lyon", "Paris-Lyon", id="dash inside a word"),
     pytest.param("A   B", "A B", id="several spaces"),
@@ -65,6 +69,32 @@ class TestFindSpacedDashes:
         assert find_spaced_dashes("Paris\u2013Lyon - Nice") == ()
 
 
+class TestPortableNames:
+    @pytest.mark.parametrize("character", [*':<>\\|?*"', "\x07", "\x7f"])
+    def test_character_windows_refuses_is_found(self, character: str) -> None:
+        text = f"A {character} B {character}"
+
+        assert find_unportable_characters(text) == (character,)
+
+    def test_other_punctuation_is_portable(self) -> None:
+        text = "Bien sympa ! A, B & C (d) [e] #1 + 'f' → ¡g! 5% ~ $ ; ="
+
+        assert find_unportable_characters(text) == ()
+
+    def test_only_a_dot_or_a_space_at_the_end_is_dropped_by_windows(self) -> None:
+        assert has_unportable_ending("Wait...")
+        assert has_unportable_ending("Wait ")
+        assert not has_unportable_ending("St. John's")
+
+    @pytest.mark.parametrize("name", ["CON", "nul", "Com1", "LPT\u00b9", "NUL.old"])
+    def test_device_of_windows_is_recognized(self, name: str) -> None:
+        assert is_device_name(name)
+
+    @pytest.mark.parametrize("name", ["Concert", "COM", "COM10", "2024 - CON"])
+    def test_name_that_only_holds_that_of_a_device_is_not_one(self, name: str) -> None:
+        assert not is_device_name(name)
+
+
 class TestNameRules:
     @pytest.mark.parametrize(
         ("text", "expected"),
@@ -99,6 +129,7 @@ class TestNameRules:
             ({"NP": "National - Park"}, {}, ReplacementProblem.RESERVED_TEXT),
             ({"at": "@"}, {}, ReplacementProblem.RESERVED_TEXT),
             ({"to": "->"}, {}, ReplacementProblem.NOT_NORMALIZED),
+            ({"Trip": "Trip:"}, {}, ReplacementProblem.UNPORTABLE),
             ({"Mt": "Mount", "Mount": "Mt"}, {}, ReplacementProblem.UNSTABLE),
             ({"Mt": "Mt Mt"}, {}, ReplacementProblem.UNSTABLE),
             ({"AB": "Alb."}, {"Alberta": "AB"}, ReplacementProblem.UNSTABLE),
