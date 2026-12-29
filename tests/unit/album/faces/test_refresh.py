@@ -19,7 +19,6 @@ from photree.album.faces.refresh import (
     needs_processing,
     plan_face_refresh,
     refresh_face_data,
-    reuse_thumbnail,
 )
 from photree.album.faces.store import (
     data_path,
@@ -42,7 +41,7 @@ from tests.fakes import (
     FakeFaceDetector,
     fake_make_thumbnail,
 )
-from tests.testkit import write_file
+from tests.testkit import file_names, write_file
 
 
 def _make_ios_source(album_dir: Path) -> None:
@@ -79,7 +78,7 @@ class TestAnalyzerInjection:
 
 
 def _refuse_thumbnail(key: str, file_name: str, src: Path, dst: Path) -> NoReturn:  # noqa: ARG001 - MakeThumbnailFn's signature
-    message = "the cached thumbnail should be reused"
+    message = "nothing should be detected again"
     raise AssertionError(message)
 
 
@@ -124,7 +123,7 @@ class TestDetection:
         ((_, source),) = result.by_media_source
         assert (source.processed, source.skipped) == (0, 1)
 
-    def test_redetect_reuses_the_thumbnail(self, tmp_path: Path) -> None:
+    def test_redetect_replaces_the_faces(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
         refresh_face_data(
             tmp_path,
@@ -135,7 +134,7 @@ class TestDetection:
         result = refresh_face_data(
             tmp_path,
             analyzer_factory=FakeFaceDetector,
-            make_thumbnail=_refuse_thumbnail,
+            make_thumbnail=fake_make_thumbnail(),
             redetect=True,
         )
 
@@ -145,42 +144,21 @@ class TestDetection:
         assert data is not None
         assert data.count == 1, "re-detection replaces the faces, not adds to them"
 
-    def test_refresh_thumbs_regenerates_and_redetects_unchanged_images(
-        self,
-        tmp_path: Path,
-    ) -> None:
-        """Regression: without --redetect, an unchanged image was left alone."""
+    def test_keeps_no_thumbnail(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
+        write_file(tmp_path / ".photree/cache/faces/main-thumbs/0410.jpg")
+
         refresh_face_data(
             tmp_path,
             analyzer_factory=FakeFaceDetector,
             make_thumbnail=fake_make_thumbnail(),
         )
-        regenerated: list[MediaKey] = []
-        make = fake_make_thumbnail()
 
-        def _recording_thumbnail(
-            key: MediaKey,
-            file_name: str,
-            src: Path,
-            dst: Path,
-        ) -> ThumbnailResult:
-            regenerated.append(key)
-            return make(key, file_name, src, dst)
-
-        result = refresh_face_data(
-            tmp_path,
-            analyzer_factory=FakeFaceDetector,
-            make_thumbnail=_recording_thumbnail,
-            refresh_thumbs=True,
-        )
-
-        assert regenerated == ["0410"]
-        ((_, source),) = result.by_media_source
-        assert (source.processed, source.faces_detected) == (1, 1)
-        data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
-        assert data is not None
-        assert data.count == 1, "re-detection replaces the faces, not adds to them"
+        assert file_names(tmp_path / ".photree/cache/faces") == {
+            "main.npz",
+            "main.yaml",
+        }
+        assert not (tmp_path / ".photree/cache/faces/main-thumbs").exists()
 
     def test_removed_image_is_pruned(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
@@ -201,7 +179,6 @@ class TestDetection:
         data = load_face_data(tmp_path, DEFAULT_MEDIA_SOURCE)
         assert data is not None
         assert list(data.keys) == ["0411"]
-        assert not (tmp_path / ".photree/cache/faces/main-thumbs/0410.jpg").exists()
 
     def test_unreadable_thumbnail_is_a_detection_failure(self, tmp_path: Path) -> None:
         _make_ios_source(tmp_path)
@@ -452,31 +429,6 @@ class TestFailureAccounting:
         assert source.processed == 0
         assert [f.key for f in source.failures] == ["0410"]
         assert source.failures[0].stage == FaceFailureStage.THUMBNAIL
-
-
-class TestReuseThumbnail:
-    def test_without_previous_state_is_a_failure(self, tmp_path: Path) -> None:
-        result = reuse_thumbnail(
-            MediaKey("0410"),
-            "IMG_0410.HEIC",
-            tmp_path / "x.jpg",
-            None,
-        )
-
-        assert isinstance(result, FaceFailure)
-        assert result.stage == FaceFailureStage.THUMBNAIL
-
-    def test_keeps_original_dimensions_from_state(self, tmp_path: Path) -> None:
-        """Reused thumbnails used to record a 0x0 original."""
-        result = reuse_thumbnail(
-            MediaKey("0410"),
-            "IMG_0410.HEIC",
-            tmp_path / "0410.jpg",
-            _processed(4032, 3024),
-        )
-
-        assert isinstance(result, ThumbnailResult)
-        assert (result.orig_width, result.orig_height) == (4032, 3024)
 
 
 class TestDetectSingle:

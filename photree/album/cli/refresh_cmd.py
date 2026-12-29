@@ -75,17 +75,7 @@ def refresh_cmd(
         bool,
         typer.Option(
             "--redetect-faces",
-            help="Re-run face detection on all images (reuses cached thumbnails).",
-        ),
-    ] = False,
-    refresh_face_thumbs: Annotated[
-        bool,
-        typer.Option(
-            "--refresh-face-thumbs",
-            help=(
-                "Regenerate every face thumbnail from its original and re-run "
-                "face detection on all images."
-            ),
+            help="Detect the faces of all images again.",
         ),
     ] = False,
 ) -> None:
@@ -116,7 +106,6 @@ def refresh_cmd(
                     faces=(
                         FaceRefreshStep(
                             redetect=redetect_faces,
-                            refresh_thumbs=refresh_face_thumbs,
                         )
                         if faces_enabled
                         else None
@@ -143,7 +132,6 @@ def refresh_cmd(
                 force_jpeg=refresh_jpeg,
                 force_exif_cache=refresh_exif_cache,
                 redetect_faces=redetect_faces,
-                refresh_face_thumbs=refresh_face_thumbs,
                 max_workers=runtime.cpu_count(),
             ),
         )

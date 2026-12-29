@@ -28,7 +28,6 @@ def refresh_retry_flags(
     force_jpeg: bool,
     force_exif_cache: bool,
     redetect_faces: bool,
-    refresh_face_thumbs: bool,
     dry_run: bool,
 ) -> list[tuple[str, bool]]:
     """Pair each flag a ``refresh`` retry repeats with whether the run used it."""
@@ -37,7 +36,6 @@ def refresh_retry_flags(
         ("--refresh-jpeg", force_jpeg),
         ("--refresh-exif-cache", force_exif_cache),
         ("--redetect-faces", redetect_faces),
-        ("--refresh-face-thumbs", refresh_face_thumbs),
         ("--dry-run", dry_run),
     ]
 
@@ -51,7 +49,6 @@ def run_batch_refresh(
     force_jpeg: bool = False,
     force_exif_cache: bool = False,
     redetect_faces: bool = False,
-    refresh_face_thumbs: bool = False,
     faces_enabled_for: Callable[[Path], bool] = resolve_faces_enabled,
     runtime: Runtime,
     gallery_refresh: GalleryRefresh | None = None,
@@ -85,7 +82,6 @@ def run_batch_refresh(
             force_jpeg=force_jpeg,
             force_exif_cache=force_exif_cache,
             redetect_faces=redetect_faces,
-            refresh_face_thumbs=refresh_face_thumbs,
             display_fn=make_display_fn(display_base, cwd),
             which=runtime.which,
             max_workers=runtime.cpu_count(),
@@ -114,7 +110,6 @@ def run_batch_refresh(
                 force_jpeg=force_jpeg,
                 force_exif_cache=force_exif_cache,
                 redetect_faces=redetect_faces,
-                refresh_face_thumbs=refresh_face_thumbs,
                 dry_run=dry_run,
             ),
         ),

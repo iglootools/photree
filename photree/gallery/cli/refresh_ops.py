@@ -55,7 +55,6 @@ def run_gallery_refresh(
     force_jpeg: bool = False,
     force_exif_cache: bool = False,
     redetect_faces: bool = False,
-    refresh_face_thumbs: bool = False,
     runtime: Runtime,
 ) -> None:
     """
@@ -76,7 +75,6 @@ def run_gallery_refresh(
             force_jpeg=force_jpeg,
             force_exif_cache=force_exif_cache,
             redetect_faces=redetect_faces,
-            refresh_face_thumbs=refresh_face_thumbs,
             runtime=runtime,
         )
     cwd = runtime.cwd()
@@ -85,7 +83,7 @@ def run_gallery_refresh(
     cluster_faces_if_enabled(
         gallery_dir,
         dry_run=dry_run,
-        force_full=redetect_faces or refresh_face_thumbs,
+        force_full=redetect_faces,
     )
     taken_in = take_in_staged_recordings(gallery_dir, cwd, dry_run=dry_run)
     tracks_read = _refresh_gps_tracks(gallery_dir, cwd, dry_run=dry_run)

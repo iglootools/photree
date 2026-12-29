@@ -477,7 +477,6 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
       bounds.yaml           the box around the located files (see Album bounds)
       faces/main.npz        face data (see Face Detection)
       faces/main.yaml
-      faces/main-thumbs/
   to-import-ios-main/       iOS selection for media source "main" (input)
   to-import-ios-main.csv    the same, as a CSV
   to-import-std-nelu/       std files to import into "nelu" (input)
@@ -1131,7 +1130,7 @@ skipped when its check finds it fresh, each forced by an option:
 | 2. JPEG dirs (`<name>-jpg/`) | a JPEG is missing or extra; the dir is marked for rebuild; or step 1 rebuilt the source's `<name>-img/` | `--refresh-jpeg` |
 | 3. Media IDs | `media-ids` is out of sync with the archive | (none) |
 | 4. EXIF cache | per file: new, or its mtime changed | `--refresh-exif-cache` |
-| 5. Face detection | per image: new, its mtime changed, or the model changed | `--redetect-faces`, `--refresh-face-thumbs` |
+| 5. Face detection | per image: new, its mtime changed, or the model changed | `--redetect-faces` |
 
 Before step 1, the markers of directories no media source owns are dropped.
 
@@ -1355,8 +1354,8 @@ a face is to be detected, from the URL and sha256 pinned in
 
 Detection runs on a thumbnail, not the original, since OpenCV cannot read HEIC
 or DNG: `sips` resizes each image of `orig-img/` (videos are never scanned) to
-640 pixels on its longest side, into `.photree/cache/faces/<name>-thumbs/`. The
-thumbnails are made in parallel, then each is analyzed in turn:
+640 pixels on its longest side, into a temporary directory. The thumbnails are
+made in parallel, then each is analyzed in turn:
 
 1. **RetinaFace** finds each face: its bounding box, a detection score, and 5
    landmarks (eyes, nose, mouth corners).
@@ -1372,16 +1371,18 @@ written before photree stored the detector's keypoints holds 5 contour points
 instead, until its images are detected again; nothing reads the landmarks yet.
 
 `--redetect-faces` (`--redetect` on the standalone commands) detects every image
-again, reusing the thumbnails. `--refresh-face-thumbs` (`--refresh-thumbs`)
-regenerates every thumbnail from its original, then detects every image again.
-A model change does both. A thumbnail or detection failure on one image is
-recorded and retried on the next refresh; any other exception is a bug, and
-propagates. Thumbnails of removed images are deleted.
+again, and so does a model change. A thumbnail or detection failure on one image
+is recorded and retried on the next refresh; any other exception is a bug, and
+propagates.
+
+The thumbnails of an album are deleted once its faces are found. Keeping them
+would only help to detect every image again, which is rare. Those that older
+versions kept in `.photree/cache/faces/<name>-thumbs/` are deleted then too.
 
 #### Album face data
 
-Per media source, `.photree/cache/faces/` holds `<name>.npz` (the faces),
-`<name>.yaml` (what was processed) and `<name>-thumbs/`. `album refresh` deletes
+Per media source, `.photree/cache/faces/` holds `<name>.npz` (the faces) and
+`<name>.yaml` (what was processed). `album refresh` deletes
 those of a media source the album no longer has, since the gallery clusters
 every `.npz` file it finds.
 
@@ -1450,7 +1451,7 @@ them that sees the directory replaced meanwhile starts again
 | The threshold differs from the one `clusters.yaml` records | **Full** |
 | No clusters yet, or clusters empty while checksums record data | **Full**, so new faces group with each other |
 | The four files disagree (an interrupted save, an older photree) | **Full** |
-| `--redetect-faces` or `--refresh-face-thumbs` (`gallery refresh`), `--redetect` or `--refresh-thumbs` (`cluster-faces`) | **Full** |
+| `--redetect-faces` (`gallery refresh`), `--redetect` (`cluster-faces`) | **Full** |
 
 A new source with no faces records only its checksum. A full re-cluster reloads
 every album's `.npz` and rebuilds the index; removing every face leaves an empty
@@ -1870,7 +1871,7 @@ agree on what is installed.
 | `collection import`, `collections import` | `exiftool` |
 | `album detect-faces`, `albums detect-faces` | `sips` |
 | `album check`, `albums check`, `gallery check` | `sips`; `exiftool` too with `--refresh-exif-cache` |
-| `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
+| `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` |
 | `album fix-exif` | `exiftool`; `sips` too for an album in a gallery |
 | `album mv-media`, `album rm-media`; `fix --rm-*` and `fix-ios` at every scope | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
 | `album split` | `exiftool`; `sips` too, not with `--no-gallery-refresh` |

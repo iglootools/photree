@@ -11,8 +11,6 @@ def format_face_failure_reason(failure: FaceFailure) -> str:
             return str(failure.cause)
         case FaceFailureKind.NO_THUMBNAIL:
             return "thumbnail generation produced no result"
-        case FaceFailureKind.NO_PREVIOUS_STATE:
-            return "no previous state to reuse thumbnail from"
 
 
 def format_face_failures(

@@ -61,7 +61,6 @@ class FaceRefreshStep:
     """The face step of an album refresh, and how far it redetects."""
 
     redetect: bool = False
-    refresh_thumbs: bool = False
 
 
 @dataclass(frozen=True)
@@ -423,7 +422,6 @@ def refresh_album_derived_data(
     force_exif_cache: bool = False,
     convert_file: ConvertFile | None = None,
     redetect_faces: bool = False,
-    refresh_face_thumbs: bool = False,
 ) -> AlbumRefreshResult:
     """
     Refresh an album's derived data, skipping each step that is up to date.
@@ -443,7 +441,7 @@ def refresh_album_derived_data(
         force_jpeg=force_jpeg,
         force_exif_cache=force_exif_cache,
         faces=(
-            FaceRefreshStep(redetect=redetect_faces, refresh_thumbs=refresh_face_thumbs)
+            FaceRefreshStep(redetect=redetect_faces)
             if analyzer_factory is not None
             else None
         ),
@@ -514,7 +512,6 @@ def carry_out_album_refresh(
             album_dir,
             analyzer_factory=analyzer_factory,
             redetect=plan.faces.redetect,
-            refresh_thumbs=plan.faces.refresh_thumbs,
             max_workers=max_workers,
         )
         if plan.faces is not None

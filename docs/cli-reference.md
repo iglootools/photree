@@ -103,8 +103,7 @@ $ photree album detect-faces [OPTIONS]
 * `-a, --album-dir <dir>`: Album directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
-* `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--redetect`: Detect the faces of all images again.
 * `--help`: Show this message and exit.
 
 ### `photree album export`
@@ -418,8 +417,7 @@ $ photree album refresh [OPTIONS]
 * `--refresh-browsable`: Force rebuild all browsable dirs and JPEGs (skip check gate).
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
-* `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--redetect-faces`: Detect the faces of all images again.
 * `--help`: Show this message and exit.
 
 ### `photree album rm-media`
@@ -647,8 +645,7 @@ $ photree albums detect-faces [OPTIONS]
 * `-a, --album-dir <list[Path]>`: Album directory (repeatable).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
-* `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--redetect`: Detect the faces of all images again.
 * `--help`: Show this message and exit.
 
 ### `photree albums export`
@@ -892,8 +889,7 @@ $ photree albums refresh [OPTIONS]
 * `--refresh-browsable`: Force rebuild all browsable dirs and JPEGs (skip check gate).
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
-* `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--redetect-faces`: Detect the faces of all images again.
 * `--help`: Show this message and exit.
 
 ### `photree albums rename-from-csv`
@@ -1580,8 +1576,7 @@ $ photree gallery cluster-faces [OPTIONS]
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-n, --dry-run`: Print what would happen without modifying files.
-* `--redetect`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--redetect`: Detect the faces of all images again.
 * `--threshold <float>`: Cosine distance threshold for clustering (0.0-1.0). Overrides gallery.yaml.
 * `--help`: Show this message and exit.
 
@@ -1991,8 +1986,7 @@ $ photree gallery refresh [OPTIONS]
 * `--refresh-browsable`: Force rebuild all browsable dirs and JPEGs (skip check gate).
 * `--refresh-jpeg`: Force rebuild all JPEG directories (skip check gate).
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
-* `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
-* `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--redetect-faces`: Detect the faces of all images again.
 * `--help`: Show this message and exit.
 
 ### `photree gallery rename-activity`

@@ -52,7 +52,6 @@ def _detect_one(
     *,
     analyzer_factory: FaceAnalyzerFactory,
     redetect: bool,
-    refresh_thumbs: bool,
     dry_run: bool,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
@@ -60,13 +59,12 @@ def _detect_one(
     if dry_run:
         # Plan only: what the real run would detect, which also reports a
         # corrupt face state as the real run does.
-        plan_face_refresh(album_dir, redetect=redetect, refresh_thumbs=refresh_thumbs)
+        plan_face_refresh(album_dir, redetect=redetect)
         return
     result = refresh_face_data(
         album_dir,
         analyzer_factory=analyzer_factory,
         redetect=redetect,
-        refresh_thumbs=refresh_thumbs,
         max_workers=max_workers,
         make_thumbnail=make_thumbnail,
     )
@@ -81,7 +79,6 @@ def batch_detect_faces(
     analyzer_factory: FaceAnalyzerFactory,
     make_thumbnail: MakeThumbnailFn = generate_thumbnail,
     redetect: bool = False,
-    refresh_thumbs: bool = False,
     dry_run: bool = False,
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_start: OnStart = None,
@@ -100,7 +97,6 @@ def batch_detect_faces(
         _detect_one,
         analyzer_factory=analyzer_factory,
         redetect=redetect,
-        refresh_thumbs=refresh_thumbs,
         dry_run=dry_run,
         max_workers=max_workers,
         make_thumbnail=make_thumbnail,

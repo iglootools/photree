@@ -32,17 +32,7 @@ def cluster_faces_cmd(
         bool,
         typer.Option(
             "--redetect",
-            help="Re-run face detection on all images (reuses cached thumbnails).",
-        ),
-    ] = False,
-    refresh_thumbs: Annotated[
-        bool,
-        typer.Option(
-            "--refresh-thumbs",
-            help=(
-                "Regenerate every face thumbnail from its original and re-run "
-                "face detection on all images."
-            ),
+            help="Detect the faces of all images again.",
         ),
     ] = False,
     threshold: Annotated[
@@ -65,24 +55,23 @@ def cluster_faces_cmd(
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
-    # --redetect / --refresh-thumbs run a full album refresh first, which also
-    # rebuilds the EXIF cache — so those flags widen the requirement set.
+    # --redetect runs a full album refresh first, which also rebuilds the EXIF
+    # cache — so it widens the requirement set.
     require_system_deps(
-        refresh_deps() if (redetect or refresh_thumbs) else FACE_DETECTION_DEPS,
+        refresh_deps() if redetect else FACE_DETECTION_DEPS,
         which=which,
     )
 
     require_valid_threshold(threshold, "--threshold")
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
 
-    if redetect or refresh_thumbs:
+    if redetect:
         albums, display_base = resolve_gallery_albums(resolved)
         run_batch_refresh(
             albums,
             display_base,
             dry_run=dry_run,
             redetect_faces=redetect,
-            refresh_face_thumbs=refresh_thumbs,
             # Asked for by name: detect even when the gallery disables faces.
             faces_enabled_for=lambda _: True,
             runtime=runtime,
@@ -97,5 +86,5 @@ def cluster_faces_cmd(
         ),
         dry_run=dry_run,
         # Every album was detected again: re-cluster from scratch.
-        force_full=redetect or refresh_thumbs,
+        force_full=redetect,
     )

@@ -25,8 +25,6 @@ class FaceFailureKind(StrEnum):
     """The step raised :attr:`FaceFailure.cause`."""
     NO_THUMBNAIL = auto()
     """Thumbnail generation returned no thumbnail."""
-    NO_PREVIOUS_STATE = auto()
-    """A thumbnail to reuse, but no processing state to take its size from."""
 
 
 @dataclass(frozen=True)

@@ -28,17 +28,7 @@ def detect_faces_cmd(
         bool,
         typer.Option(
             "--redetect",
-            help="Re-run face detection on all images (reuses cached thumbnails).",
-        ),
-    ] = False,
-    refresh_thumbs: Annotated[
-        bool,
-        typer.Option(
-            "--refresh-thumbs",
-            help=(
-                "Regenerate every face thumbnail from its original and re-run "
-                "face detection on all images."
-            ),
+            help="Detect the faces of all images again.",
         ),
     ] = False,
 ) -> None:
@@ -56,7 +46,6 @@ def detect_faces_cmd(
         albums,
         display_base,
         redetect=redetect,
-        refresh_thumbs=refresh_thumbs,
         dry_run=dry_run,
         refresh_gallery=gallery_refresh,
         runtime=runtime,

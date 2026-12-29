@@ -46,17 +46,7 @@ def detect_faces_cmd(
         bool,
         typer.Option(
             "--redetect",
-            help="Re-run face detection on all images (reuses cached thumbnails).",
-        ),
-    ] = False,
-    refresh_thumbs: Annotated[
-        bool,
-        typer.Option(
-            "--refresh-thumbs",
-            help=(
-                "Regenerate every face thumbnail from its original and re-run "
-                "face detection on all images."
-            ),
+            help="Detect the faces of all images again.",
         ),
     ] = False,
 ) -> None:
@@ -71,13 +61,12 @@ def detect_faces_cmd(
 
     with exit_on_media_source_conflict(runtime.cwd()):
         result = (
-            _planned(album_dir, redetect=redetect, refresh_thumbs=refresh_thumbs)
+            _planned(album_dir, redetect=redetect)
             if dry_run
             else refresh_face_data(
                 album_dir,
                 analyzer_factory=runtime.face_analyzer_factory,
                 redetect=redetect,
-                refresh_thumbs=refresh_thumbs,
                 max_workers=runtime.cpu_count(),
                 make_thumbnail=runtime.make_face_thumbnail,
             )
@@ -112,13 +101,11 @@ def _planned(
     album_dir: Path,
     *,
     redetect: bool,
-    refresh_thumbs: bool,
 ) -> FaceRefreshResult:
     """Return the counts a refresh would report, from its plan: a dry run."""
     plan = plan_face_refresh(
         album_dir,
         redetect=redetect,
-        refresh_thumbs=refresh_thumbs,
     )
     return FaceRefreshResult(
         by_media_source=tuple(

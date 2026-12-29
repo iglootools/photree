@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from photree.album.faces.detect import (
     DetectedFace,
@@ -28,6 +29,7 @@ from photree.album.faces.protocol import (
 )
 from photree.album.faces.store import (
     FaceData,
+    delete_old_thumbnails,
     filter_face_data,
     has_legacy_face_data,
     load_face_data,
@@ -35,12 +37,10 @@ from photree.album.faces.store import (
     merge_face_data,
     save_face_data,
     save_face_state,
-    thumbs_dir,
 )
 from photree.album.store.file_matching import dedup_media_dict
 from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
-from photree.common.filechanges import derived_change
 from photree.common.fs import list_files
 from photree.common.parallelism import ParallelResult, run_parallel
 from photree.common.progress import FileEnd
@@ -100,7 +100,6 @@ def refresh_face_data(
     model_name: str = DEFAULT_MODEL_NAME,
     model_version: str = DEFAULT_MODEL_VERSION,
     redetect: bool = False,
-    refresh_thumbs: bool = False,
     on_source_start: Callable[[str], None] | None = None,
     on_source_end: FileEnd | None = None,
     max_workers: int | None = None,
@@ -115,9 +114,7 @@ def refresh_face_data(
     is invoked lazily — only once a source actually has images to process —
     and may memoize its result to share one analyzer across albums.
 
-    *redetect* detects every image again, reusing each thumbnail whose
-    original is unchanged; *refresh_thumbs* regenerates every thumbnail from
-    its original and detects every image again.
+    *redetect* detects every image again.
 
     *make_thumbnail* writes the JPEG detection reads; tests pass one that
     needs no ``sips``.
@@ -136,7 +133,6 @@ def refresh_face_data(
                 model_name=model_name,
                 model_version=model_version,
                 redetect=redetect,
-                refresh_thumbs=refresh_thumbs,
                 on_source_start=on_source_start,
                 on_source_end=on_source_end,
                 max_workers=max_workers,
@@ -157,7 +153,6 @@ class FaceSourcePlan:
     current_files: Mapping[MediaKey, str]  # key -> orig filename
     keys_to_process: tuple[MediaKey, ...]
     stale_keys: frozenset[MediaKey]
-    model_changed: bool
     # Every image is detected again, so the old face data is neither read
     # nor kept: --redetect-faces, or a file in the legacy format.
     rebuild: bool
@@ -186,7 +181,6 @@ def plan_face_refresh(
     model_name: str = DEFAULT_MODEL_NAME,
     model_version: str = DEFAULT_MODEL_VERSION,
     redetect: bool = False,
-    refresh_thumbs: bool = False,
 ) -> FaceRefreshPlan:
     """
     Decide which images of each media source a face refresh detects again.
@@ -195,7 +189,7 @@ def plan_face_refresh(
     what a dry run of :func:`refresh_face_data` reports, which plans each
     source the same way as it reaches it. Raises
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` for a
-    corrupt face state, unless *redetect* or *refresh_thumbs*.
+    corrupt face state, unless *redetect*.
     """
     return FaceRefreshPlan(
         by_media_source=tuple(
@@ -207,7 +201,6 @@ def plan_face_refresh(
                     model_name=model_name,
                     model_version=model_version,
                     redetect=redetect,
-                    refresh_thumbs=refresh_thumbs,
                 ),
             )
             for ms in discover_media_sources(album_dir)
@@ -222,11 +215,7 @@ def _plan_source(
     model_name: str,
     model_version: str,
     redetect: bool,
-    refresh_thumbs: bool,
 ) -> FaceSourcePlan:
-    # A regenerated thumbnail is only read by detection: without
-    # re-detecting, an unchanged image would keep its old thumbnail.
-    redetect = redetect or refresh_thumbs
     existing_state = _load_existing_state(album_dir, ms, redetect=redetect)
     rebuild = redetect or has_legacy_face_data(album_dir, ms.name)
     current_files = _scan_current_images(album_dir, ms)
@@ -244,7 +233,6 @@ def _plan_source(
             ),
         ),
         stale_keys=frozenset(existing_state.processed_keys) - frozenset(current_files),
-        model_changed=model_changed,
         rebuild=rebuild,
     )
 
@@ -259,8 +247,7 @@ def _load_existing_state(
     Load the source's face state, empty when absent.
 
     A corrupt state raises, unless *redetect*: re-detection rebuilds the
-    state, so it starts from an empty one instead. A readable state is still
-    used then, for the thumbnails it lets the refresh reuse.
+    state, so it starts from an empty one instead.
     """
     try:
         return load_face_state(album_dir, ms.name) or FaceProcessingState()
@@ -279,7 +266,6 @@ def _refresh_source(
     model_name: str,
     model_version: str,
     redetect: bool,
-    refresh_thumbs: bool,
     on_source_start: Callable[[str], None] | None,
     on_source_end: FileEnd | None,
     max_workers: int | None,
@@ -294,7 +280,6 @@ def _refresh_source(
         model_name=model_name,
         model_version=model_version,
         redetect=redetect,
-        refresh_thumbs=refresh_thumbs,
     )
     result = (
         planned_result(plan)
@@ -304,7 +289,6 @@ def _refresh_source(
             ms,
             plan,
             get_analyzer=get_analyzer,
-            refresh_thumbs=refresh_thumbs,
             model_name=model_name,
             model_version=model_version,
             max_workers=max_workers,
@@ -323,7 +307,6 @@ def _detect_and_save(
     plan: FaceSourcePlan,
     *,
     get_analyzer: FaceAnalyzerFactory,
-    refresh_thumbs: bool,
     model_name: str,
     model_version: str,
     max_workers: int | None,
@@ -335,14 +318,12 @@ def _detect_and_save(
         ms,
         plan.current_files,
         list(plan.keys_to_process),
-        existing_state=plan.existing_state,
-        refresh_thumbs=refresh_thumbs or plan.model_changed,
         get_analyzer=get_analyzer,
         max_workers=max_workers,
         make_thumbnail=make_thumbnail,
     )
 
-    _delete_stale_thumbnails(thumbs_dir(album_dir, ms.name), set(plan.stale_keys))
+    delete_old_thumbnails(album_dir, ms.name)
     _save_updated_state(
         album_dir,
         ms,
@@ -437,8 +418,6 @@ def _run_detection(
     current_files: Mapping[MediaKey, str],
     keys_to_process: list[MediaKey],
     *,
-    existing_state: FaceProcessingState,
-    refresh_thumbs: bool,
     get_analyzer: FaceAnalyzerFactory,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
@@ -448,27 +427,30 @@ def _run_detection(
     tuple[FaceFailure, ...],
 ]:
     """Return ``(new_faces, new_state_keys, failures)``."""
-    thumb_dir = thumbs_dir(album_dir, ms.name)
-    thumb_results, thumb_failures = _generate_thumbnails(
-        keys_to_process,
-        current_files,
-        album_dir / ms.orig_img_dir,
-        thumb_dir,
-        existing_state=existing_state,
-        regenerate=refresh_thumbs,
-        max_workers=max_workers,
-        make_thumbnail=make_thumbnail,
-    )
+    # Not kept: those of a whole gallery would take tens of gigabytes, for the rare
+    # time that every image is detected again.
+    with TemporaryDirectory(prefix="photree-faces-") as thumb_dir:
+        generated = _generate_thumbnails(
+            keys_to_process,
+            current_files,
+            album_dir / ms.orig_img_dir,
+            Path(thumb_dir),
+            max_workers=max_workers,
+            make_thumbnail=make_thumbnail,
+        )
+        thumb_results = _successes(generated)
+        thumb_failures = _failures(generated)
 
-    # No thumbnails means nothing to detect (e.g. only stale keys to prune) —
-    # avoid loading the model in that case.
-    if not thumb_results:
-        return ([], {}, thumb_failures)
+        # No thumbnails means nothing to detect (e.g. only stale keys to prune) —
+        # avoid loading the model in that case.
+        if not thumb_results:
+            return ([], {}, thumb_failures)
 
-    analyzer = get_analyzer()
-    detection_results = [
-        detect_single(tr, album_dir / ms.orig_img_dir, analyzer) for tr in thumb_results
-    ]
+        analyzer = get_analyzer()
+        detection_results = [
+            detect_single(tr, album_dir / ms.orig_img_dir, analyzer)
+            for tr in thumb_results
+        ]
 
     new_faces = [
         face for faces, _, _ in detection_results if faces is not None for face in faces
@@ -531,25 +513,7 @@ def detect_single(
         return (detected.faces, state_key, None)
 
 
-def _keys_needing_thumbnail(
-    keys: list[MediaKey],
-    current_files: Mapping[MediaKey, str],
-    orig_dir: Path,
-    thumb_dir: Path,
-    *,
-    existing_state: FaceProcessingState,
-    regenerate: bool,
-) -> list[MediaKey]:
-    return [
-        key
-        for key in keys
-        if regenerate
-        or not (thumb_dir / thumb_filename(key)).is_file()
-        or needs_processing(key, current_files[key], orig_dir, existing_state)
-    ]
-
-
-def _generate_new_thumbnails(
+def _generate_thumbnails(
     keys: list[MediaKey],
     current_files: Mapping[MediaKey, str],
     orig_dir: Path,
@@ -583,63 +547,6 @@ def _thumbnail_failure(
     return FaceFailure(key, FaceFailureStage.THUMBNAIL, kind, cause)
 
 
-def _generate_thumbnails(
-    keys: list[MediaKey],
-    current_files: Mapping[MediaKey, str],
-    orig_dir: Path,
-    thumb_dir: Path,
-    *,
-    existing_state: FaceProcessingState,
-    regenerate: bool,
-    max_workers: int | None,
-    make_thumbnail: MakeThumbnailFn,
-) -> tuple[list[ThumbnailResult], tuple[FaceFailure, ...]]:
-    """
-    Generate (or reuse) thumbnails for *keys*.
-
-    A key whose thumbnail fails used to vanish from the returned list, so the
-    image was never analysed and never counted — indistinguishable from one
-    that had no faces. Every failure is returned instead.
-    """
-    derived_change(thumb_dir)
-    thumb_dir.mkdir(parents=True, exist_ok=True)
-
-    needs_thumb = _keys_needing_thumbnail(
-        keys,
-        current_files,
-        orig_dir,
-        thumb_dir,
-        existing_state=existing_state,
-        regenerate=regenerate,
-    )
-    generated = _generate_new_thumbnails(
-        needs_thumb,
-        current_files,
-        orig_dir,
-        thumb_dir,
-        max_workers=max_workers,
-        make_thumbnail=make_thumbnail,
-    )
-    reused = [
-        reuse_thumbnail(
-            key,
-            current_files[key],
-            thumb_dir / thumb_filename(key),
-            existing_state.processed_keys.get(key),
-        )
-        for key in keys
-        if key not in needs_thumb
-    ]
-
-    return (
-        [
-            *_successes(generated),
-            *(tr for tr in reused if isinstance(tr, ThumbnailResult)),
-        ],
-        (*_failures(generated), *(f for f in reused if isinstance(f, FaceFailure))),
-    )
-
-
 def _successes(
     generated: list[ParallelResult[MediaKey, ThumbnailResult]],
 ) -> list[ThumbnailResult]:
@@ -648,8 +555,8 @@ def _successes(
 
 def _failures(
     generated: list[ParallelResult[MediaKey, ThumbnailResult]],
-) -> list[FaceFailure]:
-    return [
+) -> tuple[FaceFailure, ...]:
+    return tuple(
         (
             _thumbnail_failure(pr.key, FaceFailureKind.ERROR, pr.exception)
             if pr.exception is not None
@@ -657,41 +564,7 @@ def _failures(
         )
         for pr in generated
         if not (pr.success and pr.value is not None)
-    ]
-
-
-def reuse_thumbnail(
-    key: MediaKey,
-    file_name: str,
-    thumb_path: Path,
-    previous: FaceProcessedKey | None,
-) -> ThumbnailResult | FaceFailure:
-    """
-    Build a ThumbnailResult for an existing thumbnail, or record why not.
-
-    Original dimensions come from the previous processing state: a thumbnail is
-    only reused for a key that was already processed at the same mtime, so the
-    original has not changed. Writing 0x0 instead (as before) corrupted the
-    bounding-box scaling for every re-detected image. The thumbnail is not
-    read here: detection decodes it, and records an unreadable one as failed.
-    """
-    if previous is None:
-        return _thumbnail_failure(key, FaceFailureKind.NO_PREVIOUS_STATE)
-    else:
-        return ThumbnailResult(
-            key=key,
-            file_name=file_name,
-            thumb_path=thumb_path,
-            orig_width=previous.orig_width,
-            orig_height=previous.orig_height,
-        )
-
-
-def _delete_stale_thumbnails(thumb_dir: Path, stale_keys: set[MediaKey]) -> None:
-    for key in stale_keys:
-        stale_thumb = thumb_dir / thumb_filename(key)
-        if stale_thumb.is_file():
-            stale_thumb.unlink()
+    )
 
 
 def _save_updated_state(

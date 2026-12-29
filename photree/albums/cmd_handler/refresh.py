@@ -58,7 +58,6 @@ class _RefreshOptions:
     force_jpeg: bool
     force_exif_cache: bool
     redetect_faces: bool
-    refresh_face_thumbs: bool
     max_workers: int | None
 
 
@@ -86,7 +85,6 @@ def _refresh_one(
             faces=(
                 FaceRefreshStep(
                     redetect=opts.redetect_faces,
-                    refresh_thumbs=opts.refresh_face_thumbs,
                 )
                 if faces_enabled
                 else None
@@ -102,7 +100,6 @@ def _refresh_one(
         force_jpeg=opts.force_jpeg,
         force_exif_cache=opts.force_exif_cache,
         redetect_faces=opts.redetect_faces,
-        refresh_face_thumbs=opts.refresh_face_thumbs,
         max_workers=opts.max_workers,
     )
     # A JPEG that failed to convert leaves a gap in {name}-jpg/, and an image
@@ -123,7 +120,6 @@ def batch_refresh(
     force_jpeg: bool = False,
     force_exif_cache: bool = False,
     redetect_faces: bool = False,
-    refresh_face_thumbs: bool = False,
     display_fn: Callable[[Path], str] = lambda p: p.name,
     on_start: OnStart = None,
     on_end: OnEnd = None,
@@ -159,7 +155,6 @@ def batch_refresh(
         force_jpeg,
         force_exif_cache,
         redetect_faces,
-        refresh_face_thumbs,
         max_workers,
     )
     analyzer_factory = memoized_face_analyzer_factory()

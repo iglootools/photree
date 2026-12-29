@@ -21,13 +21,11 @@ from photree.common.output.formatting import format_dry_run, format_flags
 def detect_faces_retry_flags(
     *,
     redetect: bool,
-    refresh_thumbs: bool,
     dry_run: bool,
 ) -> list[tuple[str, bool]]:
     """Pair each flag a ``detect-faces`` retry repeats with whether the run used it."""
     return [
         ("--redetect", redetect),
-        ("--refresh-thumbs", refresh_thumbs),
         ("--dry-run", dry_run),
     ]
 
@@ -37,7 +35,6 @@ def run_batch_detect_faces(
     display_base: Path | None,
     *,
     redetect: bool = False,
-    refresh_thumbs: bool = False,
     dry_run: bool = False,
     refresh_gallery: bool,
     runtime: Runtime,
@@ -56,7 +53,6 @@ def run_batch_detect_faces(
         result = batch_detect_faces(
             albums,
             redetect=redetect,
-            refresh_thumbs=refresh_thumbs,
             dry_run=dry_run,
             display_fn=make_display_fn(display_base, cwd),
             max_workers=runtime.cpu_count(),
@@ -81,7 +77,6 @@ def run_batch_detect_faces(
         extra_flags=format_flags(
             detect_faces_retry_flags(
                 redetect=redetect,
-                refresh_thumbs=refresh_thumbs,
                 dry_run=dry_run,
             ),
         ),

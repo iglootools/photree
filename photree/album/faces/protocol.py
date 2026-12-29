@@ -14,8 +14,8 @@ FACES_STATE_SUFFIX = ".yaml"
 FACES_DATA_SUFFIX = ".npz"
 """Suffix for per-media-source face data (numpy compressed)."""
 
-THUMBS_DIR_SUFFIX = "-thumbs"
-"""Suffix for per-media-source thumbnail directories (e.g. ``main-thumbs``)."""
+OLD_THUMBS_DIR_SUFFIX = "-thumbs"
+"""Suffix of the directories older versions kept thumbnails in: only deleted now."""
 
 THUMB_MAX_DIMENSION = 640
 """Maximum pixel dimension for face detection thumbnails."""

@@ -12,7 +12,7 @@ from photree.album.faces.protocol import (
     FACES_DATA_SUFFIX,
     FACES_DIR,
     FACES_STATE_SUFFIX,
-    THUMBS_DIR_SUFFIX,
+    OLD_THUMBS_DIR_SUFFIX,
     FaceProcessingState,
 )
 from photree.album.store.media_source import MediaKey, MediaSourceName
@@ -48,9 +48,12 @@ def data_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     return faces_dir(album_dir) / f"{media_source_name}{FACES_DATA_SUFFIX}"
 
 
-def thumbs_dir(album_dir: Path, media_source_name: MediaSourceName) -> Path:
-    """Return the directory holding a media source's face thumbnails."""
-    return faces_dir(album_dir) / f"{media_source_name}{THUMBS_DIR_SUFFIX}"
+def delete_old_thumbnails(album_dir: Path, media_source_name: MediaSourceName) -> None:
+    """Delete the thumbnails of a media source, which older versions kept."""
+    thumbs = faces_dir(album_dir) / f"{media_source_name}{OLD_THUMBS_DIR_SUFFIX}"
+    if thumbs.is_dir():
+        derived_change(thumbs)
+        shutil.rmtree(thumbs)
 
 
 def drop_stale_face_data(
@@ -69,7 +72,6 @@ def drop_stale_face_data(
         for path in (
             state_path(album_dir, name),
             data_path(album_dir, name),
-            thumbs_dir(album_dir, name),
         )
     )
     directory = faces_dir(album_dir)
@@ -78,7 +80,7 @@ def drop_stale_face_data(
         for path in (directory.iterdir() if directory.is_dir() else ())
         if path not in keep
         and path.name.endswith(
-            (FACES_STATE_SUFFIX, FACES_DATA_SUFFIX, THUMBS_DIR_SUFFIX),
+            (FACES_STATE_SUFFIX, FACES_DATA_SUFFIX, OLD_THUMBS_DIR_SUFFIX),
         )
     ]
     if stale:

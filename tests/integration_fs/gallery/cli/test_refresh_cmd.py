@@ -192,22 +192,20 @@ class TestClusterFacesRedetect:
         assert "face detection failed" in result.output
 
 
-class TestRefreshThumbsReclusters:
-    """Regenerating every thumbnail re-detects every image: re-cluster fully."""
-
-    def test_gallery_refresh_with_refresh_face_thumbs(self, tmp_path: Path) -> None:
+class TestRedetectReclusters:
+    def test_gallery_refresh(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
 
-        exit_code, output = _refresh(gallery, "--refresh-face-thumbs")
+        exit_code, output = _refresh(gallery, "--redetect-faces")
 
         assert exit_code == 0, output
         assert "✓ face clustering (0 face(s), 0 cluster(s), full)" in output
 
-    def test_cluster_faces_with_refresh_thumbs(self, tmp_path: Path) -> None:
+    def test_cluster_faces(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
 
         result = invoke_cli(
-            ["gallery", "cluster-faces", "-g", str(gallery), "--refresh-thumbs"],
+            ["gallery", "cluster-faces", "-g", str(gallery), "--redetect"],
         )
 
         assert result.exit_code == 0, result.output

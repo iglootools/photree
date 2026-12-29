@@ -9,7 +9,6 @@ from photree.album.faces.store import (
     faces_dir,
     save_face_data,
     save_face_state,
-    thumbs_dir,
 )
 from photree.album.id import generate_album_id
 from photree.album.refresh import (
@@ -105,7 +104,6 @@ class TestCachesOfRemovedSources:
         for name in (MediaSourceName("nelu"), MediaSourceName("gone")):
             save_face_data(album, name, FaceData.empty())
             save_face_state(album, name, FaceProcessingState())
-            write_file(thumbs_dir(album, name) / "a.jpg")
             save_exif_cache(album, name, ExifCache(version=EXIF_CACHE_VERSION))
 
         refresh_album_derived_data(
@@ -116,7 +114,7 @@ class TestCachesOfRemovedSources:
         )
 
         kept = {path.name for path in faces_dir(album).iterdir()}
-        assert kept == {"nelu.npz", "nelu.yaml", "nelu-thumbs"}
+        assert kept == {"nelu.npz", "nelu.yaml"}
         assert file_names(exif_cache_dir(album)) == {"nelu.yaml"}
 
 
