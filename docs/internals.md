@@ -1375,8 +1375,10 @@ gate anything that reorganizes the gallery:
 
 - each album name: it is [normalized](./domain.md#normalized-names), it parses,
   its dates and ranges are real, its tags, part number and spacing are
-  canonical. An album outside any gallery is checked against the text rules
-  alone;
+  canonical, and it is [portable](./domain.md#portable-names). An album outside
+  any gallery is checked against the text rules alone;
+- each media source name, before `album import` for those staged, and in the
+  full check: it is portable;
 - date collisions: non-private single-day albums on one date that their part
   numbers do not tell apart (one has none, or two share one).
 

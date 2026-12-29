@@ -307,15 +307,15 @@ location the title repeats. They are guesses, so no check fails on them.
 ### Portable Names
 
 A gallery is copied to other disks and to cloud storage, and some of them refuse
-names that macOS and Linux accept. So the name of an album, a collection or a
-GPS track cannot hold:
+names that macOS and Linux accept. So the name of an album, a collection, a GPS
+track or a [media source](#media-source) cannot hold:
 
 | Not allowed | Why |
 |---|---|
 | `:` | Windows refuses it, and rclone cannot open a folder of MEGA with one in its name |
 | `<` `>` `\` `\|` `?` `*` and control characters | Windows refuses them, on its own drives and through WSL2 |
 | A dot or a space at the end | Windows drops it |
-| `CON`, `NUL`, `COM1` and the like, for a collection without a date | Windows reads them as devices |
+| `CON`, `NUL`, `COM1` and the like, which only a name without a date can be | Windows reads them as devices |
 
 photree reports these and leaves the new name to you, as only you know what the
 `:` stood for: often a comma does, but ` - ` would separate two fields. Windows
@@ -441,7 +441,8 @@ person or one device. An album usually has one, `main`; a shared trip might add
 A directory is a media source only when it holds `orig-img/` or `orig-vid/`.
 A name backs one source only: `ios-bruno/` and `std-bruno/` would share
 `bruno-img/` and the `bruno` media IDs, so an album holding both is an error,
-and import refuses to create one.
+and import refuses to create one. The name follows the rules of
+[Portable Names](#portable-names), as directories and files are named after it.
 
 ### Archive, Browsable, and Derived
 

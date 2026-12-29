@@ -83,6 +83,12 @@ def find_media_source_conflicts(album_dir: Path) -> tuple[MediaSourceName, ...]:
     return tuple(sorted(ios_names & std_names))
 
 
+def find_media_source_names(album_dir: Path) -> tuple[MediaSourceName, ...]:
+    """Return the name of each archive of *album_dir*, once; raises on no conflict."""
+    ios_names, std_names = _archive_names(album_dir)
+    return tuple(sorted(ios_names | std_names))
+
+
 def browsable_dir_names(album_dir: Path) -> frozenset[str]:
     """
     Return the names of the browsable and JPEG directories *album_dir* derives.

@@ -123,6 +123,8 @@ class NameField(StrEnum):
     LOCATION = auto()
     NAME = auto()
     """The whole name of a directory that no other rule normalizes."""
+    MEDIA_SOURCE = "media source"
+    """The name of a media source, which is in the names of its directories."""
 
 
 @dataclass(frozen=True)
