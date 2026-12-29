@@ -5,6 +5,7 @@ from typing import Annotated
 
 import typer
 
+from photree.album.output import format_naming_issue
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
@@ -43,6 +44,7 @@ from photree.gallery.faces.check import (
     FaceIndexSizeMismatch,
     check_face_clusters,
 )
+from photree.gallery.folders import find_bad_folder_names
 from photree.gallery.gps_links import GpsLinkIssue, check_gps_links
 from photree.gallery.leftovers import find_gallery_temp_files
 from photree.gallery.name_suggestions import suggest_names
@@ -85,8 +87,8 @@ def check_cmd(
     """
     Check all albums, collections and GPS tracks in the gallery.
 
-    Every phase (albums, what an interrupted write left, collections, GPS
-    tracks, face clusters) runs even when an earlier one fails, so one
+    Every phase (albums, folder names, what an interrupted write left,
+    collections, GPS tracks, face clusters) runs even when an earlier one fails, so one
     invocation reports every problem; the exit code is 1 if any phase failed.
     """
     runtime = runtime_of(ctx)
@@ -110,6 +112,7 @@ def check_cmd(
     )
     results = [
         albums_ok,
+        not check_naming or _check_folder_names(resolved, cwd),
         _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
         _check_gps_tracks(resolved, albums, cwd),
@@ -155,6 +158,27 @@ def _print_name_hints(gallery_dir: Path, albums: list[Path], cwd: Path) -> None:
     if hints:
         typer.echo("\nNames:")
         console.print("\n".join(indent(h) for h in hints), markup=False)
+
+
+def _check_folder_names(gallery_dir: Path, cwd: Path) -> bool:
+    """Report the folders some filesystems refuse. Returns whether there is none."""
+    bad_names = find_bad_folder_names(gallery_dir)
+    if bad_names:
+        typer.echo("\nFolders:")
+        console.print(
+            "\n".join(
+                line
+                for bad in bad_names
+                for line in (
+                    f"{CROSS} {markup_escape(relative_path(bad.folder, cwd))}",
+                    *(
+                        indent(markup_escape(format_naming_issue(issue)), 2)
+                        for issue in bad.issues
+                    ),
+                )
+            ),
+        )
+    return not bad_names
 
 
 def _check_temp_files(gallery_dir: Path, cwd: Path, *, fatal_warnings: bool) -> bool:

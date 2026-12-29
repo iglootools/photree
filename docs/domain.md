@@ -308,7 +308,8 @@ location the title repeats. They are guesses, so no check fails on them.
 
 A gallery is copied to other disks and to cloud storage, and some of them refuse
 names that macOS and Linux accept. So the name of an album, a collection, a GPS
-track or a [media source](#media-source) cannot hold:
+track, a [media source](#media-source), or a folder that groups any of them in
+the gallery, cannot hold:
 
 | Not allowed | Why |
 |---|---|

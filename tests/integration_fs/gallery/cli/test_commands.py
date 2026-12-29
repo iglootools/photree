@@ -178,6 +178,31 @@ class TestGalleryCheckPhases:
         assert result.exit_code == 1
         assert "naming errors" in " ".join(result.output.split())
 
+    @pytest.mark.parametrize(
+        "folder",
+        [
+            "albums/Trips: 2024",
+            "collections/Trips: 2024",
+            "gps-tracks/Trips: 2024",
+        ],
+    )
+    def test_folder_name_that_windows_refuses_fails(
+        self,
+        tmp_path: Path,
+        folder: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        (gallery / folder / "2024").mkdir(parents=True)
+        command = ["gallery", "check", "-g", str(gallery)]
+
+        result = invoke_cli(command)
+
+        assert result.exit_code == 1
+        output = " ".join(result.output.split())
+        assert 'name "Trips: 2024" contains :, which Windows drives' in output
+        assert output.count("contains :") == 1
+        assert invoke_cli([*command, "--no-check-naming"]).exit_code == 0
+
     def test_temp_file_a_killed_write_left_is_reported(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         (gallery / PHOTREE_DIR / ".gallery.yaml.tmp").write_text("", encoding="utf-8")
