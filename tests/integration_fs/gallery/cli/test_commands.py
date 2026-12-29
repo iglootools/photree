@@ -165,6 +165,19 @@ class TestGalleryCheckPhases:
         assert "duplicate media id: [bad]" in result.output
         assert "Face clusters:" in result.output
 
+    def test_media_source_name_that_windows_refuses_fails(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album_dir, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
+        write_file(album_dir / "std-bruno?" / "orig-img" / "DSC_0001.jpg")
+
+        result = invoke_cli(["gallery", "check", "-g", str(gallery)])
+
+        assert result.exit_code == 1
+        assert "naming errors" in " ".join(result.output.split())
+
     def test_temp_file_a_killed_write_left_is_reported(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         (gallery / PHOTREE_DIR / ".gallery.yaml.tmp").write_text("", encoding="utf-8")
