@@ -75,6 +75,28 @@ class TestFormatNamingIssue:
             'write " @ " once, between the title and the location'
         )
 
+    @pytest.mark.parametrize(
+        ("name", "message"),
+        [
+            (
+                "2024-07-14 - Lunch : why?",
+                (
+                    'title "Lunch : why?" contains : ?, which Windows drives and '
+                    "some cloud storage refuse: write it another way"
+                ),
+            ),
+            (
+                "2024-07-14 - Wait...",
+                (
+                    '"2024-07-14 - Wait..." ends with a dot or a space, which '
+                    "Windows drops: remove it"
+                ),
+            ),
+        ],
+    )
+    def test_unportable_name_says_what_to_change(self, name: str, message: str) -> None:
+        assert format_naming_issue(check_album_naming(name)[0]) == message
+
     def test_empty_title_says_the_title_is_required(self) -> None:
         issue = NamingIssue(NamingIssueCode.EMPTY_TITLE)
 

@@ -793,6 +793,32 @@ class TestCheckNameFields:
         assert check_name_fields(title="Title", series="Trip", location="Paris") == ()
 
 
+class TestPortableNames:
+    def test_each_field_holding_an_unportable_character_is_reported(self) -> None:
+        issues = check_album_naming("2024-07-14 - Trip? - Day 1 : Hike @ Banff*, AB")
+
+        assert [(i.code, i.field, i.text) for i in issues] == [
+            (NamingIssueCode.UNPORTABLE_CHARACTER, NameField.SERIES, "Trip?"),
+            (NamingIssueCode.UNPORTABLE_CHARACTER, NameField.TITLE, "Day 1 : Hike"),
+            (NamingIssueCode.UNPORTABLE_CHARACTER, NameField.LOCATION, "Banff*, AB"),
+        ]
+
+    def test_dot_at_the_end_of_the_name_is_reported(self) -> None:
+        issues = check_album_naming("2024-07-14 - Wait...")
+
+        assert [i.code for i in issues] == [NamingIssueCode.UNPORTABLE_ENDING]
+
+    def test_dot_before_a_location_is_fine(self) -> None:
+        assert check_album_naming("2024-07-14 - Wait... @ Banff, AB") == ()
+
+    def test_double_quotes_are_normalized_to_single_ones(self) -> None:
+        issues = check_album_naming('2024-07-14 - The "Big" Hike')
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.NOT_NORMALIZED, "2024-07-14 - The 'Big' Hike"),
+        ]
+
+
 class TestEmptyTitle:
     @pytest.mark.parametrize("name", ["2024-07-14 - ", "2024-07-14 -   "])
     def test_empty_or_blank_title_is_an_issue(self, name: str) -> None:

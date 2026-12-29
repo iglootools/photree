@@ -29,6 +29,7 @@ from photree.album.naming import (
     check_name_fields,
     check_name_length,
     check_normalized,
+    check_portable_name,
     check_separators,
     check_tags,
     is_legacy_date_name,
@@ -196,13 +197,15 @@ def check_collection_naming(
     The rules are the album ones minus the part number and series: a real
     calendar date when there is one, a required title without `` - ``, ``@``
     only in the `` @ `` before the location, one tag group of allowed tags,
-    canonical spacing and the 255-byte limit. Inspects only the string.
+    canonical spacing, the 255-byte limit and what Windows can use. Inspects only
+    the string.
     """
     name = normalize_collection_name(folder_name, rules)
     parsed = parse_collection_name(name)
     return (
         *check_normalized(folder_name, name),
         *check_name_length(name),
+        *check_portable_name(name),
         *check_tags(name),
         *_date_issues(name, parsed),
         *check_name_fields(title=parsed.title, location=parsed.location),

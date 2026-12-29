@@ -29,6 +29,9 @@ from photree.foundation.name_rules import (
     NO_REPLACEMENTS,
     NameRules,
     find_spaced_dashes,
+    find_unportable_characters,
+    has_unportable_ending,
+    is_device_name,
     normalize_text,
 )
 
@@ -107,6 +110,9 @@ class NamingIssueCode(StrEnum):
     SEPARATOR_IN_FIELD = auto()
     NOT_NORMALIZED = auto()
     SPACED_DASH = auto()
+    UNPORTABLE_CHARACTER = auto()
+    UNPORTABLE_ENDING = auto()
+    DEVICE_NAME = auto()
 
 
 class NameField(StrEnum):
@@ -131,9 +137,10 @@ class NamingIssue:
       canonical name) and MALFORMED_SEPARATOR (the lopsided dash with the
       words around it), MULTIPLE_TAG_GROUPS (the group before the last one),
       SERIES_ENDS_WITH_TAG_GROUP (the series), NOT_NORMALIZED (the normalized
-      name) and SPACED_DASH (the dash with the words around it)
-    - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN and
-      SEPARATOR_IN_FIELD
+      name), SPACED_DASH (the dash with the words around it), and
+      UNPORTABLE_ENDING and DEVICE_NAME (the name)
+    - ``field`` and ``text`` (that field's value) for RESERVED_AT_SIGN,
+      SEPARATOR_IN_FIELD and UNPORTABLE_CHARACTER
 
     The message is rendered by :func:`photree.album.output.format_naming_issue`.
     """
@@ -310,6 +317,28 @@ def check_name_length(name: str) -> list[NamingIssue]:
     )
 
 
+def check_portable_name(name: str) -> tuple[NamingIssue, ...]:
+    """
+    Report a whole *name* that Windows cannot use as it is.
+
+    The characters it refuses are found field by field: see
+    :func:`check_name_fields`.
+    """
+    return (
+        *(
+            (NamingIssue(NamingIssueCode.UNPORTABLE_ENDING, name),)
+            # A name ending with a space has no title: check_name_fields says so.
+            if has_unportable_ending(name.rstrip(" "))
+            else ()
+        ),
+        *(
+            (NamingIssue(NamingIssueCode.DEVICE_NAME, name),)
+            if is_device_name(name)
+            else ()
+        ),
+    )
+
+
 def is_legacy_date_name(name: str) -> bool:
     """Return whether *name* starts with a date in a format no longer accepted."""
     return _LEGACY_DATE_RE.match(name) is not None
@@ -401,9 +430,11 @@ def check_name_fields(
     The title is required, so an empty or blank one is an issue. ``@`` is
     reserved for the `` @ `` between the title and the location, so
     a field holding one means a stray ``@`` (``Title@Place``, ``@ Place``) or
-    a second `` @ ``, which the parser folds into a field. A series ending
-    with a ``[...]`` group is an issue too: the series names its implicit
-    collection, whose name would read that group as its tags. Shared by the
+    a second `` @ ``, which the parser folds into a field. No field may hold a
+    character that some filesystems refuse, once normalized: ``->`` is written
+    ``→``. A series ending with a ``[...]`` group is an issue too: the series
+    names its implicit collection, whose name would read that group as its tags.
+    Shared by the
     album and collection name checks and by ``rename-from-csv``, which builds
     names from fields.
     """
@@ -418,6 +449,12 @@ def check_name_fields(
             NamingIssue(NamingIssueCode.RESERVED_AT_SIGN, value, field=field)
             for field, value in fields.items()
             if value is not None and "@" in value
+        ),
+        *(
+            NamingIssue(NamingIssueCode.UNPORTABLE_CHARACTER, text, field=field)
+            for field, value in fields.items()
+            for text in [normalize_text(value or "")]
+            if find_unportable_characters(text)
         ),
         *(
             (NamingIssue(NamingIssueCode.SERIES_ENDS_WITH_TAG_GROUP, series),)
@@ -477,6 +514,7 @@ def check_album_naming(
     return (
         *normalization,
         *check_name_length(album_name),
+        *check_portable_name(album_name),
         *check_tags(album_name),
         *_date_issues(parsed),
         *_part_issues(album_name),
