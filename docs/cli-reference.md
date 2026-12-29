@@ -1284,8 +1284,8 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 
 Check all albums, collections and GPS tracks in the gallery.
 
-Every phase (albums, what an interrupted write left, collections, GPS
-tracks, face clusters) runs even when an earlier one fails, so one
+Every phase (albums, folder names, what an interrupted write left,
+collections, GPS tracks, face clusters) runs even when an earlier one fails, so one
 invocation reports every problem; the exit code is 1 if any phase failed.
 
 **Usage**:
