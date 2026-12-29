@@ -29,6 +29,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
   - [What the User Says of an Album](#what-the-user-says-of-an-album)
+  - [People](#people)
 - [Identity](#identity)
 - [Media Source](#media-source)
   - [Archive, Browsable, and Derived](#archive-browsable-and-derived)
@@ -460,6 +461,8 @@ album metadata set` and `edit`. photree uses it and never writes it by itself.
   around the photos and videos that have a position, which photree works out by
   itself. They are only written by hand, for the albums whose files have no
   position.
+- **Its people** are who was there, each by the ID they have in
+  [the gallery](#people).
 
 `gallery list-metadata-suggestions` lists the albums without activities, their
 own or those of their [GPS tracks](#gps-track), and those of a week or more
@@ -472,6 +475,34 @@ has each and the themes that look for it, and `gallery rename-activity` gives
 one another name, or merges it into another. An activity that a
 [GPS track](#gps-track) recorded cannot be renamed, as the recording would still
 say it.
+
+### People
+
+photree knows nobody by itself: the user lists the people they care about in the
+gallery's `.photree/curated/people.yaml`, each with an ID, a name and nicknames.
+An album then says who was there in its own `.photree/curated/people.yaml`, by
+ID:
+
+```yaml
+# <gallery>/.photree/curated/people.yaml
+people:
+- id: person_CGfDXY8hcYzXeZjaxPrrp
+  name: Ada Lind
+  nicknames: [Addie]
+
+# <album>/.photree/curated/people.yaml
+people:
+- person: person_CGfDXY8hcYzXeZjaxPrrp
+```
+
+- **A name is written once.** Correcting it, or learning the surname of someone,
+  changes one line, not each album they were in.
+- **The two files are the user's**, comments included. An entry of an album may
+  say more, such as how the user knows: photree reads only its `person`.
+- **Being there is not being in a photo.** Whoever held the camera was there, so
+  the list is not worked out from the [faces](#faces).
+- `gallery add-person` gives someone an ID, `gallery list-people` shows them
+  with how many albums they were in, and `album show` names those of an album.
 
 ## Identity
 
@@ -493,6 +524,7 @@ survive renames. Each ID has two forms:
 | Video | `video` | `0192d4e3-2b3c-7d4e-9f50-6b7c8d9e0f1b` | `video_CGfDSPG1kqJnKy1yi8JA6` |
 | GPS track | `gps-track` | `0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2b` | `gps-track_CGfDXY8hcYzXeZjaxPrrn` |
 | GPS recording | `gps-recording` | `0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c` | `gps-recording_CGfDXY8hcYzXeZjaxPrro` |
+| Person | `person` | (kept in its external form) | `person_CGfDXY8hcYzXeZjaxPrrp` |
 
 The rules IDs follow:
 
@@ -1206,6 +1238,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
 | Period | Dates of a stretch of an era, possibly without an end |
+| Person | Someone the user listed in the gallery, whom albums name by ID as having been there |
 | Private | `[private]` tag; keeps an album or a collection out of the public browsable tree |
 | Recording | One file of a GPS track, made by a device or an app |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |

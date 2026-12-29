@@ -186,6 +186,9 @@ Batch operations across multiple albums under a directory.
   good
 - **`gallery list-regions`**: List the parts of the world the user drew for the
   themes, and how many albums are in each
+- **`gallery add-person`** and **`gallery list-people`**: Give the people you
+  care about an ID, which albums list to say who was there, and see how many
+  albums each was in
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and

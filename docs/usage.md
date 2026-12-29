@@ -15,6 +15,7 @@
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
   - [Say What an Album Is Of](#say-what-an-album-is-of)
+  - [Say Who Was There](#say-who-was-there)
   - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
   - [Keep GPS Tracks](#keep-gps-tracks)
   - [One Command at a Time](#one-command-at-a-time)
@@ -463,6 +464,26 @@ photree gallery rename-activity hike hiking
 
 See [domain.md — What the User Says of an
 Album](./domain.md#what-the-user-says-of-an-album) for the kinds.
+
+### Say Who Was There
+
+Give each person an ID, once:
+
+```bash
+photree gallery add-person "Ada Lind" --nickname Addie
+photree gallery list-people
+```
+
+Then list the IDs of those who were there in the album's
+`.photree/curated/people.yaml`:
+
+```yaml
+people:
+- person: person_CGfDXY8hcYzXeZjaxPrrp  # Ada
+```
+
+`photree album show` names them, and `photree gallery check` reports an ID that
+nobody has. See [domain.md — People](./domain.md#people).
 
 ### Edit and Back Up Curated Files
 

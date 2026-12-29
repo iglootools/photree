@@ -38,7 +38,7 @@ Commands with a ``--dry-run`` that change nothing a refresh reads.
 ``decline-suggestions`` writes is only read to list suggestions.
 """
 
-_GALLERY_OWN = {"init", "refresh", "cluster-faces"}
+_GALLERY_OWN = {"init", "refresh", "cluster-faces", "add-person"}
 """
 ``gallery`` commands that change no album's content.
 

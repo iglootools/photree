@@ -3,6 +3,7 @@
 # Imported for their side effect: each module registers its commands on `app`.
 # The redundant `x as x` alias tells ruff and ty the import is intentional.
 from photree.gallery.cli import (
+    add_person_cmd as add_person_cmd,
     check_cmd as check_cmd,
     cluster_faces_cmd as cluster_faces_cmd,
     export_cmd as export_cmd,
@@ -19,6 +20,7 @@ from photree.gallery.cli import (
     list_media_cmd as list_media_cmd,
     list_metadata_suggestions_cmd as list_metadata_suggestions_cmd,
     list_name_suggestions_cmd as list_name_suggestions_cmd,
+    list_people_cmd as list_people_cmd,
     list_regions_cmd as list_regions_cmd,
     list_theme_suggestions_cmd as list_theme_suggestions_cmd,
     refresh_cmd as refresh_cmd,

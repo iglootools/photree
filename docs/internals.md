@@ -378,6 +378,7 @@ the job.
 | `rename-from-csv`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
 | `gallery rename-activity` | command log; plan first; temporary file | Undone |
+| `gallery add-person` | command log; plan first; temporary file | Undone |
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |
@@ -397,6 +398,7 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
   .photree/
     gallery.yaml            gallery-wide settings
     curated/                files the user wrote about the gallery (optional)
+      people.yaml           the people the albums name: ID, name, nicknames
       regions.geojson       the regions the themes can look for
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
@@ -468,6 +470,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
       metadata.yaml         its kind: event or miscellaneous
       activities.yaml       what was done, and the GPS tracks it shows
       location.yaml         where it was taken
+      people.yaml           who was there, by ID
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)

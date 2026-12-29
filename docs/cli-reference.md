@@ -57,7 +57,7 @@ $ photree album [OPTIONS] COMMAND [ARGS]...
 * `mv-media`: Move media files and all their variants...
 * `refresh`: Refresh derived album data (browsable,...
 * `rm-media`: Remove media files and all their variants...
-* `show`: Display album metadata, parsed name, kind...
+* `show`: Display album metadata, parsed name, kind,...
 * `split`: Split an album into several, each holding...
 * `stats`: Show disk usage and content statistics for...
 * `metadata`: What you say about an album: its kind and...
@@ -451,7 +451,7 @@ $ photree album rm-media [OPTIONS] [files]...
 
 ### `photree album show`
 
-Display album metadata, parsed name, kind and activities.
+Display album metadata, parsed name, kind, activities and people.
 
 **Usage**:
 
@@ -1480,6 +1480,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
+* `add-person`: Add someone to the people of the gallery,...
 * `check`: Check all albums, collections and GPS...
 * `cluster-faces`: Run face detection and clustering on all...
 * `export`: Batch export the gallery&#x27;s albums to a...
@@ -1496,6 +1497,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-media`: List all media items across all albums in...
 * `list-metadata-suggestions`: List the albums whose activities or kind...
 * `list-name-suggestions`: List the album names worth a look, and...
+* `list-people`: List the people of the gallery, with how...
 * `list-regions`: List the regions a theme can look for,...
 * `list-theme-suggestions`: List the albums and events whose names...
 * `refresh`: Refresh all derived data, face clusters,...
@@ -1507,13 +1509,40 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `curated`: The files you wrote about albums...
 * `metadata`: Gallery metadata management.
 
+### `photree gallery add-person`
+
+Add someone to the people of the gallery, and print their new ID.
+
+The ID goes in the .photree/curated/people.yaml of each album they were in.
+Someone who has the name or a nickname already is not added again: correct
+their entry in the gallery&#x27;s .photree/curated/people.yaml, or give a fuller
+name.
+
+**Usage**:
+
+```console
+$ photree gallery add-person [OPTIONS] {name}
+```
+
+**Arguments**:
+
+* `name <str>`: Name of the person, as you want to read it.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--nickname <list[str]>`: Another name for the same person (repeatable).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
 ### `photree gallery check`
 
 Check all albums, collections and GPS tracks in the gallery.
 
 Every phase (albums, folder names, what an interrupted write left,
-collections, GPS tracks, face clusters) runs even when an earlier one fails, so one
-invocation reports every problem; the exit code is 1 if any phase failed.
+people, collections, GPS tracks, face clusters) runs even when an earlier one
+fails, so one invocation reports every problem; the exit code is 1 if any
+phase failed.
 
 **Usage**:
 
@@ -1872,6 +1901,26 @@ rename-from-csv&#x27;.
 
 ```console
 $ photree gallery list-name-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-people`
+
+List the people of the gallery, with how many albums each was in.
+
+They are those of the gallery&#x27;s .photree/curated/people.yaml. An album says
+who was there in its own .photree/curated/people.yaml, by ID.
+
+**Usage**:
+
+```console
+$ photree gallery list-people [OPTIONS]
 ```
 
 **Options**:

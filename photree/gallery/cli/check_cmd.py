@@ -11,6 +11,7 @@ from photree.album.output import (
     LONE_SERIES_FIX,
     format_naming_issue,
 )
+from photree.album.people import PeopleIssue, check_people
 from photree.album.store.curated import find_curated_problems
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
@@ -94,8 +95,9 @@ def check_cmd(
     Check all albums, collections and GPS tracks in the gallery.
 
     Every phase (albums, folder names, what an interrupted write left,
-    collections, GPS tracks, face clusters) runs even when an earlier one fails, so one
-    invocation reports every problem; the exit code is 1 if any phase failed.
+    people, collections, GPS tracks, face clusters) runs even when an earlier one
+    fails, so one invocation reports every problem; the exit code is 1 if any
+    phase failed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
@@ -120,6 +122,7 @@ def check_cmd(
         albums_ok,
         not check_naming or _check_series(albums, cwd),
         _check_curated(albums, cwd),
+        _check_people(resolved, albums, cwd),
         not check_naming or _check_folder_names(resolved, cwd),
         _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
@@ -205,6 +208,36 @@ def _check_curated(albums: list[Path], cwd: Path) -> bool:
             ),
         )
     return not problems
+
+
+def _check_people(gallery_dir: Path, albums: list[Path], cwd: Path) -> bool:
+    """Check the people and the albums they are in. Returns whether all passed."""
+    issues = check_people(gallery_dir, albums)
+    if issues:
+        typer.echo("\nPeople:")
+        console.print(
+            "\n".join(
+                f"{CROSS} {markup_escape(format_people_issue(i, cwd))}" for i in issues
+            ),
+        )
+    if any(i.error is None for i in issues):
+        err_console.print(
+            "\nRun 'photree gallery list-people"
+            f"{format_gallery_flag(gallery_dir, cwd)}' to see the IDs, or 'photree "
+            "gallery add-person' to add someone.",
+            markup=False,
+        )
+    return not issues
+
+
+def format_people_issue(issue: PeopleIssue, cwd: Path) -> str:
+    """Describe in plain text someone unknown, or a file that cannot be read."""
+    path = relative_path(issue.path, cwd)
+    return (
+        f"{path}: {format_metadata_problem(issue.error)}"
+        if issue.error is not None
+        else f"{path}: names {issue.person}, whom the gallery does not have"
+    )
 
 
 def _check_folder_names(gallery_dir: Path, cwd: Path) -> bool:
