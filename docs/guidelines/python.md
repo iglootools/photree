@@ -3,7 +3,7 @@
 Where photree's Python departs from the shared
 [python.md](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md).
 Read it before changing any Python file, in `photree/`,
-`tests/` or a script.
+`tests/` or `tools/`.
 
 <!-- toc -->
 **On this page**

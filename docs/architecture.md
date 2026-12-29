@@ -132,6 +132,9 @@ breaks a rule. See
 [python.md › Change the import-linter contracts deliberately](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#change-the-import-linter-contracts-deliberately-never-to-let-an-edge-through)
 for how to change them.
 
+- **`photree` never imports `iglootools_photree`**, the package of
+  [our own commands](building-and-testing.md#commands-of-our-own), which users
+  do not have. In that package, only `cli.py` imports `rich` or `typer`.
 - **The core and the handlers never depend on presentation**, directly or
   indirectly: they word nothing and print nothing, as common's
   [cli.md › Layers](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#layers)

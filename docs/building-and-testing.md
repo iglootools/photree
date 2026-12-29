@@ -116,9 +116,25 @@ or remove dependencies with `uv add` / `uv remove`.
 <!-- toc -->
 **On this page**
 
+- [Commands of our own](#commands-of-our-own)
 - [Run the latest code from any folder](#run-the-latest-code-from-any-folder)
 - [Python version](#python-version)
 <!-- tocstop -->
+
+## Commands of our own
+
+`uv run --no-sync iglootools-photree` has the development commands that only
+photree needs. The ones every iglootools project shares are in `iglootools`.
+
+| Command | What it does | Its task |
+|---|---|---|
+| `iglootools-photree docs config-reference` | regenerates the field tables of [the configuration reference](config-reference.md) | `configdocs` |
+
+It is a package of its own, in
+[tools/iglootools-photree/](../tools/iglootools-photree/): a command that
+photree's `pyproject.toml` declared would be installed on every user's machine
+([iglootools-cli.md](https://github.com/iglootools/common/blob/main/guidelines/project-setup/iglootools-cli.md#put-a-projects-own-development-commands-in-iglootools-project)).
+`uv sync` installs it here with the other development dependencies.
 
 ## Run the latest code from any folder
 

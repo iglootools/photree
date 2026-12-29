@@ -1,0 +1,17 @@
+# The commands of photree's developers: `uv run --no-sync iglootools-photree`. A package of
+# its own, since a command photree declared would ship to its users.
+[project]
+name = "iglootools-photree"
+version = "0"
+description = "Development commands specific to photree"
+requires-python = ">=3.14,<3.15"
+# What it imports comes with photree's own development dependencies.
+dependencies = []
+classifiers = ["Private :: Do Not Upload"]
+
+[project.scripts]
+iglootools-photree = "iglootools_photree.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

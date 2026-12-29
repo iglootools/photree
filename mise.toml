@@ -117,15 +117,15 @@ run = "asciinema upload demo/demo.cast"
 description = "Download the demo recorded by CI and upload it to asciinema.org"
 run = "uv run --no-sync iglootools demo upload"
 
-# The config models are photree's own, so the generator is a project script rather than
-# an iglootools command (guidelines/documentation/layout.md in iglootools/common).
+# The config models are photree's own, so the generator is in tools/iglootools-photree/ rather
+# than in iglootools (guidelines/documentation/layout.md in iglootools/common).
 [tasks.configdocs]
 description = "Regenerate the config field tables in docs/config-reference.md"
-run = "uv run --no-sync python build-scripts/configdocs.py"
+run = "uv run --no-sync iglootools-photree docs config-reference"
 
 [tasks.lint-configdocs]
 description = "Check that the config field tables in docs/config-reference.md are up to date (fix with `mise run configdocs`)"
-run = "uv run --no-sync python build-scripts/configdocs.py --check"
+run = "uv run --no-sync iglootools-photree docs config-reference --check"
 
 [tasks.depgraph-ascii]
 description = "Generate module dependency graph (ASCII art)"

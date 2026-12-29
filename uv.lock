@@ -10,6 +10,10 @@ exclude-newer-span = "P14D"
 typer = "2026-12-19T00:00:00Z"
 
 [manifest]
+members = [
+    "iglootools-photree",
+    "photree",
+]
 build-constraints = [
     { name = "dunamai", specifier = "==1.26.5" },
     { name = "hatchling", specifier = "==1.33.0" },
@@ -232,6 +236,11 @@ dependencies = [
     { name = "tomlkit" },
     { name = "typer" },
 ]
+
+[[package]]
+name = "iglootools-photree"
+version = "0"
+source = { editable = "tools/iglootools-photree" }
 
 [[package]]
 name = "imageio"
@@ -507,6 +516,7 @@ dependencies = [
 dev = [
     { name = "deadcode" },
     { name = "iglootools" },
+    { name = "iglootools-photree" },
     { name = "import-linter" },
     { name = "pytest" },
     { name = "pytest-xdist" },
@@ -536,6 +546,7 @@ requires-dist = [
 dev = [
     { name = "deadcode", specifier = ">=2.7.0,<3.0" },
     { name = "iglootools", git = "https://github.com/iglootools/common?rev=v6.18.0" },
+    { name = "iglootools-photree", editable = "tools/iglootools-photree" },
     { name = "import-linter", specifier = ">=2.15,<3.0" },
     { name = "pytest", specifier = ">=9.1.1,<10.0" },
     { name = "pytest-xdist", specifier = ">=3.8,<4.0" },
