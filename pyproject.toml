@@ -351,9 +351,6 @@ type = "forbidden"
 source_modules = ["photree.albums.batchcli"]
 forbidden_modules = ["photree.albums.cli"]
 
-[tool.iglootools.python]
-dead-code-paths = ["photree", "tests", "tools"]
-
 # The checks iglootools runs (guidelines/project-setup/mise.md in iglootools/common, "Run
 # the checks through iglootools"). Unit tests share no state (each writes under its own
 # tmp_path and gets its fakes injected, never patched), so they run in parallel.
