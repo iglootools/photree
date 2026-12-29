@@ -116,11 +116,13 @@ class NamingIssueCode(StrEnum):
 
 
 class NameField(StrEnum):
-    """The free-text fields of a name, which a naming issue may point at."""
+    """What a naming issue may point at: a free-text field, or the whole name."""
 
     SERIES = auto()
     TITLE = auto()
     LOCATION = auto()
+    NAME = auto()
+    """The whole name of a directory that no other rule normalizes."""
 
 
 @dataclass(frozen=True)
@@ -329,6 +331,35 @@ def check_portable_name(name: str) -> tuple[NamingIssue, ...]:
             (NamingIssue(NamingIssueCode.UNPORTABLE_ENDING, name),)
             # A name ending with a space has no title: check_name_fields says so.
             if has_unportable_ending(name.rstrip(" "))
+            else ()
+        ),
+        *(
+            (NamingIssue(NamingIssueCode.DEVICE_NAME, name),)
+            if is_device_name(name)
+            else ()
+        ),
+    )
+
+
+def check_portable_dir_name(
+    name: str,
+    field: NameField = NameField.NAME,
+) -> tuple[NamingIssue, ...]:
+    """
+    Report what some filesystems refuse in *name*, taken as it is.
+
+    For the names that no text rule normalizes, unlike those of albums and
+    collections. *field* says what the name is, for the message.
+    """
+    return (
+        *(
+            (NamingIssue(NamingIssueCode.UNPORTABLE_CHARACTER, name, field=field),)
+            if find_unportable_characters(name)
+            else ()
+        ),
+        *(
+            (NamingIssue(NamingIssueCode.UNPORTABLE_ENDING, name),)
+            if has_unportable_ending(name)
             else ()
         ),
         *(

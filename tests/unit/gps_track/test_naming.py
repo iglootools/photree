@@ -38,6 +38,9 @@ class TestCheckGpsTrackNaming:
             ("2024-02-30 - Lake", NamingIssueCode.INVALID_DATE),
             ("2024-07-14 - 1 - Lake", NamingIssueCode.MALFORMED_PART),
             ("2024-07-14 - Big  lake", NamingIssueCode.NON_CANONICAL_SPACING),
+            ("2024-07-14 - Lake: day 1", NamingIssueCode.UNPORTABLE_CHARACTER),
+            ('2024-07-14 - "Big" lake', NamingIssueCode.UNPORTABLE_CHARACTER),
+            ("2024-07-14 - Lake...", NamingIssueCode.UNPORTABLE_ENDING),
         ],
     )
     def test_reports_a_bad_name(self, name: str, code: NamingIssueCode) -> None:

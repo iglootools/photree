@@ -18,6 +18,7 @@ from photree.album.naming import (
     NamingIssueCode,
     check_date,
     check_name_length,
+    check_portable_dir_name,
 )
 
 _NAME_RE = re.compile(r"^(\d{4}-\d{2}-\d{2})(?: - (.+))?$")
@@ -55,6 +56,7 @@ def check_gps_track_naming(name: str) -> tuple[NamingIssue, ...]:
     canonical = " ".join(name.split())
     return (
         *check_name_length(name),
+        *check_portable_dir_name(canonical),
         *check_date(parsed.date),
         *(
             (NamingIssue(NamingIssueCode.MALFORMED_PART, parsed.part),)
