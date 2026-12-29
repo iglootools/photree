@@ -3,6 +3,7 @@
 from pathlib import Path
 
 from photree.album.importer.naming_gate import check_import_naming
+from photree.album.naming import NamingIssueCode
 from photree.album.store.protocol import ALBUM_YAML
 from photree.foundation.layout import PHOTREE_DIR
 
@@ -33,6 +34,18 @@ class TestCheckImportNaming:
         album = _staged_album(tmp_path, "2024-07-01 - 01- Hike")
         check = check_import_naming([album])
         assert [a for a, _ in check.naming_errors] == [album]
+
+    def test_reports_the_name_of_a_staged_media_source(self, tmp_path: Path) -> None:
+        album = _staged_album(tmp_path, "2024-07-01 - Hike")
+        (album / "to-import-std-bruno?").mkdir()
+        (album / "to-import-ios-nul.csv").touch()
+
+        [(_, issues)] = check_import_naming([album]).naming_errors
+
+        assert [(i.code, i.text) for i in issues] == [
+            (NamingIssueCode.UNPORTABLE_CHARACTER, "bruno?"),
+            (NamingIssueCode.DEVICE_NAME, "nul"),
+        ]
 
     def test_collision_with_sibling_album(self, tmp_path: Path) -> None:
         _existing_album(tmp_path, "2024-07-01 - Dinner")
