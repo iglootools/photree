@@ -11,6 +11,7 @@ Read it before writing a test. To run the suites, see
 | Suite | What goes in it |
 |---|---|
 | `tests/unit/` | Tests that need only memory or a temporary directory |
+| `tests/iglootools_photree/` | Tests of [our own commands](../building-and-testing.md#commands-of-our-own) |
 | `tests/integration_fs/` | Tests that build albums or galleries on disk, or run the CLI |
 
 A command's tests go in its slice, such as
