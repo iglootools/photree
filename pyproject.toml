@@ -20,7 +20,7 @@ dependencies = [
   # pydantic pins the exact version, so this range only declares it.
   "pydantic-core>=2.41,<3.0",
   "pyyaml>=6.0,<7.0",
-  "insightface>=2,<2.2",
+  "insightface>=2,<2.3",
   "onnxruntime>=1.28.0,<2.0",
   # The full build, not -headless: insightface requires opencv-python, and the two builds
   # install into the same cv2/ directory, so declaring headless only adds a second copy
