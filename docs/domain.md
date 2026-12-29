@@ -307,18 +307,20 @@ location the title repeats. They are guesses, so no check fails on them.
 ### Portable Names
 
 A gallery is copied to other disks and to cloud storage, and some of them refuse
-names that macOS and Linux accept. So an album or a collection cannot hold:
+names that macOS and Linux accept. So the name of an album, a collection or a
+GPS track cannot hold:
 
 | Not allowed | Why |
 |---|---|
 | `:` | Windows refuses it, and rclone cannot open a folder of MEGA with one in its name |
 | `<` `>` `\` `\|` `?` `*` and control characters | Windows refuses them, on its own drives and through WSL2 |
-| A dot at the end | Windows drops it |
+| A dot or a space at the end | Windows drops it |
 | `CON`, `NUL`, `COM1` and the like, for a collection without a date | Windows reads them as devices |
 
 photree reports these and leaves the new name to you, as only you know what the
 `:` stood for: often a comma does, but ` - ` would separate two fields. Windows
-refuses `"` too, which `--normalize-names` replaces by `'`.
+refuses `"` too: `--normalize-names` replaces it by `'` in the name of an album
+or a collection, and it is reported in the others.
 
 ### Date Collisions
 
@@ -710,7 +712,8 @@ outing may have several albums, or none.
 
 - **Its name** is `YYYY-MM-DD[ - PART][ - Title]`. The date is the day the
   outing started, however long it lasted. The part number (`01`, `02`) tells
-  apart the outings of one day, which must all have one.
+  apart the outings of one day, which must all have one. The title follows the
+  rules of [Portable Names](#portable-names).
 - **Each source has a directory**, named after the device or app its recordings
   are from: `oregon-550/`, `strava/`. The files in it keep the names they had.
   The sources of a track are meant to record the same outing; a different one
