@@ -994,7 +994,14 @@ filled outside the gallery into `albums/YYYY/<album>/`.
    [built hidden and renamed into place](#build-hidden-then-rename-into-place)
    (`.photree/staging/import/<album>`); with `--reimport`, an imported one is
    [swapped](#swap-with-the-old-copy-moved-aside). Derived data is refreshed in
-   the hidden copy, before the rename.
+   the hidden copy, before the rename. A new album with a series is then listed
+   in its event, created if needed (see
+   [domain.md — From a Series to an Event](./domain.md#from-a-series-to-an-event)).
+   `--event`, `--event-activity`, `--selection` and `--activity` replace or add
+   to this. The events are chosen with the plan, so a dry run lists them.
+   Listing the album is part of importing it: a failure undoes both. Activities
+   are added to `curated/activities.yaml` as new lines, so its comments stay; a
+   file laid out so that they cannot be is refused.
 4. **Check** each placed album with the full check, then
    [refresh the gallery](#refreshing-the-gallery-after-a-command), once
    for the batch.

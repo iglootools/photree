@@ -35,6 +35,14 @@ from photree.foundation.gallery_metadata import (
 from photree.foundation.linking import LinkMode
 from photree.foundation.name_rules import NameRules
 from photree.gallery.cli.app import app
+from photree.gallery.cli.assignment_ops import (
+    ACTIVITY_OPTION,
+    EVENT_ACTIVITY_OPTION,
+    EVENT_OPTION,
+    SELECTION_OPTION,
+    refresh_after_import,
+    resolve_assignment_or_exit,
+)
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     print_skipped,
@@ -87,6 +95,10 @@ def import_all_cmd(
     gallery_dir: GALLERY_DIR_OPTION = None,
     link_mode: LINK_MODE_OPTION = None,
     *,
+    event: EVENT_OPTION = None,
+    event_activity: EVENT_ACTIVITY_OPTION = None,
+    selection: SELECTION_OPTION = None,
+    activity: ACTIVITY_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
@@ -128,6 +140,13 @@ def import_all_cmd(
     resolved_lm = resolve_link_mode(link_mode, resolved_gallery)
 
     albums = _resolve_albums_or_exit(base_dir, album_dirs, cwd)
+    assignment = resolve_assignment_or_exit(
+        event,
+        selection,
+        activity,
+        resolved_gallery,
+        event_activities=event_activity,
+    )
     index = build_index_or_exit(resolved_gallery, cwd)
     import_plan = plan_imports_or_exit(
         albums,
@@ -137,6 +156,7 @@ def import_all_cmd(
         reimport=reimport,
         force=force,
         normalize_names=normalize_names,
+        assignment=assignment,
         compare_imported=not skip_imported,
     )
     print_skipped(import_plan.skipped, cwd, compared=not skip_imported)
@@ -178,11 +198,11 @@ def import_all_cmd(
         else []
     )
     placed = set(result.placed)
-    refreshed = GalleryRefresh(
-        runtime,
-        enabled=gallery_refresh,
-        dry_run=dry_run,
-    ).run([plan.target for plan in to_import if plan.source in placed])
+    refreshed = refresh_after_import(
+        GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run),
+        resolved_gallery,
+        [plan.target for plan in to_import if plan.source in placed],
+    )
 
     typer.echo(
         format_dry_run(

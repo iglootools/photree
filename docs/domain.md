@@ -219,8 +219,9 @@ length right after the date (`1`, `001`) is rejected rather than read as a
 series.
 
 **Series** (optional): what the album is part of, such as a trip, so that its
-name says so wherever it is read. It is only text: what groups the albums of a
-trip is an [event](#event).
+name says so wherever it is read. What groups the albums of a trip is an
+[event](#event); the series only [says which one](#from-a-series-to-an-event)
+when the album is imported.
 
 **Title** (required): free text, not empty.
 
@@ -629,6 +630,50 @@ a weekend at the sea, which holds its own albums.
   theme of all the trips fills itself. They are the user's to write, in the
   `activities` of its `collection.yaml`: neither its length nor the activities
   of its albums tell a trip from a week of dinners.
+
+#### From a series to an event
+
+`gallery import` puts each new album that has a series in the event of the same
+title:
+
+- **An event of that title, at most a week away**, gets the album; the nearest
+  one when there are several. An event that has no date yet is taken when no
+  other fits, so an event may be made before its albums.
+- **Without one, an event is created** for the albums of the import that have
+  that series, as long as each is at most a week from the one before.
+
+**This happens once, when the album enters the gallery.** Nothing reads the
+series afterwards: a refresh neither puts an album back in an event it was taken
+out of, nor edits its name. A reimport changes no event either.
+
+**Why a week:** a title comes back, such as Christmas or a favorite hike, and
+each time is another event. Days without a photo in the middle of a trip are
+not.
+
+#### Saying it on import
+
+`gallery import` and `gallery import-all` can be told what their new albums
+belong to, so that nothing is left to sort out afterwards:
+
+- **`--event "Iceland"`** puts them all in the event of that title, found or
+  created as for a series, which it replaces.
+  **`--event "Iceland/Glacier days"`** does so for each level, and nests the
+  second event in the first. It takes titles and not a path: an event's date
+  changes as albums join it. **An ID** in place of a title is that event,
+  however far away: for a second one of the same title, or a trip resumed later.
+  An album that an event lists already, or an event nested in another one,
+  refuses the import.
+- **`--event-activity trip`** gives an activity to that event, the outermost one
+  when they are nested, so that the theme of all the trips shows it.
+- **`--selection "To print"`** adds them to a selection that exists, given by
+  name or ID.
+- **`--activity hiking`** adds the activity to each album's
+  `curated/activities.yaml`, and the themes that look for it show the album. An
+  activity that no theme, no event and no other album has gets a warning, as it
+  is likely misspelled.
+
+The import then lists the [suggestions](#theme) about the new albums and their
+events.
 
 #### Suggested events
 

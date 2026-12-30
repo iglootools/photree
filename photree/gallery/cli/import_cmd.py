@@ -26,6 +26,14 @@ from photree.foundation.gallery_metadata import (
     resolve_link_mode,
 )
 from photree.gallery.cli.app import app
+from photree.gallery.cli.assignment_ops import (
+    ACTIVITY_OPTION,
+    EVENT_ACTIVITY_OPTION,
+    EVENT_OPTION,
+    SELECTION_OPTION,
+    refresh_after_import,
+    resolve_assignment_or_exit,
+)
 from photree.gallery.cli.import_ops import (
     plan_imports_or_exit,
     post_import_check,
@@ -58,6 +66,10 @@ def import_cmd(
     gallery_dir: GALLERY_DIR_OPTION = None,
     link_mode: LINK_MODE_OPTION = None,
     *,
+    event: EVENT_OPTION = None,
+    event_activity: EVENT_ACTIVITY_OPTION = None,
+    selection: SELECTION_OPTION = None,
+    activity: ACTIVITY_OPTION = None,
     dry_run: DRY_RUN_OPTION = False,
     gallery_refresh: GALLERY_REFRESH_OPTION = True,
     reimport: REIMPORT_OPTION = False,
@@ -79,6 +91,13 @@ def import_cmd(
     require_system_deps(import_deps(), which=which)
     resolved_gallery = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     resolved_lm = resolve_link_mode(link_mode, resolved_gallery)
+    assignment = resolve_assignment_or_exit(
+        event,
+        selection,
+        activity,
+        resolved_gallery,
+        event_activities=event_activity,
+    )
     index = build_index_or_exit(resolved_gallery, cwd)
 
     import_plan = plan_imports_or_exit(
@@ -89,6 +108,7 @@ def import_cmd(
         reimport=reimport,
         force=force,
         normalize_names=normalize_names,
+        assignment=assignment,
     )
     plan = import_plan.plans[0]
 
@@ -123,7 +143,10 @@ def import_cmd(
     )
     # The album is in the gallery even when it failed, so refresh the gallery
     # before exiting.
-    GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
+    refreshed = refresh_after_import(
+        GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run),
+        resolved_gallery,
         [result.target_dir],
-        failed=not passed,
     )
+    if not passed or not refreshed:
+        raise typer.Exit(code=1)

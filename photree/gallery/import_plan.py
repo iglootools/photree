@@ -12,7 +12,8 @@ fallback for an ID-less source — when its target directory already exists.
 """
 
 import itertools
-from dataclasses import dataclass
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
@@ -27,7 +28,15 @@ from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
+from photree.collection.event_joining import (
+    EventToJoin,
+    ExistingEvent,
+    NestedElsewhere,
+    plan_given_event,
+    plan_series_events,
+)
 from photree.common.unicode import nfc
+from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 from photree.gallery.importer import compute_target_dir
@@ -58,6 +67,27 @@ class ImportAction(StrEnum):
 
 
 @dataclass(frozen=True)
+class ImportAssignment:
+    """What an import puts every new album in, or gives it."""
+
+    event: tuple[str | Path, ...] = ()
+    """
+    An event and those around it, the outermost first.
+
+    Each is a title, or the directory of an event of the gallery.
+    """
+
+    event_activities: tuple[Activity, ...] = ()
+    """The activities to give the outermost event."""
+
+    selections: tuple[Path, ...] = ()
+    activities: tuple[Activity, ...] = ()
+
+
+NO_ASSIGNMENT = ImportAssignment()
+
+
+@dataclass(frozen=True)
 class AlbumPlan:
     """What to do with one source album and where it ends up in the gallery."""
 
@@ -72,6 +102,15 @@ class AlbumPlan:
 
     existing: Path | None = None
     """Current gallery directory; differs from *target* on a rename."""
+
+    event: EventToJoin | None = None
+    """The event a new album goes into: the one given, or the one of its series."""
+
+    selections: tuple[Path, ...] = ()
+    """The selections to list a new album in."""
+
+    activities: tuple[Activity, ...] = ()
+    """The activities to give a new album."""
 
     @property
     def renamed(self) -> bool:
@@ -117,6 +156,14 @@ class ClobberConflict:
 
 
 @dataclass(frozen=True)
+class AlbumInEvent:
+    """A new album to put in an event while *event* lists it already."""
+
+    source: Path
+    event: Path
+
+
+@dataclass(frozen=True)
 class GalleryImportPlan:
     """
     The planned outcome of importing a batch of albums into a gallery.
@@ -135,6 +182,7 @@ class GalleryImportPlan:
     gallery_duplicate_ids: tuple[GalleryDuplicate, ...] = ()
     reimport_losses: tuple[ReimportLoss, ...] = ()
     imported_differences: tuple[ImportedDifference, ...] = ()
+    event_conflicts: tuple[AlbumInEvent | NestedElsewhere, ...] = ()
     force: bool = False
 
     @property
@@ -148,7 +196,8 @@ class GalleryImportPlan:
             or self.clobber_conflicts
             or self.gallery_duplicate_ids
             or self.refused_losses
-            or self.imported_differences,
+            or self.imported_differences
+            or self.event_conflicts,
         )
 
     @property
@@ -276,6 +325,87 @@ def _plan_album_import(
             return AlbumPlan(source, action, target, existing=target)
 
 
+def _with_events(
+    plans: Sequence[AlbumPlan],
+    metas: Mapping[Path, AlbumMetadata | None],
+    gallery_dir: Path,
+    events: Sequence[ExistingEvent],
+) -> list[AlbumPlan]:
+    """
+    Return *plans* with the event each new album goes into, by its series.
+
+    An album an event lists already is left where it is: it is back after being
+    deleted from the gallery.
+    """
+    listed = {album_id for event in events for album_id in event.albums}
+    joined = plan_series_events(
+        gallery_dir,
+        {
+            plan.target: parsed
+            for plan in plans
+            for meta in [metas[plan.source]]
+            for parsed in [parse_album_name(plan.target.name)]
+            if plan.action is ImportAction.NEW
+            and parsed is not None
+            and (meta is None or meta.id not in listed)
+        },
+        events,
+    )
+    return [replace(plan, event=joined.get(plan.target)) for plan in plans]
+
+
+def _with_assignment(
+    plans: Sequence[AlbumPlan],
+    metas: Mapping[Path, AlbumMetadata | None],
+    gallery_dir: Path,
+    events: Sequence[ExistingEvent],
+    *,
+    assignment: ImportAssignment,
+    name_rules: NameRules,
+) -> tuple[list[AlbumPlan], list[AlbumInEvent | NestedElsewhere]]:
+    """
+    Return *plans* with what *assignment* gives each new album, and what bars it.
+
+    Without an event given, the series of an album says which one it goes into.
+    """
+    given = [
+        replace(
+            plan,
+            selections=assignment.selections,
+            activities=assignment.activities,
+        )
+        if plan.action is ImportAction.NEW
+        else plan
+        for plan in plans
+    ]
+    new = [plan for plan in given if plan.action is ImportAction.NEW]
+    if not assignment.event or not new:
+        return _with_events(given, metas, gallery_dir, events), []
+    holders = {album_id: event.path for event in events for album_id in event.albums}
+    taken = [
+        AlbumInEvent(plan.source, holders[meta.id])
+        for plan in new
+        for meta in [metas[plan.source]]
+        if meta is not None and meta.id in holders
+    ]
+    event = plan_given_event(
+        gallery_dir,
+        assignment.event,
+        [
+            parsed.date
+            for plan in new
+            for parsed in [parse_album_name(plan.target.name)]
+            if parsed is not None
+        ],
+        events,
+        name_rules,
+    )
+    if isinstance(event, NestedElsewhere):
+        return given, [*taken, event]
+    event = event.with_activities(assignment.event_activities)
+    return [replace(p, event=event) if p in new else p for p in given], [*taken]
+
+
 def plan_imports(
     albums: list[Path],
     index: AlbumIndex,
@@ -286,6 +416,8 @@ def plan_imports(
     compare_imported: bool = True,
     name_rules: NameRules = NO_REPLACEMENTS,
     normalize_names: bool = False,
+    events: Sequence[ExistingEvent] = (),
+    assignment: ImportAssignment = NO_ASSIGNMENT,
 ) -> GalleryImportPlan:
     """
     Plan the import of *albums* and collect all pre-import validation errors.
@@ -297,8 +429,10 @@ def plan_imports(
     *force*. Without *compare_imported*, the albums to skip are not read, so
     none is an error. Names are checked against the gallery's *name_rules*;
     with *normalize_names*, each album is planned, and checked, under its
-    normalized name. The caller must abort (import nothing) when
-    ``has_errors`` is true.
+    normalized name. A new album with a series is planned into the one of the
+    gallery's *events* it names, or a new one, unless *assignment* gives the
+    event. An event that cannot be joined is an error. The caller must abort
+    (import nothing) when ``has_errors`` is true.
     """
     metas = {a: load_album_metadata(a) for a in albums}
 
@@ -333,7 +467,14 @@ def plan_imports(
         for a in albums
         if a not in bad_named
     ]
-    plans = [c for c in classified if isinstance(c, AlbumPlan)]
+    plans, event_conflicts = _with_assignment(
+        [c for c in classified if isinstance(c, AlbumPlan)],
+        metas,
+        gallery_dir,
+        events,
+        assignment=assignment,
+        name_rules=name_rules,
+    )
     clobber_conflicts = [c for c in classified if isinstance(c, ClobberConflict)]
 
     date_collisions = _detect_collisions(plans, index)
@@ -366,5 +507,6 @@ def plan_imports(
             and (difference := find_imported_difference(p.source, p.existing))
             is not None
         ),
+        event_conflicts=tuple(event_conflicts),
         force=force,
     )
