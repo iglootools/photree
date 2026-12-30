@@ -11,7 +11,7 @@ from photree.collection.refresh.result import (
 )
 from photree.collection.store.protocol import MemberType
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
-from photree.gallery.browsable_refresh import (
+from photree.gallery.browsable.refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
     DanglingMember,

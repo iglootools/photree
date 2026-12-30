@@ -26,7 +26,7 @@ from photree.collection.refresh import (
 )
 from photree.collection.refresh.result import CollectionRefreshResult
 from photree.common.output.formatting import CHECK, format_dry_run, indent
-from photree.gallery.browsable_refresh import (
+from photree.gallery.browsable.refresh import (
     BrowsablePlan,
     BrowsableRefreshResult,
     plan_browsable,

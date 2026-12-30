@@ -1,9 +1,9 @@
 """
 Render a browsable directory structure with symlinks.
 
-Creates ``<gallery-dir>/browsable/`` with a hierarchy of symlinks
-organized by visibility (public/private), type (albums/collections),
-and grouping (by-year, all-time).
+Creates ``<gallery-dir>/browsable/``, whose public and private halves each show
+the gallery along its timeline, by era, event, theme and selection. Where each
+album goes is decided in :mod:`photree.gallery.browsable.layout`.
 
 Called by ``gallery refresh`` after album and collection refresh.
 """
@@ -11,7 +11,7 @@ Called by ``gallery refresh`` after album and collection refresh.
 import errno
 import os
 import shutil
-from collections.abc import Callable, Container, Iterable, Mapping
+from collections.abc import Callable, Container, Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from functools import partial
@@ -25,10 +25,15 @@ from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import MediaKey, MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
-from photree.collection.naming import parse_collection_name, parse_collection_year
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind, find_theme_dirs
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata, MemberId, MemberType
+from photree.collection.store.protocol import (
+    CollectionKind,
+    CollectionMetadata,
+    MemberId,
+    MemberType,
+)
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import derived_change
 from photree.common.fs import is_system_file
@@ -37,6 +42,15 @@ from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
+from photree.gallery.browsable.layout import (
+    Contents,
+    Layout,
+    NamedCollection,
+    ShownAlbum,
+    ShownSelection,
+    plan_layout,
+)
+from photree.gps_track.links import load_linked_gps_tracks
 
 
 class BrowsableRefreshErrorKind(StrEnum):
@@ -61,7 +75,7 @@ class BrowsableRefreshErrorKind(StrEnum):
     """``collection_id``: an ID several collections share; ``collections``: those."""
 
     CYCLE = auto()
-    """``path``: collection reached again through its own members."""
+    """``path``: event that contains itself, directly or through others."""
 
     LINK_COLLISION = auto()
     """``path``: link that two different ``targets`` would both claim."""
@@ -147,9 +161,6 @@ class _AlbumEntry:
 
     path: Path
     album_id: AlbumId
-    name: str
-    private: bool
-    year: str
     media_sources: tuple[MediaSource, ...]
 
 
@@ -158,20 +169,15 @@ class _CollectionEntry:
     """Collection info needed for rendering."""
 
     path: Path
-    collection_id: CollectionId
-    name: str
-    private: bool
-    year: str | None
-    album_ids: tuple[AlbumId, ...]
-    collection_ids: tuple[CollectionId, ...]
-    image_ids: tuple[MediaId, ...]
-    video_ids: tuple[MediaId, ...]
+    kind: CollectionKind | None
+    metadata: CollectionMetadata
 
 
 @dataclass(frozen=True)
 class _MediaLocation:
     """Where a media item's browsable files live."""
 
+    album_id: AlbumId
     album_path: Path
     media_source: MediaSource
     key: MediaKey
@@ -191,13 +197,12 @@ def _video_dir(ms: MediaSource) -> str:
 def _try_scan_album(album_dir: Path) -> _AlbumEntry | BrowsableRefreshError:
     """Scan a single album. Returns its entry or why it cannot be rendered."""
     meta = read_or_none(load_album_metadata, album_dir)
-    parsed = parse_album_name(album_dir.name)
     if meta is None:
         return BrowsableRefreshError(
             BrowsableRefreshErrorKind.ALBUM_MISSING_METADATA,
             album_dir,
         )
-    if parsed is None:
+    if parse_album_name(album_dir.name) is None:
         return BrowsableRefreshError(
             BrowsableRefreshErrorKind.ALBUM_UNPARSEABLE_NAME,
             album_dir,
@@ -205,10 +210,6 @@ def _try_scan_album(album_dir: Path) -> _AlbumEntry | BrowsableRefreshError:
     return _AlbumEntry(
         path=album_dir,
         album_id=meta.id,
-        name=album_dir.name,
-        private=parsed.private,
-        # Every date format starts with YYYY.
-        year=parsed.date[:4],
         media_sources=tuple(discover_media_sources(album_dir)),
     )
 
@@ -219,7 +220,12 @@ def _build_media_locations(album: _AlbumEntry) -> dict[MediaId, _MediaLocation]:
     ms_by_name = {ms.name: ms for ms in album.media_sources}
     return (
         {
-            mid: _MediaLocation(album_path=album.path, media_source=ms, key=key)
+            mid: _MediaLocation(
+                album_id=album.album_id,
+                album_path=album.path,
+                media_source=ms,
+                key=key,
+            )
             for source_name, source in media_meta.media_sources.items()
             for ms in [ms_by_name.get(source_name)]
             if ms is not None
@@ -295,20 +301,6 @@ def _duplicate_id_errors(
     )
 
 
-def _collection_entry(col_dir: Path, meta: CollectionMetadata) -> _CollectionEntry:
-    return _CollectionEntry(
-        path=col_dir,
-        collection_id=meta.id,
-        name=col_dir.name,
-        private=parse_collection_name(col_dir.name).private,
-        year=parse_collection_year(col_dir.name),
-        album_ids=tuple(meta.albums),
-        collection_ids=tuple(meta.collections),
-        image_ids=tuple(meta.images),
-        video_ids=tuple(meta.videos),
-    )
-
-
 def _scan_collection_entries(
     gallery_dir: Path,
 ) -> tuple[dict[CollectionId, _CollectionEntry], tuple[BrowsableRefreshError, ...]]:
@@ -325,7 +317,10 @@ def _scan_collection_entries(
     ]
     readable = [(col_dir, meta) for col_dir, meta in loaded if meta is not None]
     return (
-        {meta.id: _collection_entry(col_dir, meta) for col_dir, meta in readable},
+        {
+            meta.id: _CollectionEntry(col_dir, find_collection_kind(col_dir), meta)
+            for col_dir, meta in readable
+        },
         (
             *(
                 BrowsableRefreshError(
@@ -358,26 +353,26 @@ def _dangling_members(
     """
     Member IDs of every collection that resolve to nothing.
 
-    Computed once per collection (not per rendering, since a sub-collection
-    renders once per parent) so each dangling ID is reported once.
+    Computed once per collection, not per place it is shown at, so each
+    dangling ID is reported once.
     """
     member_lists: list[
         tuple[
             MemberType,
-            Callable[[_CollectionEntry], tuple[MemberId, ...]],
+            Callable[[CollectionMetadata], Sequence[MemberId]],
             Container[MemberId],
         ]
     ] = [
-        (MemberType.ALBUM, lambda c: c.album_ids, albums),
-        (MemberType.COLLECTION, lambda c: c.collection_ids, collections),
-        (MemberType.IMAGE, lambda c: c.image_ids, media_locations),
-        (MemberType.VIDEO, lambda c: c.video_ids, media_locations),
+        (MemberType.ALBUM, lambda m: m.albums, albums),
+        (MemberType.COLLECTION, lambda m: m.collections, collections),
+        (MemberType.IMAGE, lambda m: m.images, media_locations),
+        (MemberType.VIDEO, lambda m: m.videos, media_locations),
     ]
     return tuple(
         DanglingMember(collection_path=col.path, kind=kind, member_id=member_id)
         for col in collections.values()
         for kind, members, known in member_lists
-        for member_id in members(col)
+        for member_id in members(col.metadata)
         if member_id not in known
     )
 
@@ -398,10 +393,9 @@ def _make_relative_symlink(target: Path, link: Path, *, link_dir: Path) -> None:
 
 
 def _plan_album(album: _AlbumEntry, target_dir: Path) -> list[_Link]:
-    """Plan an album's links: one per existing jpg and vid dir."""
-    album_target = target_dir / album.name
+    """Plan an album's links in *target_dir*: one per existing jpg and vid dir."""
     return [
-        _Link(album.path / d, album_target / d)
+        _Link(album.path / d, target_dir / d)
         for d in [
             *(ms.jpg_dir for ms in album.media_sources),
             *(ms.vid_dir for ms in album.media_sources),
@@ -438,9 +432,9 @@ class _BrowsableFiles:
     """
     The files of each album browsable directory, by media key, listed once.
 
-    Collections pick media one ID at a time, often many from the same album,
-    and a sub-collection is planned again under each parent: listing and
-    stat'ing the directory per media ID would cost its size each time.
+    Selections pick media one ID at a time, often many from the same album:
+    listing and stat'ing the directory per media ID would cost its size each
+    time.
     """
 
     def __init__(self) -> None:
@@ -458,132 +452,64 @@ class _BrowsableFiles:
         return self._by_dir[browsable_dir].get(loc.key, ())
 
 
-def _plan_media_files(
-    media_ids: tuple[MediaId, ...],
-    gallery: _Gallery,
-    target_subdir: Path,
-    pick_dir: _DirPicker,
+def _half_dir(browsable_dir: Path, *, private: bool) -> Path:
+    """Return the half of the tree that holds what is, or is not, *private*."""
+    return browsable_dir / ("private" if private else "public")
+
+
+def _plan_shown_albums(
+    shown_albums: Iterable[ShownAlbum],
+    albums: Mapping[AlbumId, _AlbumEntry],
+    browsable_dir: Path,
+) -> list[_Link]:
+    return [
+        link
+        for shown in shown_albums
+        for link in _plan_album(
+            albums[shown.album_id],
+            _half_dir(browsable_dir, private=shown.private) / shown.directory,
+        )
+    ]
+
+
+def _plan_selections(
+    shown_selections: Iterable[ShownSelection],
+    selections: Mapping[CollectionId, _CollectionEntry],
+    media_locations: Mapping[MediaId, _MediaLocation],
+    private_ids: frozenset[MemberId],
+    browsable_dir: Path,
 ) -> list[_Link]:
     """
-    Plan links to individual media files in target_subdir.
+    Plan links to the image and video files of the selections shown.
+
+    A file is private when its selection, there, or its album is: *private_ids*.
 
     Links are prefixed with the album name and media source to
     prevent collisions when multiple albums or sources contain files
     with the same name (e.g. ``IMG_0001.jpg``).  The resulting name
     is ``{album_name} - {media_source} - {filename}``.
     """
+    files = _BrowsableFiles()
     return [
         _Link(
             f,
-            target_subdir
+            _half_dir(browsable_dir, private=private)
+            / shown.directory
+            / subdir
             / f"{loc.album_path.name} - {loc.media_source.name} - {f.name}",
         )
-        for mid in media_ids
-        for loc in [gallery.media_locations.get(mid)]
-        if loc is not None
-        for f in gallery.browsable_files.matching(loc, pick_dir)
-    ]
-
-
-@dataclass(frozen=True)
-class _Gallery:
-    """Everything collection rendering looks members up in."""
-
-    albums: Mapping[AlbumId, _AlbumEntry]
-    collections: Mapping[CollectionId, _CollectionEntry]
-    media_locations: Mapping[MediaId, _MediaLocation]
-    browsable_files: _BrowsableFiles
-
-
-def _plan_collection(
-    collection: _CollectionEntry,
-    target_dir: Path,
-    gallery: _Gallery,
-    visited: frozenset[CollectionId],
-) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
-    """
-    Plan a collection's links recursively. Returns (links, errors).
-
-    A public collection leaves out its private members.
-    """
-    if collection.collection_id in visited:
-        return [], (
-            BrowsableRefreshError(
-                BrowsableRefreshErrorKind.CYCLE,
-                collection.path,
-                collection_id=collection.collection_id,
-            ),
+        for shown in shown_selections
+        for selection in [selections[shown.selection_id].metadata]
+        for subdir, media_ids, pick_dir in (
+            ("images", selection.images, _image_dir),
+            ("videos", selection.videos, _video_dir),
         )
-    col_target = target_dir / collection.name
-    album_links = [
-        link
-        for album_id in collection.album_ids
-        for album in [gallery.albums.get(album_id)]
-        if album is not None and (collection.private or not album.private)
-        for link in _plan_album(album, col_target / "albums")
+        for media_id in media_ids
+        for loc in [media_locations.get(media_id)]
+        if loc is not None
+        for private in [shown.private or loc.album_id in private_ids]
+        for f in files.matching(loc, pick_dir)
     ]
-    sub_links, sub_errors = _plan_collections(
-        [
-            sub
-            for cid in collection.collection_ids
-            for sub in [gallery.collections.get(cid)]
-            if sub is not None and (collection.private or not sub.private)
-        ],
-        lambda _: col_target / "collections",
-        gallery,
-        visited | {collection.collection_id},
-    )
-    image_links = _plan_media_files(
-        collection.image_ids,
-        gallery,
-        col_target / "images",
-        _image_dir,
-    )
-    video_links = _plan_media_files(
-        collection.video_ids,
-        gallery,
-        col_target / "videos",
-        _video_dir,
-    )
-    return [*album_links, *sub_links, *image_links, *video_links], sub_errors
-
-
-def _plan_collections(
-    collections: list[_CollectionEntry | None],
-    target_for: Callable[[_CollectionEntry], Path],
-    gallery: _Gallery,
-    visited: frozenset[CollectionId],
-) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
-    """
-    Plan several collections; concatenate their links and gather their errors.
-
-    ``None`` entries (dangling member IDs, reported separately) are skipped.
-    """
-    planned = [
-        _plan_collection(col, target_for(col), gallery, visited)
-        for col in collections
-        if col is not None
-    ]
-    return (
-        [link for links, _ in planned for link in links],
-        tuple(e for _, errors in planned for e in errors),
-    )
-
-
-def _collection_bucket(col: _CollectionEntry) -> tuple[str, str]:
-    return ("by-year", col.year) if col.year is not None else ("all-time", "")
-
-
-def _album_target_dir(browsable_dir: Path, album: _AlbumEntry) -> Path:
-    visibility = "private" if album.private else "public"
-    return browsable_dir / visibility / "albums" / "by-year" / album.year
-
-
-def _collection_target_dir(browsable_dir: Path, col: _CollectionEntry) -> Path:
-    visibility = "private" if col.private else "public"
-    bucket, sub_path = _collection_bucket(col)
-    parts = [visibility, "collections", bucket, *([sub_path] if sub_path else [])]
-    return browsable_dir / Path(*parts)
 
 
 def _dedupe_links(
@@ -592,10 +518,10 @@ def _dedupe_links(
     """
     Drop repeated links, and report a link two different targets claim.
 
-    A repeat is expected (an album or collection listed twice among a
-    collection's members) and is created once. A collision, such as two
-    albums or two collections with the same name in the same place, cannot be
-    rendered: creating the second link would fail half-way through the tree.
+    A repeat is expected (an album listed twice among an event's members) and
+    is created once. A collision, such as two albums or two events with the
+    same name in the same place, cannot be rendered: creating the second link
+    would fail half-way through the tree.
     """
     targets_by_link = {
         link: tuple(dict.fromkeys(p.target for p in group))
@@ -622,23 +548,32 @@ def _dedupe_links(
     )
 
 
-def _plan_all(
-    gallery: _Gallery,
-    browsable_dir: Path,
-) -> tuple[list[_Link], tuple[BrowsableRefreshError, ...]]:
-    """Plan the links of every album and collection. Returns (links, errors)."""
-    album_links = [
-        link
-        for album in gallery.albums.values()
-        for link in _plan_album(album, _album_target_dir(browsable_dir, album))
-    ]
-    col_links, errors = _plan_collections(
-        list(gallery.collections.values()),
-        lambda col: _collection_target_dir(browsable_dir, col),
-        gallery,
-        frozenset(),
+def _of_kind(
+    collections: Mapping[CollectionId, _CollectionEntry],
+    kind: CollectionKind,
+) -> dict[CollectionId, NamedCollection]:
+    return {
+        cid: NamedCollection(c.path.name, c.metadata, find_theme_dirs(c.path.resolve()))
+        for cid, c in collections.items()
+        if c.kind == kind
+    }
+
+
+def _plan_albums_layout(
+    albums: Mapping[AlbumId, _AlbumEntry],
+    collections: Mapping[CollectionId, _CollectionEntry],
+    gps_tracks: Mapping[AlbumId, tuple[Path, ...]],
+) -> Layout:
+    return plan_layout(
+        Contents(
+            albums={aid: album.path.name for aid, album in albums.items()},
+            events=_of_kind(collections, CollectionKind.EVENT),
+            eras=_of_kind(collections, CollectionKind.ERA),
+            themes=_of_kind(collections, CollectionKind.THEME),
+            selections=_of_kind(collections, CollectionKind.SELECTION),
+            gps_tracks=gps_tracks,
+        ),
     )
-    return [*album_links, *col_links], errors
 
 
 @dataclass(frozen=True)
@@ -647,7 +582,7 @@ class BrowsablePlan:
     The browsable tree a refresh renders, planned before anything is removed.
 
     *render_errors* are the problems planning found that do not stop the
-    rendering (a membership cycle, say): they are reported with its result.
+    rendering (events in a cycle, say): they are reported with its result.
     """
 
     browsable_dir: Path
@@ -673,13 +608,14 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     Plan the browsable directory structure, writing nothing.
 
     1. Validate the existing browsable/ directory and scan the gallery
-    2. Plan the links: albums by year, collections by year/all-time,
-       each under public/private
+    2. Plan the links of the albums, the selections and the GPS tracks, each
+       under public/ or private/
 
     Unreadable albums or collections, albums or collections sharing an ID,
     and links two targets would claim, are returned as the refusal, a result
     holding the errors; dangling collection members are reported and
-    skipped, and a member listed twice is rendered once.
+    skipped, and a member listed twice is rendered once. A collection without
+    a kind is not rendered: the refresh of the collections reports it.
     """
     browsable_dir = gallery_dir / BROWSABLE_DIR
     safety_error = _validate_browsable_dir(browsable_dir)
@@ -691,9 +627,32 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     if album_errors or collection_errors:
         return BrowsableRefreshResult(errors=(*album_errors, *collection_errors))
 
-    gallery = _Gallery(albums, collections, media_locations, _BrowsableFiles())
     dangling = _dangling_members(collections, albums, media_locations)
-    planned, render_errors = _plan_all(gallery, browsable_dir)
+    layout = _plan_albums_layout(
+        albums,
+        collections,
+        load_linked_gps_tracks(
+            gallery_dir,
+            {album_id: album.path for album_id, album in albums.items()},
+        ),
+    )
+    planned = [
+        *_plan_shown_albums(layout.albums, albums, browsable_dir),
+        *_plan_selections(
+            layout.selections,
+            collections,
+            media_locations,
+            layout.private_ids,
+            browsable_dir,
+        ),
+        *(
+            _Link(
+                shown.track,
+                _half_dir(browsable_dir, private=shown.private) / shown.directory,
+            )
+            for shown in layout.gps_tracks
+        ),
+    ]
     links, collisions = _dedupe_links(planned)
     if collisions:
         return BrowsableRefreshResult(errors=collisions, dangling_members=dangling)
@@ -702,7 +661,14 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
         links=links,
         albums_rendered=len(albums),
         collections_rendered=len(collections),
-        render_errors=render_errors,
+        render_errors=tuple(
+            BrowsableRefreshError(
+                BrowsableRefreshErrorKind.CYCLE,
+                collections[event_id].path,
+                collection_id=event_id,
+            )
+            for event_id in layout.cyclic_events
+        ),
         dangling_members=dangling,
     )
 

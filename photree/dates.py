@@ -92,6 +92,11 @@ def is_open_ended(period: str) -> bool:
     return period.endswith("--")
 
 
+def is_date_range(spec: str) -> bool:
+    """Whether *spec* has two ends, such as ``2024-07-14--2024-07-16``."""
+    return "--" in spec
+
+
 def is_day_precision(spec: str) -> bool:
     """Whether *spec* is a single day (``YYYY-MM-DD``), not a range or coarser."""
     return _DAY_RE.match(spec) is not None

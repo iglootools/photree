@@ -259,11 +259,10 @@ side; output modules live next to the logic they render (`output.py` or
   GPS track of a gallery; `importer.py` brings recordings into them; `cli/` the
   `gps-tracks` commands.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
-  `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
-  (the `browsable/` tree),
-  `settings.py` (`gallery init` and
-  `gallery metadata set`), `names.py` and `name_suggestions.py` (normalizing
-  names, and suggesting better ones), `faces/` (clustering),
-  `gps_intake.py` (the recordings staged in albums), `index.py`, `stats.py`.
-  `gallery refresh` delegates the collections to
+  `importer.py` and `cmd_handler/` (`gallery import`), `browsable/refresh.py`
+  (the `browsable/` tree), with `browsable/layout.py` (what goes where in it),
+  `settings.py` (`gallery init` and `gallery metadata set`), `names.py` and
+  `name_suggestions.py` (normalizing names, and suggesting better ones),
+  `faces/` (clustering), `gps_intake.py` (the recordings staged in albums),
+  `index.py`, `stats.py`. `gallery refresh` delegates the collections to
   `collection.refresh_collections`.

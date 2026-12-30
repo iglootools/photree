@@ -27,7 +27,7 @@ from photree.collection.refresh.result import (
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.common.output.fs import format_os_error
-from photree.gallery.browsable_refresh import (
+from photree.gallery.browsable.refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
     DanglingMember,
