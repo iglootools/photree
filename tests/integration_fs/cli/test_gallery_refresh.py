@@ -57,8 +57,8 @@ def _album(gallery: Path, name: str, *stems: str) -> Path:
 
 
 def _shown(gallery: Path) -> set[str]:
-    """Return the albums ``browsable/`` shows by year."""
-    return {p.name for p in gallery.glob("browsable/public/albums/by-year/*/*")}
+    """Return the albums ``browsable/`` shows on the timeline."""
+    return {p.name for p in gallery.glob("browsable/public/timeline/*/*")}
 
 
 def _run(*args: str | Path) -> str:
@@ -260,7 +260,7 @@ class TestCollectionCommands:
         return {
             p.name
             for p in gallery.glob(
-                f"browsable/public/collections/by-year/*/{name}/albums/*",
+                f"browsable/public/timeline/*/{name}/*",
             )
         }
 

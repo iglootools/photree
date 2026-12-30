@@ -121,6 +121,39 @@ def _load_tracks(gallery_dir: Path) -> list[tuple[Path, GpsTrackMetadata]]:
     ]
 
 
+def load_linked_gps_tracks[K](
+    gallery_dir: Path,
+    albums: Mapping[K, Path],
+) -> dict[K, tuple[Path, ...]]:
+    """
+    Return the directories of the GPS tracks each of *albums* links to, by its key.
+
+    An album without any is left out. So are a link that leads nowhere and a file
+    that cannot be read: ``gallery check`` reports them.
+    """
+    # A link is plain text, which may be no ID.
+    tracks: dict[str, Path] = {
+        link: track_dir
+        for track_dir, metadata in _load_tracks(gallery_dir)
+        for link in (
+            format_gps_track_external_id(metadata.id),
+            *map(format_gps_recording_external_id, metadata.recordings),
+        )
+    }
+    if not tracks:
+        return {}
+    linked = {
+        album_id: tuple(
+            dict.fromkeys(
+                tracks[link] for link in parse_gps_links(raw) if link in tracks
+            ),
+        )
+        for album_id, album_dir in albums.items()
+        for raw in [read_or_none(load_yaml_mapping, activities_path(album_dir)) or {}]
+    }
+    return {album_id: found for album_id, found in linked.items() if found}
+
+
 def _find_telling(
     metadata: GpsTrackMetadata,
     recorded: Iterable[Activity],

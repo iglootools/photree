@@ -212,7 +212,11 @@ collection is in sets its kind.
   every trip, by the activities of the albums and events, in
   seven categories such as `People` and `Places and trips`
 - **Selections** (`collections/selections/`): photos and videos picked by hand
-  from any album, and whole albums and events
+  from any album, and whole albums and events, shown inside the event, era or
+  theme they are the best of
+- **One browsable tree** (`browsable/`, made of links) shows the gallery as a
+  timeline of events and single albums, by era, by theme, by length of event,
+  and by selection
 - **Private content stays private**: a private album in a public event or era is
   left out of the public browsable tree, and a public selection refuses media
   from a private album
@@ -240,6 +244,8 @@ Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
   `gallery check` also checks the links from the albums
 - **`gps-track show`**, **`gallery list-gps-tracks`**: Show the IDs, as text or
   CSV
+- **Beside the trip**: `browsable/` shows, inside each event, the tracks its
+  albums link to, as private as those albums
 
 ## Face Detection and Clustering
 
