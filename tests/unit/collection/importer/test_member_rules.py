@@ -137,16 +137,24 @@ class TestEvents:
 
 
 class TestSelections:
-    def test_albums_and_events_are_refused(self) -> None:
+    def test_takes_albums_and_events_wherever_they_are(self) -> None:
+        assert (
+            _kinds(
+                _BEST,
+                CollectionKind.SELECTION,
+                _entry(MemberType.ALBUM, _TAKEN),
+                _entry(MemberType.ALBUM, _SECRET),
+                _entry(MemberType.COLLECTION, _TARGET),
+            )
+            == []
+        )
+
+    def test_takes_no_selection(self) -> None:
         assert _kinds(
-            _BEST,
+            CollectionId("other"),
             CollectionKind.SELECTION,
-            _entry(MemberType.ALBUM, _TRIP),
-            _entry(MemberType.COLLECTION, _SIBLING),
-        ) == [
-            (_TRIP, MemberRuleErrorKind.NOT_ALLOWED),
-            (_SIBLING, MemberRuleErrorKind.NOT_ALLOWED),
-        ]
+            _entry(MemberType.COLLECTION, _BEST),
+        ) == [(_BEST, MemberRuleErrorKind.NOT_ALLOWED)]
 
     def test_media_of_a_private_album_needs_a_private_selection(self) -> None:
         photo = _entry(MemberType.IMAGE, _PHOTO)

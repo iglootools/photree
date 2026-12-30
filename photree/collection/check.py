@@ -8,7 +8,12 @@ Validates:
 - The collection's ID and those of its members are valid ones
 - All member IDs (album, collection, image, video) exist in the gallery
 - An album or an event is in one event at most
+- An era has a thread and periods, no date in its name, and lists what starts
+  during them
+- A theme is in the directory of a category, has a name of its own, and lists
+  what its filter matches
 - An event has the date of what it holds, and never contains itself
+- A selection is of a collection of the gallery, if of any
 - A selection without the private tag holds no media from a private album
 """
 
@@ -23,6 +28,12 @@ from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.eras.members import (
+    Timeline,
+    build_timeline,
+    compute_era_date,
+    compute_era_members,
+)
 from photree.collection.events.dates import compute_event_dates
 from photree.collection.membership import (
     closes_cycle,
@@ -30,8 +41,9 @@ from photree.collection.membership import (
     reachable_collections,
 )
 from photree.collection.naming import check_collection_naming, parse_collection_name
+from photree.collection.settings import has_period
 from photree.collection.store.collection_discovery import discover_collections
-from photree.collection.store.kind import find_collection_kind
+from photree.collection.store.kind import find_collection_kind, find_theme_category
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
     MEMBER_TYPES,
@@ -40,11 +52,14 @@ from photree.collection.store.protocol import (
     MemberId,
     MemberType,
 )
+from photree.collection.themes.loading import load_theme_activities
+from photree.collection.themes.query.evaluation import compute_theme_matches
 from photree.dates import is_valid_date
+from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
-from photree.foundation.layout import COLLECTIONS_DIR
+from photree.foundation.layout import COLLECTIONS_DIR, THEMES_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
-from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
 
 
 class CollectionIssueCode(StrEnum):
@@ -52,6 +67,7 @@ class CollectionIssueCode(StrEnum):
 
     NAMING = auto()
     NO_KIND = auto()
+    NO_CATEGORY = auto()
     NO_METADATA = auto()
     INVALID_METADATA = auto()
     INVALID_ID = auto()
@@ -64,6 +80,14 @@ class CollectionIssueCode(StrEnum):
     IN_ANOTHER_EVENT = auto()
     EVENT_DATE_DIFFERS = auto()
     MEMBERSHIP_CYCLE = auto()
+    INCOMPLETE_ERA = auto()
+    ERA_DATE_DIFFERS = auto()
+    ERA_OUT_OF_DATE = auto()
+    THEME_OUT_OF_DATE = auto()
+    THEME_WITHOUT_FILTER = auto()
+    THEME_NAME_TAKEN = auto()
+    MISSING_SUBJECT = auto()
+    MISSING_SUBJECT_PERIOD = auto()
     PUBLIC_SELECTION_HAS_PRIVATE_MEDIA = auto()
 
 
@@ -80,8 +104,9 @@ class CollectionCheckIssue:
     - ``invalid_id`` for INVALID_ID, the collection's own ID as it is written
     - ``collection_kind`` for MEMBER_NOT_ALLOWED
     - ``other_event`` (its directory name) for IN_ANOTHER_EVENT
-    - ``event_date`` (``None`` when the name has none) and ``members_date`` for
-      EVENT_DATE_DIFFERS
+    - ``other_theme`` (its directories below ``themes/``) for THEME_NAME_TAKEN
+    - ``name_date`` (``None`` when the name has none) and ``expected_date`` for
+      EVENT_DATE_DIFFERS and ERA_DATE_DIFFERS
     - ``metadata_error`` for INVALID_METADATA
     - ``naming_issue`` for NAMING, one issue per problem with the folder name
 
@@ -94,8 +119,9 @@ class CollectionCheckIssue:
     invalid_id: CollectionId | None = None
     collection_kind: CollectionKind | None = None
     other_event: str | None = None
-    event_date: str | None = None
-    members_date: str | None = None
+    other_theme: str | None = None
+    name_date: str | None = None
+    expected_date: str | None = None
     metadata_error: InvalidMetadataError | None = None
     naming_issue: NamingIssue | None = None
 
@@ -115,6 +141,7 @@ class CollectionCheckResult:
 
 @dataclass(frozen=True)
 class _AlbumEntry:
+    path: Path
     id: AlbumId
     parsed: ParsedAlbumName | None
     media: MediaMetadata | None
@@ -131,12 +158,16 @@ class _CollectionEntry:
 class _GalleryLookup:
     album_ids: frozenset[AlbumId]
     private_albums: frozenset[AlbumId]
-    collection_ids: frozenset[CollectionId]
+    collections: Mapping[CollectionId, _CollectionEntry]
+    themes_dir: Path
     events: Mapping[CollectionId, _CollectionEntry]
     # The events that list an album or an event.
     event_holders: Mapping[MemberId, tuple[CollectionId, ...]]
     # The date its members give an event, for the events outside any cycle.
     event_dates: Mapping[CollectionId, str]
+    timeline: Timeline
+    # The activities of each album, empty when no theme has a filter.
+    album_activities: Mapping[AlbumId, frozenset[Activity]]
     image_ids: frozenset[MediaId]
     video_ids: frozenset[MediaId]
     # The album holding each media item, to tell whether it is private.
@@ -182,6 +213,7 @@ def _scan_album(album_dir: Path) -> _ScannedAlbum:
     return _ScannedAlbum(
         entry=(
             _AlbumEntry(
+                album_dir,
                 meta.id,
                 parse_album_name(album_dir.name),
                 media if isinstance(media, MediaMetadata) else None,
@@ -275,6 +307,7 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
         for a in albums
         if a.parsed is not None and is_valid_date(a.parsed.date)
     }
+    event_dates = compute_event_dates(_acyclic(events), album_dates)
     image_owners = _media_owners(albums, videos=False)
     video_owners = _media_owners(albums, videos=True)
     return _GalleryLookup(
@@ -282,7 +315,8 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
         private_albums=frozenset(
             a.id for a in albums if a.parsed is not None and a.parsed.private
         ),
-        collection_ids=frozenset(c.meta.id for c in collections),
+        collections={c.meta.id: c for c in collections},
+        themes_dir=(gallery_dir / COLLECTIONS_DIR / THEMES_DIR).resolve(),
         events=events,
         event_holders=compute_holders(
             {
@@ -290,7 +324,24 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
                 for event_id, e in events.items()
             },
         ),
-        event_dates=compute_event_dates(_acyclic(events), album_dates),
+        event_dates=event_dates,
+        timeline=build_timeline(
+            {event_id: e.meta for event_id, e in events.items()},
+            album_dates,
+            {
+                event_id: event_date
+                for event_id, e in events.items()
+                for event_date in [
+                    event_dates.get(event_id, parse_collection_name(e.path.name).date),
+                ]
+                if event_date is not None
+            },
+        ),
+        album_activities=load_theme_activities(
+            gallery_dir,
+            {a.id: a.path for a in albums},
+            [c.meta for c in collections if c.kind is CollectionKind.THEME],
+        ),
         image_ids=frozenset(image_owners),
         video_ids=frozenset(video_owners),
         media_album={**image_owners, **video_owners},
@@ -341,7 +392,7 @@ def _check_member_existence(
         ),
         *_check_missing_ids(
             metadata.collections,
-            lookup.collection_ids,
+            frozenset(lookup.collections),
             CollectionIssueCode.MISSING_COLLECTION,
             MemberType.COLLECTION,
         ),
@@ -379,7 +430,7 @@ def _check_member_types(
         # Only events nest, and only in events.
         or (
             member_type is MemberType.COLLECTION
-            and member_id in lookup.collection_ids
+            and member_id in lookup.collections
             and member_id not in lookup.events
         )
     ]
@@ -419,8 +470,8 @@ def _check_event_date(
         [
             CollectionCheckIssue(
                 CollectionIssueCode.EVENT_DATE_DIFFERS,
-                event_date=event_date,
-                members_date=members_date,
+                name_date=event_date,
+                expected_date=members_date,
             ),
         ]
         if members_date is not None and event_date != members_date
@@ -447,6 +498,103 @@ def _check_membership_cycle(
         for cid in dict.fromkeys(metadata.collections)
         if lookup.closes_cycle(metadata.id, cid)
     ]
+
+
+def _check_era(
+    collection_dir: Path,
+    metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report the settings an era lacks, or what its periods do not give it."""
+    if metadata.thread is None or metadata.periods in (None, []):
+        return [CollectionCheckIssue(CollectionIssueCode.INCOMPLETE_ERA)]
+    members = compute_era_members(metadata.periods, lookup.timeline)
+    name_date = parse_collection_name(collection_dir.name).date
+    era_date = compute_era_date(metadata.periods)
+    return [
+        *(
+            [
+                CollectionCheckIssue(
+                    CollectionIssueCode.ERA_DATE_DIFFERS,
+                    name_date=name_date,
+                    expected_date=era_date,
+                ),
+            ]
+            if name_date != era_date
+            else []
+        ),
+        *(
+            [CollectionCheckIssue(CollectionIssueCode.ERA_OUT_OF_DATE)]
+            if (set(metadata.albums), set(metadata.collections))
+            != (set(members.albums), set(members.events))
+            else []
+        ),
+    ]
+
+
+def _check_theme_place(
+    theme_dir: Path,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report a theme in no category, and the others of its name, if any."""
+    themes = [
+        c.path.resolve()
+        for c in lookup.collections.values()
+        if c.kind is CollectionKind.THEME
+    ]
+    return [
+        *(
+            [CollectionCheckIssue(CollectionIssueCode.NO_CATEGORY)]
+            if find_theme_category(theme_dir) is None
+            else []
+        ),
+        *(
+            CollectionCheckIssue(
+                CollectionIssueCode.THEME_NAME_TAKEN,
+                other_theme=str(other.relative_to(lookup.themes_dir)),
+            )
+            for other in themes
+            if other != theme_dir
+            and normalize_text(other.name) == normalize_text(theme_dir.name)
+        ),
+    ]
+
+
+def _check_theme(
+    metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report a theme that does not hold only what its filter matches."""
+    if metadata.filter is None:
+        return [CollectionCheckIssue(CollectionIssueCode.THEME_WITHOUT_FILTER)]
+    matches = compute_theme_matches(
+        metadata,
+        lookup.album_activities,
+        {event_id: event.meta for event_id, event in lookup.events.items()},
+    )
+    return (
+        [CollectionCheckIssue(CollectionIssueCode.THEME_OUT_OF_DATE)]
+        if matches != metadata.matched
+        else []
+    )
+
+
+def _check_subject(
+    metadata: CollectionMetadata,
+    lookup: _GalleryLookup,
+) -> list[CollectionCheckIssue]:
+    """Report a selection of a collection, or of a period, that is not there."""
+    if metadata.of is None:
+        return []
+    subject = lookup.collections.get(metadata.of.collection)
+    if subject is None or subject.kind in (None, CollectionKind.SELECTION):
+        return [CollectionCheckIssue(CollectionIssueCode.MISSING_SUBJECT)]
+    if metadata.of.period is not None and not has_period(
+        subject.meta,
+        metadata.of.period,
+    ):
+        return [CollectionCheckIssue(CollectionIssueCode.MISSING_SUBJECT_PERIOD)]
+    return []
 
 
 def _check_private_media(
@@ -509,9 +657,21 @@ def _kind_issues(
                 *_check_membership_cycle(metadata, lookup),
                 *_check_event_date(collection_dir, metadata, lookup),
             )
+        case CollectionKind.ERA:
+            return (
+                *_check_member_types(kind, metadata, lookup),
+                *_check_era(collection_dir, metadata, lookup),
+            )
+        case CollectionKind.THEME:
+            return (
+                *_check_theme_place(collection_dir, lookup),
+                *_check_member_types(kind, metadata, lookup),
+                *_check_theme(metadata, lookup),
+            )
         case CollectionKind.SELECTION:
             return (
                 *_check_member_types(kind, metadata, lookup),
+                *_check_subject(metadata, lookup),
                 *_check_private_media(collection_dir, metadata, lookup),
             )
 
@@ -530,7 +690,11 @@ def check_collection(
     resolved = collection_dir.resolve()
     naming = tuple(
         CollectionCheckIssue(CollectionIssueCode.NAMING, naming_issue=issue)
-        for issue in check_collection_naming(resolved.name, name_rules)
+        for issue in check_collection_naming(
+            resolved.name,
+            name_rules,
+            era=find_collection_kind(resolved) is CollectionKind.ERA,
+        )
     )
     match _load_for_check(collection_dir):
         case CollectionCheckIssue() as issue:

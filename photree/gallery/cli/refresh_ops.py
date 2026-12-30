@@ -15,8 +15,10 @@ from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import StageProgressBar, run_with_spinner
 from photree.clihelpers.runtime import Runtime
 from photree.collection.refresh import (
+    STAGE_ERAS,
     STAGE_EVENTS,
     STAGE_SCAN,
+    STAGE_THEMES,
     CollectionRefreshPlan,
     plan_collection_refresh,
     planned_refresh_result,
@@ -103,13 +105,15 @@ def _refresh_gps_tracks(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> bool:
 
 
 def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None:
-    """Check and rename the events; exit 1 on any error."""
+    """Date the events and fill the eras and themes; exit 1 on any error."""
     typer.echo(format_dry_run("\nCollections:", dry_run=dry_run))
     with StageProgressBar(
-        total=2,
+        total=4,
         labels={
             STAGE_SCAN: "Scanning albums and collections",
             STAGE_EVENTS: "Refreshing events",
+            STAGE_ERAS: "Refreshing eras",
+            STAGE_THEMES: "Refreshing themes",
         },
     ) as progress:
         result = (
@@ -122,9 +126,10 @@ def _refresh_collections(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> None
             )
         )
 
-    if result.success:
+    # What was changed before an error stays changed, so it is said too.
+    if result.success or result.renamed or result.updated or result.created:
         typer.echo(indent("\n".join(format_collection_changes(result))))
-    else:
+    if not result.success:
         err_console.print(
             "\n".join(
                 indent(format_collection_refresh_error(error, cwd, gallery_dir))

@@ -44,18 +44,18 @@ class TestFormatCollectionIssue:
         assert format_collection_issue(issue) == "id: not-a-uuid is not a valid ID"
 
     @pytest.mark.parametrize(
-        ("event_date", "said"),
+        ("name_date", "said"),
         [("2024", "is dated 2024"), (None, "has no date")],
     )
     def test_event_date_differing_names_both_dates(
         self,
-        event_date: str | None,
+        name_date: str | None,
         said: str,
     ) -> None:
         issue = CollectionCheckIssue(
             CollectionIssueCode.EVENT_DATE_DIFFERS,
-            event_date=event_date,
-            members_date="2023-05",
+            name_date=name_date,
+            expected_date="2023-05",
         )
 
         assert format_collection_issue(issue) == (
@@ -79,11 +79,11 @@ class TestFormatCollectionIssue:
             CollectionIssueCode.MEMBER_NOT_ALLOWED,
             member_type=MemberType.ALBUM,
             member_id=AlbumId("x"),
-            collection_kind=CollectionKind.SELECTION,
+            collection_kind=CollectionKind.THEME,
         )
 
         assert format_collection_issue(issue) == (
-            "album x cannot be in it: a selection holds only images and videos"
+            "album x cannot be in it: a theme holds only what its filter matches"
         )
 
     def test_membership_cycle_names_the_member(self) -> None:

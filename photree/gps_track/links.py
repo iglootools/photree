@@ -1,8 +1,8 @@
 """
 Follow the links from the albums' ``.photree/curated/activities.yaml`` to GPS tracks.
 
-The file is the user's own, and photree reads one thing in it: the
-``gps-track`` of each entry of its ``recorded`` list, an external ID.
+The file is the user's own. Each entry of its ``recorded`` list links to a GPS
+track, or to one recording, by the external ID in its ``gps-track``.
 """
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
@@ -13,8 +13,10 @@ from photree.album.store.curated import (
     CuratedLayoutError,
     activities_path,
     add_entries,
+    parse_activity_types,
     plan_entries,
 )
+from photree.foundation.activity import Activity
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
@@ -74,6 +76,21 @@ def _linked_entries(activities: dict[str, object]) -> list[dict[str, object]]:
 def parse_gps_links(activities: dict[str, object]) -> tuple[str, ...]:
     """Return the GPS track IDs *activities* links to, as they are written."""
     return tuple(str(entry[_GPS_TRACK]) for entry in _linked_entries(activities))
+
+
+def find_album_activities(
+    activities: dict[str, object],
+    tracks: Mapping[str, Collection[Activity]],
+) -> frozenset[Activity]:
+    """
+    Return what was done in an album, from the content of its ``activities.yaml``.
+
+    That is the types it lists, and the activities of each GPS track it links to:
+    those of *tracks*, by link.
+    """
+    return parse_activity_types(activities).union(
+        *(tracks.get(link, ()) for link in parse_gps_links(activities)),
+    )
 
 
 def _check_album(
@@ -143,3 +160,42 @@ def load_linked_gps_tracks[K](
         for raw in [read_or_none(load_yaml_mapping, activities_path(album_dir)) or {}]
     }
     return {album_id: found for album_id, found in linked.items() if found}
+
+
+def load_album_activities[K](
+    gallery_dir: Path,
+    albums: Mapping[K, Path],
+) -> dict[K, frozenset[Activity]]:
+    """
+    Return what was done in each of *albums*, by its key.
+
+    The activities of the GPS tracks it links to count as its own. A link that
+    leads nowhere, or a file that cannot be read, adds nothing: ``gallery check``
+    reports them.
+    """
+    tracks: dict[str, tuple[Activity, ...]] = {
+        link: activities
+        for _, metadata in _load_tracks(gallery_dir)
+        for link, activities in (
+            (
+                format_gps_track_external_id(metadata.id),
+                metadata.find_activities(),
+            ),
+            *(
+                (
+                    format_gps_recording_external_id(recording_id),
+                    metadata.activities
+                    if metadata.activities is not None
+                    else recording.activities,
+                )
+                for recording_id, recording in metadata.recordings.items()
+            ),
+        )
+    }
+    return {
+        album_id: find_album_activities(
+            read_or_none(load_yaml_mapping, activities_path(album_dir)) or {},
+            tracks,
+        )
+        for album_id, album_dir in albums.items()
+    }

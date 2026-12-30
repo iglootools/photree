@@ -51,7 +51,8 @@ the group, not by learning new commands.
   require a gallery. Single-item commands operate on one directory.
 - `albums merge` takes `--album-dir` only, never `--dir`: a scan could merge
   albums the user did not mean to.
-- Nested sub-commands are `typer.Typer` sub-apps (`gallery metadata set`).
+- Nested sub-commands are `typer.Typer` sub-apps (`gallery metadata set`,
+  `collection metadata set`).
 
 ### Offer the standard operations under the same names at every scope
 
@@ -69,7 +70,7 @@ asks:
 | `fix` | Repair issues | album, albums, gallery |
 | `list` / `list-*` | List items with optional CSV | albums, gallery |
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |
-| `metadata set` | Update settings after init | gallery |
+| `metadata set` | Update settings after init | collection, gallery |
 | `split` | Cut one item into several | album |
 | `merge` | Put several items into one | albums |
 

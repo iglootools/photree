@@ -178,6 +178,7 @@ class TestGalleryCheckPhases:
         [
             "albums/Trips: 2024",
             "collections/Trips: 2024",
+            "collections/themes/Outdoors and sports/Trips: 2024",
             "gps-tracks/Trips: 2024",
         ],
     )

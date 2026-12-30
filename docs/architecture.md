@@ -75,6 +75,7 @@ graph TD
     collection --> common
     collection --> dates
     collection --> foundation
+    collection --> gps_track
     collections --> clihelpers
     collections --> collection
     collections --> common
@@ -117,7 +118,8 @@ it, and packages on the same line (`|`) do not import each other:
 cli
 gallery | demo | check
 albums | collections | gps_tracks
-collection | gps_track
+collection
+gps_track
 album
 clihelpers
 config
@@ -229,10 +231,12 @@ side; output modules live next to the logic they render (`output.py` or
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery), `init.py`,
   `importer/` (`collection import`), `check.py`, `membership.py` (the membership
   graph: its cycles, and which events list a member), `events/dates.py` (an
-  event's date, from its members'), `album_replacement.py` (the albums an event
-  lists, once some are split or merged), `stats/`, and `refresh/` (`scan`,
-  `events`, and `moves`, which renames them), orchestrated by
-  `refresh_collections`. See
+  event's date, from its members'), `eras/members.py` (what an era holds, from
+  its periods), `themes/` (their rules in `query/`, and loading), `settings.py`
+  (the settings of each kind), `album_replacement.py` (the albums an event or a
+  selection lists, once some are split or merged), `stats/`, and `refresh/`
+  (`scan`; `events`, with `moves`, which renames them; `eras`; and `themes`),
+  orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `parsing/` (what a recording's file says, one module per family of formats),
@@ -256,9 +260,10 @@ side; output modules live next to the logic they render (`output.py` or
   `gps-tracks` commands.
 - **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
   `importer.py` and `cmd_handler/` (`gallery import`), `browsable_refresh.py`
-  (the `browsable/` tree), `settings.py` (`gallery init` and `gallery
-  metadata set`), `names.py` and `name_suggestions.py` (normalizing names, and
-  suggesting better ones), `faces/` (clustering), `gps_intake.py` (the
-  recordings staged in albums), `index.py`, `stats.py`.
+  (the `browsable/` tree),
+  `settings.py` (`gallery init` and
+  `gallery metadata set`), `names.py` and `name_suggestions.py` (normalizing
+  names, and suggesting better ones), `faces/` (clustering),
+  `gps_intake.py` (the recordings staged in albums), `index.py`, `stats.py`.
   `gallery refresh` delegates the collections to
   `collection.refresh_collections`.

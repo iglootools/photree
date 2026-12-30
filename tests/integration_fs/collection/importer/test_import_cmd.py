@@ -34,10 +34,12 @@ from photree.collection.store.protocol import (
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,
+    make_era,
     make_event,
     make_gallery,
     make_gallery_album,
     make_selection,
+    make_theme,
     write_file,
 )
 
@@ -242,19 +244,6 @@ class TestImportRefusesForbiddenMembers:
         assert _load(col_dir).albums == []
         assert (col_dir / SELECTION_CSV).exists()
 
-    def test_selection_refuses_an_album(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_selection(gallery, "Best")
-        _write_csv(col_dir / SELECTION_CSV, ["2024-07-14 - Trip"])
-
-        result = invoke_cli(
-            ["collection", "import", "-c", str(col_dir), "-g", str(gallery)],
-        )
-
-        assert result.exit_code == 1
-        assert "a selection holds only images and videos" in result.output
-
     def test_event_containing_the_target_is_refused(
         self,
         tmp_path: Path,
@@ -390,6 +379,38 @@ class TestImportMembersErrors:
 
         assert exc_info.value.kind == CollectionImportErrorKind.NO_KIND
         assert exc_info.value.collection_dir == col_dir
+
+    def test_era_raises_structured_error(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        _write_csv(era / SELECTION_CSV, ["x"])
+
+        with pytest.raises(CollectionImportError) as exc_info:
+            import_collection_members(era, lambda: scan_gallery(gallery))
+
+        assert exc_info.value.kind == CollectionImportErrorKind.COMPUTED_MEMBERS
+
+    def test_theme_is_refused_and_says_what_to_add(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Lake")
+        theme = make_theme(gallery, "Paddling", activities=["canoeing", "kayaking"])
+        _write_csv(theme / SELECTION_CSV, ["2024-07-14 - Lake"])
+
+        result = invoke_cli(
+            ["collection", "import", "-c", str(theme), "-g", str(gallery)],
+        )
+
+        assert result.exit_code == 1
+        assert "the activity canoeing or kayaking" in result.output
+        assert "curated/activities.yaml" in result.output
+        assert "import them into a selection" in " ".join(result.output.split())
+        metadata = load_collection_metadata(theme)
+        assert metadata is not None
+        assert album not in metadata.albums
+        assert (theme / SELECTION_CSV).is_file()
 
     def test_missing_metadata_raises_structured_error(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

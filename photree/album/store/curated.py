@@ -4,8 +4,8 @@ The files a person wrote about an album, in its ``.photree/curated/``.
 Nothing can rebuild one, so a command that replaces or deletes an album's
 ``.photree/`` carries over every file of the directory, or refuses. It never
 lists them by name: a new kind of curated file is kept with no change here.
-photree reads one thing in them, the links of an album to GPS tracks, and adds to
-them when an import is given recordings.
+photree reads two things in them: the activities of an album, for the themes, and
+its links to GPS tracks. It adds to the links when an import is given recordings.
 They are handled as bytes, since a rewrite would lose the comments of a file
 edited by hand.
 """
@@ -21,6 +21,7 @@ from photree.album.store.protocol import CURATED_DIR
 from photree.common.filechanges import make_dirs, replacing
 from photree.common.fs import is_system_file
 from photree.common.replacement import replaced_file
+from photree.foundation.activity import Activity
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import load_yaml_mapping
 
@@ -30,6 +31,20 @@ ACTIVITIES_YAML = "activities.yaml"
 def activities_path(album_dir: Path) -> Path:
     """Return where the activities of *album_dir* are written, if they are."""
     return album_dir / PHOTREE_DIR / CURATED_DIR / ACTIVITIES_YAML
+
+
+def parse_activity_types(activities: dict[str, object]) -> frozenset[Activity]:
+    """Return the ``type`` of each entry of the ``activities`` list."""
+    entries = activities.get("activities")
+    return (
+        frozenset(
+            Activity(str(entry["type"]))
+            for entry in entries
+            if isinstance(entry, dict) and "type" in entry
+        )
+        if isinstance(entries, list)
+        else frozenset()
+    )
 
 
 class CuratedLayoutError(ValueError):
