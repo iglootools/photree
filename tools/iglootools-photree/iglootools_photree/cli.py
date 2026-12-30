@@ -40,6 +40,6 @@ def generate_config_reference(
         _ROOT / "docs/config-reference.md",
         sections,
         name="config reference",
-        task="configdocs",
+        command="iglootools-photree docs config-reference",
         check=check,
     )
