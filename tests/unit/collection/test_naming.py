@@ -170,6 +170,14 @@ class TestCheckCollectionNaming:
     def test_valid_name_has_no_issue(self, name: str) -> None:
         assert check_collection_naming(name) == ()
 
+    def test_only_the_date_of_an_era_may_have_no_end(self) -> None:
+        name = "2024-- - Living in Lisbon"
+
+        assert check_collection_naming(name, era=True) == ()
+        assert [i.code for i in check_collection_naming(name)] == [
+            NamingIssueCode.INVALID_DATE_FORMAT,
+        ]
+
     @pytest.mark.parametrize(
         ("name", "code", "text"),
         [

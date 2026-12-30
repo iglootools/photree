@@ -8,9 +8,9 @@ would show it twice. ``collection check``, ``gallery refresh`` and
 ``collection import`` all ask the same questions.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 
-from photree.collection.store.protocol import MemberId
+from photree.collection.store.protocol import CollectionMetadata, MemberId
 from photree.foundation.ids import CollectionId
 
 
@@ -35,6 +35,21 @@ def reachable_collections(
         )
 
     return walk(frozenset({start}), frozenset())
+
+
+def compute_held(
+    event_ids: Iterable[CollectionId],
+    events: Mapping[CollectionId, CollectionMetadata],
+) -> frozenset[MemberId]:
+    """Return the albums and events that *event_ids* hold, directly or not."""
+    nested = {event_id: event.collections for event_id, event in events.items()}
+    return frozenset(
+        member
+        for event_id in event_ids
+        for holder in reachable_collections(event_id, nested)
+        if holder in events
+        for member in (*events[holder].albums, *events[holder].collections)
+    )
 
 
 def closes_cycle(

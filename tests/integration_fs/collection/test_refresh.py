@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.store.curated import activities_path
 from photree.collection.refresh import (
     CollectionRefreshPlan,
     plan_collection_refresh,
@@ -20,17 +21,34 @@ from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
-from photree.collection.store.protocol import CollectionMetadata
-from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR
+from photree.collection.store.protocol import (
+    CATEGORY_DIRS,
+    CollectionMetadata,
+    ThemeCategory,
+    ThemeMatches,
+    Thread,
+)
+from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR, THEMES_DIR
+from photree.gps_track.id import (
+    format_gps_recording_external_id,
+    format_gps_track_external_id,
+)
+from photree.gps_track.store.metadata import save_gps_track_metadata
 from tests.testkit import (
     make_collection,
+    make_era,
     make_event,
     make_gallery,
     make_gallery_album,
+    make_gps_track,
     make_selection,
+    make_theme,
     tree_snapshot,
     write_file,
 )
+
+_ALL_CATEGORIES = tuple(CATEGORY_DIRS.values())
+"""What the first refresh of a gallery creates, whatever it holds."""
 
 
 def _dry_run(gallery: Path) -> CollectionRefreshResult:
@@ -70,6 +88,7 @@ class TestEventNames:
         new_name = "2024-07-14--2024-07-16 - Iceland"
         assert result == CollectionRefreshResult(
             renamed=(("2024 - Iceland", new_name),),
+            created=_ALL_CATEGORIES,
         )
         assert _names(gallery) == [f"events/2024/{new_name}"]
         assert _load_metadata(event.with_name(new_name)).id == event_id
@@ -93,7 +112,9 @@ class TestEventNames:
         make_event(gallery, "2024 - Planned")
         make_event(gallery, "Someday")
 
-        assert refresh_collections(gallery) == CollectionRefreshResult()
+        assert refresh_collections(gallery) == CollectionRefreshResult(
+            created=_ALL_CATEGORIES,
+        )
         assert _names(gallery) == ["events/2024/2024 - Planned", "events/Someday"]
 
     def test_event_keeps_its_private_tag_and_location(self, tmp_path: Path) -> None:
@@ -141,11 +162,13 @@ class TestEventNames:
 
     def test_selections_are_left_alone(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        make_selection(gallery, "2019 - Best", images=["x"])
-        before = tree_snapshot(gallery)
+        selection, _ = make_selection(gallery, "2019 - Best", images=["x"])
+        before = tree_snapshot(selection)
 
-        assert refresh_collections(gallery) == CollectionRefreshResult()
-        assert tree_snapshot(gallery) == before
+        assert refresh_collections(gallery) == CollectionRefreshResult(
+            created=_ALL_CATEGORIES,
+        )
+        assert tree_snapshot(selection) == before
 
     def test_album_names_are_left_alone(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -153,7 +176,9 @@ class TestEventNames:
         make_gallery_album(gallery, "2024-07-15 - Other - Kayaking")
         make_event(gallery, "2024-07-14 - Trip", albums=[album_id])
 
-        assert refresh_collections(gallery) == CollectionRefreshResult()
+        assert refresh_collections(gallery) == CollectionRefreshResult(
+            created=_ALL_CATEGORIES,
+        )
         assert album.is_dir()
         assert _names(gallery) == ["events/2024/2024-07-14 - Trip"]
 
@@ -173,6 +198,184 @@ class TestEventNames:
         assert refresh_collections(gallery) == CollectionRefreshResult()
 
 
+class TestEras:
+    def test_era_lists_the_albums_and_events_of_its_periods(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _, in_event = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        _, alone = make_gallery_album(gallery, "2024-07-20 - Dinner")
+        make_gallery_album(gallery, "2024-10-01 - Autumn")
+        _, later = make_gallery_album(gallery, "2025-06-01 - Back")
+        # The event has no date of its own until this very refresh.
+        _, trip = make_event(gallery, "Trip", albums=[in_event])
+        era = make_era(
+            gallery,
+            "Living in Lisbon",
+            periods=["2024-07--2024-09", "2025-05--"],
+        )
+        selection, _ = make_selection(gallery, "Best")
+        before = _load_metadata(selection)
+
+        result = refresh_collections(gallery)
+
+        assert result == CollectionRefreshResult(
+            renamed=(("Trip", "2024-07-14 - Trip"),),
+            updated=("2024-- - Living in Lisbon",),
+            created=_ALL_CATEGORIES,
+        )
+        filled = _load_metadata(era)
+        assert filled.albums == [alone, later]
+        assert filled.collections == [trip]
+        assert filled.thread == "place"
+        assert _load_metadata(selection) == before
+        assert refresh_collections(gallery) == CollectionRefreshResult()
+
+    def test_one_album_can_be_in_eras_that_overlap(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        eras = [
+            make_era(gallery, "Lisbon", thread=Thread.PLACE, periods=["2024"]),
+            make_era(
+                gallery,
+                "University",
+                thread=Thread.OCCUPATION,
+                periods=["2023--2024"],
+            ),
+        ]
+
+        assert refresh_collections(gallery).success
+        assert [_load_metadata(era).albums for era in eras] == [[album], [album]]
+
+    def test_what_left_the_periods_leaves_the_era(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        album, _ = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        refresh_collections(gallery)
+
+        album.rename(album.with_name("2025-07-14 - Hiking"))
+
+        assert refresh_collections(gallery).updated == ("2024 - Lisbon",)
+        assert _load_metadata(era).albums == []
+
+    def test_era_is_named_after_its_periods(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2009-09--2012-06", "2024--"])
+        undated = era.rename(era.with_name("Lisbon"))
+        _, album = make_gallery_album(gallery, "2010-07-14 - Hiking")
+
+        dry = _dry_run(gallery)
+
+        assert dry.renamed == (("Lisbon", "2009-- - Lisbon"),)
+        assert refresh_collections(gallery) == dry
+        assert not undated.exists()
+        assert _load_metadata(era).albums == [album]
+        assert refresh_collections(gallery) == CollectionRefreshResult()
+
+    @pytest.mark.skipif(
+        os.geteuid() == 0,
+        reason="root writes whatever the permissions",
+    )
+    def test_failed_write_reports_the_changes_made_before_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        make_event(gallery, "Trip", albums=[album])
+        make_era(gallery, "A", periods=["2024"])
+        stuck = make_era(gallery, "B", periods=["2024"])
+        metadata_dir = stuck / ".photree"
+        metadata_dir.chmod(0o500)
+        try:
+            result = refresh_collections(gallery)
+        finally:
+            metadata_dir.chmod(0o700)
+
+        assert result.renamed == (("Trip", "2024-07-14 - Trip"),)
+        assert result.updated == ("2024 - A",)
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (CollectionRefreshErrorKind.MEMBERS_NOT_WRITTEN, stuck),
+        ]
+
+
+class TestThemes:
+    def test_creates_the_directories_of_the_categories(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        make_theme(gallery, "Family", category=ThemeCategory.PEOPLE)
+        themes_dir = gallery / COLLECTIONS_DIR / THEMES_DIR
+
+        result = refresh_collections(gallery)
+
+        assert {d.name for d in themes_dir.iterdir()} == set(_ALL_CATEGORIES)
+        assert set(result.created) == set(_ALL_CATEGORIES) - {"People"}
+        assert refresh_collections(gallery).created == ()
+
+    def test_stops_on_a_theme_in_no_category(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        theme = make_theme(gallery, "Rides")
+        misplaced = theme.rename(theme.parent.parent / "Rides")
+
+        assert refresh_collections(gallery).errors == (
+            CollectionRefreshError(
+                CollectionRefreshErrorKind.THEME_WITHOUT_CATEGORY,
+                path=misplaced,
+            ),
+        )
+
+    def test_fills_a_theme_once(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, ride = make_gallery_album(
+            gallery,
+            "2024-07-14 - Night ride",
+            activities=["cycling"],
+        )
+        make_gallery_album(gallery, "2024-07-16 - Repairs")
+        rides = make_theme(gallery, "Rides", activities=["cycling"])
+
+        result = refresh_collections(gallery)
+
+        assert result.updated == ("Rides",)
+        assert _load_metadata(rides).albums == []
+        assert _load_metadata(rides).matched == ThemeMatches(albums=[ride])
+        assert refresh_collections(gallery).updated == ()
+
+    @pytest.mark.parametrize(
+        ("corrected", "is_matched"),
+        [(None, True), (("walk",), False)],
+        ids=["as-recorded", "corrected"],
+    )
+    @pytest.mark.parametrize("links_recording", [False, True])
+    def test_matches_an_album_by_the_track_it_links_to(
+        self,
+        tmp_path: Path,
+        *,
+        corrected: tuple[str, ...] | None,
+        is_matched: bool,
+        links_recording: bool,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album_dir, album = make_gallery_album(gallery, "2024-07-14 - Lake")
+        track_dir, track = make_gps_track(gallery, files=["lake.fit"])
+        save_gps_track_metadata(
+            track_dir,
+            track.model_copy(update={"activities": corrected}),
+        )
+        link = (
+            format_gps_recording_external_id(next(iter(track.recordings)))
+            if links_recording
+            else format_gps_track_external_id(track.id)
+        )
+        write_file(activities_path(album_dir), f"recorded:\n- gps-track: {link}\n")
+        hikes = make_theme(gallery, "Hikes", activities=["hiking"])
+
+        refresh_collections(gallery)
+
+        matches = ThemeMatches(albums=[album] if is_matched else [])
+        assert _load_metadata(hikes).matched == matches
+
+
 class TestDryRun:
     def test_reports_what_the_refresh_does_and_writes_nothing(
         self,
@@ -181,12 +384,14 @@ class TestDryRun:
         gallery = make_gallery(tmp_path)
         _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
         make_event(gallery, "Iceland", albums=[album])
+        make_era(gallery, "Lisbon", periods=["2024"])
         before = tree_snapshot(gallery)
 
         dry = _dry_run(gallery)
 
         assert tree_snapshot(gallery) == before
         assert dry.renamed == (("Iceland", "2024-07-14 - Iceland"),)
+        assert dry.updated == ("2024 - Lisbon",)
         assert refresh_collections(gallery) == dry
 
 
@@ -269,6 +474,14 @@ class TestRefusals:
             for path in (first, second)
         )
 
+    def test_era_without_settings(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era, _ = make_collection(gallery / COLLECTIONS_DIR / "eras", "Lisbon")
+
+        assert self._refused(gallery) == (
+            CollectionRefreshError(CollectionRefreshErrorKind.INCOMPLETE_ERA, path=era),
+        )
+
     def test_name_taken_by_a_directory(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
@@ -308,6 +521,26 @@ class TestRefusals:
                 path=event,
             ),
         )
+
+    def test_name_of_an_era_taken_by_a_directory(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        undated = era.rename(era.with_name("Lisbon"))
+        era.mkdir()
+
+        assert [(e.kind, e.path, e.target) for e in self._refused(gallery)] == [
+            (CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS, undated, era),
+        ]
+
+    def test_only_an_era_may_have_no_end(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        event, _ = make_event(gallery, "Trip", albums=[album])
+        open_ended = event.rename(event.with_name("2024-- - Trip"))
+
+        assert [(e.kind, e.path) for e in self._refused(gallery)] == [
+            (CollectionRefreshErrorKind.COLLECTION_NAMING, open_ended),
+        ]
 
 
 class TestMoveFailure:
