@@ -46,7 +46,7 @@ dev = [
   "deadcode>=2.7.0,<3.0",
   # The shared build, docs and check commands (guidelines/project-setup/iglootools-cli.md in
   # iglootools/common). Pinned to the release tag; uv.lock records the commit it resolved to.
-  "iglootools @ git+https://github.com/iglootools/common@v6.21.0",
+  "iglootools @ git+https://github.com/iglootools/common@v7.0.0",
   # The commands of photree's developers, in tools/iglootools-photree/.
   "iglootools-photree",
 ]
@@ -59,7 +59,7 @@ build-backend = "hatchling.build"
 source = "uv-dynamic-versioning"
 
 [tool.uv-dynamic-versioning]
-# Renovate builds without git context; build-verify catches the resulting 0.0.0 (python-tooling.md
+# Renovate builds without git context; `iglootools python build` catches the resulting 0.0.0 (python-tooling.md
 # in iglootools/common, "Guard against a 0.0.0 release").
 fallback-version = "0.0.0"
 
@@ -363,9 +363,10 @@ quick = true
 paths = ["tests/integration_fs/"]
 
 # The generator of what only photree has, in tools/iglootools-photree/.
-[tool.iglootools.tasks]
-lint = ["lint-configdocs"]
-gen = ["configdocs"]
+# `iglootools repo lint` checks what it writes.
+[tool.iglootools.commands.gen.configdocs]
+run = "iglootools-photree docs config-reference"
+description = "Regenerate the config field tables in docs/config-reference.md"
 
 # The system packages the demo needs on the CI runner, passed to the generated demo.yml.
 # pv: demo-magic's simulated typing. tree: the directory listings the demo shows.

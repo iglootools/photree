@@ -3,7 +3,7 @@ The photree configuration: importer settings, exporter profiles and its errors.
 
 Each field of a TOML table's dataclass is one key of that table: the key is
 the field name in kebab-case, and its ``metadata`` holds what the
-configuration reference shows for it (``mise run configdocs`` generates the
+configuration reference shows for it (``iglootools repo gen configdocs`` generates the
 field tables in ``docs/config-reference.md`` from these classes).
 """
 

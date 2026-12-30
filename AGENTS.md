@@ -2,25 +2,26 @@
 
 photree is a CLI that imports, organizes, verifies and exports iOS photo albums
 as plain directories, keeping originals, edits and sidecars without a
-proprietary database. Python, uv, Typer; tasks run through mise.
+proprietary database. Python, uv, Typer; mise installs the tools.
 
 ## Commands
 
-- `mise run preflight-quick`: every lint and the fast tests, before each commit.
-- `mise run preflight`: every lint and test CI runs, before review and after a
-  change it might break.
-- `mise tasks` lists the rest.
+- `uv run --no-sync iglootools repo preflight --quick`: every lint and the fast
+  tests, before each commit.
+- `uv run --no-sync iglootools repo preflight`: every lint and test CI runs,
+  before review and after a change it might break.
+- `uv run --no-sync iglootools repo fmt` after editing any file.
+- `mise deps install` in a new clone or worktree, before any of them.
 - `uv run --no-sync iglootools --help` lists the shared commands for the jobs
   every iglootools project has, such as merging a pull request once green or
   adopting a release of common;
   [iglootools-usage.md](https://github.com/iglootools/common/blob/main/guidelines/iglootools-usage.md)
   says what each does.
-- `mise run fmt` after editing any file.
-- Run a mise task when one does the job, and `uv run --no-sync <tool>`
-  otherwise, never a bare tool.
-- `mise run gen` regenerates every generated file and section: the CLI
-  reference, the config field tables, the Module Overview, the task reference,
-  the tables of contents and the iglootools tasks in mise.toml.
+- Run a tool of the project's environment with `uv run --no-sync <tool>`, and
+  one mise installs with `mise exec -- <tool>`, never bare.
+- `uv run --no-sync iglootools repo gen` regenerates every generated file and
+  section: the CLI reference, the config field tables, the Module Overview, the
+  task reference, the tables of contents and the iglootools tasks in mise.toml.
 
 ## Guidelines
 
