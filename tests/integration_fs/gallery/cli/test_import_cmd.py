@@ -26,8 +26,13 @@ from photree.album.refresh import (
 from photree.album.staging import GPS_IMPORT_DIR
 from photree.album.store.curated import activities_path
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
-from photree.album.store.metadata import save_album_metadata
+from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.events.joining import read_events
+from photree.collection.id import format_collection_external_id
+from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.metadata import load_collection_metadata
+from photree.collection.store.protocol import ThemeMatches
 from photree.common.exif import ExifTagReader
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
@@ -37,8 +42,11 @@ from photree.gps_track.store.discovery import discover_gps_tracks
 from photree.gps_track.store.metadata import load_gps_track_metadata
 from tests.fakes import copy_convert_single, fake_album_runtime, invoke_cli
 from tests.testkit import (
+    make_event,
     make_gallery,
     make_gallery_album,
+    make_selection,
+    make_theme,
     write_file,
     write_recording,
 )
@@ -700,6 +708,319 @@ class TestFaceDetection:
 
         assert len(passed) == 1
         assert passed[0] is not None
+
+
+class TestSeries:
+    """The series of a new album puts it in an event."""
+
+    @staticmethod
+    def _import(gallery: Path, base: Path, *args: str) -> str:
+        result = invoke_cli(
+            ["gallery", "import-all", "-d", str(base), "-g", str(gallery), *args],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+        assert result.exit_code == 0, result.output
+        return result.output
+
+    @staticmethod
+    def _events(gallery: Path) -> dict[str, set[str]]:
+        """Return the names of the albums each event lists."""
+        names = {
+            metadata.id: album.name
+            for album in gallery.glob("albums/*/*")
+            if (metadata := load_album_metadata(album)) is not None
+        }
+        return {
+            event.path.name: {names[album_id] for album_id in event.albums}
+            for event in read_events(gallery)
+        }
+
+    def test_import_creates_the_event_and_a_later_one_joins_it(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        town = "2024-07-14 - Trip to Lisbon - Old town"
+        beach = "2024-07-15 - Trip to Lisbon - Beach [private]"
+        hills = "2024-07-18 - Trip to Lisbon - Hills"
+        for name in (town, beach, "2024-07-20 - Picnic"):
+            _make_source(tmp_path / "first", name)
+        _make_source(tmp_path / "second", hills)
+
+        output = self._import(gallery, tmp_path / "first")
+
+        assert "2024-07-14--2024-07-15 - Trip to Lisbon (new)" in output
+        assert self._events(gallery) == {
+            "2024-07-14--2024-07-15 - Trip to Lisbon": {town, beach},
+        }
+
+        self._import(gallery, tmp_path / "second")
+
+        assert self._events(gallery) == {
+            "2024-07-14--2024-07-18 - Trip to Lisbon": {town, beach, hills},
+        }
+
+    def test_reimport_leaves_an_album_out_of_the_event(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name = "2024-07-14 - Trip to Lisbon - Old town"
+        album_id = generate_album_id()
+        _place_gallery_album(gallery, name, album_id=album_id)
+        _make_source(tmp_path / "incoming", name, album_id=album_id)
+
+        self._import(gallery, tmp_path / "incoming", "--reimport")
+
+        assert self._events(gallery) == {}
+
+    def test_album_an_event_still_lists_stays_there(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        name = "2024-07-14 - Trip to Lisbon - Old town"
+        album_id = generate_album_id()
+        make_event(gallery, "2024-07-14 - Weekend", albums=[album_id])
+        _make_source(tmp_path / "incoming", name, album_id=album_id)
+
+        self._import(gallery, tmp_path / "incoming")
+
+        assert self._events(gallery) == {"2024-07-14 - Weekend": {name}}
+
+    def test_event_given_replaces_the_one_of_the_series(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        drive = "2024-07-14 - Road trip - Drive"
+        ice = "2024-07-16 - Ice cave"
+        lava = "2024-07-18 - Lava field"
+        make_event(gallery, "2024-07-01 - Iceland")
+        _make_source(tmp_path / "first", drive)
+        _make_source(tmp_path / "second", ice)
+        _make_source(tmp_path / "third", lava)
+
+        self._import(gallery, tmp_path / "first", "--event", "Iceland")
+        self._import(gallery, tmp_path / "second", "--event", "Iceland/Glacier days")
+        self._import(gallery, tmp_path / "third", "--event", "Iceland/Glacier days")
+
+        glacier = "2024-07-16--2024-07-18 - Glacier days"
+        assert self._events(gallery) == {
+            "2024-07-01 - Iceland": set(),
+            "2024-07-14--2024-07-18 - Iceland": {drive},
+            glacier: {ice, lava},
+        }
+        [iceland] = [e for e in read_events(gallery) if e.collections]
+        assert iceland.path.name == "2024-07-14--2024-07-18 - Iceland"
+
+    def test_event_given_by_id_is_joined_whatever_its_dates(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        old, new = "2024-07-14 - Drive", "2024-09-01 - Ice cave"
+        _, drive = make_gallery_album(gallery, old)
+        _, iceland = make_event(gallery, "2024-07-14 - Iceland", albums=[drive])
+        _make_source(tmp_path / "incoming", new)
+
+        self._import(
+            gallery,
+            tmp_path / "incoming",
+            *("--event", f"{format_collection_external_id(iceland)}/Glacier days"),
+        )
+
+        assert self._events(gallery) == {
+            "2024-07-14--2024-09-01 - Iceland": {old},
+            "2024-09-01 - Glacier days": {new},
+        }
+        [outer] = [e for e in read_events(gallery) if e.collections]
+        assert outer.id == iceland
+
+    def test_dry_run_names_every_new_event(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _make_source(tmp_path / "incoming", "2024-07-14 - Ice cave")
+
+        output = self._import(
+            gallery,
+            tmp_path / "incoming",
+            *("--event", "Iceland / Glacier days", "--dry-run"),
+        )
+
+        assert "2024-07-14 - Iceland (new) / 2024-07-14 - Glacier days (new)" in output
+        assert self._events(gallery) == {}
+
+    def test_dry_run_lists_the_event_and_creates_nothing(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _make_source(tmp_path / "incoming", "2024-07-14 - Trip to Lisbon - Old town")
+
+        output = self._import(gallery, tmp_path / "incoming", "--dry-run")
+
+        assert "2024-07-14 - Trip to Lisbon (new)" in output
+        assert self._events(gallery) == {}
+
+
+class TestAssignment:
+    """``--event``, ``--selection`` and ``--activity``, on both import commands."""
+
+    @staticmethod
+    def _import(gallery: Path, source: Path, *args: str) -> Result:
+        return invoke_cli(
+            ["gallery", "import", "-a", str(source), "-g", str(gallery), *args],
+            runtime=_runtime_refreshing_with(_copy_refresh),
+        )
+
+    def test_adds_the_album_to_selections_and_gives_it_activities(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        best, _ = make_selection(gallery, "Best")
+        walks, _ = make_selection(gallery, "Walks")
+        by_activity = make_theme(gallery, "Hiking", activities=["hiking"])
+        album_id = generate_album_id()
+        source = _make_source(tmp_path, "2024-07-14 - Ridge", album_id=album_id)
+
+        result = self._import(
+            gallery,
+            source,
+            *("--selection", "Best", "--selection", "Walks"),
+            *("--activity", "hiking"),
+        )
+
+        assert result.exit_code == 0, result.output
+        activities = activities_path(gallery / "albums/2024/2024-07-14 - Ridge")
+        assert load_yaml_mapping(activities) == {"activities": [{"type": "hiking"}]}
+        for selection_dir in (best, walks):
+            selection = load_collection_metadata(selection_dir)
+            assert selection is not None
+            assert selection.albums == [album_id]
+        hiking = load_collection_metadata(by_activity)
+        assert "Selections: Best, Walks" in result.output
+        assert hiking is not None
+        assert hiking.matched is not None
+        assert hiking.matched.albums == [album_id]
+        assert "check its spelling" not in result.output
+
+    def test_gives_an_activity_to_the_outermost_event(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        trips = make_theme(gallery, "Trips", activities=["trip"])
+        source = _make_source(tmp_path, "2024-07-14 - Ridge")
+
+        result = self._import(
+            gallery,
+            source,
+            *("--event", "Iceland/Glacier days", "--event-activity", "trip"),
+        )
+
+        assert result.exit_code == 0, result.output
+        assert "Activities of the event: trip" in result.output
+        assert "check its spelling" not in result.output
+        events = {
+            path.name: metadata
+            for path in discover_collections(gallery / "collections/events")
+            if (metadata := load_collection_metadata(path)) is not None
+        }
+        outer = events["2024-07-14 - Iceland"]
+        assert outer.activities == ["trip"]
+        assert events["2024-07-14 - Glacier days"].activities is None
+        theme = load_collection_metadata(trips)
+        assert theme is not None
+        assert theme.matched == ThemeMatches(collections=[outer.id])
+
+    def test_selection_is_given_by_id(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        selection_dir, selection_id = make_selection(gallery, "Best")
+        album_id = generate_album_id()
+        source = _make_source(tmp_path, "2024-07-14 - Ridge", album_id=album_id)
+        external_id = format_collection_external_id(selection_id)
+
+        result = self._import(gallery, source, "--selection", external_id)
+
+        assert result.exit_code == 0, result.output
+        selection = load_collection_metadata(selection_dir)
+        assert selection is not None
+        assert selection.albums == [album_id]
+
+    def test_id_of_another_kind_is_a_usage_error(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        theme = load_collection_metadata(make_theme(gallery, "Family"))
+        assert theme is not None
+        source = _make_source(tmp_path, "2024-07-14 - Ridge")
+        external_id = format_collection_external_id(theme.id)
+
+        result = self._import(gallery, source, "--event", external_id)
+
+        assert result.exit_code == 2
+        assert "No event has the ID" in result.output
+        assert read_events(gallery) == ()
+
+    def test_unknown_activity_gets_a_warning(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        source = _make_source(tmp_path, "2024-07-14 - Ridge")
+
+        result = self._import(gallery, source, "--activity", "hikking")
+
+        assert result.exit_code == 0, result.output
+        assert "activity 'hikking': check its spelling" in result.output
+
+    def test_lists_the_themes_the_album_may_belong_to(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        make_theme(gallery, "Lakes", suggestion_words=["lake"])
+        make_gallery_album(gallery, "2024-07-01 - Blue lake")
+        source = _make_source(tmp_path, "2024-07-14 - Green lake")
+
+        result = self._import(gallery, source)
+
+        assert result.exit_code == 0, result.output
+        _, _, suggested = result.output.partition("may belong to:")
+        assert "Lakes" in suggested
+        assert "2024-07-14 - Green lake" in suggested
+        assert "Blue lake" not in suggested
+
+    @pytest.mark.parametrize(
+        ("args", "said"),
+        [
+            (("--selection", "Bst"), "No selection is named 'Bst'"),
+            (("--selection", "collection_unknown"), "No selection has the ID"),
+            (("--event", "Iceland//Days"), "title or ID of an event"),
+            (("--event", "Iceland/iceland"), "title or ID of an event"),
+            (("--event", "Iceland/collection_unknown"), "No event has the ID"),
+            (("--activity", " "), "--activity cannot be empty"),
+            (
+                ("--event-activity", "trip"),
+                "--event-activity only applies with --event",
+            ),
+        ],
+    )
+    def test_wrong_value_is_a_usage_error(
+        self,
+        tmp_path: Path,
+        args: tuple[str, str],
+        said: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        source = _make_source(tmp_path, "2024-07-14 - Ridge")
+
+        result = self._import(gallery, source, *args)
+
+        assert result.exit_code == 2
+        assert said in result.output
+        assert not (gallery / "albums/2024").exists()
+
+    def test_album_already_in_an_event_is_refused(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        album_id = generate_album_id()
+        make_event(gallery, "2024-07-14 - Weekend", albums=[album_id])
+        source = _make_source(tmp_path, "2024-07-14 - Ridge", album_id=album_id)
+
+        result = self._import(gallery, source, "--event", "Iceland")
+
+        assert result.exit_code == 1
+        assert "already in the event" in result.output
+
+    def test_event_nested_elsewhere_is_refused(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        _, days = make_event(gallery, "2024-07-14 - Glacier days")
+        make_event(gallery, "2024-07-14 - Greenland", collections=[days])
+        source = _make_source(tmp_path, "2024-07-14 - Ridge")
+
+        result = self._import(gallery, source, "--event", "Iceland/Glacier days")
+
+        assert result.exit_code == 1
+        assert "already nested in" in result.output
+        assert "Greenland" in result.output
 
 
 class TestStagedRecordings:

@@ -240,6 +240,35 @@ error shows the normalized one; add `--normalize-names` to import under it:
 photree gallery import -a "2024-06-15 - Banff -> Jasper" --normalize-names
 ```
 
+**A series puts a new album in an event.** Importing
+`2024-07-14 - Trip to Lisbon - Old town` adds it to the event "Trip to Lisbon"
+of those days, or creates it. The import lists the events first, and so does
+`--dry-run`. See
+[domain.md — From a Series to an Event](./domain.md#from-a-series-to-an-event).
+
+**Say what the new albums belong to** as you import them:
+
+```bash
+# Into an event, made if needed, inside another one
+photree gallery import-all -d ~/Desktop/exports --event "Iceland/Glacier days"
+
+# Into a trip, which the themes that look for "trip" then show
+photree gallery import-all -d ~/Desktop/exports --event Iceland --event-activity trip
+
+# Into an event given by its ID, whatever its dates
+photree gallery list-collections | grep -A 1 Iceland
+photree gallery import -a "2024-09-01 - Ice cave" \
+  --event collection_CGfDJFYCKgz6rNJ9eFo1i
+
+# With an activity, which themes look for, and into a selection
+photree gallery import -a "2024-06-15 - Bow Lake" \
+  --activity canoeing --selection "To show the club"
+```
+
+`--event` takes titles without a date, or IDs, and wins over the series. The
+import then lists the themes whose words the new names have. See
+[domain.md — Saying It on Import](./domain.md#saying-it-on-import).
+
 **Already imported albums are skipped, if nothing changed.** An album is
 "already imported" when its ID is already in the gallery (the normal case —
 `album import` and `album init` assign an ID that import preserves), or, as a
@@ -664,6 +693,9 @@ IMG_0410.HEIC,2024-12-25
 2024-07-14 - Lake,
 EOF
 photree collection import -c "collections/selections/Best of 2024"
+
+# Or add an album to one while importing it
+photree gallery import -a "2024-08-02 - Ridge" --selection "Best of 2024"
 ```
 
 **Rename a collection:**

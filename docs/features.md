@@ -210,6 +210,10 @@ collection is in sets its kind.
   other thing that happened, and the smaller events within it. An album is in
   one event at most. `gallery refresh` keeps each event's date to that of its
   albums
+- **Events made on import**: `gallery import` puts a new album in the event its
+  series names, and creates it when there is none. `--event`, `--selection` and
+  `--activity` say what the new albums belong to, nested events included, and
+  `--event-activity` what their event was
 - **Eras** (`collections/eras/`): parts of a life, such as the years in a city
   or a job, each with one or several periods and a thread (`home`,
   `occupation`, `lifestyle` or `relationship`).

@@ -5,7 +5,7 @@ Nothing can rebuild one, so a command that replaces or deletes an album's
 ``.photree/`` carries over every file of the directory, or refuses. It never
 lists them by name: a new kind of curated file is kept with no change here.
 photree reads two things in them: the activities of an album, for the themes, and
-its links to GPS tracks. It adds to the links when an import is given recordings.
+its links to GPS tracks. It adds to both what an import is given.
 They are handled as bytes, since a rewrite would lose the comments of a file
 edited by hand.
 """
@@ -117,6 +117,11 @@ def add_entries(album_dir: Path, key: str, field: str, values: Sequence[str]) ->
     make_dirs(path.parent)
     with replacing(path), replaced_file(path) as f:
         f.write(updated.encode())
+
+
+def add_activities(album_dir: Path, types: Sequence[Activity]) -> None:
+    """Add an entry for each of *types* the activities of *album_dir* lack."""
+    add_entries(album_dir, "activities", "type", types)
 
 
 def find_curated_files(album_dir: Path) -> list[Path]:

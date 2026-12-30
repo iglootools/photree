@@ -7,6 +7,11 @@ from pathlib import Path
 
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
+from photree.album.store.curated import add_activities
+from photree.album.store.metadata import load_album_metadata
+from photree.collection.events.joining import join_event, list_member
+from photree.collection.store.metadata import load_collection_metadata
+from photree.collection.store.protocol import MemberType
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.journal import item_done, undone_on_failure
 from photree.common.sysdeps import WhichFn
@@ -54,6 +59,9 @@ def _execute_plan(
     """
     Decide the steps of a single plan, then carry them out, unless *dry_run*.
 
+    An imported album then gets the activities of its plan, and is listed in its
+    event and selections.
+
     A dry run reports each stage through the callbacks, as the real run does,
     and returns what the steps lead to.
     """
@@ -74,9 +82,25 @@ def _execute_plan(
         return planned_import_result(steps)
     result = carry_out_album_import(steps, gallery_dir, pipeline)
     # As part of importing the album: what undoes one undoes the other.
-    if plan.gps_links:
-        add_gps_links(result.target_dir, plan.gps_links)
+    _assign(plan, result.target_dir)
     return result
+
+
+def _assign(plan: AlbumPlan, album_dir: Path) -> None:
+    """Give an imported album what its plan says, and list it where it says."""
+    if plan.activities:
+        add_activities(album_dir, plan.activities)
+    if plan.gps_links:
+        add_gps_links(album_dir, plan.gps_links)
+    album = load_album_metadata(album_dir)
+    if album is None:
+        return
+    if plan.event is not None:
+        join_event(plan.event, album.id)
+    for selection_dir in plan.selections:
+        selection = load_collection_metadata(selection_dir)
+        if selection is not None:
+            list_member(selection_dir, selection, MemberType.ALBUM, album.id)
 
 
 def _plan_steps(plan: AlbumPlan, gallery_dir: Path) -> AlbumImportSteps:

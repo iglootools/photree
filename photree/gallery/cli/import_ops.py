@@ -25,6 +25,7 @@ from photree.clihelpers.progress import (
     run_with_spinner,
 )
 from photree.clihelpers.usage import requires_option_error
+from photree.collection.events.joining import read_events
 from photree.common.exif import exiftool_session
 from photree.common.fs import relative_path
 from photree.common.journal import undone_on_failure
@@ -33,6 +34,7 @@ from photree.common.sysdeps import WhichFn
 from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.linking import LinkMode
 from photree.foundation.name_rules import NameRules
+from photree.gallery.cli.assignment_ops import print_assignment
 from photree.gallery.cli.gps_ops import warn_skipped_recordings
 from photree.gallery.cmd_handler.importer import (
     BatchImportResult,
@@ -43,9 +45,11 @@ from photree.gallery.cmd_handler.post_import_check import (
     run_batch_post_import_check as _run_batch_post_import_check,
 )
 from photree.gallery.import_plan import (
+    NO_ASSIGNMENT,
     AlbumPlan,
     GalleryImportPlan,
     ImportAction,
+    ImportAssignment,
     plan_imports,
 )
 from photree.gallery.importer import AlbumImportResult
@@ -69,6 +73,7 @@ def plan_imports_or_exit(
     force: bool,
     compare_imported: bool = True,
     normalize_names: bool = False,
+    assignment: ImportAssignment = NO_ASSIGNMENT,
 ) -> GalleryImportPlan:
     """
     Plan a gallery import; exit 1 if any album fails pre-import validation.
@@ -78,7 +83,8 @@ def plan_imports_or_exit(
     A reimport that would lose files of the gallery fails it, unless *force*:
     those files are then listed as a warning. *force* without *reimport* is a
     usage error. With *normalize_names*, the albums whose name is not normalized
-    are planned under the one that is, and listed.
+    are planned under the one that is, and listed. So is what the new
+    albums go into, by *assignment* or by their series.
     """
     if force and not reimport:
         raise requires_option_error(("--force", "--reimport"))
@@ -94,6 +100,8 @@ def plan_imports_or_exit(
             compare_imported=compare_imported,
             name_rules=resolve_name_rules(gallery_dir),
             normalize_names=normalize_names,
+            events=read_events(gallery_dir),
+            assignment=assignment,
         ),
     )
     if plan.has_errors:
@@ -103,6 +111,7 @@ def plan_imports_or_exit(
         err_console.print(format_forced_losses(plan.reimport_losses, cwd) + "\n")
     if renamed := [p for p in plan.to_import if p.renamed]:
         console.print(format_normalized_imports(renamed, cwd) + "\n")
+    print_assignment(plan.to_import, gallery_dir, index.id_to_path.values())
     return plan
 
 
