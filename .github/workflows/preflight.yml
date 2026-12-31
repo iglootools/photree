@@ -51,7 +51,7 @@ jobs:
           # renovate: datasource=github-releases depName=jdx/mise
           version: 2026.12.15
       - run: mise deps install
-      - run: uv run --no-sync iglootools repo preflight
+      - run: uv run --no-sync iglootools repo checks preflight
 
   build:
     runs-on: ubuntu-latest
@@ -70,4 +70,4 @@ jobs:
           # renovate: datasource=github-releases depName=jdx/mise
           version: 2026.12.15
       - run: mise deps install
-      - run: uv run --no-sync iglootools python build
+      - run: uv run --no-sync iglootools repo python build
