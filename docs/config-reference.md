@@ -53,8 +53,8 @@ does not know is an error, so a misspelt key cannot silently fall back to its
 default.
 
 The tables below are generated from the config models in
-`photree/config/protocol.py` by `iglootools repo gen configdocs`, and
-`iglootools repo lint` fails when they are out of date: change a key's
+`photree/config/protocol.py` by `iglootools repo checks gen configdocs`, and
+`iglootools repo checks lint` fails when they are out of date: change a key's
 description in its field's `metadata` there, not here.
 
 ### `[importer]`
