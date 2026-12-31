@@ -62,7 +62,7 @@ asks:
 
 | Operation | Purpose | Available at |
 |-----------|---------|-------------|
-| `init` | Create metadata | album, collection, gallery, gps-track, gps-tracks |
+| `init` | Create metadata | album, albums, collection, gallery, gps-track, gps-tracks |
 | `show` | Display metadata | album, collection, gallery, gps-track |
 | `check` | Validate integrity | album, albums, collection, collections, gallery, gps-track, gps-tracks |
 | `refresh` | Update derived metadata | album, albums, gallery, gps-track, gps-tracks |
@@ -78,6 +78,12 @@ asks:
 reason.
 
 **Not checked:** judgement.
+
+- **A command on one album, collection or GPS track has a form on several, and
+  the reverse**, unless the other has no use for it.
+  `tests/unit/test_command_pairs.py` lists each exception with its reason, and
+  fails on one it does not list: `collection init` sets the members and the
+  lifecycle of one collection, so `collections` has no `init`.
 
 ## Options
 
