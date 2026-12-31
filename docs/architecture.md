@@ -123,8 +123,8 @@ foundation
 dates | common
 ```
 
-These rules are enforced by `mise run lint-boundaries` (part of
-`mise run lint`) through the
+These rules are enforced by `iglootools repo checks lint boundaries` (part of
+`iglootools repo checks lint`) through the
 [import-linter](https://import-linter.readthedocs.io/) contracts in
 `pyproject.toml` (`[tool.importlinter]`). The generated graph above only *shows*
 dependencies; the contracts are the source of truth and reject a new import that

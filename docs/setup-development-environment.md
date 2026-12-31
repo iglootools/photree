@@ -10,8 +10,8 @@
    brew install graphviz exiftool
    ```
 
-   - **graphviz**: `lint-depgraph` and `depgraph` draw the Module Overview with
-     it, so `mise run lint`, `preflight-quick` and `preflight` fail without it.
+   - **graphviz**: the `depgraph` lint and generator draw the Module Overview
+     with it, so `iglootools repo checks lint` and `preflight` fail without it.
    - **exiftool**: the EXIF tests skip without it, so a local run passes having
      tested less than CI, which installs both.
 
@@ -28,12 +28,11 @@
    # - Create .venv on the pinned Python and activate it
    mise install
 
-   # Usually unnecessary: [deps.uv] in mise.toml runs `uv sync` automatically before any
-   # `mise run` when uv.lock or pyproject.toml changed, or .venv is missing.
-   mise run install
+   # After pulling a change to uv.lock or pyproject.toml, bring .venv up to date
+   mise deps install
 
    # To recreate the virtualenv from scratch
-   mise run reinstall
+   uv run --no-sync iglootools repo python reinstall
    ```
 
    Add and remove dependencies with `uv add` / `uv remove`, which update
