@@ -32,7 +32,7 @@ re-uploaded once taken. That is also why the publish workflows check out with
    `gh workflow run publish.yml -f tag=<tag>` or
    `gh workflow run demo.yml -f tag=<tag>`.
 4. When this is a major release, once its `demo` workflow has succeeded, run
-   `mise run demo-upload-latest`. It uploads that recording to asciinema.org,
+   `iglootools repo demo upload`. It uploads that recording to asciinema.org,
    repoints the asciicast embed at the top of `README.md` at it, and commits
    that change; open a pull request for it, since `main` is protected. CI
    cannot publish it: GitHub-hosted runners have no route to asciinema.org (see
