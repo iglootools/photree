@@ -227,8 +227,8 @@ wheels = [
 
 [[package]]
 name = "iglootools"
-version = "9.0.0"
-source = { git = "https://github.com/iglootools/common?rev=v9.0.0#e0a5807050cbb3b328b20cce0e03712b268ec6f3" }
+version = "9.1.0"
+source = { git = "https://github.com/iglootools/common?rev=v9.1.0#cb06d1ff34ff79197ca16cd04c4f402996cef96a" }
 dependencies = [
     { name = "mermaid-ascii-diagrams" },
     { name = "pydeps" },
@@ -545,7 +545,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "deadcode", specifier = ">=2.7.0,<3.0" },
-    { name = "iglootools", git = "https://github.com/iglootools/common?rev=v9.0.0" },
+    { name = "iglootools", git = "https://github.com/iglootools/common?rev=v9.1.0" },
     { name = "iglootools-photree", editable = "tools/iglootools-photree" },
     { name = "import-linter", specifier = ">=2.15,<3.0" },
     { name = "pytest", specifier = ">=9.1.1,<10.0" },
