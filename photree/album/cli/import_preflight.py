@@ -52,7 +52,7 @@ def run_import_preflight(
     result = run_preflight(
         image_capture_dir,
         system_deps=check_system_dependencies(
-            import_deps(skip_heic_to_jpeg=skip_heic_to_jpeg),
+            import_deps(runtime.image_engine, skip_heic_to_jpeg=skip_heic_to_jpeg),
             which=runtime.which,
         ),
         album_dir=album_dir,

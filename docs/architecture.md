@@ -52,12 +52,14 @@ graph TD
     gallery["gallery/"]
     gps_track["gps_track/"]
     gps_tracks["gps_tracks/"]
+    imageengine["imageengine/"]
 
     album --> clihelpers
     album --> common
     album --> config
     album --> dates
     album --> foundation
+    album --> imageengine
     albums --> album
     albums --> clihelpers
     albums --> common
@@ -81,6 +83,7 @@ graph TD
     clihelpers --> common
     clihelpers --> config
     clihelpers --> foundation
+    clihelpers --> imageengine
     collection --> album
     collection --> clihelpers
     collection --> common
@@ -116,6 +119,7 @@ graph TD
     gps_tracks --> common
     gps_tracks --> foundation
     gps_tracks --> gps_track
+    imageengine --> common
 ```
 <!-- END MODULE OVERVIEW -->
 <!-- rumdl-enable -->
@@ -201,7 +205,8 @@ Where each concern lives, ordered by the layers above, from the base up:
 
 | Layer | Packages | Contents |
 |---|---|---|
-| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
+| Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem and EXIF wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
+| Image engine | `imageengine/` | What converts images, behind one interface (`engine.py`): `sips.py` runs macOS's `sips`, and `engines.py` picks the engine of the machine |
 | Foundation | `foundation/` | The types every other package builds on: `ids` (the type of each kind of ID), `activity` (the type of an activity), `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `commandlog` (the lock and the log of the one command changing files), `staging` (where a command builds or sets aside directories) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |

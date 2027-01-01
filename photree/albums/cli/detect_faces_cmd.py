@@ -12,7 +12,7 @@ from photree.albums.cli.app import app
 from photree.albums.cli.options import ALBUM_DIR_OPTION, DIR_OPTION
 from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
-from photree.clihelpers.sysdeps import FACE_DETECTION_DEPS, require_system_deps
+from photree.clihelpers.sysdeps import face_detection_deps, require_system_deps
 
 
 @app.command("detect-faces")
@@ -50,7 +50,7 @@ def detect_faces_cmd(
     """
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
-    require_system_deps(FACE_DETECTION_DEPS, which=runtime.which)
+    require_system_deps(face_detection_deps(runtime.image_engine), which=runtime.which)
     albums, display_base = resolve_check_batch_albums(base_dir, album_dirs, cwd=cwd)
     run_batch_detect_faces(
         albums,

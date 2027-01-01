@@ -98,7 +98,7 @@ def refresh_cmd(
     cwd = runtime.cwd()
     which = runtime.which
     _require_album(album_dir, cwd)
-    require_system_deps(refresh_deps(), which=which)
+    require_system_deps(refresh_deps(runtime.image_engine), which=which)
 
     galleries = GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run)
     link_mode = resolve_link_mode(None, album_dir)

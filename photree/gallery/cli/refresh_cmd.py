@@ -70,7 +70,7 @@ def refresh_cmd(
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
-    require_system_deps(refresh_deps(), which=which)
+    require_system_deps(refresh_deps(runtime.image_engine), which=which)
 
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     albums, display_base = resolve_gallery_albums(resolved)

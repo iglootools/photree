@@ -12,6 +12,7 @@ from photree.album.importer.preflight import (
 from photree.clihelpers.sysdeps import import_deps, refresh_deps
 from photree.common.sysdeps import SystemDependency, SystemDependencyStatus
 from photree.config import ConfigError, ConfigErrorKind
+from photree.imageengine.sips import SipsEngine
 
 
 @pytest.fixture
@@ -190,10 +191,12 @@ class TestSystemDeps:
 
 class TestImportDeps:
     def test_requires_both_by_default(self) -> None:
-        assert set(import_deps()) == set(SystemDependency)
+        assert set(import_deps(SipsEngine())) == set(SystemDependency)
 
     def test_skip_heic_to_jpeg_drops_sips(self) -> None:
-        assert import_deps(skip_heic_to_jpeg=True) == (SystemDependency.EXIFTOOL,)
+        assert import_deps(SipsEngine(), skip_heic_to_jpeg=True) == (
+            SystemDependency.EXIFTOOL,
+        )
 
     def test_refresh_matches_import(self) -> None:
-        assert refresh_deps() == import_deps()
+        assert refresh_deps(SipsEngine()) == import_deps(SipsEngine())

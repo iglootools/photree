@@ -1,8 +1,8 @@
 """
 InsightFace wrapper — face detection, alignment, and embedding extraction.
 
-Handles thumbnail generation via ``sips`` and feeds resized JPEGs to
-InsightFace for analysis. Supports CoreML execution provider on M-series
+Makes thumbnails with the machine's image engine and feeds them to InsightFace
+for analysis. Supports CoreML execution provider on M-series
 Macs for Neural Engine acceleration.
 """
 
@@ -29,7 +29,7 @@ from photree.album.faces.protocol import (
 )
 from photree.album.store.media_source import MediaKey
 from photree.common.native_stderr import filter_native_stderr
-from photree.common.sips import get_dimensions, resize_to_jpeg
+from photree.imageengine.engines import local_image_engine
 
 
 def is_ort_device_discovery_noise(line: str) -> bool:
@@ -191,7 +191,7 @@ class ThumbnailResult:
     A thumbnail ready for detection, with the pixel size of its original.
 
     The thumbnail's own size is read from the decoded image at detection,
-    rather than here, which would cost a ``sips`` run per thumbnail.
+    rather than here, which would cost reading it once more.
     """
 
     key: MediaKey
@@ -214,27 +214,19 @@ def generate_thumbnail(
     max_dimension: int = THUMB_MAX_DIMENSION,
 ) -> ThumbnailResult:
     """
-    Generate a JPEG thumbnail via ``sips``.
+    Generate a JPEG thumbnail of *src*.
 
-    An image smaller than *max_dimension* keeps its size, which ``sips`` would
-    otherwise enlarge.
+    An image smaller than *max_dimension* keeps its size.
     """
     dst.parent.mkdir(parents=True, exist_ok=True)
-
-    orig_width, orig_height = get_dimensions(src)
-
-    resize_to_jpeg(
-        src,
-        dst,
-        max_dimension=min(max_dimension, max(orig_width, orig_height)),
-    )
+    size = local_image_engine().write_thumbnail(src, dst, max_dimension=max_dimension)
 
     return ThumbnailResult(
         key=key,
         file_name=file_name,
         thumb_path=dst,
-        orig_width=orig_width,
-        orig_height=orig_height,
+        orig_width=size.width,
+        orig_height=size.height,
     )
 
 

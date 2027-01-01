@@ -135,7 +135,7 @@ def import_all_cmd(
     if reimport and skip_imported:
         raise mutually_exclusive_error(("--reimport", "--skip-imported"))
 
-    require_system_deps(import_deps(), which=which)
+    require_system_deps(import_deps(runtime.image_engine), which=which)
 
     resolved_gallery = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     resolved_lm = resolve_link_mode(link_mode, resolved_gallery)

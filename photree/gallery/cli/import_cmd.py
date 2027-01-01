@@ -90,7 +90,7 @@ def import_cmd(
     runtime = album_runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
-    require_system_deps(import_deps(), which=which)
+    require_system_deps(import_deps(runtime.image_engine), which=which)
     resolved_gallery = resolve_gallery_or_exit(gallery_dir, cwd=cwd)
     resolved_lm = resolve_link_mode(link_mode, resolved_gallery)
     assignment = resolve_assignment_or_exit(

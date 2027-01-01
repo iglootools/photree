@@ -133,7 +133,7 @@ class GalleryRefresh:
         gallery is refreshed only with :attr:`outside_gallery`.
         """
         return (
-            refresh_deps()
+            refresh_deps(self.runtime.image_engine)
             if (
                 self.enabled
                 and self.leaves is not AlbumState.FRESH

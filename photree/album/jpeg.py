@@ -1,8 +1,8 @@
 """
 Image-to-JPEG conversion logic.
 
-- HEIC and DNG (ProRAW) files are converted to JPEG using macOS ``sips``
-  (preserves EXIF metadata).
+- HEIC and DNG (ProRAW) files are converted to JPEG by the machine's image
+  engine (:mod:`photree.imageengine`), which preserves the EXIF metadata.
 - JPEG files are copied as-is. The main-img directory may contain JPEGs because
   some iPhones shoot in JPEG (e.g. when HEIF is disabled in Camera settings, or for
   certain camera modes), and Image Capture preserves the original format.
@@ -24,13 +24,13 @@ from photree.album.formats import (
 from photree.common.fs import file_ext, list_files
 from photree.common.parallelism import ParallelResult, run_parallel
 from photree.common.progress import FileEnd
-from photree.common.sips import convert_to_jpeg
+from photree.imageengine.engines import local_image_engine
 
 
 class JpegAction(StrEnum):
     """What producing the JPEG variant of a browsable image involves."""
 
-    CONVERT = auto()  # HEIC/HEIF/DNG → JPEG via sips
+    CONVERT = auto()  # HEIC/HEIF/DNG → JPEG
     COPY = auto()  # JPEG/PNG copied as-is
     SKIP = auto()  # no JPEG variant (videos, unknown formats)
 
@@ -98,11 +98,11 @@ def convert_single_file(src: Path, dst_dir: Path) -> Path | None:
     """
     Convert or copy a single file to the JPEG output directory.
 
-    - HEIC/HEIF/DNG → converted to JPEG via ``sips`` (preserves EXIF metadata)
+    - HEIC/HEIF/DNG → converted to JPEG (preserves EXIF metadata)
     - JPEG/JPG/PNG → copied as-is
     - Other → skipped (returns None)
     """
-    return _produce_jpeg(src, dst_dir, convert=convert_to_jpeg)
+    return _produce_jpeg(src, dst_dir, convert=local_image_engine().convert_to_jpeg)
 
 
 def noop_convert_single(_src: Path, _dst_dir: Path) -> Path | None:
@@ -227,7 +227,7 @@ def _attempt(
     """
     Return *fn*'s value, or the failure of the file it converts.
 
-    SipsError is an OSError, as are copy failures; anything else is a bug and
+    ImageEngineError is an OSError, as are copy failures; anything else is a bug and
     propagates.
     """
     try:
@@ -245,7 +245,7 @@ def _summarize(
     Count outcomes from the results, not from the plan.
 
     Tallying before the work runs reports every file as converted even when
-    sips failed on half of them. A converter returning ``None`` (e.g.
+    the conversion failed for half of them. A converter returning ``None`` (e.g.
     :func:`noop_convert_single`) skipped the file deliberately.
     """
     landed = [r for r in results if r.success and r.value is not None]

@@ -120,7 +120,7 @@ def refresh_face_data(
     its original and detects every image again.
 
     *make_thumbnail* writes the JPEG detection reads; tests pass one that
-    needs no ``sips``.
+    needs no image engine.
     """
     sources = discover_media_sources(album_dir)
     if not sources or analyzer_factory is None:
@@ -558,7 +558,7 @@ def _generate_new_thumbnails(
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
 ) -> list[ParallelResult[MediaKey, ThumbnailResult]]:
-    """Generate thumbnails for *keys* in parallel (sips is CPU-bound)."""
+    """Generate thumbnails for *keys* in parallel (converting is CPU-bound)."""
     tasks: list[tuple[MediaKey, Callable[[], ThumbnailResult]]] = [
         (
             key,
