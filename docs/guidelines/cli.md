@@ -69,9 +69,9 @@ asks:
 | `refresh` | Update derived metadata | album, albums, gallery, gps-track, gps-tracks |
 | `import` | Import content | album, albums, collection, collections, gallery, gps-tracks |
 | `fix` | Repair issues | album, albums, gallery |
-| `list` / `list-*` | List items with optional CSV | albums, gallery |
+| `list` / `list-*` | List items with optional CSV | album, albums, gallery |
 | `stats` | Aggregated disk usage and content statistics | album, albums, gallery |
-| `metadata set` | Update settings after init | collection, gallery |
+| `metadata set` | Update settings after init | album, collection, gallery |
 | `split` | Cut one item into several | album |
 | `merge` | Put several items into one | albums |
 
@@ -139,9 +139,8 @@ place.
 Overrides
 [cli.md › Select the output format with `-o/--output`, and write a file with `-f/--file`](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#select-the-output-format-with--o--output-and-write-a-file-with--f--file),
 which asks every command that prints a result for `-o/--output json`: no photree
-command offers JSON. The listing commands (`albums list` and `list-media`,
-`album list-media`, `gallery list-albums`, `list-media`, `list-collections` and
-`list-gps-tracks`) take `-o/--output` with `human` and `csv` only. `album`,
+command offers JSON. The listing commands, every `list` and `list-*`, take
+`-o/--output` with `human` and `csv` only. `album`,
 `albums` and `gallery stats`, `album`, `collection` and `gallery show`, the
 `check` commands, `check system` and `import-check` have no format selection and
 print for a human only.
