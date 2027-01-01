@@ -2020,6 +2020,7 @@ arguments, never through a shell.
 | `sips -s format jpeg <src> --out <dst>`                                              | Convert a HEIC, HEIF or DNG image to JPEG for `<name>-jpg/`                                                             |
 | `sips -s format jpeg --resampleHeightWidthMax 1600 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
 | `sips -g pixelWidth -g pixelHeight <path>`                                           | Read an image's size, to scale face boxes                                                                               |
+| `sips -s format heic <src> --out <dst>` | Make the HEIC photos of the demo data (`photree demo seed`), and nothing else |
 | `exiftool -stay_open True -@ - -common_args -G -n` (started by PyExifTool)           | Read capture timestamps during refresh and checks, one process for the whole run                                        |
 | `exiftool -json -<tag>… -@ -`                                                        | Read each file's timestamp for `fix-exif`'s plan                                                                        |
 | `exiftool -json -a -G1 -DateTimeOriginal -CreateDate -ModifyDate -CreationDate -@ -` | Read every copy of each date tag, by group, to plan a `fix-exif` shift                                                  |
