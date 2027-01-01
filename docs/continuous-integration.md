@@ -19,6 +19,9 @@ be run by hand with `gh workflow run <file> --ref <branch>`.
 | Workflow | Runs on | What it runs |
 |---|---|---|
 | `preflight.yml` | every pull request, pushes to `main`, every tag | job `preflight`: `iglootools repo checks preflight` (every lint and test, after installing graphviz and exiftool); job `build`: `iglootools repo python build`, which verifies the version of the wheel |
+| `test-macos.yml` | weekly, Tuesday 06:00 UTC | job `test`: `iglootools repo checks test`, every test on macOS, those of `sips` and the [weekly ones](guidelines/testing.md#mark-as-weekly-what-a-pull-request-should-not-wait-for) included; no merge waits on it |
+| `test-wsl2.yml` | weekly, Wednesday 06:00 UTC | job `test-wsl2`: every test in a WSL2 distribution on Windows, then those of albums and galleries on a Windows drive; no merge waits on it |
+| `retry-scheduled-workflows.yml` | every 3 hours | the shared retry workflow, which runs the weekly `test-macos.yml` again if GitHub had no Mac for it |
 | `check-links.yml` | weekly, Monday 18:00 UTC | the shared link checker over the documentation; it files an issue with what it finds |
 | `uv-dependency-submission.yml` | pushes to `main` that change `uv.lock`, and weekly | submits `uv.lock` to GitHub's dependency graph, which does not parse it, so Dependabot alerts see the Python dependencies |
 | `renovate-mise-lock.yml` | pushes to `renovate/**` branches | regenerates `mise.lock` and `uv.lock` on a Renovate branch and pushes them |

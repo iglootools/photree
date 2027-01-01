@@ -1,9 +1,7 @@
-import shutil
 from pathlib import Path
 
-import pytest
-
 from photree.album.importer.testkit import seed_demo
+from photree.imageengine.sips import SipsEngine
 
 
 class TestSeedDemo:
@@ -49,18 +47,17 @@ class TestSeedDemo:
             "IMG_0009.JPG",
         ]
 
-    @pytest.mark.skipif(shutil.which("sips") is None, reason="sips not installed")
-    def test_heic_files_are_valid_when_sips_available(self, tmp_path: Path) -> None:
+    def test_heic_files_are_valid(self, tmp_path: Path) -> None:
         result = seed_demo(tmp_path)
 
         heic = result.image_capture_dir / "IMG_0001.HEIC"
-        # sips converts to real HEIC: an ISO-BMFF "ftyp" box with the heic brand,
-        # where the JPEG placeholder would start with the FF D8 SOI marker.
+        # The image engine converts to real HEIC: an ISO-BMFF "ftyp" box with the
+        # heic brand, where the JPEG placeholder would start with the FF D8 SOI marker.
         header = heic.read_bytes()[:12]
         assert header[4:12] == b"ftypheic"
 
     def test_heic_files_keep_jpeg_content_without_sips(self, tmp_path: Path) -> None:
-        result = seed_demo(tmp_path, which=lambda _name: None)
+        result = seed_demo(tmp_path, engine=SipsEngine(), which=lambda _name: None)
 
         heic = result.image_capture_dir / "IMG_0001.HEIC"
         assert heic.read_bytes()[:2] == b"\xff\xd8"  # JPEG SOI marker

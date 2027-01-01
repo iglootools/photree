@@ -37,7 +37,7 @@ from photree.clihelpers.options import (
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.progress import SilentProgressBar
 from photree.clihelpers.runtime import runtime_of
-from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_deps
+from photree.clihelpers.sysdeps import check_deps, require_system_deps
 from photree.common.exif import exiftool_session
 from photree.common.fs import count_unique_media_numbers, relative_path
 from photree.common.sysdeps import WhichFn
@@ -85,9 +85,9 @@ def check_cmd(
     which = runtime.which
     # The same gate as albums and gallery check: a missing binary is a property
     # of the machine, reported once before any work rather than as a failed
-    # check. --refresh-exif-cache cannot degrade without exiftool.
+    # check.
     require_system_deps(
-        (*CHECK_DEPS, *EXIF_DEPS) if refresh_exif_cache else CHECK_DEPS,
+        check_deps(refresh_exif_cache=refresh_exif_cache),
         which=which,
     )
     _require_no_media_source_conflict(album_dir, cwd)

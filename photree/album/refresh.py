@@ -10,7 +10,7 @@ from photree.album.check.browsable import (
     check_browsable_dir,
     filter_live_photo_extras,
 )
-from photree.album.check.jpeg import check_jpeg_dir
+from photree.album.check.jpeg import check_source_jpegs
 from photree.album.check.media_metadata import check_media_metadata
 from photree.album.derived_dir import drop_leftover_builds, rebuilt_dir
 from photree.album.exif_cache.refresh import refresh_exif_cache
@@ -45,15 +45,19 @@ from photree.album.store.media_source import (
 )
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.needs_rebuild import (
+    UnsupportedImages,
     drop_stale_marks,
     mark_for_rebuild,
     mark_rebuilt,
+    mark_unsupported,
     needs_rebuild,
+    rebuild_is_due,
 )
 from photree.common.exif import ExifTagReader
 from photree.common.fs import list_files
 from photree.foundation.ids import MediaId
 from photree.foundation.linking import LinkMode
+from photree.imageengine.engines import local_image_engine
 
 
 @dataclass(frozen=True)
@@ -94,6 +98,9 @@ class AlbumRefreshResult:
     leaves a gap in ``{name}-jpg/`` that is otherwise invisible until the next
     ``album check``; an image whose face detection failed is silently missing
     from face clustering.
+
+    An image the machine's engine does not support is no failure: the album
+    records it (:mod:`photree.album.unsupported`).
 
     Both failure fields are ``(media_source_name, failure)`` pairs; *plan* is
     the plan the refresh carried out.
@@ -386,7 +393,8 @@ def _jpeg_dir_is_due(
     Tell whether ``{name}-jpg/`` is rebuilt, once ``{name}-img/`` is in place.
 
     Only from an img dir that exists then: one that exists now, or one the
-    rebuild creates because the archive holds images.
+    rebuild creates because the archive holds images. One that only lacks
+    images this machine's image engine does not support is not rebuilt for them.
     """
     img_dir = album_dir / ms.img_dir
     return (
@@ -395,8 +403,12 @@ def _jpeg_dir_is_due(
         img_dir.is_dir()
         and (
             force
-            or needs_rebuild(album_dir, ms.jpg_dir)
-            or not check_jpeg_dir(img_dir, album_dir / ms.jpg_dir).success
+            or rebuild_is_due(
+                album_dir,
+                ms.jpg_dir,
+                engine=local_image_engine().identity,
+            )
+            or not check_source_jpegs(album_dir, ms).success
         )
     )
 
@@ -663,18 +675,31 @@ def _rebuild_jpeg_dir(
 
     The directory stays marked for rebuild unless every file converted, so
     rm-upstream never reads a JPEG that failed to convert as one the user
-    deleted.
+    deleted. The mark records the unsupported images, when nothing else is missing.
     """
     mark_for_rebuild(album_dir, ms.jpg_dir)
     with rebuilt_dir(album_dir, ms.jpg_dir) as jpg_dir:
         result = refresh_jpeg_dir(
             album_dir / ms.img_dir,
             jpg_dir,
+            previous_dir=album_dir / ms.jpg_dir,
             convert_file=convert_file,
             max_workers=max_workers,
         )
-    if result.success:
-        mark_rebuilt(album_dir, ms.jpg_dir)
+    match (result.failed, result.unsupported):
+        case ((), ()):
+            mark_rebuilt(album_dir, ms.jpg_dir)
+        case ((), (first, *_)):
+            mark_unsupported(
+                album_dir,
+                ms.jpg_dir,
+                UnsupportedImages(
+                    engine=first.engine,
+                    files=tuple(image.filename for image in result.unsupported),
+                ),
+            )
+        case _:
+            pass  # a later refresh converts every file again
     return result.failed
 
 

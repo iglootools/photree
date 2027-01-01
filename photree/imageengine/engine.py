@@ -39,13 +39,44 @@ class ImageEngineError(OSError):
         return f"{self.path.name}: {self.detail}"
 
 
+class UnsupportedImageError(ImageEngineError):
+    """
+    The image at *path* is in a format, or a variant of one, *engine* cannot read.
+
+    Nothing is known to be wrong with the image: another engine, or a later
+    release of this one, may convert it. *engine* is its
+    :attr:`ImageEngine.identity`.
+    """
+
+    def __init__(self, *, path: Path, detail: str, engine: str) -> None:
+        """Build the error from the image, what was said of it and the engine."""
+        self.engine = engine
+        super().__init__(path=path, detail=detail)
+
+
 class ImageEngine(Protocol):
     """
     A way to convert images.
 
     Its methods are called from several threads at once. Each raises
-    :class:`ImageEngineError` for an image it cannot convert.
+    :class:`ImageEngineError` for an image it cannot convert, and
+    :class:`UnsupportedImageError` when the image is not at fault.
     """
+
+    @property
+    def identity(self) -> str:
+        """
+        Return the name of the engine, with all that decides what it can read.
+
+        It is recorded with the images the engine does not support, which are
+        tried again once the identity is another.
+        """
+        ...
+
+    @property
+    def formats(self) -> frozenset[str]:
+        """Return the extensions, such as ``.heic``, it converts to JPEG."""
+        ...
 
     @property
     def programs(self) -> tuple[SystemDependency, ...]:

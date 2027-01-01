@@ -5,6 +5,7 @@ from pathlib import Path
 
 import typer
 
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.albums.batchcli.failures import (
     announce_albums,
     finish_batch,
@@ -104,6 +105,8 @@ def run_batch_refresh(
             dry_run=dry_run,
         ),
     )
+    if not dry_run:
+        warn_unsupported_images(albums, cwd)
     finish_batch(
         result.failures,
         "refresh",

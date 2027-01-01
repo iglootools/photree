@@ -48,6 +48,7 @@ from photree.album.store.media_sources_discovery import (
     find_media_source_names,
 )
 from photree.album.store.metadata import load_album_metadata
+from photree.album.unsupported import UnsupportedImage, find_unsupported_images
 from photree.common.exif import ExifTagReader
 from photree.common.progress import FileEnd
 from photree.foundation.ids import AlbumId
@@ -84,6 +85,7 @@ class AlbumCheckWarningKind(StrEnum):
     EXIF_DATE_MISMATCH = auto()
     INTERRUPTED_IMPORT = auto()
     TEMP_FILES = auto()
+    UNSUPPORTED_IMAGES = auto()
 
 
 @dataclass(frozen=True)
@@ -183,6 +185,8 @@ class AlbumPreflightResult:
     face_state_check: FaceStateCheck | None = None
     exif_cache_check: ExifCacheStateCheck | None = None
     leftovers_check: AlbumLeftoversCheck | None = None
+    unsupported_images: tuple[UnsupportedImage, ...] = ()
+    """The images no image engine could read: a warning, nothing being wrong."""
     media_source_conflicts: tuple[MediaSourceName, ...] = ()
     """Names backed by both ``ios-<name>/`` and ``std-<name>/``.
 
@@ -310,6 +314,10 @@ class AlbumPreflightResult:
                 (AlbumCheckWarningKind.EXIF_DATE_MISMATCH, self.has_exif_warnings),
                 (AlbumCheckWarningKind.INTERRUPTED_IMPORT, self.has_interrupted_import),
                 (AlbumCheckWarningKind.TEMP_FILES, self.has_temp_files),
+                (
+                    AlbumCheckWarningKind.UNSUPPORTED_IMAGES,
+                    bool(self.unsupported_images),
+                ),
             )
             if present
         )
@@ -382,7 +390,9 @@ def _is_fatal(
         case AlbumCheckWarningKind.EXIF_DATE_MISMATCH:
             return fatal_exif
         case (
-            AlbumCheckWarningKind.INTERRUPTED_IMPORT | AlbumCheckWarningKind.TEMP_FILES
+            AlbumCheckWarningKind.INTERRUPTED_IMPORT
+            | AlbumCheckWarningKind.TEMP_FILES
+            | AlbumCheckWarningKind.UNSUPPORTED_IMAGES
         ):
             return fatal_leftovers
 
@@ -510,6 +520,7 @@ def run_album_check(
         face_state_check=face_state,
         exif_cache_check=exif_cache_state,
         leftovers_check=check_album_leftovers(album_dir),
+        unsupported_images=find_unsupported_images(album_dir),
     )
 
 

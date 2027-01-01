@@ -211,6 +211,17 @@ def _print_rebuild_needed(
     album_dir: Path,
     cwd: Path,
 ) -> None:
+    if exc.directories == exc.unsupported:
+        err_console.print(
+            "Refusing to propagate deletions from media source "
+            f'"{exc.media_source}": '
+            f"{', '.join(f'{d}/' for d in exc.unsupported)} lacks the JPEGs of images "
+            "that the image engine does not support, which are not deletions.\n"
+            "Refresh the album on a Mac, or with a later release of photree, then "
+            "try again.",
+            markup=False,
+        )
+        return
     dirs = ", ".join(f"{d}/" for d in exc.directories)
     err_console.print(
         f'Refusing to propagate deletions from media source "{exc.media_source}": '

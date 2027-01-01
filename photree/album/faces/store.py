@@ -12,8 +12,10 @@ from photree.album.faces.protocol import (
     FACES_DATA_SUFFIX,
     FACES_DIR,
     FACES_STATE_SUFFIX,
+    FACES_UNSUPPORTED_SUFFIX,
     THUMBS_DIR_SUFFIX,
     FaceProcessingState,
+    UnsupportedFaceImages,
 )
 from photree.album.store.media_source import MediaKey, MediaSourceName
 from photree.common.filechanges import derived_change
@@ -51,6 +53,11 @@ def state_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     return faces_dir(album_dir) / f"{media_source_name}{FACES_STATE_SUFFIX}"
 
 
+def unsupported_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
+    """Return the path of a media source's record of unsupported images."""
+    return faces_dir(album_dir) / f"{media_source_name}{FACES_UNSUPPORTED_SUFFIX}"
+
+
 def data_path(album_dir: Path, media_source_name: MediaSourceName) -> Path:
     """Return the path of a media source's face data ``.npz`` file."""
     return faces_dir(album_dir) / f"{media_source_name}{FACES_DATA_SUFFIX}"
@@ -76,6 +83,7 @@ def drop_stale_face_data(
         for name in media_sources
         for path in (
             state_path(album_dir, name),
+            unsupported_path(album_dir, name),
             data_path(album_dir, name),
             thumbs_dir(album_dir, name),
         )
@@ -320,6 +328,46 @@ def save_face_state(
     path = state_path(album_dir, media_source_name)
     path.parent.mkdir(parents=True, exist_ok=True)
     write_yaml(path, state.model_dump(by_alias=True, mode="json"), derived=True)
+
+
+def load_unsupported_images(
+    album_dir: Path,
+    media_source_name: MediaSourceName,
+) -> UnsupportedFaceImages | None:
+    """
+    Return the images recorded as unsupported, ``None`` when there are none.
+
+    Also ``None`` for a record that cannot be read: the images are then tried again.
+    """
+    path = unsupported_path(album_dir, media_source_name)
+    try:
+        raw = load_yaml_mapping(path)
+        return (
+            validate_metadata(path, UnsupportedFaceImages, raw)
+            if raw is not None
+            else None
+        )
+    except InvalidMetadataError:
+        return None
+
+
+def save_unsupported_images(
+    album_dir: Path,
+    media_source_name: MediaSourceName,
+    unsupported: UnsupportedFaceImages | None,
+) -> None:
+    """Record the *unsupported* images, or delete the record when there are none."""
+    path = unsupported_path(album_dir, media_source_name)
+    if unsupported is not None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        write_yaml(
+            path,
+            unsupported.model_dump(by_alias=True, mode="json"),
+            derived=True,
+        )
+    elif path.is_file():
+        derived_change(path)
+        path.unlink()
 
 
 def filter_face_data(data: FaceData, *, keep_keys: set[MediaKey]) -> FaceData:

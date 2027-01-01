@@ -11,6 +11,9 @@ FACES_DIR = "cache/faces"
 FACES_STATE_SUFFIX = ".yaml"
 """Suffix for per-media-source processing state files."""
 
+FACES_UNSUPPORTED_SUFFIX = ".unsupported.yaml"
+"""Suffix for the files that record the images no thumbnail could be made of."""
+
 FACES_DATA_SUFFIX = ".npz"
 """Suffix for per-media-source face data (numpy compressed)."""
 
@@ -49,3 +52,22 @@ class FaceProcessingState(PhotreeModel):
     model_name: str = Field(default=DEFAULT_MODEL_NAME)
     model_version: str = Field(default=DEFAULT_MODEL_VERSION)
     processed_keys: dict[MediaKey, FaceProcessedKey] = Field(default_factory=dict)
+
+
+class UnsupportedFaceImage(PhotreeModel):
+    """An image the image engine does not support, and its mtime when it was tried."""
+
+    mtime: float = Field(description="File modification time when it was tried.")
+    file_name: str = Field(description="Original filename.")
+
+
+class UnsupportedFaceImages(PhotreeModel):
+    """
+    The images of a media source whose faces are unknown, for want of a thumbnail.
+
+    In ``.photree/cache/faces/{name}.unsupported.yaml``, which exists only when
+    there are some.
+    """
+
+    engine: str = Field(description="The identity of the image engine that tried.")
+    images: dict[MediaKey, UnsupportedFaceImage]

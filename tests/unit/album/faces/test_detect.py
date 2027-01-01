@@ -1,4 +1,3 @@
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -10,8 +9,6 @@ import pytest
 from photree.album.faces import detect
 from photree.album.faces.protocol import EMBEDDING_DIM
 from photree.album.store.media_source import MediaKey
-from photree.imageengine.engine import ImageSize
-from photree.imageengine.sips import get_dimensions
 from tests.fakes import FakeFace
 
 
@@ -36,7 +33,6 @@ def _thumbnail(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.skipif(shutil.which("sips") is None, reason="sips is part of macOS")
 class TestGenerateThumbnail:
     @pytest.mark.parametrize(
         ("original", "thumbnail"),
@@ -56,7 +52,9 @@ class TestGenerateThumbnail:
         result = detect.generate_thumbnail(MediaKey("0410"), src.name, src, dst)
 
         assert (result.orig_width, result.orig_height) == original
-        assert get_dimensions(dst) == ImageSize(*thumbnail)
+        written = cv2.imread(str(dst))
+        assert written is not None
+        assert written.shape[:2] == thumbnail[::-1]
 
 
 class TestDetectFacesLandmarks:

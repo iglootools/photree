@@ -1314,7 +1314,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Curated | Said of a collection whose members are listed one by one: a selection, or an event, but for one that follows its album |
 | Date collision | Non-private single-day albums on one date that their parts do not tell apart |
 | Derived | `<name>-jpg/`: the browsable images as JPEG |
-| Directory to rebuild | Browsable or derived directory a refresh did not finish rebuilding, marked in the album's `.photree/needs-rebuild/` |
+| Directory to rebuild | Browsable or derived directory a refresh did not finish rebuilding, or that lacks the JPEG of an unsupported image, marked in the album's `.photree/needs-rebuild/` |
 | Era | Collection of what started during its periods, such as the years in a city |
 | Event | Collection of the albums, and smaller events, of something that happened |
 | Export profile | Named share directory, layouts and link mode in the config file |
@@ -1357,6 +1357,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Theme | Collection of what keeps coming back, such as a sport, found by its filter |
 | Thread | What an era is about: `home`, `occupation`, `lifestyle` or `relationship`; eras of different threads overlap |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
+| Unsupported image | Photo that the [image engine](internals.md#image-engines) of this machine cannot convert, though nothing is wrong with it |
 | Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
 
 ### Abbreviations in the code

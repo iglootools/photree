@@ -11,6 +11,7 @@ from photree.album.cli.app import app
 from photree.album.cli.import_preflight import run_import_preflight
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import RunImportFn, album_runtime_of
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.album.faces.detect import FaceAnalyzerFactory
 from photree.album.faces.model import ModelChecksumError, ModelDownloadError
 from photree.album.importer import output as importer_output
@@ -106,7 +107,7 @@ def import_cmd(
         bool,
         typer.Option(
             "--skip-heic-to-jpeg",
-            help="Skip HEIC-to-JPEG conversion (and the sips availability check).",
+            help="Skip HEIC-to-JPEG conversion (and the check that it is possible).",
         ),
     ] = False,
 ) -> None:
@@ -181,6 +182,8 @@ def import_cmd(
         err_console.print(problems)
     elif not dry_run:
         _post_import_exif_check(album_dir, which=which)
+    if not dry_run:
+        warn_unsupported_images([album_dir], cwd)
     # The media is in the album even when its derived data is incomplete.
     GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [album_dir],

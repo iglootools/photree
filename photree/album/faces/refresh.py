@@ -25,6 +25,8 @@ from photree.album.faces.protocol import (
     DEFAULT_MODEL_VERSION,
     FaceProcessedKey,
     FaceProcessingState,
+    UnsupportedFaceImage,
+    UnsupportedFaceImages,
 )
 from photree.album.faces.store import (
     FaceData,
@@ -32,9 +34,11 @@ from photree.album.faces.store import (
     has_legacy_face_data,
     load_face_data,
     load_face_state,
+    load_unsupported_images,
     merge_face_data,
     save_face_data,
     save_face_state,
+    save_unsupported_images,
     thumbs_dir,
 )
 from photree.album.store.file_matching import dedup_media_dict
@@ -45,6 +49,8 @@ from photree.common.fs import list_files
 from photree.common.parallelism import ParallelResult, run_parallel
 from photree.common.progress import FileEnd
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.imageengine.engine import UnsupportedImageError
+from photree.imageengine.engines import local_image_engine
 
 
 @dataclass(frozen=True)
@@ -55,6 +61,8 @@ class FaceSourceRefreshResult:
     skipped: int  # images already up to date
     faces_detected: int
     failures: tuple[FaceFailure, ...] = ()
+    unsupported: tuple[str, ...] = ()
+    """The names of the images the image engine cannot read, tried now or before."""
 
     @property
     def failed(self) -> int:
@@ -119,6 +127,9 @@ def refresh_face_data(
     original is unchanged; *refresh_thumbs* regenerates every thumbnail from
     its original and detects every image again.
 
+    An image the image engine does not support is recorded, and not tried again
+    until it changes or the engine does.
+
     *make_thumbnail* writes the JPEG detection reads; tests pass one that
     needs no image engine.
     """
@@ -126,6 +137,7 @@ def refresh_face_data(
     if not sources or analyzer_factory is None:
         return FaceRefreshResult(by_media_source=())
 
+    engine = local_image_engine().identity
     results = [
         (
             ms.name,
@@ -141,6 +153,7 @@ def refresh_face_data(
                 on_source_end=on_source_end,
                 max_workers=max_workers,
                 make_thumbnail=make_thumbnail,
+                engine=engine,
             ),
         )
         for ms in sources
@@ -155,6 +168,9 @@ class FaceSourcePlan:
 
     existing_state: FaceProcessingState
     current_files: Mapping[MediaKey, str]  # key -> orig filename
+    # Those the same image engine has tried, which have not changed since.
+    unsupported: Mapping[MediaKey, UnsupportedFaceImage]
+    unsupported_changed: bool
     keys_to_process: tuple[MediaKey, ...]
     stale_keys: frozenset[MediaKey]
     model_changed: bool
@@ -170,7 +186,12 @@ class FaceSourcePlan:
     @property
     def is_noop(self) -> bool:
         """Return whether the refresh would neither detect, prune nor rebuild."""
-        return not self.keys_to_process and not self.stale_keys and not self.rebuild
+        return (
+            not self.keys_to_process
+            and not self.stale_keys
+            and not self.rebuild
+            and not self.unsupported_changed
+        )
 
 
 @dataclass(frozen=True)
@@ -197,6 +218,7 @@ def plan_face_refresh(
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` for a
     corrupt face state, unless *redetect* or *refresh_thumbs*.
     """
+    engine = local_image_engine().identity
     return FaceRefreshPlan(
         by_media_source=tuple(
             (
@@ -208,6 +230,7 @@ def plan_face_refresh(
                     model_version=model_version,
                     redetect=redetect,
                     refresh_thumbs=refresh_thumbs,
+                    engine=engine,
                 ),
             )
             for ms in discover_media_sources(album_dir)
@@ -223,6 +246,7 @@ def _plan_source(
     model_version: str,
     redetect: bool,
     refresh_thumbs: bool,
+    engine: str,
 ) -> FaceSourcePlan:
     # A regenerated thumbnail is only read by detection: without
     # re-detecting, an unchanged image would keep its old thumbnail.
@@ -231,22 +255,48 @@ def _plan_source(
     rebuild = redetect or has_legacy_face_data(album_dir, ms.name)
     current_files = _scan_current_images(album_dir, ms)
     model_changed = _model_version_changed(existing_state, model_name, model_version)
+    recorded = load_unsupported_images(album_dir, ms.name)
+    unsupported = (
+        _still_unsupported(recorded, current_files, album_dir / ms.orig_img_dir)
+        if recorded is not None and recorded.engine == engine and not redetect
+        else {}
+    )
     return FaceSourcePlan(
         existing_state=existing_state,
         current_files=current_files,
+        unsupported=unsupported,
+        unsupported_changed=(
+            recorded is not None and recorded.images.keys() != unsupported.keys()
+        ),
         keys_to_process=tuple(
-            keys_needing_processing(
+            key
+            for key in keys_needing_processing(
                 current_files,
                 album_dir / ms.orig_img_dir,
                 existing_state,
                 model_changed=model_changed,
                 redetect=rebuild,
-            ),
+            )
+            if key not in unsupported
         ),
         stale_keys=frozenset(existing_state.processed_keys) - frozenset(current_files),
         model_changed=model_changed,
         rebuild=rebuild,
     )
+
+
+def _still_unsupported(
+    recorded: UnsupportedFaceImages,
+    current_files: Mapping[MediaKey, str],
+    orig_dir: Path,
+) -> dict[MediaKey, UnsupportedFaceImage]:
+    """Return the *recorded* images that are still there, and have not changed."""
+    return {
+        key: image
+        for key, image in recorded.images.items()
+        if current_files.get(key) == image.file_name
+        and (orig_dir / image.file_name).stat().st_mtime == image.mtime
+    }
 
 
 def _load_existing_state(
@@ -284,6 +334,7 @@ def _refresh_source(
     on_source_end: FileEnd | None,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
+    engine: str,
 ) -> FaceSourceRefreshResult:
     if on_source_start:
         on_source_start(ms.name)
@@ -295,6 +346,7 @@ def _refresh_source(
         model_version=model_version,
         redetect=redetect,
         refresh_thumbs=refresh_thumbs,
+        engine=engine,
     )
     result = (
         planned_result(plan)
@@ -309,6 +361,7 @@ def _refresh_source(
             model_version=model_version,
             max_workers=max_workers,
             make_thumbnail=make_thumbnail,
+            engine=engine,
         )
     )
 
@@ -328,9 +381,10 @@ def _detect_and_save(
     model_version: str,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
+    engine: str,
 ) -> FaceSourceRefreshResult:
     """Run detection for the planned keys, then persist the merged results."""
-    new_faces, new_state_keys, failures = _run_detection(
+    new_faces, new_state_keys, failures, refused = _run_detection(
         album_dir,
         ms,
         plan.current_files,
@@ -342,7 +396,26 @@ def _detect_and_save(
         make_thumbnail=make_thumbnail,
     )
 
-    _delete_stale_thumbnails(thumbs_dir(album_dir, ms.name), set(plan.stale_keys))
+    unsupported = {
+        **plan.unsupported,
+        **_unsupported_images(
+            refused,
+            plan.current_files,
+            album_dir / ms.orig_img_dir,
+        ),
+    }
+    # The thumbnail of an image that is unsupported since it changed shows the old one.
+    _delete_stale_thumbnails(
+        thumbs_dir(album_dir, ms.name),
+        {*plan.stale_keys, *refused},
+    )
+    save_unsupported_images(
+        album_dir,
+        ms.name,
+        UnsupportedFaceImages(engine=engine, images=unsupported)
+        if unsupported
+        else None,
+    )
     _save_updated_state(
         album_dir,
         ms,
@@ -368,7 +441,22 @@ def _detect_and_save(
         skipped=len(plan.current_keys) - len(plan.keys_to_process),
         faces_detected=len(new_faces),
         failures=failures,
+        unsupported=tuple(image.file_name for image in unsupported.values()),
     )
+
+
+def _unsupported_images(
+    keys: tuple[MediaKey, ...],
+    current_files: Mapping[MediaKey, str],
+    orig_dir: Path,
+) -> dict[MediaKey, UnsupportedFaceImage]:
+    return {
+        key: UnsupportedFaceImage(
+            mtime=(orig_dir / current_files[key]).stat().st_mtime,
+            file_name=current_files[key],
+        )
+        for key in keys
+    }
 
 
 def _scan_current_images(album_dir: Path, ms: MediaSource) -> dict[MediaKey, str]:
@@ -446,10 +534,11 @@ def _run_detection(
     list[DetectedFace],
     dict[MediaKey, FaceProcessedKey],
     tuple[FaceFailure, ...],
+    tuple[MediaKey, ...],
 ]:
-    """Return ``(new_faces, new_state_keys, failures)``."""
+    """Return ``(new_faces, new_state_keys, failures, unsupported keys)``."""
     thumb_dir = thumbs_dir(album_dir, ms.name)
-    thumb_results, thumb_failures = _generate_thumbnails(
+    thumb_results, thumb_failures, unsupported = _generate_thumbnails(
         keys_to_process,
         current_files,
         album_dir / ms.orig_img_dir,
@@ -463,7 +552,7 @@ def _run_detection(
     # No thumbnails means nothing to detect (e.g. only stale keys to prune) —
     # avoid loading the model in that case.
     if not thumb_results:
-        return ([], {}, thumb_failures)
+        return ([], {}, thumb_failures, unsupported)
 
     analyzer = get_analyzer()
     detection_results = [
@@ -486,6 +575,7 @@ def _run_detection(
             *thumb_failures,
             *(failure for _, _, failure in detection_results if failure is not None),
         ),
+        unsupported,
     )
 
 
@@ -593,13 +683,14 @@ def _generate_thumbnails(
     regenerate: bool,
     max_workers: int | None,
     make_thumbnail: MakeThumbnailFn,
-) -> tuple[list[ThumbnailResult], tuple[FaceFailure, ...]]:
+) -> tuple[list[ThumbnailResult], tuple[FaceFailure, ...], tuple[MediaKey, ...]]:
     """
     Generate (or reuse) thumbnails for *keys*.
 
     A key whose thumbnail fails used to vanish from the returned list, so the
     image was never analysed and never counted — indistinguishable from one
-    that had no faces. Every failure is returned instead.
+    that had no faces. Every failure is returned instead, and last, the keys of
+    the images the image engine does not support.
     """
     derived_change(thumb_dir)
     thumb_dir.mkdir(parents=True, exist_ok=True)
@@ -637,6 +728,11 @@ def _generate_thumbnails(
             *(tr for tr in reused if isinstance(tr, ThumbnailResult)),
         ],
         (*_failures(generated), *(f for f in reused if isinstance(f, FaceFailure))),
+        tuple(
+            pr.key
+            for pr in generated
+            if isinstance(pr.exception, UnsupportedImageError)
+        ),
     )
 
 
@@ -657,6 +753,7 @@ def _failures(
         )
         for pr in generated
         if not (pr.success and pr.value is not None)
+        and not isinstance(pr.exception, UnsupportedImageError)
     ]
 
 
@@ -738,6 +835,7 @@ def planned_result(plan: FaceSourcePlan) -> FaceSourceRefreshResult:
         processed=len(plan.keys_to_process),
         skipped=len(plan.current_keys) - len(plan.keys_to_process),
         faces_detected=0,
+        unsupported=tuple(image.file_name for image in plan.unsupported.values()),
     )
 
 

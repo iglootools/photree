@@ -36,6 +36,13 @@ dependencies = [
   "tzfpy>=2.0,<3.0",
   # The XML formats come from anywhere, and the standard parser expands entities.
   "defusedxml>=0.7.1,<1.0",
+  # The image engine of every system but macOS, which has sips instead. Under a marker
+  # rather than an extra, so that photree converts images once installed; the same versions
+  # as in the dev group below. The wheels of pillow-heif are GPLv2, which
+  # docs/installation.md, "Licenses of the Linux image libraries", tells users.
+  "pillow>=12.0,<14.0; sys_platform != 'darwin'",
+  "pillow-heif>=1.9,<2.0; sys_platform != 'darwin'",
+  "rawpy>=0.28,<1.0; sys_platform != 'darwin'",
 ]
 dynamic = ["version"]
 
@@ -50,6 +57,10 @@ dev = [
   "pytest-xdist>=3.8,<4.0",
   "import-linter>=2.15,<3.0",
   "deadcode>=2.7.0,<3.0",
+  # On macOS too, where photree itself does without them: the tests run both image engines.
+  "pillow>=12.0,<14.0",
+  "pillow-heif>=1.9,<2.0",
+  "rawpy>=0.28,<1.0",
   # The shared build, docs and check commands (guidelines/project-setup/iglootools-cli.md in
   # iglootools/common). Pinned to the release tag; uv.lock records the commit it resolved to.
   "iglootools @ git+https://github.com/iglootools/common@v10.2.0",
@@ -195,6 +206,9 @@ combine-as-imports = true
 "click.testing.CliRunner".msg = "Run the CLI with tests.fakes.invoke_cli, which passes a fake runtime (docs/guidelines/testing.md)."
 
 [tool.pytest.ini_options]
+markers = [
+  "weekly: left to the weekly runs, unless --weekly is given (docs/guidelines/testing.md)",
+]
 filterwarnings = [
   "ignore::DeprecationWarning:importlib._bootstrap", # FAISS SWIG bindings
   "error::ResourceWarning",
@@ -344,6 +358,10 @@ ignore_imports = [
   # The CLI runtime (the ports tests replace) that album-level work reads, whichever
   # group runs it.
   "photree.*.cli.* -> photree.album.cli.runtime",
+  # The warning about the images that the image engine does not support, which every
+  # command that refreshes albums ends with.
+  "photree.*.cli.* -> photree.album.cli.unsupported",
+  "photree.albums.batchcli.* -> photree.album.cli.unsupported",
   # The import preflight that albums import and import-check run on each album.
   "photree.albums.cli.* -> photree.album.cli.import_preflight",
   # The stats tables, which the albums and gallery reports build on and demo shows.
@@ -394,7 +412,10 @@ description = "Regenerate the config field tables in docs/config-reference.md"
 
 # The system packages the demo needs on the CI runner, passed to the generated demo.yml.
 # pv: demo-magic's simulated typing. tree: the directory listings the demo shows.
-# libimage-exiftool-perl: exiftool, required by the import preflight (sips is shimmed in
-# demo.sh).
+# libimage-exiftool-perl: exiftool, required by the import preflight.
 [tool.iglootools.demo]
 apt-packages = ["pv", "tree", "libimage-exiftool-perl"]
+
+# GitHub is often short of Macs with Apple silicon. A run that got one and failed is left alone.
+[tool.iglootools.workflows.retry.test-macos]
+when = "no-runner"

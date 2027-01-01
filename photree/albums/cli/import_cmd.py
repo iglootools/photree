@@ -6,6 +6,7 @@ from typing import Annotated
 import typer
 
 from photree.album.cli.import_preflight import run_import_preflight
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.album.faces.detect import memoized_face_analyzer_factory
 from photree.album.importer import output as importer_output
 from photree.album.importer.album_import import TaskIssue
@@ -216,7 +217,7 @@ def import_cmd(
         bool,
         typer.Option(
             "--skip-heic-to-jpeg",
-            help="Skip HEIC-to-JPEG conversion (and the sips availability check).",
+            help="Skip HEIC-to-JPEG conversion (and the check that it is possible).",
         ),
     ] = False,
 ) -> None:
@@ -280,6 +281,8 @@ def import_cmd(
             dry_run=dry_run,
         ),
     )
+    if not dry_run:
+        warn_unsupported_images(result.scan.to_import, cwd)
     refreshed = GalleryRefresh(
         runtime,
         enabled=gallery_refresh,

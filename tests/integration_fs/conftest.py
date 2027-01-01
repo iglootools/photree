@@ -8,8 +8,7 @@ drive those functions directly and inject nothing, so the ~288 MB InsightFace
 model is never loaded.
 
 CLI tests satisfy the system-dependency gate with a fake runtime
-(``tests.fakes.ALL_DEPS_RUNTIME``) rather than skipping where ``sips`` is
-missing (it only exists on macOS, while CI runs on Linux). A command that then
-reaches a conversion fails on the test's fake media either way: real ``sips``
-cannot read it, and a missing one raises ``FileNotFoundError``.
+(``tests.fakes.ALL_DEPS_RUNTIME``), which has ``sips`` on every system. A command
+that then reaches a conversion uses the image engine of the system, and fails on
+the test's fake media either way, which neither can read.
 """

@@ -9,6 +9,7 @@ from photree.album.check.output.derived import derived_failures_report
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import album_runtime_of
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.album.refresh import (
     AlbumRefreshResult,
     FaceRefreshStep,
@@ -152,6 +153,7 @@ def refresh_cmd(
         console.print(f"{CHECK} album refresh complete")
     else:
         _report_failures(result, album_dir=relative_path(album_dir, cwd))
+    warn_unsupported_images([album_dir], cwd)
     galleries.finish([album_dir], failed=not result.success)
 
 

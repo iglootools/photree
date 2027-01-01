@@ -8,6 +8,7 @@ for the command that does something. To do it step by step, see
 **On this page**
 
 - [Import from macOS Image Capture](#import-from-macos-image-capture)
+- [Image Conversion](#image-conversion)
 - [Media Sources](#media-sources)
 - [Album Naming Conventions](#album-naming-conventions)
 - [Album Integrity Checks](#album-integrity-checks)
@@ -37,7 +38,7 @@ organized album directory.
 - Matches selection files to Image Capture originals by numeric ID
 - Builds browsable `main-img/` and `main-vid/` directories (edit if available,
   else original)
-- Converts images to JPEG via macOS `sips` for `main-jpg/`
+- [Converts images](#image-conversion) to JPEG for `main-jpg/`
   (sharing/web-compatible)
 - Keeps one file of the format pairs Image Capture exports for one photo (a
   DNG with its HEIC or JPEG, an edit as both HEIC and JPEG), preferring DNG,
@@ -50,9 +51,33 @@ organized album directory.
   `albums` and `gallery` command that changes an album refreshes the gallery
   holding it (`--no-gallery-refresh` to skip it)
 - Dry-run mode (`-n`, `--dry-run`) on every import command
-- System dependencies (`sips`, `exiftool`) are probed before a batch starts, so
-  a missing binary aborts the whole run up front rather than failing album by
-  album
+- System dependencies (`exiftool`, and `sips` on macOS) are probed before a
+  batch starts, so a missing binary aborts the whole run up front rather than
+  failing album by album
+
+## Image Conversion
+
+photree converts HEIC, HEIF and DNG photos to JPEG, with the image engine of the
+system it runs on. There is nothing to choose: `photree check system` shows
+which one it is.
+
+| | `sips`, on macOS | `pillow`, on Linux and WSL2 |
+|---|---|---|
+| HEIC, HEIF | yes | yes |
+| DNG, Apple ProRAW included | yes | yes, when it has a full-size JPEG preview or LibRaw can read its raw data |
+| EXIF metadata and color profile | kept | kept, but for a few DNG tags about the raw data |
+| HDR gain map | partly kept | lost: the JPEG has the standard range |
+| Rotated photos | rotated by their orientation tag | pixels rotated, and the tag reset |
+
+- **DNG on Linux is best effort.** The JPEG preview that an iPhone puts in its
+  ProRAW photos is used as it is. Other DNG photos are developed from their raw
+  data, and their colors differ a little from those of a Mac.
+- **A DNG compressed with JPEG XL, without a full-size preview,** cannot be
+  converted on Linux yet.
+- **An image the engine does not support is no failure.** photree lists it, and
+  keeps the JPEG it has if a Mac made one. `album check` warns about it, without
+  failing unless asked to with `--fatal-warnings`. The next refresh on a Mac, or
+  with later libraries, converts it.
 
 ## Media Sources
 
@@ -295,8 +320,8 @@ Detect faces in album photos and cluster them by identity across the gallery.
   [InsightFace](https://github.com/deepinsight/insightface) (`buffalo_l` model)
   extracts face bounding boxes, landmarks, and 512-dimensional embedding vectors
   from each image
-- **Thumbnail caching**: resized 1600px JPEGs generated via `sips` and cached in
-  `.photree/cache/faces/` for fast re-detection
+- **Thumbnail caching**: resized 1600px JPEGs cached in `.photree/cache/faces/`
+  for fast re-detection
 - **Gallery-level clustering**:
   [FAISS](https://github.com/facebookresearch/faiss) `IndexFlatIP` for
   similarity search + agglomerative clustering (cosine distance, average
@@ -307,7 +332,7 @@ Detect faces in album photos and cluster them by identity across the gallery.
   full re-clusters
 - **CoreML acceleration**: uses Neural Engine on M-series Macs for face
   detection inference
-- **Parallel thumbnail generation**: `sips` conversions run in parallel via
+- **Parallel thumbnail generation**: the thumbnails are made in parallel via
   `ThreadPoolExecutor`
 - **Gallery config**: `faces-enabled` (default: true) and
   `face-cluster-threshold` (default: 0.45, validated to 0.0–1.0; 0.0 is a valid,

@@ -63,6 +63,9 @@ in the [CLI reference](./cli-reference.md).
   - [Merging albums](#merging-albums)
   - [Carrying deletions back to the archive](#carrying-deletions-back-to-the-archive)
   - [Format priority](#format-priority)
+- [Image Engines](#image-engines)
+  - [What is made of a DNG](#what-is-made-of-a-dng)
+  - [Images an engine does not support](#images-an-engine-does-not-support)
 - [External Commands](#external-commands)
   - [System dependencies](#system-dependencies)
   - [Commands photree runs](#commands-photree-runs)
@@ -317,7 +320,7 @@ Each album marks its own browsable directories, in its own `.photree/`:
 2024-07-14 - Trip/
   .photree/
     needs-rebuild/
-      main-jpg              an empty file: this album's main-jpg/ is not to be trusted
+      main-jpg              empty: this album's main-jpg/ is not to be trusted
   main-jpg/
 ```
 
@@ -327,6 +330,8 @@ even when its files pass the check, and destructive fixes refuse to trust it.
 The marker outlives [the command log](#the-command-log), which is gone once a
 command ends: a refresh that could not convert every photo is over, and its
 `main-jpg/` still has gaps. See [Browsable directories](#browsable-directories).
+A marker that is not empty records
+[unsupported images](#images-an-engine-does-not-support).
 
 Undoing a command puts back the marker of every directory it rebuilt: the
 archive is as before, the directory is not, and a JPEG made from an edit that
@@ -485,6 +490,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
       bounds.yaml           the box around the located files (see Album bounds)
       faces/main.npz        face data (see Face detection)
       faces/main.yaml
+      faces/main.unsupported.yaml   images no thumbnail could be made of (optional)
       faces/main-thumbs/
   to-import-ios-main/       iOS selection for media source "main" (input)
   to-import-ios-main.csv    the same, as a CSV
@@ -521,8 +527,9 @@ person browses or shares. They are derived from the archive and rebuilt by
   Photo: it is left out, and the check reports it as a standalone video to move
   to `orig-vid/`.
 - **`<name>-vid/`**: the same for standalone videos.
-- **`<name>-jpg/`**: each image of `<name>-img/` as a JPEG, converted by `sips`
-  from HEIC, HEIF and DNG, copied as-is from JPEG and PNG. Live Photo videos are
+- **`<name>-jpg/`**: each image of `<name>-img/` as a JPEG, converted by the
+  [image engine](#image-engines) from HEIC, HEIF and DNG, copied as-is from JPEG
+  and PNG. Live Photo videos are
   left out.
 
 The files of `<name>-img/` and `<name>-vid/` are hardlinks, symlinks or copies
@@ -1256,7 +1263,7 @@ be filed, or a track that cannot be read, stops nothing, and exits 1 at the end.
   the album (`fix --rm-upstream`, `fix --rm-orphan`, `fix-ios`, `fix-exif`,
   `mv-media`, `rm-media`, `split`, `merge`) has the album refreshed before the
   gallery, and
-  needs `sips` and `exiftool` for it. The gallery's other albums are not
+  needs the programs of a refresh for it. The gallery's other albums are not
   refreshed. A new ID, a rename or a face detection leaves the album's derived
   data alone, so its files are not touched.
 - **`fix-exif` rebuilds** the browsable and JPEG directories of the album: it
@@ -1465,10 +1472,10 @@ a face is to be detected, from the URL and sha256 pinned in
 #### Per image
 
 Detection runs on a thumbnail, not the original, since OpenCV cannot read HEIC
-or DNG: `sips` resizes each image of `orig-img/` (videos are never scanned) to
-1600 pixels on its longest side, never enlarging it, into
-`.photree/cache/faces/<name>-thumbs/`. The thumbnails are made in parallel, then
-each is analyzed in turn:
+or DNG: the [image engine](#image-engines) resizes each image of `orig-img/`
+(videos are never scanned) to 1600 pixels on its longest side, never enlarging
+it, into `.photree/cache/faces/<name>-thumbs/`. The thumbnails are made in
+parallel, then each is analyzed in turn:
 
 1. **RetinaFace** finds each face: its bounding box, a detection score, and 5
    landmarks (eyes, nose, mouth corners). It looks at the thumbnail fitted in a
@@ -2038,11 +2045,77 @@ formats (HEIF, JPEG, PNG) it takes the first by file name.
 `album fix-ios --prefer-higher-quality-when-dups` deletes the others only for
 keys that have a DNG or a HEIC.
 
+## Image Engines
+
+Converting a HEIC or DNG photo takes a program or a library that reads it, and
+no one of them fits every system. An `ImageEngine`
+(`photree/imageengine/engine.py`) hides which:
+
+| Engine | Used on | Made of |
+|---|---|---|
+| `sips` | macOS | the program that comes with macOS |
+| `pillow` | every other system | Pillow, with pillow-heif for HEIC and rawpy (LibRaw) for DNG |
+
+`local_image_engine` picks it from the system, and no option changes it:
+
+- **`sips` on macOS**, though the other works there too: it keeps the HDR gain
+  curve, reads every DNG that Apple's cameras write, and needs no download.
+- **The libraries of `pillow` are dependencies under an environment marker**
+  (`sys_platform != 'darwin'`), so a Mac does not install them. An extra would
+  leave every user on Linux to find out about it from a failed import. The `dev`
+  group has them on every system, so that the tests on a Mac run both engines.
+- **Not pi-heif**, the build of pillow-heif without the GPL encoder: it is no
+  longer maintained, and its last release has a known vulnerability.
+
+### What is made of a DNG
+
+The `pillow` engine takes the first of these that it can:
+
+1. **The JPEG preview in the file, when it is full size**, or for a thumbnail,
+   as large as needed. The camera made it, so it is closer to what `sips` makes
+   than the raw data developed by LibRaw: on a ProRAW photo of an iPhone 12 Pro,
+   the mean difference was 6 levels out of 255, against 19.
+2. **The raw data**, developed by LibRaw. A DJI drone, for one, puts a preview
+   960 pixels wide in a photo of 4032.
+3. **Nothing**: the image is unsupported. LibRaw cannot read raw data compressed
+   with JPEG XL, which iPhones write since the iPhone 16 Pro, but their photos
+   have a full-size preview.
+
+### Images an engine does not support
+
+An engine raises `UnsupportedImageError` for an image that it cannot read though
+nothing is wrong with it, and `ImageEngineError` for a damaged one. A damaged
+image fails the refresh. An unsupported one does not: a later refresh could do
+no better on the same machine.
+
+- **The album records it**, with the engine and the versions of its libraries:
+  in the marker of `<name>-jpg/`, and in `cache/faces/<name>.unsupported.yaml`
+  when its faces could not be looked for.
+
+  ```text
+  .photree/needs-rebuild/main-jpg
+    engine: pillow 13.0.0, pillow-heif 1.9.0, rawpy 0.28.0
+    files: [IMG_0003.DNG]
+  ```
+
+- **The same engine does not try it again**, until the file changes. Another one
+  does: the gallery moved to a Mac, or a library was upgraded.
+
+- **The JPEG it had is kept** when the directory is rebuilt, since this machine
+  could not make it again.
+
+- **`album fix --rm-upstream` refuses the directory**, as any marked one. The
+  missing JPEG would otherwise read as one the user deleted, and its original
+  would be deleted, also later and on another machine.
+
+- **The commands that refresh albums list it** at the end, and the checks warn.
+  Both read what the album records (`photree/album/unsupported.py`).
+
 ## External Commands
 
 ### System dependencies
 
-photree runs two external programs:
+photree runs two external programs, and only `exiftool` outside macOS:
 
 | Program | Used for |
 |---|---|
@@ -2054,11 +2127,13 @@ photree runs two external programs:
 
 **The gate runs before the first change.** A missing program is a property of
 the machine, not of an album, so failing per album would only repeat the same
-failure, after some albums had been written. The gate prints a line per
-program, install instructions for what is missing, and exits 1 having changed
-nothing. Every lookup (the gate, the import preflight, each exiftool session)
-uses the command runtime's `which` (`photree/clihelpers/runtime.py`), so they
-agree on what is installed.
+failure, after some albums had been written. The gate prints a line per program,
+install instructions for what is missing, and exits 1 having changed nothing.
+Which ones are required follows the [image engine](#image-engines): the table
+names `sips`, which the engine of the other systems does not run. Every lookup
+(the gate, the import preflight, each exiftool session) uses the command
+runtime's `which` (`photree/clihelpers/runtime.py`), so they agree on what is
+installed.
 
 | Command | Requires |
 |---|---|
@@ -2068,13 +2143,13 @@ agree on what is installed.
 | `album refresh`, `albums refresh`, `gallery refresh` | `sips`, `exiftool` |
 | `collection import`, `collections import` | `exiftool` |
 | `album detect-faces`, `albums detect-faces` | `sips` |
-| `album check`, `albums check`, `gallery check` | `sips`; `exiftool` too with `--refresh-exif-cache` |
+| `album check`, `albums check`, `gallery check` | `exiftool` with `--refresh-exif-cache`, otherwise nothing |
 | `gallery cluster-faces` | `sips`; `exiftool` too with `--redetect` / `--refresh-thumbs` |
 | `album fix-exif` | `exiftool`; `sips` too for an album in a gallery |
 | `album mv-media`, `album rm-media`; `fix --rm-*` and `fix-ios` at every scope | `sips`, `exiftool` for an album in a gallery, not with `--no-gallery-refresh` |
 | `album split` | `exiftool`; `sips` too, not with `--no-gallery-refresh` |
 | `albums merge` | `sips`, `exiftool`, not with `--no-gallery-refresh` |
-| `check system` | reports both, exits 1 if either is missing |
+| `check system` | reports the image engine and the programs a refresh needs, exits 1 if one is missing |
 
 The check commands need `exiftool` only to refresh the cache: EXIF date matching
 is optional there, and prints a "skipped" line without it.
@@ -2135,8 +2210,8 @@ already be shifted.
 
 ### Parallelism
 
-Albums are processed one at a time; within an album, `sips` conversions and
-face thumbnails run on a thread pool (`photree/common/parallelism.py`) sized by
-the runtime's CPU count. Threads are enough, since the work happens in `sips`
-subprocesses. Callbacks such as progress updates run on the worker threads, so
-they must be thread-safe.
+Albums are processed one at a time; within an album, image conversions and face
+thumbnails run on a thread pool (`photree/common/parallelism.py`) sized by the
+runtime's CPU count. Threads are enough, since the work happens in `sips`
+subprocesses, or in C libraries that release the interpreter's lock. Callbacks
+such as progress updates run on the worker threads, so they must be thread-safe.
