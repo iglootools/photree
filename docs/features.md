@@ -286,7 +286,7 @@ Detect faces in album photos and cluster them by identity across the gallery.
   [InsightFace](https://github.com/deepinsight/insightface) (`buffalo_l` model)
   extracts face bounding boxes, landmarks, and 512-dimensional embedding vectors
   from each image
-- **Thumbnail caching**: resized 640px JPEGs generated via `sips` and cached in
+- **Thumbnail caching**: resized 1600px JPEGs generated via `sips` and cached in
   `.photree/cache/faces/` for fast re-detection
 - **Gallery-level clustering**:
   [FAISS](https://github.com/facebookresearch/faiss) `IndexFlatIP` for
