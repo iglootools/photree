@@ -1775,8 +1775,9 @@ as fully imported.
 
 ### Moving and removing media
 
-`album mv-media` moves media items, with all their variants, between media
-sources of the same type, in one album or two:
+`album mv-media` moves media items, with all their variants, from one album to
+the media source of the same name in another. It refuses when that source has
+the other type there, or has one of the items already:
 
 - **It reads both albums' `media-ids` before moving any file**, and refuses
   when either cannot be read.
