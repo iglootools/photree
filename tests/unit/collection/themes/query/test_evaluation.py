@@ -6,8 +6,9 @@ from photree.collection.store.protocol import (
     ThemeMatches,
 )
 from photree.collection.themes.query.evaluation import compute_theme_matches
+from photree.collection.themes.query.facts import AlbumFacts
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.foundation.ids import AlbumId, CollectionId, RegionId
 
 _LAKE = AlbumId("lake")
 _HILLS = AlbumId("hills")
@@ -17,27 +18,59 @@ _TRIP = CollectionId("trip")
 _DAY = CollectionId("day")
 _PARTY = CollectionId("party")
 _CLIMB = CollectionId("climb")
+_TREK = CollectionId("trek")
+_OUTING = CollectionId("outing")
+_MIXED = CollectionId("mixed")
+_ALPS = RegionId("alps")
+_COAST = RegionId("coast")
+_YOUTH = CollectionId("youth")
+_TRAVELS = CollectionId("travels")
 _HIKING = Activity("hiking")
 _MEAL = Activity("meal")
 _WALK = Activity("walk")
 _SKIING = Activity("skiing")
 _BIRTHDAY = Activity("birthday")
+_BACKPACKING = Activity("backpacking")
 _TRAVEL = Activity("travel")
 
-_ACTIVITIES = {
-    _LAKE: frozenset({_HIKING}),
-    _HILLS: frozenset({_HIKING, _MEAL}),
-    _TOWN: frozenset({_WALK}),
-    _HOME: frozenset[Activity](),
-}
+_FACTS = AlbumFacts(
+    activities={
+        _LAKE: frozenset({_HIKING}),
+        _HILLS: frozenset({_HIKING, _MEAL}),
+        _TOWN: frozenset({_WALK}),
+        _HOME: frozenset[Activity](),
+    },
+    region_shares={
+        _LAKE: {_ALPS: 1.0},
+        _HILLS: {_ALPS: 0.3, _COAST: 0.3},
+        _TOWN: {_COAST: 0.4},
+    },
+    eras={
+        _YOUTH: frozenset({_LAKE, _DAY}),
+        _TRAVELS: frozenset({_TRIP, _HILLS}),
+    },
+)
 
 
 def _theme(
     activities: list[Activity],
+    *,
+    also: tuple[Activity, ...] = (),
+    regions: tuple[RegionId, ...] = (),
+    excluded: tuple[Activity, ...] = (),
+    eras: tuple[CollectionId, ...] = (),
+    excluded_eras: tuple[CollectionId, ...] = (),
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id="theme",
-        filter=ThemeFilter(activities=activities),
+        filter=ThemeFilter(
+            activities=activities,
+            and_activities=list(also),
+            regions=list(regions),
+            excluded_activities=list(excluded),
+            eras=list(eras),
+            excluded_eras=list(excluded_eras),
+        ),
     )
 
 
@@ -57,14 +90,14 @@ class TestComputeThemeMatches:
         activities: list[Activity],
         albums: list[AlbumId],
     ) -> None:
-        matches = compute_theme_matches(_theme(activities), _ACTIVITIES, {})
+        matches = compute_theme_matches(_theme(activities), _FACTS, {})
 
         assert matches == ThemeMatches(albums=albums)
 
     def test_theme_without_a_filter_matches_nothing(self) -> None:
         theme = CollectionMetadata(id="theme")
 
-        assert compute_theme_matches(theme, _ACTIVITIES, {}) is None
+        assert compute_theme_matches(theme, _FACTS, {}) is None
 
     def test_event_with_one_of_the_activities_matches_whole(self) -> None:
         events = {
@@ -81,7 +114,7 @@ class TestComputeThemeMatches:
 
         matches = compute_theme_matches(
             _theme([_TRAVEL, _HIKING, _WALK]),
-            _ACTIVITIES,
+            _FACTS,
             events,
         )
 
@@ -108,9 +141,68 @@ class TestComputeThemeMatches:
             _DAY: CollectionMetadata(id=_DAY, albums=held),
         }
 
-        matches = compute_theme_matches(_theme([_HIKING]), _ACTIVITIES, events)
+        matches = compute_theme_matches(_theme([_HIKING]), _FACTS, events)
 
         assert matches == expected
+
+    def test_one_of_the_and_activities_is_needed_too(self) -> None:
+        events = {
+            # A walk by itself, and all its albums are hikes.
+            _TREK: CollectionMetadata(id=_TREK, activities=[_WALK], albums=[_LAKE]),
+            _OUTING: CollectionMetadata(
+                id=_OUTING,
+                activities=[_WALK],
+                albums=[_HOME],
+            ),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_HIKING], also=(_MEAL, _WALK)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(albums=[_HILLS], collections=[_TREK])
+
+    def test_excluded_activity_leaves_out_albums_and_their_events(self) -> None:
+        events = {
+            # The hills are excluded: the event is not shown whole.
+            _MIXED: CollectionMetadata(
+                id=_MIXED,
+                activities=[_HIKING],
+                albums=[_TOWN, _HILLS],
+            ),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_HIKING, _WALK], excluded=(_MEAL,)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(albums=[_LAKE, _TOWN])
+
+    def test_activity_excluded_by_an_event_leaves_out_what_is_in_it(self) -> None:
+        events = {
+            _TREK: CollectionMetadata(
+                id=_TREK,
+                activities=[_BACKPACKING],
+                collections=[_DAY],
+            ),
+            _DAY: CollectionMetadata(
+                id=_DAY,
+                activities=[_HIKING],
+                albums=[_LAKE],
+            ),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_HIKING], excluded=(_BACKPACKING,)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(albums=[_HILLS])
 
     def test_activity_of_an_event_is_not_that_of_its_albums(self) -> None:
         events = {
@@ -121,6 +213,108 @@ class TestComputeThemeMatches:
             ),
         }
 
-        matches = compute_theme_matches(_theme([_TRAVEL, _WALK]), _ACTIVITIES, events)
+        matches = compute_theme_matches(_theme([_TRAVEL, _WALK]), _FACTS, events)
 
         assert matches == ThemeMatches(albums=[_TOWN], collections=[_TRIP])
+
+    @pytest.mark.parametrize(
+        ("activities", "regions", "albums"),
+        [
+            ([], (_ALPS,), [_LAKE]),
+            ([], (_ALPS, _COAST), [_LAKE, _HILLS]),
+            ([_MEAL], (_ALPS, _COAST), [_HILLS]),
+            ([_WALK], (_ALPS,), []),
+        ],
+        ids=["one", "in-several-together", "and-an-activity", "one-of-the-two-only"],
+    )
+    def test_album_is_mostly_in_the_regions(
+        self,
+        activities: list[Activity],
+        regions: tuple[RegionId, ...],
+        albums: list[AlbumId],
+    ) -> None:
+        matches = compute_theme_matches(_theme(activities, regions=regions), _FACTS, {})
+
+        assert matches == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("held", "matched"),
+        [
+            ([_LAKE, _TOWN], [_TRIP]),
+            ([_LAKE, _HOME], [_TRIP]),
+            ([_TOWN, _HOME], []),
+            ([_HOME], []),
+        ],
+        ids=["half", "others-located-nowhere", "elsewhere", "nowhere"],
+    )
+    def test_event_is_where_half_of_its_albums_are(
+        self,
+        held: list[AlbumId],
+        matched: list[CollectionId],
+    ) -> None:
+        events = {
+            _TRIP: CollectionMetadata(
+                id=_TRIP,
+                activities=[_TRAVEL],
+                collections=[_DAY],
+            ),
+            _DAY: CollectionMetadata(id=_DAY, albums=held),
+        }
+
+        matches = compute_theme_matches(
+            _theme([_TRAVEL], regions=(_ALPS,)),
+            _FACTS,
+            events,
+        )
+
+        assert matches == ThemeMatches(collections=matched)
+
+    def test_event_kept_for_an_album_is_left_to_the_album(self) -> None:
+        events = {
+            _DAY: CollectionMetadata(id=_DAY, albums=[_LAKE], follows_album=True),
+        }
+
+        matches = compute_theme_matches(_theme([], regions=(_ALPS,)), _FACTS, events)
+
+        assert matches == ThemeMatches(albums=[_LAKE])
+
+    @pytest.mark.parametrize(
+        ("eras", "excluded_eras", "albums"),
+        [
+            ((_YOUTH,), (), [_LAKE]),
+            ((_YOUTH, _TRAVELS), (), [_LAKE, _HILLS]),
+            ((), (_YOUTH,), [_HILLS]),
+            ((_YOUTH,), (_YOUTH,), []),
+        ],
+        ids=["one", "either-of-two", "excluded", "both"],
+    )
+    def test_album_is_in_the_eras(
+        self,
+        eras: tuple[CollectionId, ...],
+        excluded_eras: tuple[CollectionId, ...],
+        albums: list[AlbumId],
+    ) -> None:
+        theme = _theme([_HIKING], eras=eras, excluded_eras=excluded_eras)
+
+        assert compute_theme_matches(theme, _FACTS, {}) == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("eras", "excluded_eras", "events"),
+        [((_YOUTH,), (), [_DAY]), ((), (_YOUTH,), [_TRIP])],
+        ids=["during", "outside"],
+    )
+    def test_event_is_in_the_eras(
+        self,
+        eras: tuple[CollectionId, ...],
+        excluded_eras: tuple[CollectionId, ...],
+        events: list[CollectionId],
+    ) -> None:
+        theme = _theme([_TRAVEL], eras=eras, excluded_eras=excluded_eras)
+        travels = {
+            event_id: CollectionMetadata(id=event_id, activities=[_TRAVEL])
+            for event_id in (_TRIP, _DAY)
+        }
+
+        matches = compute_theme_matches(theme, _FACTS, travels)
+
+        assert matches == ThemeMatches(collections=events)

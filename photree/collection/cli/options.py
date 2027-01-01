@@ -6,12 +6,15 @@ from typing import Annotated
 
 import typer
 
-from photree.clihelpers.paths import expand_user_path
+from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.usage import usage_error
 from photree.collection.output import format_settings_error
-from photree.collection.settings import SettingsError
+from photree.collection.settings import SettingsError, load_era_id
 from photree.collection.store.protocol import Thread
+from photree.collection.themes.regions import load_regions
 from photree.foundation.activity import Activity
+from photree.foundation.gallery_metadata import find_gallery_dir
+from photree.foundation.ids import CollectionId, RegionId
 
 COLLECTION_DIR_OPTION = Annotated[
     Path,
@@ -66,6 +69,169 @@ ACTIVITY_OPTION = Annotated[
 ]
 
 
+REGION_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--region",
+        help=(
+            "ID of a region the theme looks for, from 'photree gallery "
+            "list-regions'. Repeat for several: one is enough. With --activity, "
+            "both are needed. Themes only."
+        ),
+    ),
+]
+
+ADD_REGION_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--add-region",
+        help="Region to add to those there (repeatable). Themes only.",
+    ),
+]
+
+REMOVE_REGION_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-region",
+        help="Region to remove from those there (repeatable). Themes only.",
+    ),
+]
+
+AND_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--and-activity",
+        help=(
+            "Activity an album or an event needs too, beside one of --activity. "
+            "Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+REMOVE_AND_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-and-activity",
+        help="Activity that --and-activity gave, to remove (repeatable).",
+    ),
+]
+
+EXCLUDE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--exclude-activity",
+        help=(
+            "Activity that leaves an album or an event out of what the theme looks "
+            "for, even when only the event it is in has it (repeatable). Themes "
+            "only."
+        ),
+    ),
+]
+
+UNEXCLUDE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--unexclude-activity",
+        help="Activity that --exclude-activity gave, to remove (repeatable).",
+    ),
+]
+
+
+ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--era",
+        help=(
+            "Directory of an era that an album or an event of the theme starts "
+            "during. Repeat for several: one is enough. Themes only."
+        ),
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+REMOVE_ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--remove-era",
+        help="Era that --era gave, to remove (repeatable).",
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+EXCLUDE_ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--exclude-era",
+        help=(
+            "Directory of an era whose albums and events are left out of what the "
+            "theme looks for, such as the years lived in a place, to keep only the "
+            "visits to it (repeatable). Themes only."
+        ),
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+UNEXCLUDE_ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--unexclude-era",
+        help="Era that --exclude-era gave, to remove (repeatable).",
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+
+SUGGESTION_WORD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--suggestion-word",
+        help=(
+            "Word, or several in a row, of the names 'photree gallery "
+            "list-theme-suggestions' lists for the theme. It adds nothing to the "
+            "theme. Repeat for several: one is enough. Themes only."
+        ),
+    ),
+]
+
+ADD_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--add-activity",
+        help="Activity to add to those there (repeatable). Events and themes only.",
+    ),
+]
+
+REMOVE_ACTIVITY_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-activity",
+        help=(
+            "Activity to remove from those there (repeatable). Events and themes only."
+        ),
+    ),
+]
+
+ADD_SUGGESTION_WORD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--add-suggestion-word",
+        help="Suggestion word to add to those there (repeatable). Themes only.",
+    ),
+]
+
+REMOVE_SUGGESTION_WORD_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-suggestion-word",
+        help="Suggestion word to remove (repeatable). Themes only.",
+    ),
+]
+
+
 OF_OPTION = Annotated[
     Path | None,
     typer.Option(
@@ -88,9 +254,37 @@ OF_PERIOD_OPTION = Annotated[
 ]
 
 
+def require_known_regions(collection_dir: Path, region_ids: Iterable[RegionId]) -> None:
+    """Exit 2 when the collection's gallery lacks one: its refresh would stop."""
+    gallery_dir = find_gallery_dir(collection_dir)
+    if gallery_dir is None:
+        return
+    wanted = tuple(region_ids)
+    regions = load_regions(gallery_dir) if wanted else {}
+    for region_id in wanted:
+        if region_id not in regions:
+            known = ", ".join(regions) or "none"
+            msg = f"The gallery has no region '{region_id}'. It has: {known}."
+            raise usage_error(msg, markup=False)
+
+
 def to_activities(given: Iterable[str] | None) -> tuple[Activity, ...]:
     """Return the activities *given* to a repeatable option, none without it."""
     return tuple(map(Activity, given or ()))
+
+
+def to_region_ids(given: Iterable[str] | None) -> tuple[RegionId, ...]:
+    """Return the IDs of regions *given* to a repeatable option, none without it."""
+    return tuple(map(RegionId, given or ()))
+
+
+def to_era_ids(given: Iterable[Path] | None) -> tuple[CollectionId, ...]:
+    """
+    Return the IDs of the eras at the directories *given*, none without the option.
+
+    Raises :class:`SettingsError` when one holds no era.
+    """
+    return tuple(map(load_era_id, given or ()))
 
 
 def settings_usage_error(error: SettingsError) -> typer.Exit:

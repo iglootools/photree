@@ -10,7 +10,7 @@ from pydantic import AfterValidator, BeforeValidator, Field
 
 from photree.dates import DateRange, InvalidDateError, period_range, ranges_overlap
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId, MediaId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId, RegionId
 from photree.foundation.layout import (
     ERAS_DIR,
     EVENTS_DIR,
@@ -214,6 +214,42 @@ class ThemeFilter(PhotreeModel):
             "`curated/activities.yaml`, or as an event has them. One is enough."
         ),
     )
+    regions: list[RegionId] = Field(
+        default_factory=list,
+        description=(
+            "Regions, as the `id` of a feature of the gallery's "
+            "`curated/regions.geojson`. One is enough. With activities, both are "
+            "needed."
+        ),
+    )
+    and_activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities of which an album or an event needs one too, beside one of "
+            "``activities``."
+        ),
+    )
+    excluded_activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities that leave an album or an event out of what the others "
+            "match, those of the events it is in included."
+        ),
+    )
+    eras: list[CollectionId] = Field(
+        default_factory=list,
+        description=(
+            "Internal UUIDs of the eras an album or an event starts during. One is "
+            "enough, beside what the others need."
+        ),
+    )
+    excluded_eras: list[CollectionId] = Field(
+        default_factory=list,
+        description=(
+            "Internal UUIDs of the eras whose albums and events are left out of "
+            "what the others match."
+        ),
+    )
 
 
 class ThemeMatches(PhotreeModel):
@@ -226,6 +262,26 @@ class ThemeMatches(PhotreeModel):
     collections: list[CollectionId] = Field(
         default_factory=list,
         description="Event internal UUIDs.",
+    )
+
+
+class ThemeSuggestions(PhotreeModel):
+    """What to suggest for a theme, and which suggestions were declined."""
+
+    words: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Whole words of a series, title or location, in any case and with or "
+            "without accents. They suggest albums and events, and add none."
+        ),
+    )
+    declined_albums: list[AlbumId] = Field(
+        default_factory=list,
+        description="Internal UUIDs of the albums not to suggest again.",
+    )
+    declined_collections: list[CollectionId] = Field(
+        default_factory=list,
+        description="Internal UUIDs of the events not to suggest again.",
     )
 
 
@@ -251,6 +307,13 @@ class CollectionMetadata(PhotreeModel):
         default=None,
         description="When an era was. Eras only.",
     )
+    follows_album: bool | None = Field(
+        default=None,
+        description=(
+            "Whether the event is that of an album in no other: a refresh makes, "
+            "renames and removes it as its album changes. Events only."
+        ),
+    )
     activities: list[Activity] | None = Field(
         default=None,
         description="What an event as a whole was, such as `trip`. Events only.",
@@ -262,6 +325,10 @@ class CollectionMetadata(PhotreeModel):
     matched: ThemeMatches | None = Field(
         default=None,
         description="What the filter matched, written by a refresh. Themes only.",
+    )
+    suggestions: ThemeSuggestions | None = Field(
+        default=None,
+        description="What to suggest for a theme. Themes only.",
     )
     of: SelectionSubject | None = Field(
         default=None,
@@ -283,6 +350,11 @@ class CollectionMetadata(PhotreeModel):
         default_factory=list,
         description="Video internal UUIDs.",
     )
+
+    @property
+    def follows_its_album(self) -> bool:
+        """Whether a refresh makes, renames and removes this event with its album."""
+        return self.follows_album is True
 
     def members(self) -> Mapping[MemberType, Sequence[MemberId]]:
         """Return the member lists by the type of member each holds."""

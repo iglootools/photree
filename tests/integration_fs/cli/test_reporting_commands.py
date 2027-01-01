@@ -271,7 +271,7 @@ class TestGalleryReports:
 
         assert "Found 1 collection(s)." in result.output
         assert "2024-06-15 - Summer [x] Trip" in result.output
-        assert "members: albums=1" in result.output
+        assert "members: curated (albums=1)" in result.output
 
 
 class TestAlbumsReports:

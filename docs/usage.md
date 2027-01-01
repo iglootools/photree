@@ -14,6 +14,7 @@
   - [Check Albums](#check-albums)
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
+  - [Say What an Album Is Of](#say-what-an-album-is-of)
   - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
   - [Keep GPS Tracks](#keep-gps-tracks)
   - [One Command at a Time](#one-command-at-a-time)
@@ -240,6 +241,35 @@ error shows the normalized one; add `--normalize-names` to import under it:
 photree gallery import -a "2024-06-15 - Banff -> Jasper" --normalize-names
 ```
 
+**A series puts a new album in an event.** Importing
+`2024-07-14 - Trip to Lisbon - Old town` adds it to the event "Trip to Lisbon"
+of those days, or creates it. The import lists the events first, and so does
+`--dry-run`. See
+[domain.md — From a Series to an Event](./domain.md#from-a-series-to-an-event).
+
+**Say what the new albums belong to** as you import them:
+
+```bash
+# Into an event, made if needed, inside another one
+photree gallery import-all -d ~/Desktop/exports --event "Iceland/Glacier days"
+
+# Into a trip, which the themes that look for "trip" then show
+photree gallery import-all -d ~/Desktop/exports --event Iceland --event-activity trip
+
+# Into an event given by its ID, whatever its dates
+photree gallery list-collections | grep -A 1 Iceland
+photree gallery import -a "2024-09-01 - Ice cave" \
+  --event collection_CGfDJFYCKgz6rNJ9eFo1i
+
+# With an activity, which themes look for, and into a selection
+photree gallery import -a "2024-06-15 - Bow Lake" \
+  --activity canoeing --selection "To show the club"
+```
+
+`--event` takes titles without a date, or IDs, and wins over the series. The
+import then lists the themes whose words the new names have. See
+[domain.md — Saying It on Import](./domain.md#saying-it-on-import).
+
 **Already imported albums are skipped, if nothing changed.** An album is
 "already imported" when its ID is already in the gallery (the normal case —
 `album import` and `album init` assign an ID that import preserves), or, as a
@@ -392,6 +422,45 @@ rules on dates, parts and IDs.
 
 Both commands then refresh the albums, and the gallery when they are in one.
 `--no-gallery-refresh` skips it all, and prints the commands to run later.
+
+### Say What an Album Is Of
+
+Give an album activities, for the themes to find it, and say when it is only
+pictures kept together and nothing that happened:
+
+```bash
+cd "albums/2024/2024-07-14 - 01 - Canada Trip - Hiking the Rockies"
+
+# Answer one question at a time
+photree album metadata edit
+
+# Or say it in one command
+photree album metadata set --add-activity hiking
+photree album metadata set --kind miscellaneous
+
+# See it
+photree album show
+```
+
+To find the albums where something may be missing, and to see what every album
+has:
+
+```bash
+photree gallery list-metadata-suggestions
+photree gallery list-albums --output csv --output-file albums.csv
+```
+
+To keep the list of activities short, look at those in use and merge the ones
+that mean the same. The albums, events, GPS tracks and themes all follow:
+
+```bash
+photree gallery list-activities
+photree gallery rename-activity hike hiking --dry-run
+photree gallery rename-activity hike hiking
+```
+
+See [domain.md — What the User Says of an
+Album](./domain.md#what-the-user-says-of-an-album) for the kinds.
 
 ### Edit and Back Up Curated Files
 
@@ -568,12 +637,25 @@ such as `collections/events/2024/2024-07-14--2024-07-28 - Iceland`. An event can
 list other events the same way, by name or ID. An album, or an event, is in one
 event at most.
 
+**Find the albums an event may lack:**
+
+```bash
+# Albums and events in no event that fall within the dates of one
+photree gallery list-event-suggestions
+```
+
 **Make an era:**
 
 ```bash
 mkdir -p "collections/eras/Living in Lisbon"
 photree collection init -c "collections/eras/Living in Lisbon" \
   --thread home --period 2019-09--2021-06 --period 2024-07--
+
+# Change one period, by its title or dates, or add one
+photree collection period set -c "collections/eras/2019-- - Living in Lisbon" \
+  2024-07-- 2024-07--2025-01-15
+photree collection period add -c "collections/eras/2019--2025 - Living in Lisbon" \
+  "2026-03-- - Second flat"
 
 # Change its thread, or all of its periods
 photree collection metadata set -c "collections/eras/2019-- - Living in Lisbon" \
@@ -593,9 +675,9 @@ mkdir -p "collections/themes/Outdoors and sports/Canoe camping"
 photree collection init -c "collections/themes/Outdoors and sports/Canoe camping" \
   --activity canoeing --activity canoe-camping
 
-# Replace its activities
+# Add or remove one activity; --activity replaces them all
 photree collection metadata set -c "collections/themes/Outdoors and sports/Canoe camping" \
-  --activity canoe-camping
+  --add-activity portage --remove-activity canoeing
 ```
 
 The directory of `collections/themes/` it is in is its category, one of the
@@ -612,9 +694,67 @@ photree collection metadata set \
   -c "collections/events/2024/2024-07-14--2024-07-28 - Iceland" --activity trip
 ```
 
+**Make a theme for a part of the world:** draw it in any map editor that saves
+GeoJSON, and save it in the gallery as `.photree/curated/regions.geojson`. A
+rough polygon does:
+
+```json
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "id": "sintra", "title": "Sintra hills" },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [[-9.6, 38.7], [-9.3, 38.7], [-9.3, 38.9], [-9.6, 38.9], [-9.6, 38.7]]
+        ]
+      }
+    }
+  ]
+}
+```
+
+```bash
+# The regions, and how many albums are in each
+photree gallery list-regions
+
+# The hikes there: with an activity and a region, both are needed
+photree collection init -c "collections/themes/Outdoors and sports/Hikes in Sintra" \
+  --activity hiking --region sintra
+
+# The day hikes: those that are no part of a backpacking trip
+photree collection init -c "collections/themes/Outdoors and sports/Day hikes" \
+  --activity hiking --exclude-activity backpacking
+
+# The visits to Lisbon, without the years lived there
+photree collection init -c "collections/themes/Places and trips/Visits to Lisbon" \
+  --region lisbon --exclude-era "collections/eras/2019--2021 - Living in Lisbon"
+
+# The meals with family or friends: a meal, and one of the two others
+photree collection init -c "collections/themes/Food and parties/Shared meals" \
+  --activity meal --and-activity family-gathering --and-activity social-gathering
+```
+
 Nothing is added to a theme by hand: give the albums and events that belong an
 activity it looks for, in words of your own if needed, such as `paddling-club`.
 To pick albums that have nothing else in common, make a selection.
+
+**Find what a theme may lack:**
+
+```bash
+# Words that suggest members, and add none
+photree collection metadata set -c "collections/themes/Celebrations/Christmas" \
+  --suggestion-word Christmas --suggestion-word Xmas
+
+# Albums and events with one of the words in their names, by theme, with IDs
+photree gallery list-theme-suggestions
+
+# Give those that belong an activity the theme looks for; never see the others again
+photree collection decline-suggestions -c "collections/themes/Celebrations/Christmas" \
+  album_CGfDJFYCKgz6rNJ9eFo1i "2024-12-02 - Christmas tree farm"
+```
 
 **Pick photos, albums and events into a selection:**
 
@@ -636,6 +776,21 @@ IMG_0410.HEIC,2024-12-25
 2024-07-14 - Lake,
 EOF
 photree collection import -c "collections/selections/Best of 2024"
+
+# Or add an album to one while importing it
+photree gallery import -a "2024-08-02 - Ridge" --selection "Best of 2024"
+```
+
+**Rename a collection:**
+
+```bash
+# The date, location and tags are kept
+photree gallery rename-collection -c "collections/events/2024/2024-07 - Iceland" \
+  "Around Iceland"
+
+# Also rename the event's albums whose series is its old title
+photree gallery rename-collection -c "collections/events/2024/2024-07 - Iceland" \
+  "Around Iceland" --rename-albums
 ```
 
 To take a member out of a collection, delete its ID from the collection's

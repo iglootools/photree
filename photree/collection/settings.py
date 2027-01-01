@@ -6,7 +6,7 @@ activities, and a selection may be of another collection.
 """
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from pathlib import Path
 
@@ -21,6 +21,7 @@ from photree.collection.store.protocol import (
     EraPeriod,
     SelectionSubject,
     ThemeFilter,
+    ThemeSuggestions,
     Thread,
     find_overlapping_periods,
     is_directory_name,
@@ -28,6 +29,7 @@ from photree.collection.store.protocol import (
 from photree.common.kebab import kebab
 from photree.dates import period_range
 from photree.foundation.activity import Activity
+from photree.foundation.ids import CollectionId, RegionId
 
 
 class SettingsErrorKind(StrEnum):
@@ -40,6 +42,10 @@ class SettingsErrorKind(StrEnum):
     OVERLAPPING_PERIODS = auto()  # *value* names the two
     EMPTY_FILTER_VALUE = auto()
     THEME_WITHOUT_FILTER = auto()  # nothing else fills a theme
+    AND_ALONE = auto()  # a second activity is needed beside no first one
+    NARROWING_ALONE = auto()  # nothing is looked for, so nothing can be narrowed
+    NOT_AN_ERA = auto()  # *value*: a directory that holds no era
+    NOT_LISTED = auto()  # *value*: to remove from a list it is not in
     SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
     UNKNOWN_PERIOD = auto()  # *value*: no period of the subject has that title
     PERIOD_WITHOUT_SUBJECT = auto()
@@ -68,8 +74,35 @@ ERA_KINDS = frozenset({CollectionKind.ERA})
 ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
+THEME_KINDS = frozenset({CollectionKind.THEME})
+"""What regions, eras to look in and suggestion words are for."""
+
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
+
+
+@dataclass(frozen=True)
+class ListEdit[T: str]:
+    """Values to add to a list, and to remove from it, keeping the others."""
+
+    added: Sequence[T] = ()
+    removed: Sequence[T] = ()
+
+    def apply(self, values: Sequence[T]) -> list[T]:
+        """
+        Return *values* with this edit made.
+
+        Raises :class:`SettingsError` when one to remove is not there: it is
+        likely misspelled.
+        """
+        for value in self.removed:
+            if value not in values:
+                raise SettingsError(SettingsErrorKind.NOT_LISTED, value)
+        kept = [value for value in values if value not in self.removed]
+        return list(dict.fromkeys([*kept, *self.added]))
+
+
+NO_EDIT = ListEdit[str]()
 
 
 @dataclass(frozen=True)
@@ -79,6 +112,15 @@ class GivenSettings:
     thread: Thread | None = None
     periods: Sequence[str] = ()
     activities: Sequence[Activity] = ()
+    regions: Sequence[RegionId] = ()
+    suggestion_words: Sequence[str] = ()
+    activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
+    region_edit: ListEdit[RegionId] = field(default_factory=ListEdit)
+    and_activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
+    excluded_activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
+    era_edit: ListEdit[CollectionId] = field(default_factory=ListEdit)
+    excluded_era_edit: ListEdit[CollectionId] = field(default_factory=ListEdit)
+    suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
     subject: SelectionSubject | None = None
 
     @property
@@ -88,7 +130,16 @@ class GivenSettings:
             kinds
             for kinds, given in (
                 (ERA_KINDS, self.thread is not None or self.periods),
-                (ACTIVITY_KINDS, self.activities),
+                (ACTIVITY_KINDS, self.activities or self.activity_edit != NO_EDIT),
+                (THEME_KINDS, self.regions or self.region_edit != NO_EDIT),
+                (THEME_KINDS, self.and_activity_edit != NO_EDIT),
+                (THEME_KINDS, self.excluded_activity_edit != NO_EDIT),
+                (THEME_KINDS, self.era_edit != NO_EDIT),
+                (THEME_KINDS, self.excluded_era_edit != NO_EDIT),
+                (
+                    THEME_KINDS,
+                    self.suggestion_words or self.suggestion_word_edit != NO_EDIT,
+                ),
                 (SUBJECT_KINDS, self.subject is not None),
             )
             if given
@@ -125,6 +176,21 @@ def load_subject(
     if period is not None and not has_period(metadata, period):
         raise SettingsError(SettingsErrorKind.UNKNOWN_PERIOD, period)
     return SelectionSubject(collection=metadata.id, period=period)
+
+
+def load_era_id(era_dir: Path) -> CollectionId:
+    """
+    Return the ID of the era at *era_dir*.
+
+    Raises :class:`SettingsError` when it holds none.
+    """
+    metadata = load_collection_metadata(era_dir)
+    if (
+        metadata is None
+        or find_collection_kind(era_dir.resolve()) is not CollectionKind.ERA
+    ):
+        raise SettingsError(SettingsErrorKind.NOT_AN_ERA, era_dir.name)
+    return metadata.id
 
 
 def has_period(metadata: CollectionMetadata, title: str) -> bool:
@@ -167,11 +233,10 @@ def _with_event_settings(
     metadata: CollectionMetadata,
     given: GivenSettings,
 ) -> CollectionMetadata:
-    return (
-        metadata.model_copy(update={"activities": list(given.activities)})
-        if given.activities
-        else metadata
+    activities = given.activity_edit.apply(
+        given.activities or metadata.activities or [],
     )
+    return metadata.model_copy(update={"activities": activities or None})
 
 
 def _with_theme_settings(
@@ -180,11 +245,42 @@ def _with_theme_settings(
 ) -> CollectionMetadata:
     current = metadata.filter or ThemeFilter()
     updated = ThemeFilter(
-        activities=list(given.activities) or current.activities,
+        activities=given.activity_edit.apply(
+            given.activities or current.activities,
+        ),
+        regions=given.region_edit.apply(given.regions or current.regions),
+        and_activities=given.and_activity_edit.apply(current.and_activities),
+        excluded_activities=given.excluded_activity_edit.apply(
+            current.excluded_activities,
+        ),
+        eras=given.era_edit.apply(current.eras),
+        excluded_eras=given.excluded_era_edit.apply(current.excluded_eras),
     )
+    if updated.and_activities and not updated.activities:
+        raise SettingsError(SettingsErrorKind.AND_ALONE)
+    narrowed = updated.excluded_activities or updated.eras or updated.excluded_eras
+    if narrowed and not (updated.activities or updated.regions):
+        raise SettingsError(SettingsErrorKind.NARROWING_ALONE)
     if updated == ThemeFilter():
         raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)
-    return metadata.model_copy(update={"filter": updated})
+    suggestions = metadata.suggestions or ThemeSuggestions()
+    updated_suggestions = suggestions.model_copy(
+        update={
+            "words": given.suggestion_word_edit.apply(
+                given.suggestion_words or suggestions.words,
+            ),
+        },
+    )
+    return metadata.model_copy(
+        update={
+            "filter": updated,
+            "suggestions": (
+                updated_suggestions
+                if updated_suggestions != ThemeSuggestions()
+                else None
+            ),
+        },
+    )
 
 
 def with_settings(
@@ -202,7 +298,17 @@ def with_settings(
     for needed in given.needed_kinds:
         if kind not in needed:
             raise SettingsError(SettingsErrorKind.WRONG_KIND, needed_kinds=needed)
-    if not all(value.strip() for value in given.activities):
+    values = (
+        *given.activities,
+        *given.regions,
+        *given.suggestion_words,
+        *given.activity_edit.added,
+        *given.region_edit.added,
+        *given.and_activity_edit.added,
+        *given.excluded_activity_edit.added,
+        *given.suggestion_word_edit.added,
+    )
+    if not all(value.strip() for value in values):
         raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
     match kind:
         case CollectionKind.ERA:

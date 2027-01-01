@@ -368,7 +368,9 @@ source_modules = ["photree.collection.themes.query"]
 forbidden_modules = [
   "photree.album",
   "photree.gps_track",
+  "photree.collection.themes.regions",
   "photree.collection.themes.loading",
+  "photree.collection.themes.references",
 ]
 allow_indirect_imports = true
 

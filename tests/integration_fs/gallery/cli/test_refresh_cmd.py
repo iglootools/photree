@@ -51,7 +51,7 @@ class TestGalleryRefreshStages:
 
         assert exit_code == 0
         assert "Done. 1 album(s) refreshed, 0 failed." in output
-        assert "✓ browsable (1 album(s), 0 collection(s), 1 symlink(s))" in output
+        assert "✓ browsable (1 album(s), 1 collection(s), 2 symlink(s))" in output
         assert (
             gallery
             / BROWSABLE_DIR

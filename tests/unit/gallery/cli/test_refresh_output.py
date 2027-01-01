@@ -106,6 +106,69 @@ class TestFormatCollectionRefreshError:
             f"Run {ALBUM_CHECK} to investigate."
         )
 
+    def test_album_unreadable_kind(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.ALBUM_UNREADABLE_CURATED,
+            path=ALBUM,
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "album albums/2024/2024-07-14 - Trip: its .photree/curated/metadata.yaml "
+            "cannot be read, or has an unknown kind\n"
+            "Correct it by hand, then run 'photree gallery refresh'."
+        )
+
+    def test_unknown_region(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.UNKNOWN_REGION,
+            path=CWD / "collections" / "themes" / "Places and trips" / "Alps",
+            name="alsp",
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "theme collections/themes/Places and trips/Alps: looks for the region "
+            "'alsp', which the gallery does not have\n"
+            "Run 'photree gallery list-regions' to see those it has. Correct the "
+            "theme, or add the region, then run 'photree gallery refresh'."
+        )
+
+    def test_unknown_era(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.UNKNOWN_ERA,
+            path=CWD / "collections" / "themes" / "Places and trips" / "Lisbon",
+            name="0190-era",
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "theme collections/themes/Places and trips/Lisbon: looks at the era of "
+            "the ID '0190-era', which the gallery does not have\n"
+            "Put the era back, or correct .photree/collection.yaml in the theme by "
+            "hand, then run 'photree gallery refresh'."
+        )
+
+    def test_event_that_cannot_be_created(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,
+            target=COLLECTION,
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "cannot create the event collections/events/2024/2024-07 - Summer: "
+            "something is there\n"
+            "Move it elsewhere, then run 'photree gallery refresh'."
+        )
+
+    def test_event_that_cannot_be_removed(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.EVENT_NOT_REMOVED,
+            path=COLLECTION,
+            cause=PermissionError(13, "Permission denied"),
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD).startswith(
+            "cannot remove collections/events/2024/2024-07 - Summer: ",
+        )
+
     def test_collection_unreadable_metadata(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,

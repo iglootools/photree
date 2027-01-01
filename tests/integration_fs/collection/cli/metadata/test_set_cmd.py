@@ -38,6 +38,7 @@ class TestCollectionMetadataSet:
     ) -> None:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         _, album = make_gallery_album(gallery, "2024-07-14 - Hiking")
+        _, trip = make_event(gallery, "2024-07-14 - Trip", albums=[album])
         era = make_era(gallery, "Lisbon", periods=["2019", "2021"])
 
         result = invoke_cli(
@@ -49,7 +50,7 @@ class TestCollectionMetadataSet:
         renamed = era.with_name("2024-- - Lisbon")
         assert _periods(renamed) == ["2024--"]
         assert _load(renamed).thread == "home"
-        assert _load(renamed).albums == [album]
+        assert _load(renamed).collections == [trip]
 
     def test_thread_alone_keeps_the_periods(self, tmp_path: Path) -> None:
         era = make_era(make_gallery(tmp_path), "Lisbon", periods=["2019 - Flat"])
@@ -85,6 +86,22 @@ class TestCollectionMetadataSet:
         assert result.exit_code == 0, result.output
         assert "activities: bike -> cycling" in result.output
         assert _load(theme).matched == ThemeMatches(albums=[album])
+
+    def test_theme_keeps_a_filter(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path, faces_enabled=False)
+        theme = make_theme(gallery, "Rides", activities=["cycling"])
+        before = _load(theme)
+
+        result = invoke_cli(
+            [
+                *("collection", "metadata", "set", "-c", str(theme)),
+                *("--remove-activity", "cycling"),
+            ],
+        )
+
+        assert result.exit_code == 2
+        assert "a theme needs something to look for" in result.output
+        assert _load(theme) == before
 
     def test_activities_of_an_event_and_the_theme_follows(
         self,

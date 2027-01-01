@@ -8,21 +8,30 @@ failure helpers at the bottom return plain text instead.
 """
 
 from collections.abc import Sequence
+from itertools import groupby
+from operator import attrgetter
 from pathlib import Path
 
 from photree.album.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.album.output import (
+    LONE_SERIES,
+    LONE_SERIES_FIX,
     format_album_error,
     format_jpeg_failure,
     format_naming_issue,
 )
+from photree.collection.events.joining import EventToJoin, NestedElsewhere
+from photree.collection.id import format_collection_external_id
+from photree.collection.store.protocol import MemberType
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
+from photree.foundation.ids import AlbumId, CollectionId, ExternalId
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
 from photree.gallery.gps_intake import GpsIntake
 from photree.gallery.import_plan import (
+    AlbumInEvent,
     AlbumPlan,
     ClobberConflict,
     GalleryDuplicate,
@@ -31,6 +40,7 @@ from photree.gallery.import_plan import (
 )
 from photree.gallery.importer import TargetExistsError
 from photree.gallery.reimport_loss import ImportedDifference, ReimportLoss
+from photree.gallery.suggestions.themes import ThemeSuggestion
 from photree.gps_tracks.output import format_gps_import
 
 
@@ -201,6 +211,16 @@ def format_forced_losses(losses: Sequence[ReimportLoss], cwd: Path) -> str:
     )
 
 
+def format_lone_series(names: Sequence[str]) -> str:
+    """Warn about the new albums alone in their series."""
+    return "\n".join(
+        [
+            *(f"{WARNING} {markup_escape(name)}: {LONE_SERIES}" for name in names),
+            indent(LONE_SERIES_FIX, 2),
+        ],
+    )
+
+
 def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
     """Format every pre-import validation error as a single block."""
     blocks = [
@@ -212,6 +232,7 @@ def format_import_errors(plan: GalleryImportPlan, cwd: Path) -> str:
         *(_gallery_duplicate_block(dup, cwd) for dup in plan.gallery_duplicate_ids),
         *(_refused_loss_block(loss, cwd) for loss in plan.refused_losses),
         *(_imported_difference_block(d, cwd) for d in plan.imported_differences),
+        [_event_conflict_block(c, cwd) for c in plan.event_conflicts],
     ]
     return "\n".join(line for block in blocks for line in block)
 
@@ -227,6 +248,89 @@ def format_normalized_imports(plans: Sequence[AlbumPlan], cwd: Path) -> str:
             ),
         ],
     )
+
+
+def _event_chain(event: EventToJoin) -> str:
+    """Return the name of *event*, after those of the events around it."""
+    name = markup_escape(event.path.name) + (" (new)" if event.is_new else "")
+    return name if event.within is None else f"{_event_chain(event.within)} / {name}"
+
+
+def format_joined_events(plans: Sequence[AlbumPlan]) -> str:
+    """List the events the albums of *plans* go into, each with its albums."""
+    events = dict.fromkeys(p.event for p in plans if p.event is not None)
+    return "\n".join(
+        [
+            "Events of the new albums:",
+            *(
+                indent(
+                    "\n".join(
+                        [
+                            _event_chain(event),
+                            *(
+                                indent(markup_escape(p.target.name))
+                                for p in plans
+                                if p.event == event
+                            ),
+                        ],
+                    ),
+                )
+                for event in events
+            ),
+        ],
+    )
+
+
+def _event_conflict_block(conflict: AlbumInEvent | NestedElsewhere, cwd: Path) -> str:
+    match conflict:
+        case AlbumInEvent(source, event):
+            return (
+                f"{CROSS} {_shown(source, cwd)} — already in the event "
+                f"{_shown(event, cwd)}: import it without --event"
+            )
+        case NestedElsewhere(event, holder):
+            return (
+                f"{CROSS} {_shown(event, cwd)} — already nested in "
+                f"{_shown(holder, cwd)}, so it cannot be where --event puts it"
+            )
+
+
+THEME_SUGGESTIONS_HINT = (
+    "To add those that belong to a theme, give them the activity or the location it "
+    "looks for. To stop suggesting the others, run 'photree collection "
+    "decline-suggestions -c <theme> <id>...'."
+)
+
+
+def format_member_id(suggestion: ThemeSuggestion) -> ExternalId:
+    """Return the external ID of the album or event suggested."""
+    return (
+        format_album_external_id(AlbumId(suggestion.member_id))
+        if suggestion.member_type is MemberType.ALBUM
+        else format_collection_external_id(CollectionId(suggestion.member_id))
+    )
+
+
+def format_theme_suggestions(
+    suggestions: tuple[ThemeSuggestion, ...],
+    gallery_dir: Path,
+) -> list[str]:
+    """Return a line for each theme, then one for each of its suggestions."""
+    # The ID too: an album and the event that holds it often have one name.
+    return [
+        line
+        for (theme_id, theme), group in groupby(
+            suggestions,
+            key=attrgetter("theme_id", "theme"),
+        )
+        for line in (
+            (
+                f"{format_collection_external_id(theme_id)}  "
+                f"{relative_path(theme, gallery_dir)}"
+            ),
+            *(indent(f"{format_member_id(s)}  {s.member.name}") for s in group),
+        )
+    ]
 
 
 def format_skipped(plans: list[AlbumPlan], cwd: Path, *, compared: bool) -> str:
@@ -310,13 +414,17 @@ def import_all_failed(result: BatchImportResult, check_failed: list[Path]) -> bo
 
 
 def format_gps_intake(intake: GpsIntake, cwd: Path) -> str:
-    """Return the GPS track of each recording, then the links the albums get."""
+    """Return the GPS track of each recording, and what the albums and events get."""
     return "\n".join(
         [
             *(format_gps_import(done, cwd) for done in intake.imports),
             *(
                 f"{relative_path(album, cwd)}: linked to {', '.join(links)}"
                 for album, links in intake.links.items()
+            ),
+            *(
+                f"{relative_path(event, cwd)}: now {', '.join(activities)}"
+                for event, activities in intake.event_activities.items()
             ),
         ],
     )

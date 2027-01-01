@@ -5,7 +5,13 @@ from typing import Annotated
 
 import typer
 
-from photree.album.output import format_naming_issue
+from photree.album.naming import find_lone_series, parse_album_name
+from photree.album.output import (
+    LONE_SERIES,
+    LONE_SERIES_FIX,
+    format_naming_issue,
+)
+from photree.album.store.curated import find_curated_problems
 from photree.albums.batchcli.check import run_batch_check
 from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
@@ -29,7 +35,13 @@ from photree.clihelpers.runtime import runtime_of
 from photree.collection.check import build_gallery_lookup, check_all_collections
 from photree.collection.output import format_collection_issue
 from photree.common.fs import relative_path
-from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
+from photree.common.output.formatting import (
+    CHECK,
+    CROSS,
+    WARNING,
+    indent,
+    markup_escape,
+)
 from photree.common.unicode import nfc
 from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.output import format_metadata_problem
@@ -46,8 +58,8 @@ from photree.gallery.faces.check import (
 )
 from photree.gallery.folders import find_bad_folder_names
 from photree.gallery.leftovers import find_gallery_temp_files
-from photree.gallery.name_suggestions import suggest_names
 from photree.gallery.names import plan_gallery_names
+from photree.gallery.suggestions.names import suggest_names
 from photree.gps_track.check import check_gps_tracks
 from photree.gps_track.links import GpsLinkIssue, check_gps_links
 from photree.gps_track.output import (
@@ -112,6 +124,8 @@ def check_cmd(
     )
     results = [
         albums_ok,
+        not check_naming or _check_series(albums, cwd, fatal_warnings=fatal_warnings),
+        _check_curated(albums, cwd),
         not check_naming or _check_folder_names(resolved, cwd),
         _check_temp_files(resolved, cwd, fatal_warnings=fatal_warnings),
         _check_collections(resolved, cwd),
@@ -158,6 +172,51 @@ def _print_name_hints(gallery_dir: Path, albums: list[Path], cwd: Path) -> None:
     if hints:
         typer.echo("\nNames:")
         console.print("\n".join(indent(h) for h in hints), markup=False)
+
+
+def _check_series(albums: list[Path], cwd: Path, *, fatal_warnings: bool) -> bool:
+    """
+    Report the albums alone in their series. Returns whether none fails.
+
+    The others may still have to be imported: warnings, which fail the phase only
+    under *fatal_warnings*.
+    """
+    alone = set(
+        find_lone_series(
+            [
+                (a.name, parsed)
+                for a in albums
+                if (parsed := parse_album_name(a.name)) is not None
+            ],
+        ),
+    )
+    if alone:
+        mark = CROSS if fatal_warnings else WARNING
+        typer.echo("\nSeries:")
+        console.print(
+            "\n".join(
+                f"{mark} {markup_escape(relative_path(a, cwd))}: {LONE_SERIES}"
+                for a in albums
+                if a.name in alone
+            ),
+        )
+        err_console.print(f"\n{LONE_SERIES_FIX}", markup=False)
+    return not (fatal_warnings and alone)
+
+
+def _check_curated(albums: list[Path], cwd: Path) -> bool:
+    """Report the kinds and places that cannot be read. Returns whether all can."""
+    problems = [p for album in albums for p in find_curated_problems(album)]
+    if problems:
+        typer.echo("\nCurated metadata:")
+        console.print(
+            "\n".join(
+                f"{CROSS} {markup_escape(relative_path(p.path, cwd))}: "
+                f"{markup_escape(format_metadata_problem(p))}"
+                for p in problems
+            ),
+        )
+    return not problems
 
 
 def _check_folder_names(gallery_dir: Path, cwd: Path) -> bool:

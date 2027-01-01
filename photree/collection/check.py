@@ -30,6 +30,7 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.collection.eras.members import (
     Timeline,
     build_timeline,
+    compute_era_contents,
     compute_era_date,
     compute_era_members,
 )
@@ -51,11 +52,13 @@ from photree.collection.store.protocol import (
     MemberId,
     MemberType,
 )
-from photree.collection.themes.loading import load_theme_activities
+from photree.collection.themes.loading import load_album_facts
 from photree.collection.themes.query.evaluation import compute_theme_matches
+from photree.collection.themes.query.facts import AlbumFacts
+from photree.collection.themes.references import find_unknown_eras, find_unknown_regions
+from photree.collection.themes.regions import Region, load_regions
 from photree.dates import is_valid_date
-from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId, MediaId
+from photree.foundation.ids import AlbumId, CollectionId, MediaId, RegionId
 from photree.foundation.layout import COLLECTIONS_DIR, THEMES_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
@@ -85,6 +88,8 @@ class CollectionIssueCode(StrEnum):
     THEME_OUT_OF_DATE = auto()
     THEME_WITHOUT_FILTER = auto()
     THEME_NAME_TAKEN = auto()
+    UNKNOWN_REGION = auto()
+    UNKNOWN_ERA = auto()
     MISSING_SUBJECT = auto()
     MISSING_SUBJECT_PERIOD = auto()
 
@@ -103,6 +108,8 @@ class CollectionCheckIssue:
     - ``collection_kind`` for MEMBER_NOT_ALLOWED
     - ``other_event`` (its directory name) for IN_ANOTHER_EVENT
     - ``other_theme`` (its directories below ``themes/``) for THEME_NAME_TAKEN
+    - ``region`` (its ID) for UNKNOWN_REGION
+    - ``era`` (its internal ID) for UNKNOWN_ERA
     - ``name_date`` (``None`` when the name has none) and ``expected_date`` for
       EVENT_DATE_DIFFERS and ERA_DATE_DIFFERS
     - ``metadata_error`` for INVALID_METADATA
@@ -118,6 +125,8 @@ class CollectionCheckIssue:
     collection_kind: CollectionKind | None = None
     other_event: str | None = None
     other_theme: str | None = None
+    region: RegionId | None = None
+    era: CollectionId | None = None
     name_date: str | None = None
     expected_date: str | None = None
     metadata_error: InvalidMetadataError | None = None
@@ -163,8 +172,9 @@ class _GalleryLookup:
     # The date its members give an event, for the events outside any cycle.
     event_dates: Mapping[CollectionId, str]
     timeline: Timeline
-    # The activities of each album, empty when no theme has a filter.
-    album_activities: Mapping[AlbumId, frozenset[Activity]]
+    # What the filters look at, empty when no theme has one.
+    album_facts: AlbumFacts
+    regions: Mapping[RegionId, Region] | InvalidMetadataError
     image_ids: frozenset[MediaId]
     video_ids: frozenset[MediaId]
     # Albums whose album or media metadata cannot be read: what they hold is
@@ -268,6 +278,13 @@ def _media_ids(albums: list[_AlbumEntry], *, videos: bool) -> frozenset[MediaId]
     )
 
 
+def _load_regions(gallery_dir: Path) -> dict[RegionId, Region] | InvalidMetadataError:
+    try:
+        return load_regions(gallery_dir)
+    except InvalidMetadataError as exc:
+        return exc
+
+
 def _acyclic(
     events: Mapping[CollectionId, _CollectionEntry],
 ) -> dict[CollectionId, CollectionMetadata]:
@@ -303,6 +320,19 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
         if a.parsed is not None and is_valid_date(a.parsed.date)
     }
     event_dates = compute_event_dates(_acyclic(events), album_dates)
+    regions = _load_regions(gallery_dir)
+    timeline = build_timeline(
+        {event_id: e.meta for event_id, e in events.items()},
+        album_dates,
+        {
+            event_id: event_date
+            for event_id, e in events.items()
+            for event_date in [
+                event_dates.get(event_id, parse_collection_name(e.path.name).date),
+            ]
+            if event_date is not None
+        },
+    )
     return _GalleryLookup(
         album_ids=frozenset(a.id for a in albums),
         collections={c.meta.id: c for c in collections},
@@ -315,25 +345,25 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
             },
         ),
         event_dates=event_dates,
-        timeline=build_timeline(
-            {event_id: e.meta for event_id, e in events.items()},
-            album_dates,
-            {
-                event_id: event_date
-                for event_id, e in events.items()
-                for event_date in [
-                    event_dates.get(event_id, parse_collection_name(e.path.name).date),
-                ]
-                if event_date is not None
-            },
-        ),
-        album_activities=load_theme_activities(
+        timeline=timeline,
+        album_facts=load_album_facts(
             gallery_dir,
             {a.id: a.path for a in albums},
             [c.meta for c in collections if c.kind is CollectionKind.THEME],
+            regions if isinstance(regions, dict) else {},
+            compute_era_contents(
+                {
+                    c.meta.id: c.meta
+                    for c in collections
+                    if c.kind is CollectionKind.ERA
+                },
+                {event_id: e.meta for event_id, e in events.items()},
+                timeline,
+            ),
         ),
         image_ids=_media_ids(albums, videos=False),
         video_ids=_media_ids(albums, videos=True),
+        regions=regions,
         unreadable_albums=unreadable_albums,
     )
 
@@ -553,12 +583,30 @@ def _check_theme(
     metadata: CollectionMetadata,
     lookup: _GalleryLookup,
 ) -> list[CollectionCheckIssue]:
-    """Report a theme that does not hold only what its filter matches."""
+    """Report a theme that does not hold only what its filter matches, or cannot."""
     if metadata.filter is None:
         return [CollectionCheckIssue(CollectionIssueCode.THEME_WITHOUT_FILTER)]
+    if metadata.filter.regions:
+        if isinstance(lookup.regions, InvalidMetadataError):
+            return [
+                CollectionCheckIssue(
+                    CollectionIssueCode.INVALID_METADATA,
+                    metadata_error=lookup.regions,
+                ),
+            ]
+        if unknown := find_unknown_regions(metadata, lookup.regions):
+            return [
+                CollectionCheckIssue(CollectionIssueCode.UNKNOWN_REGION, region=region)
+                for region in unknown
+            ]
+    if unknown_eras := find_unknown_eras(metadata, lookup.album_facts.eras):
+        return [
+            CollectionCheckIssue(CollectionIssueCode.UNKNOWN_ERA, era=era)
+            for era in unknown_eras
+        ]
     matches = compute_theme_matches(
         metadata,
-        lookup.album_activities,
+        lookup.album_facts,
         {event_id: event.meta for event_id, event in lookup.events.items()},
     )
     return (

@@ -1,19 +1,25 @@
 """Fill each theme with what its filter matches, and create the categories."""
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.collection.eras.members import compute_era_contents
+from photree.collection.refresh.eras import build_refreshed_timeline
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
 )
 from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.store.protocol import CATEGORY_DIRS, CollectionKind
-from photree.collection.themes.loading import load_theme_activities
+from photree.collection.themes.loading import load_album_facts
 from photree.collection.themes.query.evaluation import compute_theme_matches
+from photree.collection.themes.references import find_unknown_eras, find_unknown_regions
+from photree.collection.themes.regions import Region, load_regions
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import make_dirs
+from photree.foundation.ids import RegionId
 from photree.foundation.layout import COLLECTIONS_DIR, THEMES_DIR
+from photree.foundation.metadata_io import InvalidMetadataError
 
 
 def plan_category_dirs(gallery_dir: Path) -> tuple[Path, ...]:
@@ -47,24 +53,87 @@ def create_category_dirs(
     )
 
 
+@dataclass(frozen=True)
+class ThemesPlan:
+    """The themes whose matches change, with the metadata to save."""
+
+    updates: tuple[ExistingCollection, ...]
+
+
+def _load_regions(
+    gallery_dir: Path,
+    themes: list[ExistingCollection],
+) -> dict[RegionId, Region] | CollectionRefreshError:
+    """Return the regions, when a theme looks for one, or why they cannot be read."""
+    if not any(t.metadata.filter and t.metadata.filter.regions for t in themes):
+        return {}
+    try:
+        return load_regions(gallery_dir)
+    except InvalidMetadataError as exc:
+        return CollectionRefreshError(
+            CollectionRefreshErrorKind.UNREADABLE_REGIONS,
+            path=exc.path,
+            metadata_error=exc,
+        )
+
+
 def plan_themes(
     gallery_dir: Path,
     albums: tuple[AlbumInfo, ...],
     collections: tuple[ExistingCollection, ...],
-) -> tuple[ExistingCollection, ...]:
-    """Return the themes whose matches change, with the metadata to save."""
+) -> ThemesPlan | tuple[CollectionRefreshError, ...]:
+    """
+    Plan what each theme lists.
+
+    From *collections* as their events are named. Returns the errors instead when a
+    theme looks for a region or an era that the gallery does not have, or that
+    cannot be read: what it lists would be wrong.
+    """
     themes = [c for c in collections if c.kind is CollectionKind.THEME]
-    activities = load_theme_activities(
-        gallery_dir,
-        {album.album_id: album.path for album in albums},
-        [theme.metadata for theme in themes],
-    )
+    regions = _load_regions(gallery_dir, themes)
+    if isinstance(regions, CollectionRefreshError):
+        return (regions,)
     events = {
         c.metadata.id: c.metadata for c in collections if c.kind is CollectionKind.EVENT
     }
-    return tuple(
-        replace(theme, metadata=theme.metadata.model_copy(update={"matched": matched}))
+    eras = {
+        c.metadata.id: c.metadata for c in collections if c.kind is CollectionKind.ERA
+    }
+    if unknown := tuple(
+        CollectionRefreshError(kind, path=theme.path, name=name)
         for theme in themes
-        for matched in [compute_theme_matches(theme.metadata, activities, events)]
-        if matched != theme.metadata.matched
+        for kind, names in (
+            (
+                CollectionRefreshErrorKind.UNKNOWN_REGION,
+                find_unknown_regions(theme.metadata, regions),
+            ),
+            (
+                CollectionRefreshErrorKind.UNKNOWN_ERA,
+                find_unknown_eras(theme.metadata, eras),
+            ),
+        )
+        for name in names
+    ):
+        return unknown
+    facts = load_album_facts(
+        gallery_dir,
+        {album.album_id: album.path for album in albums},
+        [theme.metadata for theme in themes],
+        regions,
+        compute_era_contents(
+            eras,
+            events,
+            build_refreshed_timeline(albums, collections),
+        ),
+    )
+    return ThemesPlan(
+        tuple(
+            replace(
+                theme,
+                metadata=theme.metadata.model_copy(update={"matched": matched}),
+            )
+            for theme in themes
+            for matched in [compute_theme_matches(theme.metadata, facts, events)]
+            if matched != theme.metadata.matched
+        ),
     )

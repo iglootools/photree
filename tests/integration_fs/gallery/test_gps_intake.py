@@ -3,8 +3,14 @@
 from datetime import timedelta
 from pathlib import Path
 
+import pytest
+
 from photree.album.staging import GPS_IMPORT_DIR
 from photree.album.store.curated import CuratedLayoutError, activities_path
+from photree.collection.store.metadata import (
+    load_collection_metadata,
+    save_collection_metadata,
+)
 from photree.foundation.metadata_io import load_yaml_mapping
 from photree.gallery.gps_intake import take_in_recordings
 from photree.gps_track.id import (
@@ -13,9 +19,13 @@ from photree.gps_track.id import (
 )
 from photree.gps_track.links import parse_gps_links
 from photree.gps_track.store.discovery import discover_gps_tracks
-from photree.gps_track.store.metadata import load_gps_track_metadata
+from photree.gps_track.store.metadata import (
+    load_gps_track_metadata,
+    save_gps_track_metadata,
+)
 from tests.testkit import (
     HIKE_START,
+    make_event,
     make_gallery,
     make_gallery_album,
     make_gps_track,
@@ -121,6 +131,69 @@ class TestTakeInRecordings:
 
         assert [type(error) for error in intake.obstacles] == [CuratedLayoutError]
         assert tree_snapshot(gallery) == before
+
+    def test_event_of_the_series_gets_the_activity_once(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        hike, first = make_gallery_album(gallery, "2024-07-14 - Lake trip - Hike")
+        _, second = make_gallery_album(gallery, "2024-07-15 - Lake trip - Rest")
+        event, _ = make_event(
+            gallery,
+            "2024-07-14--2024-07-15 - Lake trip",
+            albums=[first, second],
+        )
+        metadata = load_collection_metadata(event)
+        assert metadata is not None
+        save_collection_metadata(
+            event,
+            metadata.model_copy(update={"activities": ["camping"]}),
+        )
+        write_recording(hike / GPS_IMPORT_DIR / "lake.gpx")
+
+        intake = take_in_recordings(gallery)
+
+        assert intake.event_activities == {event: ("hiking",)}
+        metadata = load_collection_metadata(event)
+        assert metadata is not None
+        assert metadata.activities == ["camping", "hiking"]
+
+        # The user removes it: the same recording again adds no link.
+        save_collection_metadata(event, metadata.model_copy(update={"activities": []}))
+        write_recording(hike / GPS_IMPORT_DIR / "lake.gpx")
+        assert take_in_recordings(gallery).event_activities == {}
+
+    @pytest.mark.parametrize(
+        ("album", "title"),
+        [("Lake", "Lake"), ("Lake trip - Hike", "Weekend")],
+        ids=["no-series", "other-event"],
+    )
+    def test_other_events_get_no_activity(
+        self,
+        tmp_path: Path,
+        album: str,
+        title: str,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        album_dir, album_id = make_gallery_album(gallery, f"2024-07-14 - {album}")
+        make_event(gallery, f"2024-07-14 - {title}", albums=[album_id])
+        write_recording(album_dir / GPS_IMPORT_DIR / "lake.gpx")
+
+        assert take_in_recordings(gallery).event_activities == {}
+
+    def test_walk_is_not_written_on_the_event(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        album, album_id = make_gallery_album(gallery, "2024-07-14 - Lisbon - Dinner")
+        make_event(gallery, "2024-07-14 - Lisbon", albums=[album_id])
+        track_dir, track = make_gps_track(gallery)
+        save_gps_track_metadata(
+            track_dir,
+            track.model_copy(update={"activities": ("walk",)}),
+        )
+        write_recording(album / GPS_IMPORT_DIR / "dinner.gpx")
+
+        intake = take_in_recordings(gallery)
+
+        assert list(intake.links) == [album]
+        assert intake.event_activities == {}
 
     def test_dry_run_writes_nothing(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)

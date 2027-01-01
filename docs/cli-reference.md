@@ -57,9 +57,10 @@ $ photree album [OPTIONS] COMMAND [ARGS]...
 * `mv-media`: Move media files and all their variants...
 * `refresh`: Refresh derived album data (browsable,...
 * `rm-media`: Remove media files and all their variants...
-* `show`: Display album metadata and parsed name.
+* `show`: Display album metadata, parsed name, kind...
 * `split`: Split an album into several, each holding...
 * `stats`: Show disk usage and content statistics for...
+* `metadata`: What you say about an album: its kind and...
 
 ### `photree album check`
 
@@ -450,7 +451,7 @@ $ photree album rm-media [OPTIONS] [files]...
 
 ### `photree album show`
 
-Display album metadata and parsed name.
+Display album metadata, parsed name, kind and activities.
 
 **Usage**:
 
@@ -507,6 +508,69 @@ $ photree album stats [OPTIONS]
 **Options**:
 
 * `-a, --album-dir <dir>`: Album directory to analyze.  [default: .]
+* `--help`: Show this message and exit.
+
+### `photree album metadata`
+
+What you say about an album: its kind and its activities.
+
+**Usage**:
+
+```console
+$ photree album metadata [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `edit`: Ask for the kind and the activities of an...
+* `set`: Set the kind of an album, and add or...
+
+#### `photree album metadata edit`
+
+Ask for the kind and the activities of an album, one question at a time.
+
+Enter keeps what is there. The activities of the gallery&#x27;s other albums are
+shown, and one that none of them has is asked about, as it may be misspelled.
+For a script, use &#x27;photree album metadata set&#x27;.
+
+**Usage**:
+
+```console
+$ photree album metadata edit [OPTIONS]
+```
+
+**Options**:
+
+* `-a, --album-dir <dir>`: Album directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+#### `photree album metadata set`
+
+Set the kind of an album, and add or remove activities.
+
+They are written in its .photree/curated/, whose other lines and comments
+stay as they are. The gallery holding the album is then refreshed.
+
+**Usage**:
+
+```console
+$ photree album metadata set [OPTIONS]
+```
+
+**Options**:
+
+* `-a, --album-dir <dir>`: Album directory.  [default: .]
+* `--kind <event|miscellaneous>`: What the album is: event for something that happened, as an album is when nothing is said, or miscellaneous for pictures only kept together, which get no event.
+* `--add-activity <list[str]>`: Activity to add, such as hiking (repeatable). The themes that look for it show the album.
+* `--remove-activity <list[str]>`: Activity to remove (repeatable).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree albums`
@@ -929,10 +993,12 @@ $ photree collection [OPTIONS] COMMAND [ARGS]...
 **Commands**:
 
 * `check`: Check collection integrity (its name, its...
+* `decline-suggestions`: Stop suggesting albums and events for a...
 * `import`: Import members into a collection from...
 * `init`: Initialize collection metadata...
 * `show`: Display collection metadata and parsed name.
 * `metadata`: Collection metadata management.
+* `period`: Add, change or remove one period of an era.
 
 ### `photree collection check`
 
@@ -948,6 +1014,30 @@ $ photree collection check [OPTIONS]
 
 * `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--help`: Show this message and exit.
+
+### `photree collection decline-suggestions`
+
+Stop suggesting albums and events for a theme.
+
+&#x27;photree gallery list-theme-suggestions&#x27; then leaves them out for this theme.
+What the theme holds does not change.
+
+**Usage**:
+
+```console
+$ photree collection decline-suggestions [OPTIONS] {members}...
+```
+
+**Arguments**:
+
+* `members... <list[str]>`: Albums and events to decline, by name or ID.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
 ### `photree collection import`
@@ -978,9 +1068,9 @@ The directory the collection is in sets its kind: collections/events/,
 collections/eras/, collections/themes/ or collections/selections/. A theme
 goes in the directory of its category there, such as People/, which &#x27;photree
 gallery refresh&#x27; creates, or in a folder inside it. An era needs a thread and
-at least one period, and a theme an activity to look for. An event may have
-activities, and a selection may be of another collection. The gallery holding
-the collection is then refreshed.
+at least one period, and a theme something to look for: an activity or a
+region. An event may have activities, and a selection may be of another
+collection. The gallery holding the collection is then refreshed.
 
 **Usage**:
 
@@ -994,6 +1084,12 @@ $ photree collection init [OPTIONS]
 * `--thread <home|occupation|lifestyle|relationship>`: What the era is about. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: What the event was as a whole, such as trip, or an activity the theme looks for among those of the albums and events. Repeat for several: one is enough for a theme. Events and themes only.
+* `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
+* `--and-activity <list[str]>`: Activity an album or an event needs too, beside one of --activity. Repeat for several: one is enough. Themes only.
+* `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
+* `--era <list[Path]>`: Directory of an era that an album or an event of the theme starts during. Repeat for several: one is enough. Themes only.
+* `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
+* `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
 * `-n, --dry-run`: Print what would happen without modifying files.
@@ -1038,11 +1134,12 @@ $ photree collection metadata [OPTIONS] COMMAND [ARGS]...
 Set what an event, an era, a theme or a selection is about.
 
 That is the activities of an event, the thread and periods of an era, the
-filter of a theme, and what a selection is of.
+filter and suggestion words of a theme, and what a selection is of.
 
-The periods or activities given replace all of those there. The
-gallery holding the collection is then refreshed, which works out what it
-holds.
+The periods, activities, regions or words given replace all of those there. To
+change one, use the --add and --remove options, or &#x27;photree collection
+period&#x27;. The gallery holding the collection is then refreshed, which works
+out what it holds.
 
 **Usage**:
 
@@ -1056,8 +1153,117 @@ $ photree collection metadata set [OPTIONS]
 * `--thread <home|occupation|lifestyle|relationship>`: What the era is about. Eras of one thread are shown together. Eras only.
 * `--period <list[str]>`: When the era was, as DATES or DATES - Title: 2024-07--2024-09, or 2024-07-- for one that has no end yet. Repeat for each period. Eras only.
 * `--activity <list[str]>`: What the event was as a whole, such as trip, or an activity the theme looks for among those of the albums and events. Repeat for several: one is enough for a theme. Events and themes only.
+* `--add-activity <list[str]>`: Activity to add to those there (repeatable). Events and themes only.
+* `--remove-activity <list[str]>`: Activity to remove from those there (repeatable). Events and themes only.
+* `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
+* `--add-region <list[str]>`: Region to add to those there (repeatable). Themes only.
+* `--remove-region <list[str]>`: Region to remove from those there (repeatable). Themes only.
+* `--and-activity <list[str]>`: Activity an album or an event needs too, beside one of --activity. Repeat for several: one is enough. Themes only.
+* `--remove-and-activity <list[str]>`: Activity that --and-activity gave, to remove (repeatable).
+* `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
+* `--unexclude-activity <list[str]>`: Activity that --exclude-activity gave, to remove (repeatable).
+* `--era <list[Path]>`: Directory of an era that an album or an event of the theme starts during. Repeat for several: one is enough. Themes only.
+* `--remove-era <list[Path]>`: Era that --era gave, to remove (repeatable).
+* `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
+* `--unexclude-era <list[Path]>`: Era that --exclude-era gave, to remove (repeatable).
+* `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
+* `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
+* `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+### `photree collection period`
+
+Add, change or remove one period of an era.
+
+**Usage**:
+
+```console
+$ photree collection period [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `add`: Add a period to an era, and keep the others.
+* `remove`: Remove one period of an era, and keep the...
+* `set`: Change the dates of one period of an era,...
+
+#### `photree collection period add`
+
+Add a period to an era, and keep the others.
+
+The gallery holding the era is then refreshed, which lists what starts during
+the period.
+
+**Usage**:
+
+```console
+$ photree collection period add [OPTIONS] {period}
+```
+
+**Arguments**:
+
+* `period <str>`: DATES or DATES - Title, such as &#x27;2024-07-- - Second flat&#x27;.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+#### `photree collection period remove`
+
+Remove one period of an era, and keep the others.
+
+Refused for the last period, and for one that a selection is of. The gallery
+holding the era is then refreshed.
+
+**Usage**:
+
+```console
+$ photree collection period remove [OPTIONS] {period}
+```
+
+**Arguments**:
+
+* `period <str>`: The period, by its title or its dates.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+#### `photree collection period set`
+
+Change the dates of one period of an era, its title, or both.
+
+Dates alone keep the title. The selections of the period follow its new title.
+The gallery holding the era is then refreshed.
+
+**Usage**:
+
+```console
+$ photree collection period set [OPTIONS] {period} {new}
+```
+
+**Arguments**:
+
+* `period <str>`: The period, by its title or its dates.  [required]
+* `new <str>`: DATES or DATES - Title, such as &#x27;2024-07--2025-01&#x27;.  [required]
+
+**Options**:
+
+* `-c, -d, --collection-dir, --dir <dir>`: Collection directory.  [default: .]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
@@ -1283,12 +1489,19 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `import-all`: Batch import album directories into the...
 * `import`: Import an existing album directory into...
 * `init`: Initialize gallery metadata...
+* `list-activities`: List the activities in use, with what has...
 * `list-albums`: List all albums in the gallery.
 * `list-collections`: List all collections in the gallery.
+* `list-event-suggestions`: List the albums and events in no event...
 * `list-gps-tracks`: List all GPS tracks in the gallery, and...
 * `list-media`: List all media items across all albums in...
+* `list-metadata-suggestions`: List the albums whose activities or kind...
 * `list-name-suggestions`: List the album names worth a look, and...
+* `list-regions`: List the regions a theme can look for,...
+* `list-theme-suggestions`: List the albums and events whose names...
 * `refresh`: Refresh all derived data, face clusters,...
+* `rename-activity`: Give an activity another name, or merge it...
+* `rename-collection`: Give a collection another title, and keep...
 * `rename-from-csv`: Rename albums from a CSV file (from...
 * `show`: Display gallery metadata.
 * `stats`: Show disk usage and content statistics...
@@ -1448,6 +1661,10 @@ $ photree gallery import-all [OPTIONS]
 * `-a, --album-dir <list[Path]>`: Album directory to import (repeatable).
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--event <str>`: Title or ID of the event to put every new album in, instead of the one of its series. &#x27;Iceland/Glacier days&#x27; nests the second in the first. An event of that title at most a week away is used, else one is created. An ID, from &#x27;photree gallery list-collections&#x27;, is that event whatever its dates.
+* `--event-activity <list[str]>`: Activity to give the event of --event, the first of nested ones, such as trip (repeatable). The themes of that activity show the event.
+* `--selection <list[str]>`: Name or ID of an existing selection, to add every new album to (repeatable).
+* `--activity <list[str]>`: Activity to add to the curated/activities.yaml of every new album, such as hiking (repeatable). The themes of that activity show it.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
@@ -1478,6 +1695,10 @@ $ photree gallery import [OPTIONS]
 * `-a, --album-dir <dir>`: Album directory to import into the gallery.  [required]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--event <str>`: Title or ID of the event to put every new album in, instead of the one of its series. &#x27;Iceland/Glacier days&#x27; nests the second in the first. An event of that title at most a week away is used, else one is created. An ID, from &#x27;photree gallery list-collections&#x27;, is that event whatever its dates.
+* `--event-activity <list[str]>`: Activity to give the event of --event, the first of nested ones, such as trip (repeatable). The themes of that activity show the event.
+* `--selection <list[str]>`: Name or ID of an existing selection, to add every new album to (repeatable).
+* `--activity <list[str]>`: Activity to add to the curated/activities.yaml of every new album, such as hiking (repeatable). The themes of that activity show it.
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--reimport`: Replace media of already-imported albums, preserving .photree/ metadata (album ID + media-id UUIDs).
@@ -1500,6 +1721,27 @@ $ photree gallery init [OPTIONS]
 * `-g, --gallery-dir <dir>`: Gallery root directory.  [default: .]
 * `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.  [default: hardlink]
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-activities`
+
+List the activities in use, with what has each.
+
+Those are the albums, events and GPS tracks that have it, each counted on its
+own, and the themes whose filter names it. One that only a theme names may be
+misspelled.
+
+**Usage**:
+
+```console
+$ photree gallery list-activities [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ### `photree gallery list-albums`
@@ -1538,6 +1780,28 @@ $ photree gallery list-collections [OPTIONS]
 * `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
+### `photree gallery list-event-suggestions`
+
+List the albums and events in no event that fall within the dates of one.
+
+Each is listed with the shortest event that holds its dates, a longer one
+for an event. These are
+guesses, which no check fails on: an album can be taken during a trip and
+have nothing to do with it.
+
+**Usage**:
+
+```console
+$ photree gallery list-event-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
 ### `photree gallery list-gps-tracks`
 
 List all GPS tracks in the gallery, and their recordings (one CSV row each).
@@ -1572,13 +1836,34 @@ $ photree gallery list-media [OPTIONS]
 * `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
+### `photree gallery list-metadata-suggestions`
+
+List the albums whose activities or kind may be worth saying.
+
+Those are the albums without activities, of their own or of their GPS
+tracks, and the long ones that may be pictures only kept together. Saying
+the kind of an album, whichever it is, takes it off the list.
+
+**Usage**:
+
+```console
+$ photree gallery list-metadata-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
 ### `photree gallery list-name-suggestions`
 
 List the album names worth a look, and what they could become.
 
 The names are compared with each other: a place or a title spelled two ways,
-a place followed by different endings, a series or a location that the title
-repeats. These are guesses, which no check fails on.
+a place followed by different endings, a location that the title repeats.
+These are guesses, which no check fails on.
 
 The CSV holds the suggested series, title and location: remove the rows you
 disagree with, edit the others, and apply it with &#x27;photree gallery
@@ -1588,6 +1873,46 @@ rename-from-csv&#x27;.
 
 ```console
 $ photree gallery list-name-suggestions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-regions`
+
+List the regions a theme can look for, with how many albums are in each.
+
+They are the features of the gallery&#x27;s .photree/curated/regions.geojson.
+
+**Usage**:
+
+```console
+$ photree gallery list-regions [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+### `photree gallery list-theme-suggestions`
+
+List the albums and events whose names have a suggestion word of a theme.
+
+What the theme holds already and what was declined for it are left out.
+These are guesses, which nothing adds by itself: a word in a title can mean
+something else.
+
+**Usage**:
+
+```console
+$ photree gallery list-theme-suggestions [OPTIONS]
 ```
 
 **Options**:
@@ -1620,6 +1945,61 @@ $ photree gallery refresh [OPTIONS]
 * `--refresh-exif-cache`: Force re-read all EXIF timestamps.
 * `--redetect-faces`: Re-run face detection on all images (reuses cached thumbnails).
 * `--refresh-face-thumbs`: Regenerate every face thumbnail from its original and re-run face detection on all images.
+* `--help`: Show this message and exit.
+
+### `photree gallery rename-activity`
+
+Give an activity another name, or merge it into another one.
+
+It changes in the albums, events and GPS tracks that have it, and in the
+themes that look for it or exclude it. What has both activities keeps one.
+An activity that a GPS track recorded cannot be renamed, as the recording
+would still say it. The gallery is then refreshed.
+
+**Usage**:
+
+```console
+$ photree gallery rename-activity [OPTIONS] {old} {new}
+```
+
+**Arguments**:
+
+* `old <str>`: Activity to rename, as list-activities shows it.  [required]
+* `new <str>`: Its new name, or the activity to merge it into.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+### `photree gallery rename-collection`
+
+Give a collection another title, and keep its date, location and tags.
+
+With --rename-albums, the albums of an event that have its old title as
+their series, those of its nested events included, get the new title. Either
+every name is changed or none is. An event that gallery refresh keeps for a
+single album is yours from then on, and no longer follows the album&#x27;s name.
+The gallery is then refreshed.
+
+**Usage**:
+
+```console
+$ photree gallery rename-collection [OPTIONS] {title}
+```
+
+**Arguments**:
+
+* `title <str>`: New title, without the date, location or tags.  [required]
+
+**Options**:
+
+* `-c, --collection-dir <dir>`: Collection directory, in a gallery.  [required]
+* `--rename-albums`: Also rename the event&#x27;s albums whose series is its old title. Events only.
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ### `photree gallery rename-from-csv`

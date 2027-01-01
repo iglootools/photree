@@ -85,6 +85,8 @@ Enforce and validate a structured naming convention for album directories.
   gallery
 - Cross-album date collision detection (warns when unrelated albums share the
   same date)
+- A [series of one album](./domain.md#series-of-one-album) is a warning in a
+  gallery: often a route or a title with one dash too many
 - EXIF timestamp validation: checks that media file timestamps match the album
   date. Timestamps and GPS positions are cached in `.photree/cache/exif/` during
   `album refresh` to speed up subsequent checks. Use `--refresh-exif-cache` to
@@ -171,10 +173,25 @@ Batch operations across multiple albums under a directory.
   albums and collections whose name is not normalized
 - **`gallery list-name-suggestions`**: List the names worth a look, such as a
   place spelled two ways, as text or as a CSV that `rename-from-csv` applies
+- **`gallery list-metadata-suggestions`**: List the albums without activities,
+  and the long ones that may be pictures only kept together
+- **`gallery list-activities`**: List the activities in use, with how many
+  albums, events and GPS tracks have each, and the themes that look for it
+- **`gallery rename-activity`**: Give an activity another name everywhere, or
+  merge it into another one
+- **`gallery list-event-suggestions`**: List the albums and events that are in
+  no event but fall within the dates of one
+- **`gallery list-theme-suggestions`**: List the albums and events whose names
+  have a word of a theme; `collection decline-suggestions` turns one down for
+  good
+- **`gallery list-regions`**: List the parts of the world the user drew for the
+  themes, and how many albums are in each
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and
   location may be changed
+- **`gallery rename-collection`**: Give a collection another title and, with
+  `--rename-albums`, give an event's albums that title as their series
 - **`gallery export`**: Batch export to a shared directory
 - **`gallery curated export`** and **`gallery curated import`**: Copy the files
   you wrote about albums (`.photree/curated/`) out of the gallery, and back
@@ -203,14 +220,22 @@ collection is in sets its kind.
   other thing that happened, and the smaller events within it. An album is in
   one event at most. `gallery refresh` keeps each event's date to that of its
   albums
+- **Events of one album**: `gallery refresh` keeps an event for each album that
+  is in no other, under the album's name, but for those said to be
+  `miscellaneous`
+- **Events made on import**: `gallery import` puts a new album in the event its
+  series names, and creates it when there is none. `--event`, `--selection` and
+  `--activity` say what the new albums belong to, nested events included, and
+  `--event-activity` what their event was
 - **Eras** (`collections/eras/`): parts of a life, such as the years in a city
   or a job, each with one or several periods and a thread (`home`,
   `occupation`, `lifestyle` or `relationship`).
   `gallery refresh` names each era after the years of its periods, and lists in
-  it what starts during them
+  it what starts during them; `collection period` adds, changes or removes one
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
-  every trip, by the activities of the albums and events, in
-  seven categories such as `People` and `Places and trips`
+  every trip, by the activities of the albums and events, by the region of the
+  world they are in, and by the eras they are in or outside of, in seven
+  categories such as `People` and `Places and trips`
 - **Selections** (`collections/selections/`): photos and videos picked by hand
   from any album, and whole albums and events, shown inside the event, era or
   theme they are the best of

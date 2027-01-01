@@ -4,7 +4,8 @@ Refresh the collections of a gallery.
 Called by ``gallery refresh`` to, in order:
 
 1. Scan and validate the albums and collections (``scan``)
-2. Check the events, and name each after its members' dates (``events``)
+2. Check the events, name each after its members' dates (``events``), and keep
+   one for each album that is in none (``album_events``)
 3. Name each era after its periods, and fill it with what starts during them
    (``eras``)
 4. Create the directories of the theme categories, and fill each theme with what
@@ -24,7 +25,11 @@ from pathlib import Path
 from photree.collection.refresh.eras import ErasPlan, plan_eras
 from photree.collection.refresh.events import EventsPlan, plan_events
 from photree.collection.refresh.moves import CollectionMove, move_collections
-from photree.collection.refresh.result import CollectionRefreshResult
+from photree.collection.refresh.result import (
+    CollectionRefreshError,
+    CollectionRefreshErrorKind,
+    CollectionRefreshResult,
+)
 from photree.collection.refresh.scan import ExistingCollection, scan_gallery
 from photree.collection.refresh.themes import (
     create_category_dirs,
@@ -32,6 +37,8 @@ from photree.collection.refresh.themes import (
     plan_themes,
 )
 from photree.collection.refresh.writes import write_members
+from photree.common.batch import run_until_failure
+from photree.common.filechanges import delete_path
 
 # Refresh stage names (for progress callbacks)
 STAGE_SCAN = "scan"
@@ -95,11 +102,14 @@ def plan_collection_refresh(
     eras = plan_eras(scan.albums, events.collections)
     if isinstance(eras, tuple):
         return CollectionRefreshResult(errors=eras)
+    themes = plan_themes(gallery_dir, scan.albums, events.collections)
+    if isinstance(themes, tuple):
+        return CollectionRefreshResult(errors=themes)
     return CollectionRefreshPlan(
         gallery_dir=gallery_dir,
         events=events,
         eras=eras,
-        themes=plan_themes(gallery_dir, scan.albums, events.collections),
+        themes=themes.updates,
         category_dirs=plan_category_dirs(gallery_dir),
     )
 
@@ -124,6 +134,29 @@ def planned_refresh_result(
         renamed=tuple((m.path.name, m.target.name) for m in plan.moves),
         updated=tuple(c.name for c in (*plan.eras.updates, *plan.themes)),
         created=tuple(directory.name for directory in plan.category_dirs),
+        created_events=tuple(c.name for c in plan.events.created),
+        removed_events=tuple(c.name for c in plan.events.removed),
+    )
+
+
+def _write_events(plan: CollectionRefreshPlan) -> CollectionRefreshError | None:
+    """Remove, rename, then save the events; return what stopped it, if anything."""
+    done, exc = run_until_failure(
+        lambda event: delete_path(event.path),
+        plan.events.removed,
+    )
+    if exc is not None:
+        return CollectionRefreshError(
+            CollectionRefreshErrorKind.EVENT_NOT_REMOVED,
+            path=plan.events.removed[done].path,
+            cause=exc,
+        )
+    # The eras are renamed with the events, all or none.
+    error = move_collections(plan.gallery_dir, plan.moves)
+    return (
+        error
+        if error is not None
+        else write_members((*plan.events.updates, *plan.events.created))[1]
     )
 
 
@@ -137,12 +170,13 @@ def carry_out_collection_refresh(
     Write each stage of *plan*.
 
     The events and eras are renamed all or none: a rename that fails is returned as an
-    error, with none made. An era or a theme that cannot be saved is returned as
-    one too, beside the changes made before it, which the next refresh completes.
+    error, with none made. An event that cannot be removed or saved is returned as
+    one too, without the changes made before it. So is an era or a theme that
+    cannot be saved, beside those changes. The next refresh completes them.
     """
     notifier = _Notifier(on_stage_start, on_stage_end)
     with notifier.stage(STAGE_EVENTS):
-        error = move_collections(plan.gallery_dir, plan.moves)
+        error = _write_events(plan)
     if error is not None:
         return CollectionRefreshResult(errors=(error,))
     with notifier.stage(STAGE_ERAS):

@@ -16,6 +16,11 @@ from photree.album.naming import (
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_gallery_albums
+from photree.album.store.curated import (
+    AlbumKind,
+    CuratedMetadata,
+    load_curated_metadata,
+)
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.naming import check_collection_naming
@@ -41,6 +46,7 @@ class AlbumInfo:
     path: Path
     album_id: AlbumId
     parsed: ParsedAlbumName
+    kind: AlbumKind = AlbumKind.EVENT
 
 
 @dataclass(frozen=True)
@@ -70,10 +76,27 @@ def _try_scan_album(
     issues = check_album_naming(album_dir.name, rules)
     parsed = parse_album_name(album_dir.name)
     meta = read_or_none(load_album_metadata, album_dir)
-    match (issues, parsed, meta):
-        case ((), ParsedAlbumName() as valid, AlbumMetadata() as valid_meta):
-            return AlbumInfo(path=album_dir, album_id=valid_meta.id, parsed=valid)
-        case ((), ParsedAlbumName(), None):
+    curated = read_or_none(load_curated_metadata, album_dir)
+    match (issues, parsed, meta, curated):
+        case (
+            (),
+            ParsedAlbumName() as valid,
+            AlbumMetadata() as valid_meta,
+            CuratedMetadata() as valid_curated,
+        ):
+            return AlbumInfo(
+                path=album_dir,
+                album_id=valid_meta.id,
+                parsed=valid,
+                kind=valid_curated.kind or AlbumKind.EVENT,
+            )
+        case ((), ParsedAlbumName(), AlbumMetadata(), None):
+            # Read as an event, it would be given one the user may not want.
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.ALBUM_UNREADABLE_CURATED,
+                path=album_dir,
+            )
+        case ((), ParsedAlbumName(), None, _):
             return CollectionRefreshError(
                 CollectionRefreshErrorKind.ALBUM_MISSING_METADATA,
                 path=album_dir,

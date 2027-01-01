@@ -2,7 +2,7 @@ from pathlib import Path
 
 from photree.album.naming import reconstruct_name
 from photree.foundation.name_rules import NameRules
-from photree.gallery.name_suggestions import NameSuggestionKind, suggest_names
+from photree.gallery.suggestions.names import NameSuggestionKind, suggest_names
 
 
 def _suggested(
@@ -81,19 +81,6 @@ class TestSuggestNames:
             )
             == []
         )
-
-    def test_series_repeating_the_title_is_dropped_when_alone(self) -> None:
-        assert _suggested(
-            "2024-01-01 - Skating - Skating",
-            "2024-01-02 - Rockies - Rockies",
-            "2024-01-03 - Rockies - Lake",
-        ) == [
-            (
-                "2024-01-01 - Skating - Skating",
-                "2024-01-01 - Skating",
-                (NameSuggestionKind.LONE_SERIES_AS_TITLE,),
-            ),
-        ]
 
     def test_title_repeating_the_location_is_left_to_the_user(self) -> None:
         assert _suggested("2024-01-01 - Skating in Canmore @ Canmore, AB") == [

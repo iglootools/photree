@@ -30,8 +30,13 @@ from photree.gallery import cli as gallery_cli
 from tests.fakes import fake_runtime, invoke_cli
 from tests.testkit import make_gallery, mark_album, write_file
 
-_CHANGES_NO_ALBUM = {"export", "import-check"}
-"""Commands with a ``--dry-run`` that write outside the albums, if at all."""
+_CHANGES_NO_ALBUM = {"decline-suggestions", "export", "import-check"}
+"""
+Commands with a ``--dry-run`` that change nothing a refresh reads.
+
+``export`` writes outside the albums, ``import-check`` writes nothing, and what
+``decline-suggestions`` writes is only read to list suggestions.
+"""
 
 _GALLERY_OWN = {"init", "refresh", "cluster-faces"}
 """
@@ -217,7 +222,8 @@ class TestCommands:
 
         _run("gallery", "import", "-a", source, "-g", gallery)
 
-        assert _shown(gallery) == {source.name}
+        event = gallery / "browsable/public/timeline/2024/2024-07-14 - Trip"
+        assert [p.name for p in event.iterdir()] == ["2024-07-14 - Lake"]
 
     @pytest.mark.skipif(
         shutil.which("exiftool") is None,
@@ -295,7 +301,7 @@ class TestCollectionCommands:
         result = invoke_cli(["collections", "import", "-g", str(gallery)])
 
         assert result.exit_code == 1
-        assert "1 collection(s) imported, 0 skipped, 1 failed." in result.output
+        assert "1 collection(s) imported, 1 skipped, 1 failed." in result.output
         assert self._shown_albums(gallery, "2024-07-14 - Good") == {lake.name}
 
 

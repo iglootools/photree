@@ -5,7 +5,7 @@ The core reports kinds and fields; this module turns them into messages.
 Formatters return unindented lines, the caller indents.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from photree.album.id import (
@@ -22,6 +22,7 @@ from photree.collection.settings import (
     ACTIVITY_KINDS,
     ERA_KINDS,
     SUBJECT_KINDS,
+    THEME_KINDS,
     SettingsError,
     SettingsErrorKind,
 )
@@ -30,6 +31,7 @@ from photree.collection.store.protocol import (
     COLLECTION_YAML,
     KIND_DIRS,
     CollectionKind,
+    CollectionMetadata,
     EraPeriod,
     MemberId,
     MemberType,
@@ -37,6 +39,7 @@ from photree.collection.store.protocol import (
     ThemeFilter,
 )
 from photree.common.fs import relative_path
+from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR, THEMES_DIR
 from photree.foundation.output import format_metadata_problem
 
@@ -108,6 +111,7 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 _SETTING_OPTIONS = {
     ERA_KINDS: "--thread and --period are for eras",
     ACTIVITY_KINDS: "--activity is for events and themes",
+    THEME_KINDS: "--region, --era and --suggestion-word are for themes",
     SUBJECT_KINDS: "--of and --of-period are for selections",
 }
 
@@ -143,13 +147,24 @@ def format_settings_error(error: SettingsError) -> str:
             )
         case SettingsErrorKind.OVERLAPPING_PERIODS:
             return f"the periods {error.value} overlap"
+        case SettingsErrorKind.NOT_LISTED:
+            return f"'{error.value}' cannot be removed: it is not there"
         case SettingsErrorKind.EMPTY_FILTER_VALUE:
-            return "--activity takes some text"
+            return "--activity, --region and --suggestion-word take some text"
         case SettingsErrorKind.THEME_WITHOUT_FILTER:
             return (
-                "a theme needs something to look for: --activity. To pick albums by "
-                "hand, make a selection"
+                "a theme needs something to look for: --activity or --region. To pick "
+                "albums by hand, make a selection"
             )
+        case SettingsErrorKind.AND_ALONE:
+            return "--and-activity needs an activity the theme looks for: --activity"
+        case SettingsErrorKind.NARROWING_ALONE:
+            return (
+                "--exclude-activity, --era and --exclude-era need an activity or a "
+                "region that the theme looks for: --activity or --region"
+            )
+        case SettingsErrorKind.NOT_AN_ERA:
+            return f"'{error.value}' is not an era of the gallery"
         case SettingsErrorKind.SUBJECT_NOT_USABLE:
             return (
                 f"a selection cannot be of '{error.value}': it is not an event, an "
@@ -162,8 +177,19 @@ def format_settings_error(error: SettingsError) -> str:
 
 
 def format_theme_filter(theme_filter: ThemeFilter) -> str:
-    """Return what the filter of a theme looks for, as ``the activity a or b``."""
-    return f"the activity {' or '.join(theme_filter.activities) or '(none)'}"
+    """Return what a theme looks for: ``the activity a or b, in the region c``."""
+    return ", ".join(
+        f"{what} {' or '.join(values)}"
+        for what, values in (
+            ("the activity", theme_filter.activities),
+            ("and the activity", theme_filter.and_activities),
+            ("in the region", theme_filter.regions),
+            ("without the activity", theme_filter.excluded_activities),
+            ("during the era", format_era_ids(theme_filter.eras)),
+            ("outside the era", format_era_ids(theme_filter.excluded_eras)),
+        )
+        if values
+    )
 
 
 def format_theme_import(theme: str, theme_filter: ThemeFilter | None) -> str:
@@ -173,9 +199,9 @@ def format_theme_import(theme: str, theme_filter: ThemeFilter | None) -> str:
     )
     return (
         f"{theme} is a theme: it holds what its filter matches{looked_for}\n"
-        "Add an activity to the album's .photree/curated/activities.yaml, or to the "
-        "event with 'photree collection metadata set --activity'. To pick albums by "
-        "hand, import them into a selection."
+        "Correct the activities or the location in the album's .photree/curated/, or "
+        "the activities of the event with 'photree collection metadata set "
+        "--add-activity'. To pick albums by hand, import them into a selection."
     )
 
 
@@ -184,6 +210,11 @@ def format_period(period: EraPeriod) -> str:
     return (
         f"{period.dates} - {period.title}" if period.title is not None else period.dates
     )
+
+
+def format_era_ids(eras: Sequence[CollectionId]) -> list[str]:
+    """Return the external ID of each of *eras*."""
+    return [format_collection_external_id(era_id) for era_id in eras]
 
 
 def format_subject(subject: SelectionSubject | None) -> str:
@@ -291,6 +322,13 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             return "the theme does not list what its filter matches"
         case CollectionIssueCode.THEME_WITHOUT_FILTER:
             return "the theme has no filter, so nothing fills it"
+        case CollectionIssueCode.UNKNOWN_REGION:
+            return (
+                f"the theme looks for the region '{issue.region}', which is not in "
+                "the gallery's .photree/curated/regions.geojson"
+            )
+        case CollectionIssueCode.UNKNOWN_ERA:
+            return f"the theme looks at the era '{issue.era}', which is not there"
         case CollectionIssueCode.MISSING_SUBJECT:
             return "the collection it is a selection of is not in the gallery"
         case CollectionIssueCode.MISSING_SUBJECT_PERIOD:
@@ -369,3 +407,17 @@ def _is_not_normalized(issue: CollectionCheckIssue) -> bool:
         issue.naming_issue is not None
         and issue.naming_issue.code is NamingIssueCode.NOT_NORMALIZED
     )
+
+
+def format_member_origin(
+    kind: CollectionKind | None,
+    metadata: CollectionMetadata,
+) -> str:
+    """Say who decides what the collection holds: nothing, when it has no kind."""
+    match kind:
+        case None:
+            return ""
+        case CollectionKind.ERA | CollectionKind.THEME:
+            return "query"
+        case _:
+            return "follows its album" if metadata.follows_its_album else "curated"

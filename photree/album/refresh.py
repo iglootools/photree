@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
+from photree.album.bounds import refresh_bounds
 from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
 from photree.album.check.browsable import (
     check_browsable_dir,
@@ -484,7 +485,7 @@ def carry_out_album_refresh(
         album_dir,
         (d for ms in media_sources for d in (ms.img_dir, ms.vid_dir, ms.jpg_dir)),
     )
-    drop_stale_exif_caches(album_dir, by_name)
+    dropped_caches = drop_stale_exif_caches(album_dir, by_name)
     drop_stale_face_data(album_dir, by_name)
     for name in plan.browsable_img:
         _rebuild_browsable_img(album_dir, by_name[name], link_mode)
@@ -502,7 +503,12 @@ def carry_out_album_refresh(
     )
     if plan.media_ids:
         refresh_media_metadata(album_dir)
-    refresh_exif_cache(album_dir, exiftool=exiftool, force=plan.force_exif_cache)
+    exif = refresh_exif_cache(
+        album_dir,
+        exiftool=exiftool,
+        force=plan.force_exif_cache,
+    )
+    refresh_bounds(album_dir, exif_changed=exif.changed or dropped_caches)
     faces = (
         refresh_face_data(
             album_dir,

@@ -10,7 +10,12 @@ from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
-from photree.collection.output import format_period, format_subject
+from photree.collection.output import (
+    format_era_ids,
+    format_member_origin,
+    format_period,
+    format_subject,
+)
 from photree.collection.store.kind import find_collection_kind, find_theme_category
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
@@ -33,10 +38,12 @@ def format_collection_details(
     parsed: ParsedCollectionName,
 ) -> list[str]:
     """``key: value`` detail lines (unindented) for one collection."""
+    origin = format_member_origin(kind, metadata)
     return [
         f"directory: {dir_name}",
         f"id: {format_collection_external_id(metadata.id)}",
         f"kind: {kind or '(none)'}",
+        *([f"members: {origin}"] if origin else []),
         *([f"category: {CATEGORY_DIRS[category]}"] if category is not None else []),
         *([f"date: {parsed.date}"] if parsed.date is not None else []),
         f"title: {parsed.title}",
@@ -45,6 +52,39 @@ def format_collection_details(
         *(
             [f"activities: {', '.join(activities)}"]
             if (activities := (metadata.filter or metadata).activities) is not None
+            else []
+        ),
+        *(
+            [f"regions: {', '.join(metadata.filter.regions)}"]
+            if metadata.filter is not None and metadata.filter.regions
+            else []
+        ),
+        *(
+            [f"and activities: {', '.join(metadata.filter.and_activities)}"]
+            if metadata.filter is not None and metadata.filter.and_activities
+            else []
+        ),
+        *(
+            [f"excluded activities: {', '.join(metadata.filter.excluded_activities)}"]
+            if metadata.filter is not None and metadata.filter.excluded_activities
+            else []
+        ),
+        *(
+            [f"eras: {', '.join(format_era_ids(metadata.filter.eras))}"]
+            if metadata.filter is not None and metadata.filter.eras
+            else []
+        ),
+        *(
+            [
+                "excluded eras: "
+                + ", ".join(format_era_ids(metadata.filter.excluded_eras)),
+            ]
+            if metadata.filter is not None and metadata.filter.excluded_eras
+            else []
+        ),
+        *(
+            [f"suggestion words: {', '.join(metadata.suggestions.words)}"]
+            if metadata.suggestions is not None and metadata.suggestions.words
             else []
         ),
         *([f"of: {format_subject(metadata.of)}"] if metadata.of is not None else []),

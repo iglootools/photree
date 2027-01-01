@@ -10,7 +10,11 @@ import numpy as np
 
 from photree.album.id import generate_album_id
 from photree.album.refresh import refresh_album_derived_data
-from photree.album.store.curated import activities_path
+from photree.album.store.curated import (
+    AlbumKind,
+    activities_path,
+    set_album_kind,
+)
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild
@@ -225,11 +229,12 @@ def make_gallery_album(
     *,
     album_id: str | None = None,
     activities: Sequence[str] = (),
+    kind: AlbumKind | None = None,
 ) -> tuple[Path, AlbumId]:
     """
     :func:`make_album` in the gallery's year directory, ``albums/<year>/``.
 
-    With *activities*, it has a ``curated/activities.yaml`` that lists them.
+    With *activities* or a *kind*, its ``curated/`` says so.
     """
     album_dir, made_id = make_album(
         gallery / ALBUMS_DIR / name[:4],
@@ -241,6 +246,8 @@ def make_gallery_album(
             activities_path(album_dir),
             "\n".join(["activities:", *(f"- type: {a}" for a in activities), ""]),
         )
+    if kind is not None:
+        set_album_kind(album_dir, kind)
     return album_dir, made_id
 
 
@@ -317,13 +324,17 @@ def make_theme(
     *,
     category: ThemeCategory = ThemeCategory.OUTDOORS_AND_SPORTS,
     activities: Sequence[str] = ("knitting",),
+    suggestion_words: Sequence[str] = (),
 ) -> Path:
-    """Create a theme of that *category*, with that filter, not refreshed."""
+    """Create a theme of that *category* with those settings, not refreshed."""
     theme_dir = gallery / COLLECTIONS_DIR / THEMES_DIR / CATEGORY_DIRS[category] / name
     theme_dir.mkdir(parents=True)
     init_collection(
         theme_dir,
-        settings=GivenSettings(activities=tuple(map(Activity, activities))),
+        settings=GivenSettings(
+            activities=tuple(map(Activity, activities)),
+            suggestion_words=suggestion_words,
+        ),
     )
     return theme_dir
 

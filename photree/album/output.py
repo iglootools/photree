@@ -20,11 +20,25 @@ from photree.album.naming import (
     NamingIssue,
     NamingIssueCode,
 )
+from photree.album.store.curated import AlbumKind
 from photree.album.store.media_source import MediaSourceName
 from photree.common.fs import relative_path
+from photree.common.kebab import kebab
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import find_unportable_characters
 from photree.foundation.output import format_metadata_problem
+
+LONE_SERIES = "its series groups no other album"
+
+LONE_SERIES_FIX = (
+    "Fine if others follow. Otherwise, put the words of the series in the title or "
+    "the location, or write a route as 'Canmore → Banff'."
+)
+
+
+def format_kind(kind: AlbumKind | None) -> str:
+    """Return the *kind* of an album, or what it counts as when nobody said."""
+    return kebab(kind) if kind is not None else f"{kebab(AlbumKind.EVENT)} (default)"
 
 
 def format_naming_issue(issue: NamingIssue) -> str:

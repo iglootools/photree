@@ -49,6 +49,7 @@ in the [CLI reference](./cli-reference.md).
   - [Export](#export)
   - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
   - [Normalizing names](#normalizing-names)
+  - [Renaming a collection](#renaming-a-collection)
   - [Collection import](#collection-import)
   - [Moving and removing media](#moving-and-removing-media)
   - [Splitting an album](#splitting-an-album)
@@ -245,7 +246,7 @@ addressed at some point:
 - **A file can vanish between being listed and being read**, when a write
   replaces the directory holding it. Running the command again succeeds.
 - **Moves and renames show.** While `album mv-media`, `album split`,
-  `albums merge`, `rename-from-csv`,
+  `albums merge`, `rename-from-csv`, `gallery rename-collection`,
   `gallery refresh` renaming a collection, or an import adding files to an
   archive runs, an item can be missing, in two places or under its old name.
 - **A gallery reimport takes two renames**, so the album is missing between
@@ -363,6 +364,7 @@ the job.
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
 | `gallery refresh`: event renames | command log; plan first; staging area (`staging/moving/<id>/<name>`) | Undone |
+| `gallery refresh`: events of one album | command log; plan first; temporary file, per event | Converges. Killed, undone |
 | `gallery refresh`: eras and themes | command log; temporary file, per collection | Converges. Killed, undone |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
@@ -373,8 +375,9 @@ the job.
 | `album fix --rm-upstream` | command log; plan first; refuses marked dirs | Undone |
 | `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | command log; temporary file | Undone, album by album. Resuming `--new-id` keeps the new IDs already given |
 | `album fix-exif` | command log (a copy of each file); one exiftool run, absolute per-file values | Undone when killed or interrupted. When exiftool fails on some files, the others stay written, and the command to run again on the failed ones is printed |
-| `rename-from-csv` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
+| `rename-from-csv`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
+| `gallery rename-activity` | command log; plan first; temporary file | Undone |
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |
@@ -393,6 +396,8 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
 <gallery>/
   .photree/
     gallery.yaml            gallery-wide settings
+    curated/                files the user wrote about the gallery (optional)
+      regions.geojson       the regions the themes can look for
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
                             moving (see Build hidden, then rename into place)
@@ -460,10 +465,13 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
     media-ids/              one file per media source: item UUID → key
       main.yaml
     curated/                files a person wrote about the album (optional)
+      metadata.yaml         its kind: event or miscellaneous
+      activities.yaml       what was done, and the GPS tracks it shows
       location.yaml         where it was taken
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
+      bounds.yaml           the box around the located files (see Album bounds)
       faces/main.npz        face data (see Face Detection)
       faces/main.yaml
       faces/main-thumbs/
@@ -716,13 +724,21 @@ An event may also have:
 
 | Field | Type | Description |
 |---|---|---|
+| `follows-album` | bool, optional | whether the event is that of an album in no other, which a refresh makes, renames and removes with it |
 | `activities` | list[string], optional | what the event was as a whole, such as `trip`, for the filters of the themes |
 
 A theme lists nothing in `albums` and `collections`. It has:
 
 | Field | Type | Description |
 |---|---|---|
+| `filter.regions` | list[string] | regions, as the `id` of a feature of the gallery's `curated/regions.geojson` |
+| `filter.and-activities` | list[string] | activities of which one is needed too, beside one of `filter.activities` |
+| `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
+| `filter.eras` | list[string] | IDs of the eras an album or an event starts during, of which one is enough |
+| `filter.excluded-eras` | list[string] | IDs of the eras whose albums and events are left out |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
+| `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
+| `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
 | `matched.albums` | list[string] | IDs of the albums the filter matched, written by `gallery refresh` |
 | `matched.collections` | list[string] | IDs of the events the filter matched, written by `gallery refresh` |
 
@@ -1014,7 +1030,14 @@ filled outside the gallery into `albums/YYYY/<album>/`.
    [built hidden and renamed into place](#build-hidden-then-rename-into-place)
    (`.photree/staging/import/<album>`); with `--reimport`, an imported one is
    [swapped](#swap-with-the-old-copy-moved-aside). Derived data is refreshed in
-   the hidden copy, before the rename.
+   the hidden copy, before the rename. A new album with a series is then listed
+   in its event, created if needed (see
+   [domain.md — From a Series to an Event](./domain.md#from-a-series-to-an-event)).
+   `--event`, `--event-activity`, `--selection` and `--activity` replace or add
+   to this. The events are chosen with the plan, so a dry run lists them.
+   Listing the album is part of importing it: a failure undoes both. Activities
+   are added to `curated/activities.yaml` as new lines, so its comments stay; a
+   file laid out so that they cannot be is refused.
 4. **Check** each placed album with the full check, then
    [refresh the gallery](#refreshing-the-gallery-after-a-command), once
    for the batch.
@@ -1181,6 +1204,23 @@ on:
 - a collection outside the directories of the
   [kinds](./domain.md#collection).
 
+#### Keeping the events of one album
+
+The refresh first plans the events with `follows-album` in their
+`collection.yaml` (`collection/refresh/album_events.py`). It groups the albums
+that need one by the name it would have, then finds the event that lists one of
+them already: that one keeps its ID, and takes the group's name and albums. A
+group without one gets a new event, and an event that followed an album left
+without a group is removed.
+
+One that no longer looks like the event of an album, with an activity, a nested
+event or albums of several names, loses the flag. So does one to remove that a
+collection lists, that a selection is of, or whose directory holds a file of the
+user's.
+
+The removals come first, then the renames, then the events to save, so an event
+can take the name that another leaves.
+
 #### Dating the events
 
 Each event is named after the narrowest date that covers its albums and its
@@ -1235,13 +1275,33 @@ the filter matches is saved in `matched`, apart from the lists that the user
 fills in other collections. What the theme shows inside an event that matched is
 left out of `matched`.
 
+The rules are in `collection/themes/query/`, which reads no file:
+
+- `conditions.py` has a class for each condition of a filter, with what it asks
+  of an album and what it asks of an event;
+- `exclusions.py` has what a filter leaves out;
+- `evaluation.py` puts them together: each condition has to be met, and nothing
+  may exclude the album or the event;
+- `facts.py` has what they look at, which `collection/themes/loading.py` reads
+  from the albums.
+
 The activities of an album are the `type` of each entry of the `activities` of
 its `curated/activities.yaml`, and those of each GPS track, or recording, that
 its `recorded` list links to (`gps_track/links.py`). The `activities` of
 the track's metadata, when it has that key, replace what its recordings say.
 
-They are read only when a theme has a filter, since that is one file per album
-and per track. One that cannot be read counts as having none, and
+The regions of a filter are those of `.photree/curated/regions.geojson`
+(`collection/themes/regions.py`): a `FeatureCollection` of `Polygon` and
+`MultiPolygon` features whose `properties` have an `id` and a `title`. The box
+of each album ([Album bounds](#album-bounds)) is widened by a thousandth of a
+degree, since that of one photo has no area, then clipped by the polygons. The
+share of its area inside them is what counts.
+
+The eras of a filter are worked out from their periods, not read from the lists
+saved in them, so a period that changes moves the theme in the same refresh.
+
+The activities are read only when a theme has a filter, since that is one file
+per album and per track. One that cannot be read counts as having none, and
 `gallery check` reports it.
 
 #### Why the lists are saved
@@ -1552,6 +1612,27 @@ do not collide, and store the album-relative path.
   the cache is stale.
 - A cache file that exists but cannot be read is an error, never read as absent.
 
+#### Album bounds
+
+Asking where every album of a gallery was would mean reading every EXIF cache,
+which is one entry per photo. So once a refresh has brought that cache up to
+date, it saves the box around the located files in `.photree/cache/bounds.yaml`
+(`album/bounds.py`):
+
+```yaml
+south: 51.31813              # decimal degrees, null when nothing is located
+west: -116.2261              # above east when the box crosses the 180th meridian
+north: 51.36402
+east: -116.15549
+```
+
+One position in twenty is left out at each end of both axes: a phone just
+switched on may believe that it is still elsewhere. The file is written again
+only when the EXIF cache changes, or when it is missing or cannot be read.
+
+The `areas` of the album's `curated/location.yaml`, when it has any, are used in
+its place: each has a `south`, `west`, `north` and `east`.
+
 ### Export
 
 `album export`, `albums export` and `gallery export` copy albums to a **share
@@ -1619,6 +1700,16 @@ would be over 255 bytes.
 `albums fix --normalize-names` renames only the albums it is given, each with
 the rules of its gallery. Neither combines with the other fixes, which work on
 the paths the albums had before.
+
+### Renaming a collection
+
+`gallery rename-collection` changes the title of a collection and keeps the
+rest of its name. With `--rename-albums`, it also renames the albums that an
+event or its nested events list, when their series is the event's old title. An
+album with another series was not named after this event, and keeps it.
+
+The renames are one run of the machinery above: all of them, or none. A refresh
+never does this by itself, since it would edit the names of albums.
 
 ### Collection import
 

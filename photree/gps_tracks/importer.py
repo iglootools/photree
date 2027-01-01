@@ -20,6 +20,7 @@ from pathlib import Path
 from photree.common.filechanges import creating, make_dirs, rename_path
 from photree.common.fs import temp_path
 from photree.common.unicode import nfc
+from photree.foundation.activity import Activity
 from photree.foundation.ids import GpsTrackId
 from photree.foundation.layout import GPS_TRACKS_DIR
 from photree.foundation.metadata_io import read_or_none
@@ -53,6 +54,9 @@ class GpsImport:
     track_id: GpsTrackId
     is_known: bool
     """Whether the gallery had it already."""
+
+    activities: tuple[Activity, ...] = ()
+    """What was done, by all the recordings of the track."""
 
 
 @dataclass(frozen=True)
@@ -188,6 +192,7 @@ class _Tracks:
             path,
             self._tracks[path].metadata.id,
             is_known=holder is not None,
+            activities=self._tracks[path].metadata.find_activities(),
         )
 
     def _add_new(self, recording: _Recording) -> Path:
