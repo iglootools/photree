@@ -84,7 +84,7 @@ graph LR
     album["Album<br/><i>one event, day or period</i>"]
     ms["Media source<br/><i>one person or device</i>"]
     item["Media item<br/><i>image or video</i>"]
-    col["Collection<br/><i>an event, an era or a selection</i>"]
+    col["Collection<br/><i>an event, an era,<br/>a theme or a selection</i>"]
     gps["GPS track<br/><i>one outing</i>"]
 
     gallery -- "albums/" --> album
@@ -97,7 +97,8 @@ graph LR
     col -. "by ID" .-> col
 ```
 
-- A **gallery** is the root of a library. It holds albums and collections.
+- A **gallery** is the root of a library. It holds albums, collections
+  and GPS tracks.
 - An **album** is the unit of organization: the photos and videos of one event,
   day or period, named after its date and title.
 - An album is fed by one or more **media sources**, each the archive of one
@@ -1311,7 +1312,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Internal ID | UUID v7 form of an ID, stored in the YAML files |
 | Key | Identifier of a media item within its source: image number or filename stem |
-| Kind | What a collection is, an event, an era or a selection, set by the directory it is in |
+| Kind | What a collection is, an event, an era, a theme or a selection, set by the directory it is in |
 | Light check | Naming rules and date collisions only |
 | Link mode | How a browsable file refers to its archive file: hardlink, symlink or copy |
 | Live Photo | iOS image plus a companion video sharing its image number |
