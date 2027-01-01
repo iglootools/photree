@@ -32,6 +32,14 @@ GpsRecordingId = NewType("GpsRecordingId", str)
 RegionId = NewType("RegionId", str)
 """The ID of a region: the word the user gave it in the gallery's regions."""
 
+PersonId = NewType("PersonId", str)
+"""
+The ID of a person, as ``person_<base58>``.
+
+Unlike the others, it is held in its external form: both files that have it are
+the user's own, who copies it from one to the other.
+"""
+
 FaceClusterId = NewType("FaceClusterId", str)
 """The internal ID of a cluster of faces, kept when the faces are clustered again."""
 

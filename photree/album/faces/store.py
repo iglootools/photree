@@ -27,6 +27,14 @@ from photree.foundation.metadata_io import (
     write_yaml,
 )
 
+_CLEAR_SCORE = 0.6
+_CLEAR_WIDTH = 35
+"""
+The least score, and width in pixels of the thumbnail, of a clear face.
+
+Below, it is as often a stranger far behind, a poster or no face at all.
+"""
+
 if TYPE_CHECKING:
     # Annotations only: numpy is imported in the functions that use it, since
     # `album check` reaches this module at CLI startup.
@@ -155,6 +163,26 @@ def read_face_count(path: Path) -> int:
     """
     shape, _ = _read_keys_header(path)
     return shape[0] if shape else 0
+
+
+def read_most_faces(path: Path) -> int:
+    """
+    Return the most clear faces one image has in the face data file at *path*.
+
+    Leaves the embeddings alone, which are most of the file. Never unpickles.
+    Raises :class:`~photree.foundation.metadata_io.InvalidMetadataError`, marked
+    ``derived``, when the file cannot be read or is in the legacy format.
+    """
+    import numpy as np  # noqa: PLC0415 - numpy, kept out of CLI startup
+
+    try:
+        with np.load(path, allow_pickle=False) as npz:
+            keys, scores, boxes = npz["keys"], npz["det_scores"], npz["bboxes"]
+    except (zipfile.BadZipFile, KeyError, ValueError, OSError, EOFError) as exc:
+        raise _face_data_error(path, exc) from exc
+    clear = (scores > _CLEAR_SCORE) & (boxes[:, 2] - boxes[:, 0] > _CLEAR_WIDTH)
+    _, counts = np.unique(keys[clear], return_counts=True)
+    return int(counts.max(initial=0))
 
 
 def _read_npy_header(f: IO[bytes]) -> tuple[tuple[int, ...], np.dtype[np.generic]]:

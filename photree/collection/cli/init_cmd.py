@@ -18,12 +18,16 @@ from photree.collection.cli.options import (
     ERA_OPTION,
     EXCLUDE_ACTIVITY_OPTION,
     EXCLUDE_ERA_OPTION,
+    GROUP_OPTION,
+    GROUP_PEOPLE_AT_LEAST_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
+    PEOPLE_AT_LEAST_OPTION,
     PERIOD_OPTION,
     REGION_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
+    require_known_groups,
     require_known_regions,
     settings_usage_error,
     to_activities,
@@ -68,6 +72,9 @@ def init_cmd(
     exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
     era: ERA_OPTION = None,
     exclude_era: EXCLUDE_ERA_OPTION = None,
+    people_at_least: PEOPLE_AT_LEAST_OPTION = None,
+    group: GROUP_OPTION = None,
+    group_people_at_least: GROUP_PEOPLE_AT_LEAST_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     of: OF_OPTION = None,
     of_period: OF_PERIOD_OPTION = None,
@@ -81,15 +88,17 @@ def init_cmd(
     collections/eras/, collections/themes/ or collections/selections/. A theme
     goes in the directory of its category there, such as People/, which 'photree
     gallery refresh' creates, or in a folder inside it. An era needs a thread and
-    at least one period, and a theme something to look for: an activity or a
-    region. An event may have activities, and a selection may be of another
-    collection. The gallery holding the collection is then refreshed.
+    at least one period, and a theme something to look for: an activity, a
+    region, a number of people or a group of them. An event may have activities, and
+    a selection may be of another collection. The gallery holding the collection is
+    then refreshed.
     """
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     collection_yaml = relative_path(collection_dir / PHOTREE_DIR / COLLECTION_YAML, cwd)
 
     require_known_regions(collection_dir, to_region_ids(region))
+    require_known_groups(collection_dir, group or ())
     try:
         metadata = (plan_collection_init if dry_run else init_collection)(
             collection_dir,
@@ -102,6 +111,9 @@ def init_cmd(
                 excluded_activity_edit=ListEdit(to_activities(exclude_activity)),
                 era_edit=ListEdit(to_era_ids(era)),
                 excluded_era_edit=ListEdit(to_era_ids(exclude_era)),
+                people_at_least=people_at_least,
+                group_edit=ListEdit(tuple(group or ())),
+                group_people_at_least=group_people_at_least,
                 suggestion_words=suggestion_word or (),
                 subject=load_subject(of, of_period),
             ),

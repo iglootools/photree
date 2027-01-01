@@ -15,6 +15,7 @@
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
   - [Say What an Album Is Of](#say-what-an-album-is-of)
+  - [Say Who Was There](#say-who-was-there)
   - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
   - [Keep GPS Tracks](#keep-gps-tracks)
   - [One Command at a Time](#one-command-at-a-time)
@@ -462,6 +463,60 @@ photree gallery rename-activity hike hiking
 See [domain.md — What the User Says of an
 Album](./domain.md#what-the-user-says-of-an-album) for the kinds.
 
+### Say Who Was There
+
+Give each person an ID, once:
+
+```bash
+photree gallery people add "Ada Lind" --nickname Addie
+photree gallery people list
+```
+
+Then list the IDs of those who were there in the album's
+`.photree/curated/people.yaml`:
+
+```yaml
+people:
+- person: person_CGfDXY8hcYzXeZjaxPrrp  # Ada
+```
+
+`photree album show` names them, and `photree gallery check` reports an ID that
+nobody has. `photree gallery refresh` then gives each person a directory with
+their albums, in `browsable/public/themes/People/By person/`.
+
+People who were often together can be a group:
+
+```bash
+# An album of the group has at least 3 of them, unless you say otherwise
+photree gallery people group add "Paddling club" "Ada Lind" Bo --at-least 2
+
+# Change who is in it, by name, nickname or ID
+photree gallery people group add-people "Paddling club" Cy
+photree gallery people group remove-people "Paddling club" Bo
+```
+
+They are in the gallery's `.photree/curated/people-groups.yaml`, which you may
+also edit:
+
+```yaml
+groups:
+- name: Paddling club
+  at-least: 2 # 3 unless you say otherwise
+  people:
+  - person_CGfDXY8hcYzXeZjaxPrrp # Ada
+  - person_CGfDXY8hcYzXeZjaxPrrq # Bo
+```
+
+```bash
+# How many albums each group has
+photree gallery people group list
+```
+
+A refresh, such as the one each of these commands ends with, shows the albums
+where at least that many of them were, in
+`browsable/public/themes/People/By group/`, and those with any of them in
+`By group member/`. See [domain.md — People](./domain.md#people).
+
 ### Edit and Back Up Curated Files
 
 The files you write about an album, such as `location.yaml`, are in its
@@ -735,6 +790,14 @@ photree collection init -c "collections/themes/Places and trips/Visits to Lisbon
 # The meals with family or friends: a meal, and one of the two others
 photree collection init -c "collections/themes/Food and parties/Shared meals" \
   --activity meal --and-activity family-gathering --and-activity social-gathering
+
+# The big gatherings: one of these, with at least ten people
+photree collection init -c "collections/themes/Food and parties/Big gatherings" \
+  --activity party --activity birthday --people-at-least 10
+
+# The evenings with friends: one of these, with someone of the group
+photree collection init -c "collections/themes/People/Paddling friends" \
+  --activity meal --activity party --group "Paddling club"
 ```
 
 Nothing is added to a theme by hand: give the albums and events that belong an

@@ -26,7 +26,7 @@ def compute_theme_matches(
     wanted = theme.filter
     if wanted is None:
         return None
-    if not wanted.activities and not wanted.regions:
+    if not wanted.looks_for_something:
         return ThemeMatches()
     conditions = read_conditions(wanted)
     excluded = find_excluded(wanted, facts, events)

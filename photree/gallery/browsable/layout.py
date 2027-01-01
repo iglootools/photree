@@ -22,9 +22,11 @@ from photree.collection.membership import (
 )
 from photree.collection.naming import parse_collection_name, parse_collection_year
 from photree.collection.store.protocol import (
+    CATEGORY_DIRS,
     CollectionMetadata,
     EraPeriod,
     MemberId,
+    ThemeCategory,
     ThemeMatches,
 )
 from photree.dates import date_range, is_date_range
@@ -39,6 +41,19 @@ SELECTIONS_DIR = "selections"
 
 GPS_TRACKS_DIR = "gps-tracks"
 """Where the GPS tracks of an event go, inside it."""
+
+PEOPLE_DIR = PurePath(
+    THEMES_DIR,
+    CATEGORY_DIRS[ThemeCategory.PEOPLE],
+    "By person",
+)
+"""Where each person has a directory, as if they were a theme."""
+
+PEOPLE_GROUPS_DIR = PEOPLE_DIR.with_name("By group")
+"""Where each group of people has one."""
+
+PEOPLE_GROUP_MEMBERS_DIR = PEOPLE_DIR.with_name("By group member")
+"""Where each group has another, of the albums with anyone of it."""
 
 UNDATED_DIR = "undated"
 """Where an event without a date goes, instead of its year or its length."""
@@ -73,6 +88,17 @@ class Contents:
 
     gps_tracks: Mapping[AlbumId, Sequence[Path]] = field(default_factory=dict)
     """The directories of the GPS tracks each album links to."""
+
+    people: Mapping[str, frozenset[AlbumId]] = field(default_factory=dict)
+    """The albums each person was in, by the person's name."""
+
+    people_groups: Mapping[str, frozenset[AlbumId]] = field(default_factory=dict)
+    """The albums of each group of people, by the group's name."""
+
+    people_group_members: Mapping[str, frozenset[AlbumId]] = field(
+        default_factory=dict,
+    )
+    """The albums with anyone of each group, by the group's name."""
 
 
 @dataclass(frozen=True)
@@ -487,6 +513,38 @@ class _Planner:
             [cid for cid in matched.collections if cid not in held],
         )
 
+    def people(self) -> list[Shown]:
+        """
+        Show by year the albums of each person, of each group and of its people.
+
+        An event is shown whole when each of its albums is theirs. One of a
+        refresh, kept for a single album, is left to the album.
+        """
+        events = {cid: event.metadata for cid, event in self.contents.events.items()}
+        albums_in = {
+            event_id: compute_held([event_id], events) & self.contents.albums.keys()
+            for event_id, event in events.items()
+            if not event.follows_its_album
+        }
+        return [
+            shown
+            for parent, albums_of in (
+                (PEOPLE_DIR, self.contents.people),
+                (PEOPLE_GROUPS_DIR, self.contents.people_groups),
+                (PEOPLE_GROUP_MEMBERS_DIR, self.contents.people_group_members),
+            )
+            for name, theirs in albums_of.items()
+            for whole in [
+                [cid for cid, held in albums_in.items() if held and held <= theirs],
+            ]
+            for inside in [compute_held(whole, events)]
+            for shown in self._by_year(
+                parent / name,
+                [a for a in self.contents.albums if a in theirs - inside],
+                [cid for cid in whole if cid not in inside],
+            )
+        ]
+
     def _members(
         self,
         collection: NamedCollection,
@@ -611,6 +669,7 @@ def plan_layout(contents: Contents) -> Layout:
         *planner.events_by_length(),
         *(s for era in contents.eras.values() for s in planner.era(era)),
         *(s for theme in contents.themes.values() for s in planner.theme(theme)),
+        *planner.people(),
         *(
             s
             for selection_id in contents.selections

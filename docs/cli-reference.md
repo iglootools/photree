@@ -57,7 +57,7 @@ $ photree album [OPTIONS] COMMAND [ARGS]...
 * `mv-media`: Move media files and all their variants...
 * `refresh`: Refresh derived album data (browsable,...
 * `rm-media`: Remove media files and all their variants...
-* `show`: Display album metadata, parsed name, kind...
+* `show`: Display album metadata, parsed name, kind,...
 * `split`: Split an album into several, each holding...
 * `stats`: Show disk usage and content statistics for...
 * `metadata`: What you say about an album: its kind and...
@@ -451,7 +451,7 @@ $ photree album rm-media [OPTIONS] [files]...
 
 ### `photree album show`
 
-Display album metadata, parsed name, kind and activities.
+Display album metadata, parsed name, kind, activities and people.
 
 **Usage**:
 
@@ -1068,9 +1068,10 @@ The directory the collection is in sets its kind: collections/events/,
 collections/eras/, collections/themes/ or collections/selections/. A theme
 goes in the directory of its category there, such as People/, which &#x27;photree
 gallery refresh&#x27; creates, or in a folder inside it. An era needs a thread and
-at least one period, and a theme something to look for: an activity or a
-region. An event may have activities, and a selection may be of another
-collection. The gallery holding the collection is then refreshed.
+at least one period, and a theme something to look for: an activity, a
+region, a number of people or a group of them. An event may have activities, and
+a selection may be of another collection. The gallery holding the collection is
+then refreshed.
 
 **Usage**:
 
@@ -1089,6 +1090,9 @@ $ photree collection init [OPTIONS]
 * `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
 * `--era <list[Path]>`: Directory of an era that an album or an event of the theme starts during. Repeat for several: one is enough. Themes only.
 * `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
+* `--people-at-least <int range>`: How many people an album of the theme has: those it names, or the clear faces of one photo, whichever is more. With --activity or --region, both are needed. 0 for any number. Themes only.  [x&gt;=0]
+* `--group <list[str]>`: Name of a group of people, from &#x27;photree gallery people group list&#x27;, of whom an album of the theme has someone. Repeat for several: one is enough. With --activity or --region, both are needed. Themes only.
+* `--group-people-at-least <int range>`: How many people of the groups of --group, taken together, an album of the theme has: 1 unless given. Themes only.  [x&gt;=1]
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
@@ -1166,6 +1170,10 @@ $ photree collection metadata set [OPTIONS]
 * `--remove-era <list[Path]>`: Era that --era gave, to remove (repeatable).
 * `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
 * `--unexclude-era <list[Path]>`: Era that --exclude-era gave, to remove (repeatable).
+* `--people-at-least <int range>`: How many people an album of the theme has: those it names, or the clear faces of one photo, whichever is more. With --activity or --region, both are needed. 0 for any number. Themes only.  [x&gt;=0]
+* `--group <list[str]>`: Name of a group of people, from &#x27;photree gallery people group list&#x27;, of whom an album of the theme has someone. Repeat for several: one is enough. With --activity or --region, both are needed. Themes only.
+* `--remove-group <list[str]>`: Group that --group gave, to remove (repeatable).
+* `--group-people-at-least <int range>`: How many people of the groups of --group, taken together, an album of the theme has: 1 unless given. Themes only.  [x&gt;=1]
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
 * `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.
@@ -1507,14 +1515,16 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `stats`: Show disk usage and content statistics...
 * `curated`: The files you wrote about albums...
 * `metadata`: Gallery metadata management.
+* `people`: The people of a gallery, and the groups of...
 
 ### `photree gallery check`
 
 Check all albums, collections and GPS tracks in the gallery.
 
 Every phase (albums, folder names, what an interrupted write left,
-collections, GPS tracks, face clusters) runs even when an earlier one fails, so one
-invocation reports every problem; the exit code is 1 if any phase failed.
+people, collections, GPS tracks, face clusters) runs even when an earlier one
+fails, so one invocation reports every problem; the exit code is 1 if any
+phase failed.
 
 **Usage**:
 
@@ -2173,6 +2183,190 @@ $ photree gallery metadata set [OPTIONS]
 * `--name-replacement FROM=TO`: Words to replace in album and collection names, such as &#x27;National Park=NP&#x27; (repeatable). An empty TO removes the replacement.
 * `--location-replacement FROM=TO`: A place to replace in locations, one whole element between commas, such as &#x27;Alberta=AB&#x27; (repeatable). An empty TO removes the replacement.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gallery people`
+
+The people of a gallery, and the groups of them.
+
+**Usage**:
+
+```console
+$ photree gallery people [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `add`: Add someone to the people of the gallery,...
+* `list`: List the people of the gallery, with how...
+* `group`: The groups of people of a gallery, such as...
+
+#### `photree gallery people add`
+
+Add someone to the people of the gallery, and print their new ID.
+
+The ID goes in the .photree/curated/people.yaml of each album they were in.
+Someone who has the name or a nickname already is not added again: correct
+their entry in the gallery&#x27;s .photree/curated/people.yaml, or give a fuller
+name.
+
+**Usage**:
+
+```console
+$ photree gallery people add [OPTIONS] {name}
+```
+
+**Arguments**:
+
+* `name <str>`: Name of the person, as you want to read it.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--nickname <list[str]>`: Another name for the same person (repeatable).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+#### `photree gallery people list`
+
+List the people of the gallery, with how many albums each was in.
+
+They are those of the gallery&#x27;s .photree/curated/people.yaml. An album says
+who was there in its own .photree/curated/people.yaml, by ID.
+
+**Usage**:
+
+```console
+$ photree gallery people list [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+#### `photree gallery people group`
+
+The groups of people of a gallery, such as a school or a team.
+
+**Usage**:
+
+```console
+$ photree gallery people group [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `add`: Add a group of people, such as a school or...
+* `add-people`: Add people to a group.
+* `list`: List the groups of people of the gallery,...
+* `remove-people`: Remove people from a group.
+
+##### `photree gallery people group add`
+
+Add a group of people, such as a school or a team.
+
+It goes in the gallery&#x27;s .photree/curated/people-groups.yaml. The gallery is
+then refreshed, which shows the albums where enough of them were.
+
+**Usage**:
+
+```console
+$ photree gallery people group add [OPTIONS] {name} {PERSON...}...
+```
+
+**Arguments**:
+
+* `name <str>`: Name of the new group.  [required]
+* `PERSON... <list[str]>`: Who, by ID, name or nickname, as &#x27;gallery people list&#x27; shows them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--at-least <int range>`: How many of its people an album of the group has.  [default: 3; x&gt;=1]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+##### `photree gallery people group add-people`
+
+Add people to a group.
+
+Those it has already stay as they are. The gallery is then refreshed, which
+shows the albums the group gained.
+
+**Usage**:
+
+```console
+$ photree gallery people group add-people [OPTIONS] {group} {PERSON...}...
+```
+
+**Arguments**:
+
+* `group <str>`: Name of the group, as &#x27;group list&#x27; shows it.  [required]
+* `PERSON... <list[str]>`: Who, by ID, name or nickname, as &#x27;gallery people list&#x27; shows them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+##### `photree gallery people group list`
+
+List the groups of people of the gallery, with how many albums each has.
+
+They are those of the gallery&#x27;s .photree/curated/people-groups.yaml. An
+album is a group&#x27;s when enough of its people were there: its at-least, 3
+unless it says otherwise.
+
+**Usage**:
+
+```console
+$ photree gallery people group list [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+##### `photree gallery people group remove-people`
+
+Remove people from a group.
+
+They stay among the people of the gallery, and in their albums. A group keeps
+at least as many people as its albums need. The gallery is then refreshed.
+
+**Usage**:
+
+```console
+$ photree gallery people group remove-people [OPTIONS] {group} {PERSON...}...
+```
+
+**Arguments**:
+
+* `group <str>`: Name of the group, as &#x27;group list&#x27; shows it.  [required]
+* `PERSON... <list[str]>`: Who, by ID, name or nickname, as &#x27;gallery people list&#x27; shows them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree gps-track`

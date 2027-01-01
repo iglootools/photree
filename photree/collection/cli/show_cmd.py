@@ -83,6 +83,23 @@ def format_collection_details(
             else []
         ),
         *(
+            [f"people at least: {metadata.filter.people_at_least}"]
+            if metadata.filter is not None
+            and metadata.filter.people_at_least is not None
+            else []
+        ),
+        *(
+            [
+                f"groups: {', '.join(metadata.filter.groups)}",
+                (
+                    "people of the groups at least: "
+                    f"{metadata.filter.group_people_at_least or 1}"
+                ),
+            ]
+            if metadata.filter is not None and metadata.filter.groups
+            else []
+        ),
+        *(
             [f"suggestion words: {', '.join(metadata.suggestions.words)}"]
             if metadata.suggestions is not None and metadata.suggestions.words
             else []

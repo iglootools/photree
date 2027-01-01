@@ -180,7 +180,10 @@ def format_collection_refresh_error(
                 f"period\nRun {_era_settings(err.path, cwd)} to set them, then run "
                 f"{refresh}."
             )
-        case CollectionRefreshErrorKind.UNREADABLE_REGIONS:
+        case (
+            CollectionRefreshErrorKind.UNREADABLE_REGIONS
+            | CollectionRefreshErrorKind.UNREADABLE_GROUPS
+        ):
             problem = (
                 format_metadata_problem(err.metadata_error)
                 if err.metadata_error is not None
@@ -204,6 +207,14 @@ def format_collection_refresh_error(
                 f"'{err.name}', which the gallery does not have\n"
                 "Put the era back, or correct .photree/collection.yaml in the theme "
                 f"by hand, then run {refresh}."
+            )
+        case CollectionRefreshErrorKind.UNKNOWN_GROUP:
+            return (
+                f"theme {_path(err.path, cwd)}: looks for the group of people "
+                f"'{err.name}', which the gallery does not have\n"
+                f"Run {_gallery_command('people group list', cwd, gallery_dir)} to "
+                "see those it has. Correct the theme, or the name of the group, then "
+                f"run {refresh}."
             )
         case CollectionRefreshErrorKind.EVENT_NOT_REMOVED:
             return (
@@ -326,6 +337,11 @@ def format_browsable_error(
             )
         case BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID:
             return _format_duplicate_collection_id(err, cwd, refresh)
+        case BrowsableRefreshErrorKind.UNREADABLE_PEOPLE:
+            return (
+                f"{_path(err.path, cwd)}: the people cannot be read\n"
+                f"Run {_gallery_command('check', cwd, gallery_dir)} to see why."
+            )
         case BrowsableRefreshErrorKind.CYCLE:
             collection_id = (
                 format_collection_external_id(err.collection_id)

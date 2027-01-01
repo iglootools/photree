@@ -6,9 +6,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     ThemeFilter,
 )
-from photree.collection.themes.regions import (
-    Region,
-)
+from photree.collection.themes.regions import Region
 from photree.foundation.ids import CollectionId, RegionId
 
 
@@ -28,3 +26,12 @@ def find_unknown_eras(
     """Return the eras the filter of *theme* names that are not in *eras*."""
     wanted = theme.filter or ThemeFilter()
     return tuple(e for e in (*wanted.eras, *wanted.excluded_eras) if e not in eras)
+
+
+def find_unknown_groups(
+    theme: CollectionMetadata,
+    groups: Container[str],
+) -> tuple[str, ...]:
+    """Return the groups the filter of *theme* names that are not in *groups*."""
+    wanted = theme.filter.groups if theme.filter is not None else []
+    return tuple(name for name in wanted if name not in groups)

@@ -5,6 +5,8 @@ from pathlib import Path
 import pytest
 
 from photree.album.id import generate_album_id, generate_media_id
+from photree.album.people.groups import people_groups_path
+from photree.album.people.register import people_path
 from photree.album.store.media_metadata import (
     MediaMetadata,
     MediaSourceMediaMetadata,
@@ -33,6 +35,7 @@ from photree.gallery.browsable.refresh import (
     plan_browsable,
     refresh_browsable,
 )
+from photree.gallery.people.register import add_person, plan_person
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
@@ -351,6 +354,53 @@ class TestBrowsableRefreshTree:
                 {f"{name} - main - IMG_0001.jpg" for name in media} - set(public),
             ),
         }
+
+
+class TestBrowsableRefreshPeople:
+    def test_shows_the_albums_of_each_person_and_group(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        lake, _ = _setup_album(gallery, "2024-07-14 - Lake")
+        _setup_album(gallery, "2024-07-15 - Peak")
+        plan = plan_person(gallery, "Ada Lind")
+        add_person(gallery, plan)
+        bo = plan_person(gallery, "Bo")
+        add_person(gallery, bo)
+        both = f"{plan.person.id}, {bo.person.id}"
+        write_file(
+            people_path(lake),
+            f"people:\n- person: {plan.person.id}\n- person: person_gone\n",
+        )
+        write_file(
+            people_groups_path(gallery),
+            "groups:\n"
+            f"- {{name: Us, at-least: 1, people: [{plan.person.id}]}}\n"
+            f"- {{name: Pair, at-least: 2, people: [{both}]}}\n",
+        )
+
+        assert refresh_browsable(gallery).success
+
+        assert [p for p in _tree(gallery, "public") if p.startswith("themes")] == [
+            "themes/People/By group member/Pair/2024/2024-07-14 - Lake",
+            "themes/People/By group member/Us/2024/2024-07-14 - Lake",
+            "themes/People/By group/Us/2024/2024-07-14 - Lake",
+            "themes/People/By person/Ada Lind/2024/2024-07-14 - Lake",
+        ]
+
+    def test_an_invalid_file_leaves_the_previous_tree(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        lake, _ = _setup_album(gallery, "2024-07-14 - Lake")
+        assert refresh_browsable(gallery).success
+        before = _tree(gallery, "public")
+        paths = [people_path(gallery), people_groups_path(gallery), people_path(lake)]
+        for path in paths:
+            write_file(path, "people: [Ada]\ngroups: [Us]\n")
+
+        result = refresh_browsable(gallery)
+
+        assert [(e.kind, e.path) for e in result.errors] == [
+            (BrowsableRefreshErrorKind.UNREADABLE_PEOPLE, path) for path in paths
+        ]
+        assert _tree(gallery, "public") == before
 
 
 class TestBrowsableRefreshPrivateMembers:

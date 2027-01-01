@@ -267,6 +267,7 @@ side; output modules live next to the logic they render (`output.py` or
   `suggestions/names.py` (normalizing names, and suggesting better ones),
   `collection_renaming.py`, `suggestions/events.py` (the event an album or
   another event may belong to), `suggestions/themes.py` (what a theme may lack),
-  `faces/` (clustering), `gps_intake.py` (the recordings staged in albums),
-  `index.py`, `stats.py`. `gallery refresh` delegates the collections to
+  `faces/` (clustering), `people/` (adding, counting and checking the people and
+  their groups), `gps_intake.py` (the recordings staged in albums), `index.py`,
+  `stats.py`. `gallery refresh` delegates the collections to
   `collection.refresh_collections`.

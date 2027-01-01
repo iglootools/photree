@@ -22,7 +22,11 @@ from photree.album.faces.model import (
     ensure_model,
     resolve_model_archive,
 )
-from photree.album.faces.protocol import DEFAULT_MODEL_NAME, THUMB_MAX_DIMENSION
+from photree.album.faces.protocol import (
+    DEFAULT_MODEL_NAME,
+    DETECTOR_SIZE,
+    THUMB_MAX_DIMENSION,
+)
 from photree.album.store.media_source import MediaKey
 from photree.common.native_stderr import filter_native_stderr
 from photree.common.sips import get_dimensions, resize_to_jpeg
@@ -141,7 +145,7 @@ def create_face_analyzer(
             providers=select_providers(available),
             allowed_modules=list(ANALYSIS_MODULES),
         )
-        app.prepare(ctx_id=0, det_size=(640, 640))
+        app.prepare(ctx_id=0, det_size=(DETECTOR_SIZE, DETECTOR_SIZE))
     return app
 
 
@@ -209,12 +213,21 @@ def generate_thumbnail(
     *,
     max_dimension: int = THUMB_MAX_DIMENSION,
 ) -> ThumbnailResult:
-    """Generate a resized JPEG thumbnail via ``sips``."""
+    """
+    Generate a JPEG thumbnail via ``sips``.
+
+    An image smaller than *max_dimension* keeps its size, which ``sips`` would
+    otherwise enlarge.
+    """
     dst.parent.mkdir(parents=True, exist_ok=True)
 
     orig_width, orig_height = get_dimensions(src)
 
-    resize_to_jpeg(src, dst, max_dimension=max_dimension)
+    resize_to_jpeg(
+        src,
+        dst,
+        max_dimension=min(max_dimension, max(orig_width, orig_height)),
+    )
 
     return ThumbnailResult(
         key=key,

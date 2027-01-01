@@ -13,7 +13,7 @@ from typing import Protocol
 from photree.collection.store.protocol import CollectionMetadata, ThemeFilter
 from photree.collection.themes.query.facts import AlbumFacts
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId, RegionId
+from photree.foundation.ids import AlbumId, CollectionId, PersonId, RegionId
 
 _IN_REGION = 0.5
 """The share of an album that has to be in a region."""
@@ -126,6 +126,61 @@ class DuringEras:
         return any(event.id in facts.eras.get(era, ()) for era in self.one_of)
 
 
+@dataclass(frozen=True)
+class HasPeople:
+    """
+    A number of people, whoever they are.
+
+    - An album has as many.
+    - One album of an event does: the fullest tells how many came.
+    """
+
+    at_least: int
+
+    def met_by_album(self, album_id: AlbumId, facts: AlbumFacts) -> bool:
+        """Whether the album has enough people."""
+        return facts.people.get(album_id, 0) >= self.at_least
+
+    def met_by_event(
+        self,
+        event: CollectionMetadata,  # noqa: ARG002
+        albums: Sequence[AlbumId],
+        facts: AlbumFacts,
+    ) -> bool:
+        """Whether one album of the event has enough people."""
+        return any(self.met_by_album(a, facts) for a in albums)
+
+
+@dataclass(frozen=True)
+class HasGroupPeople:
+    """
+    A number of the people of some groups, all the groups taken together.
+
+    - An album names as many, and someone of two groups counts once.
+    - Each album of an event does.
+    """
+
+    groups: tuple[str, ...]
+    at_least: int = 1
+
+    def met_by_album(self, album_id: AlbumId, facts: AlbumFacts) -> bool:
+        """Whether enough of the people of the groups were in the album."""
+        theirs = frozenset[PersonId]().union(
+            *(facts.groups.get(name, ()) for name in self.groups),
+        )
+        there = facts.attendance.get(album_id, frozenset())
+        return len(theirs & there) >= self.at_least
+
+    def met_by_event(
+        self,
+        event: CollectionMetadata,  # noqa: ARG002
+        albums: Sequence[AlbumId],
+        facts: AlbumFacts,
+    ) -> bool:
+        """Whether enough of them were in each album of the event."""
+        return bool(albums) and all(self.met_by_album(a, facts) for a in albums)
+
+
 def read_conditions(wanted: ThemeFilter) -> tuple[Condition, ...]:
     """Return the conditions of the filter *wanted*, all of them needed."""
     return (
@@ -136,4 +191,14 @@ def read_conditions(wanted: ThemeFilter) -> tuple[Condition, ...]:
         ),
         *([InRegions(tuple(wanted.regions))] if wanted.regions else ()),
         *([DuringEras(tuple(wanted.eras))] if wanted.eras else ()),
+        *(
+            [HasPeople(wanted.people_at_least)]
+            if wanted.people_at_least is not None
+            else ()
+        ),
+        *(
+            [HasGroupPeople(tuple(wanted.groups), wanted.group_people_at_least or 1)]
+            if wanted.groups
+            else ()
+        ),
     )

@@ -378,6 +378,7 @@ the job.
 | `rename-from-csv`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
 | `gallery rename-activity` | command log; plan first; temporary file | Undone |
+| `gallery people add`, `gallery people group add`, `add-people`, `remove-people` | command log; plan first; temporary file | Undone |
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |
@@ -397,6 +398,8 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
   .photree/
     gallery.yaml            gallery-wide settings
     curated/                files the user wrote about the gallery (optional)
+      people.yaml           the people the albums name: ID, name, nicknames
+      people-groups.yaml    the groups of people: name, people, at-least
       regions.geojson       the regions the themes can look for
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
@@ -468,6 +471,7 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
       metadata.yaml         its kind: event or miscellaneous
       activities.yaml       what was done, and the GPS tracks it shows
       location.yaml         where it was taken
+      people.yaml           who was there, by ID
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
       exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
@@ -736,6 +740,7 @@ A theme lists nothing in `albums` and `collections`. It has:
 | `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
 | `filter.eras` | list[string] | IDs of the eras an album or an event starts during, of which one is enough |
 | `filter.excluded-eras` | list[string] | IDs of the eras whose albums and events are left out |
+| `filter.people-at-least` | integer, optional | how many people an album needs: those it names, or the clear faces of one photo, whichever is more |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
@@ -802,6 +807,9 @@ browsable/
         <first date> - <period>/…   those of a titled period, instead of by year
     themes/
       <category>/…/<theme>/<YYYY>/…   its albums and events, as in the timeline
+      People/By person/<name>/<YYYY>/…  those of a person, with no collection
+      People/By group/<name>/<YYYY>/…   those of a group of people, likewise
+      People/By group member/<name>/<YYYY>/…  those with anyone of the group
     events/
       1-day/<event>/…               every event, nested ones included
       2-to-6-days/<event>/…
@@ -823,6 +831,11 @@ browsable/
   title. The albums left with the name of another entry, on a filesystem that
   ignores case, get the next free part numbers of their day, or keep their full
   name when they have a part: two links in one place refuse the whole refresh.
+- **A person** has the albums whose `people.yaml` names them, and a group of
+  people those that name enough of its people. An event is shown whole when
+  every album it holds is theirs, nested ones included. This is
+  worked out on each refresh, rather than kept as a theme for each person:
+  hundreds of directories would only repeat what the albums say.
 - **A selection of a collection** is also in the collection's directory,
   wherever that is: beside an event's albums, beside the years of an era or a
   theme, or inside the directory of a period.
@@ -1300,6 +1313,16 @@ share of its area inside them is what counts.
 The eras of a filter are worked out from their periods, not read from the lists
 saved in them, so a period that changes moves the theme in the same refresh.
 
+How many people were in an album (`album/people/crowd.py`) is read only when a
+filter asks for it: the length of its `people.yaml`, or the most faces one image
+has in its [face data](#face-detection), whichever is more. A face counts when
+the detector is sure enough of it and it is wide enough not to be someone far
+behind. A gallery without face data goes by the names alone.
+
+A filter names its groups, and who is in them is read from
+`.photree/curated/people-groups.yaml` at each refresh. Only the `people.yaml` of
+an album says who was there: a face has no name until the user gives it one.
+
 The activities are read only when a theme has a filter, since that is one file
 per album and per track. One that cannot be read counts as having none, and
 `gallery check` reports it.
@@ -1316,12 +1339,12 @@ The last step of a gallery refresh
 [rebuilds `browsable/`](#rebuild-what-is-derived) from scratch:
 
 1. **Read and plan everything.** The step stops before deleting anything on: an
-   album or collection whose metadata cannot be read, an album name that does
-   not parse, two albums or two collections sharing an ID (a copied directory:
-   only one could be rendered), or two different targets claiming one link name
-   (two albums with one name in one place). A member listed twice is linked
-   once. A member ID that no longer resolves is left out and reported as a
-   warning.
+   album or collection whose metadata cannot be read, a `people.yaml` or
+   `people-groups.yaml` that is invalid, an album name that does not parse, two
+   albums or two collections sharing an ID (a copied directory: only one could
+   be rendered), or two different targets claiming one link name (two albums
+   with one name in one place). A member listed twice is linked once. A member
+   ID that no longer resolves is left out and reported as a warning.
 2. **Check `browsable/` holds only directories and symlinks**, so a file a user
    saved there by mistake is never deleted.
 3. **Build the new tree out of sight, then
@@ -1364,13 +1387,20 @@ a face is to be detected, from the URL and sha256 pinned in
 
 Detection runs on a thumbnail, not the original, since OpenCV cannot read HEIC
 or DNG: `sips` resizes each image of `orig-img/` (videos are never scanned) to
-640 pixels on its longest side, into `.photree/cache/faces/<name>-thumbs/`. The
-thumbnails are made in parallel, then each is analyzed in turn:
+1600 pixels on its longest side, never enlarging it, into
+`.photree/cache/faces/<name>-thumbs/`. The thumbnails are made in parallel, then
+each is analyzed in turn:
 
 1. **RetinaFace** finds each face: its bounding box, a detection score, and 5
-   landmarks (eyes, nose, mouth corners).
+   landmarks (eyes, nose, mouth corners). It looks at the thumbnail fitted in a
+   square of 1280 pixels.
 2. **ArcFace** turns each face into a 512-dimensional, L2-normalized embedding:
    faces of one person give nearby vectors.
+
+The sizes are what tells the faces of a group photo apart. At 640 pixels for
+both, the usual values, the faces at the back are a few pixels wide: some are
+missed, and the embedding of many of the others is like nobody's. Larger ones
+take about as long as making the thumbnail, and find little more.
 
 InsightFace runs on `CoreMLExecutionProvider` where it is available (Apple
 silicon), falling back to the CPU. Boxes and landmarks are in thumbnail pixels;
@@ -1386,6 +1416,9 @@ regenerates every thumbnail from its original, then detects every image again.
 A model change does both. A thumbnail or detection failure on one image is
 recorded and retried on the next refresh; any other exception is a bug, and
 propagates. Thumbnails of removed images are deleted.
+
+The thumbnails are kept, at about 0.4 MB each, so that detecting again does not
+convert every original.
 
 #### Album face data
 
@@ -1409,7 +1442,7 @@ Processing state:
 
 ```yaml
 model-name: buffalo_l
-model-version: "1.0"
+model-version: "1.1"
 processed-keys:
   "0410":
     mtime: 1712345678.123
@@ -1417,8 +1450,8 @@ processed-keys:
     face-count: 2
     orig-width: 4032
     orig-height: 3024
-    thumb-width: 640
-    thumb-height: 480
+    thumb-width: 1600
+    thumb-height: 1200
 ```
 
 A face data or state file that exists but cannot be read is an error, never
@@ -1912,7 +1945,7 @@ arguments, never through a shell.
 | Command                                                                              | Purpose                                                                                                                 |
 | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- |
 | `sips -s format jpeg <src> --out <dst>`                                              | Convert a HEIC, HEIF or DNG image to JPEG for `<name>-jpg/`                                                             |
-| `sips -s format jpeg --resampleHeightWidthMax 640 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
+| `sips -s format jpeg --resampleHeightWidthMax 1600 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
 | `sips -g pixelWidth -g pixelHeight <path>`                                           | Read an image's size, to scale face boxes                                                                               |
 | `exiftool -stay_open True -@ - -common_args -G -n` (started by PyExifTool)           | Read capture timestamps during refresh and checks, one process for the whole run                                        |
 | `exiftool -json -<tag>… -@ -`                                                        | Read each file's timestamp for `fix-exif`'s plan                                                                        |

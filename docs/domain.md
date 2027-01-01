@@ -29,6 +29,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
   - [What the User Says of an Album](#what-the-user-says-of-an-album)
+  - [People](#people)
 - [Identity](#identity)
 - [Media Source](#media-source)
   - [Archive, Browsable, and Derived](#archive-browsable-and-derived)
@@ -464,6 +465,8 @@ album metadata set` and `edit`. photree uses it and never writes it by itself.
   around the photos and videos that have a position, which photree works out by
   itself. They are only written by hand, for the albums whose files have no
   position.
+- **Its people** are who was there, each by the ID they have in
+  [the gallery](#people).
 
 `gallery list-metadata-suggestions` lists the albums without activities, their
 own or those of their [GPS tracks](#gps-track), and those of a week or more
@@ -476,6 +479,80 @@ has each and the themes that look for it, and `gallery rename-activity` gives
 one another name, or merges it into another. An activity that a
 [GPS track](#gps-track) recorded cannot be renamed, as the recording would still
 say it.
+
+### People
+
+photree knows nobody by itself: the user lists the people they care about in the
+gallery's `.photree/curated/people.yaml`, each with an ID, a name and nicknames.
+An album then says who was there in its own `.photree/curated/people.yaml`, by
+ID:
+
+```yaml
+# <gallery>/.photree/curated/people.yaml
+people:
+- id: person_CGfDXY8hcYzXeZjaxPrrp
+  name: Ada Lind
+  nicknames: [Addie]
+
+# <album>/.photree/curated/people.yaml
+people:
+- person: person_CGfDXY8hcYzXeZjaxPrrp
+```
+
+- **A name is written once.** Correcting it, or learning the surname of someone,
+  changes one line, not each album they were in.
+- **Each person has a theme of their own**, which photree makes by itself:
+  [`browsable/`](#browsable-tree) has their albums under
+  `themes/People/By person/<name>/`, and an event whole when they were in each
+  of its albums. There is nothing to create or to keep up to date.
+- **Two people cannot have the same name**, since each has a directory. Tell
+  them apart in the name itself: `Ada (Oslo)`, or a surname. A nickname may be
+  shared.
+- **The two files are the user's**, comments included. An entry of an album may
+  say more, such as how the user knows: photree reads only its `person`.
+- **Being there is not being in a photo.** Whoever held the camera was there, so
+  the list is not worked out from the [faces](#faces).
+- `gallery people add` gives someone an ID, `gallery people list` shows them
+  with how many albums they were in, and `album show` names those of an album.
+
+#### Groups of people
+
+A group is people who were often together: a school, a team, one side of a
+family. The user lists its people in the gallery's
+`.photree/curated/people-groups.yaml`, by hand or with the `gallery people
+group` commands, and photree finds its albums:
+
+```yaml
+# <gallery>/.photree/curated/people-groups.yaml
+groups:
+- name: Paddling club
+  people:
+  - person_CGfDXY8hcYzXeZjaxPrrp  # Ada
+  - person_CGfDXY8hcYzXeZjaxPrrq  # Bo
+  - person_CGfDXY8hcYzXeZjaxPrrr  # Cy
+  - person_CGfDXY8hcYzXeZjaxPrrs  # Di
+```
+
+- **An album is a group's when at least three of its people were there.** Two
+  friends of a group also meet without it. `at-least` sets another number for a
+  group: 2 for a small family.
+- **Someone may be in any number of groups**, and an album too.
+- **`browsable/` shows each group as a theme**, under
+  `themes/People/By group/<name>/`, as it does each person. Beside it,
+  `By group member/<name>/` has the albums with any of its people, however few:
+  a coffee with one friend of the group is there, and not in the other.
+- **An activity remains the way** to gather the albums that no number
+  of people tells, such as `colleagues` for the dinners with colleagues whose
+  names nobody wrote.
+- **A theme may look for a group**, as [Theme](#theme) says: an activity then
+  tells the dinners with friends from the hikes with them.
+- **A group has no ID.** A theme refers to it by its name, so after renaming a
+  group, correct the themes that look for it: a refresh stops until then.
+- **`gallery people group add`, `add-people` and `remove-people` keep the
+  comments of the file.** They take someone by ID, name or nickname, and refuse
+  a group of fewer people than its albums need.
+- `gallery people group list` shows how many albums each has, so that the
+  number can be set by trying.
 
 ## Identity
 
@@ -497,6 +574,7 @@ survive renames. Each ID has two forms:
 | Video | `video` | `0192d4e3-2b3c-7d4e-9f50-6b7c8d9e0f1b` | `video_CGfDSPG1kqJnKy1yi8JA6` |
 | GPS track | `gps-track` | `0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2b` | `gps-track_CGfDXY8hcYzXeZjaxPrrn` |
 | GPS recording | `gps-recording` | `0192d4e4-3c4d-7e5f-a061-7c8d9e0f1a2c` | `gps-recording_CGfDXY8hcYzXeZjaxPrro` |
+| Person | `person` | (kept in its external form) | `person_CGfDXY8hcYzXeZjaxPrrp` |
 
 The rules IDs follow:
 
@@ -868,9 +946,10 @@ A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
 colleagues of one job. Dates cannot tell it apart, since other things happened
 in the same weeks. **Its filter alone fills it**: `gallery refresh` applies it
 to the whole gallery. A filter has the `activities` it looks for, among those of
-the albums and of the events, and the [`regions`](#regions) it looks in. An
-album has the activities written in its `curated/activities.yaml` and those of
-the [GPS tracks](#gps-track) it links to, and an event [its own](#event).
+the albums and of the events, the [`regions`](#regions) it looks in, how many
+people it needs, and of which groups. An album has the activities written in its
+`curated/activities.yaml` and those of the [GPS tracks](#gps-track) it links to,
+and an event [its own](#event).
 
 ```yaml
 # collections/themes/Outdoors and sports/Canoe camping/.photree/collection.yaml
@@ -896,6 +975,21 @@ filter:
   the theme of the years there. What is in an era is
   [what starts during it](#era), and all that is in an event goes with the
   event. An era only narrows what an activity or a region finds.
+- **A number of people may be needed**: `birthday` or `party`, with at least 10
+  people, is the theme of the big gatherings. An album has the people it
+  [names](#people), or the clear faces of the photo that has the most, whichever
+  is more: most guests of a big party have no name in the gallery. The faces of
+  several photos are not added up, as the same people are in many. An event has
+  as many as its album that has the most. Give an activity too, or a crowd of
+  strangers at a show counts as a gathering.
+- **Someone of a [group](#groups-of-people) may be needed**: `meal` or `party`,
+  with someone of the `Paddling club`, is the theme of the evenings with those
+  friends, with no activity of their own to remember. Of several groups, one
+  person is enough, or as many as `group-people-at-least` says, all the groups
+  taken together: two people of either side of a family make a family
+  gathering. The `at-least` of a group is for its own directory of `browsable/`,
+  not for the themes. Each album of an event needs them for the event to be
+  shown whole.
 - **An event whose every album fits is shown whole**, without an activity of its
   own: the ascent, the ridge and the descent of one hike are one entry of
   `Hiking`. Add the album of the dinner to that event, and the theme shows the
@@ -1079,7 +1173,10 @@ several places, one for each way of looking for them:
 - **`eras/`**, by thread: the eras of one thread side by side, such as every
   place lived in. An era's titled periods each have a directory; the rest of it
   is by year.
-- **`themes/`**: each theme, in its category and folders, by year.
+- **`themes/`**: each theme, in its category and folders, by year. So is each of
+  the gallery's [people](#people) who was in an album, under
+  `People/By person/`, and each of their [groups](#groups-of-people), under
+  `People/By group/` and `People/By group member/`.
 - **`events/`**, by length: one day, a few days, a week or more. A long trip is
   easy to find without knowing its year. Nested events are listed too. A month
   or a year alone (`2024-07`) is a date known roughly, so it counts as one day.
@@ -1220,6 +1317,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
 | Period | Dates of a stretch of an era, possibly without an end |
+| Person | Someone the user listed in the gallery, whom albums name by ID as having been there |
 | Private | `[private]` tag; keeps an album or a collection out of the public browsable tree |
 | Query | What decides the members of a theme, its filter, and of an era, its periods |
 | Recording | One file of a GPS track, made by a device or an app |

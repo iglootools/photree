@@ -70,6 +70,12 @@ class CollectionRefreshErrorKind(StrEnum):
     UNKNOWN_ERA = auto()
     """``path``: theme that looks at the era of the ID ``name``, which is not there."""
 
+    UNREADABLE_GROUPS = auto()
+    """``path``: ``people-groups.yaml`` that cannot be read; ``metadata_error``."""
+
+    UNKNOWN_GROUP = auto()
+    """``path``: theme that looks for the group ``name``, which is not there."""
+
     EVENT_NOT_REMOVED = auto()
     """``path``: event whose album needs none anymore; ``cause``."""
 

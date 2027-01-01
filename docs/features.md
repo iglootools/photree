@@ -186,6 +186,13 @@ Batch operations across multiple albums under a directory.
   good
 - **`gallery list-regions`**: List the parts of the world the user drew for the
   themes, and how many albums are in each
+- **`gallery people add`** and **`gallery people list`**: Give the people you
+  care about an ID, which albums list to say who was there, and see how many
+  albums each was in
+- **`gallery people group list`**: List the groups of people you wrote, such as
+  a team, and how many albums enough of them were in
+- **`gallery people group add`**, **`add-people`** and **`remove-people`**:
+  Write a group, and change who is in it, without looking up their IDs
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and
@@ -234,14 +241,15 @@ collection is in sets its kind.
   it what starts during them; `collection period` adds, changes or removes one
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
   every trip, by the activities of the albums and events, by the region of the
-  world they are in, and by the eras they are in or outside of, in seven
-  categories such as `People` and `Places and trips`
+  world they are in, by the eras they are in or outside of, by how many people
+  were there and by the groups they are of, in seven categories such as `People`
+  and `Places and trips`
 - **Selections** (`collections/selections/`): photos and videos picked by hand
   from any album, and whole albums and events, shown inside the event, era or
   theme they are the best of
 - **One browsable tree** (`browsable/`, made of links) shows the gallery as a
-  timeline of events and single albums, by era, by theme, by length of event,
-  and by selection
+  timeline of events and single albums, by era, by theme, by person or group of
+  people, by length of event, and by selection
 - **Private content stays private**: a collection may mix private and public
   albums, images and videos, and the public browsable tree leaves the private
   ones out
@@ -283,7 +291,7 @@ Detect faces in album photos and cluster them by identity across the gallery.
   [InsightFace](https://github.com/deepinsight/insightface) (`buffalo_l` model)
   extracts face bounding boxes, landmarks, and 512-dimensional embedding vectors
   from each image
-- **Thumbnail caching**: resized 640px JPEGs generated via `sips` and cached in
+- **Thumbnail caching**: resized 1600px JPEGs generated via `sips` and cached in
   `.photree/cache/faces/` for fast re-detection
 - **Gallery-level clustering**:
   [FAISS](https://github.com/facebookresearch/faiss) `IndexFlatIP` for
