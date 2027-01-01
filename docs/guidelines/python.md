@@ -38,8 +38,8 @@ cp315 wheels: these imports then become `lazy import`s.
 
 ### Find the command's journal through a context variable
 
-Departs from
-[general.md › Coding](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md),
+Overrides
+[general.md › Pass the clock, the environment and configuration in](https://github.com/iglootools/common/blob/main/guidelines/coding/general.md#pass-the-clock-the-environment-and-configuration-in),
 which keeps ambient state out of the core: `photree/common/journal.py` holds the
 journal of the command in progress in a `ContextVar`, which the functions of
 `photree/common/filechanges.py` read. Nothing else in the core reads ambient
@@ -50,4 +50,4 @@ a command and each of its writes, and one call that left it out would make a
 change that cannot be undone, with nothing to show it. With no command in
 progress, as in most tests, the functions only make the change.
 
-**Retires when:** never: the number of functions in between does not shrink.
+**Never retires:** the number of functions in between does not shrink.
