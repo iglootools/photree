@@ -297,11 +297,6 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             return "the era it is a selection of has no period of that title"
         case CollectionIssueCode.MEMBERSHIP_CYCLE:
             return f"{member} contains this event back (membership cycle)"
-        case CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA:
-            return (
-                f"{member} is from a private album, but the selection has no "
-                "[private] tag"
-            )
 
 
 def format_issue_suggestions(

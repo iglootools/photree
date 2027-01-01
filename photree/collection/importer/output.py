@@ -138,11 +138,6 @@ def format_member_rule_error(error: MemberRuleError) -> str:
             )
         case MemberRuleErrorKind.MEMBERSHIP_CYCLE:
             reason = "membership cycle: this event would contain itself through it"
-        case MemberRuleErrorKind.PRIVATE_MEDIA:
-            reason = (
-                f"{error.member_type} from a private album: a selection without "
-                "the [private] tag cannot hold it"
-            )
     dated = (
         f" (date {error.date_hint.isoformat()})" if error.date_hint is not None else ""
     )

@@ -217,9 +217,9 @@ collection is in sets its kind.
 - **One browsable tree** (`browsable/`, made of links) shows the gallery as a
   timeline of events and single albums, by era, by theme, by length of event,
   and by selection
-- **Private content stays private**: a private album in a public event or era is
-  left out of the public browsable tree, and a public selection refuses media
-  from a private album
+- **Private content stays private**: a collection may mix private and public
+  albums, images and videos, and the public browsable tree leaves the private
+  ones out
 - CLI commands: `collection init`, `collection show`, `collection check`,
   `collection import`, `collection metadata set`. All but `show` and `check`
   refresh the gallery afterwards

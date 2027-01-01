@@ -14,7 +14,6 @@ Validates:
   what its filter matches
 - An event has the date of what it holds, and never contains itself
 - A selection is of a collection of the gallery, if of any
-- A selection without the private tag holds no media from a private album
 """
 
 from collections.abc import Callable, Mapping
@@ -88,7 +87,6 @@ class CollectionIssueCode(StrEnum):
     THEME_NAME_TAKEN = auto()
     MISSING_SUBJECT = auto()
     MISSING_SUBJECT_PERIOD = auto()
-    PUBLIC_SELECTION_HAS_PRIVATE_MEDIA = auto()
 
 
 @dataclass(frozen=True)
@@ -99,8 +97,8 @@ class CollectionCheckIssue:
     Fields beyond ``code`` are only set for some codes:
 
     - ``member_type`` and ``member_id`` (internal ID) for the member a
-      MISSING_*, INVALID_MEMBER_ID, MEMBER_NOT_ALLOWED, IN_ANOTHER_EVENT,
-      MEMBERSHIP_CYCLE or PUBLIC_SELECTION_HAS_PRIVATE_MEDIA issue is about
+      MISSING_*, INVALID_MEMBER_ID, MEMBER_NOT_ALLOWED, IN_ANOTHER_EVENT
+      or MEMBERSHIP_CYCLE issue is about
     - ``invalid_id`` for INVALID_ID, the collection's own ID as it is written
     - ``collection_kind`` for MEMBER_NOT_ALLOWED
     - ``other_event`` (its directory name) for IN_ANOTHER_EVENT
@@ -157,7 +155,6 @@ class _CollectionEntry:
 @dataclass(frozen=True)
 class _GalleryLookup:
     album_ids: frozenset[AlbumId]
-    private_albums: frozenset[AlbumId]
     collections: Mapping[CollectionId, _CollectionEntry]
     themes_dir: Path
     events: Mapping[CollectionId, _CollectionEntry]
@@ -170,8 +167,6 @@ class _GalleryLookup:
     album_activities: Mapping[AlbumId, frozenset[Activity]]
     image_ids: frozenset[MediaId]
     video_ids: frozenset[MediaId]
-    # The album holding each media item, to tell whether it is private.
-    media_album: Mapping[MediaId, AlbumId]
     # Albums whose album or media metadata cannot be read: what they hold is
     # missing from the lookup, so a member they hold may read as missing.
     unreadable_albums: tuple[Path, ...] = ()
@@ -262,15 +257,15 @@ def _scan_collections(gallery_dir: Path) -> list[_CollectionEntry]:
     ]
 
 
-def _media_owners(albums: list[_AlbumEntry], *, videos: bool) -> dict[MediaId, AlbumId]:
-    """Map each image (or video) ID to the ID of the album holding it."""
-    return {
-        mid: album.id
+def _media_ids(albums: list[_AlbumEntry], *, videos: bool) -> frozenset[MediaId]:
+    """Return the ID of each image (or video) of *albums*."""
+    return frozenset(
+        mid
         for album in albums
         if album.media is not None
         for source in album.media.media_sources.values()
         for mid in (source.videos if videos else source.images)
-    }
+    )
 
 
 def _acyclic(
@@ -308,13 +303,8 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
         if a.parsed is not None and is_valid_date(a.parsed.date)
     }
     event_dates = compute_event_dates(_acyclic(events), album_dates)
-    image_owners = _media_owners(albums, videos=False)
-    video_owners = _media_owners(albums, videos=True)
     return _GalleryLookup(
         album_ids=frozenset(a.id for a in albums),
-        private_albums=frozenset(
-            a.id for a in albums if a.parsed is not None and a.parsed.private
-        ),
         collections={c.meta.id: c for c in collections},
         themes_dir=(gallery_dir / COLLECTIONS_DIR / THEMES_DIR).resolve(),
         events=events,
@@ -342,9 +332,8 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
             {a.id: a.path for a in albums},
             [c.meta for c in collections if c.kind is CollectionKind.THEME],
         ),
-        image_ids=frozenset(image_owners),
-        video_ids=frozenset(video_owners),
-        media_album={**image_owners, **video_owners},
+        image_ids=_media_ids(albums, videos=False),
+        video_ids=_media_ids(albums, videos=True),
         unreadable_albums=unreadable_albums,
     )
 
@@ -597,31 +586,6 @@ def _check_subject(
     return []
 
 
-def _check_private_media(
-    collection_dir: Path,
-    metadata: CollectionMetadata,
-    lookup: _GalleryLookup,
-) -> list[CollectionCheckIssue]:
-    """Report the media from private albums that a public selection holds."""
-    return (
-        []
-        if parse_collection_name(collection_dir.name).private
-        else [
-            CollectionCheckIssue(
-                CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA,
-                member_type=media_type,
-                member_id=media_id,
-            )
-            for media_type, media_ids in (
-                (MemberType.IMAGE, metadata.images),
-                (MemberType.VIDEO, metadata.videos),
-            )
-            for media_id in media_ids
-            if lookup.media_album.get(media_id) in lookup.private_albums
-        ]
-    )
-
-
 def _load_for_check(
     collection_dir: Path,
 ) -> CollectionMetadata | CollectionCheckIssue:
@@ -672,7 +636,6 @@ def _kind_issues(
             return (
                 *_check_member_types(kind, metadata, lookup),
                 *_check_subject(metadata, lookup),
-                *_check_private_media(collection_dir, metadata, lookup),
             )
 
 

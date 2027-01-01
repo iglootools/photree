@@ -1632,12 +1632,11 @@ media filename is matched by key in every album of the gallery:
   contains it; without a hint the entry is ambiguous, and refused.
 - **Two entries resolving to one item** are a duplicate, and refused.
 - **What the collection may not hold** is refused, before anything is written: a
-  member its kind does not hold, one that another event lists, an event that
-  already contains the target (or the target itself), and media from a private
-  album in a public selection. An era takes no import at all, since a refresh
-  would replace what it added, nor does a theme, which its filter
-  fills ([why](./domain.md#why-nothing-is-added-to-a-theme-by-hand)). In a
-  `collections import` batch, each collection sees what the ones before it
+  member its kind does not hold, one that another event lists, or an event that
+  already contains the target (or the target itself). An era takes no import at
+  all, since a refresh would replace what it added, nor does a theme, which its
+  filter fills ([why](./domain.md#why-nothing-is-added-to-a-theme-by-hand)). In
+  a `collections import` batch, each collection sees what the ones before it
   added, so two events cannot take one album, nor list each other, in one run.
 
 The date hint comes from the staged file's EXIF for `to-import/`, and from the

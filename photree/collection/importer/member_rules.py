@@ -4,9 +4,9 @@ Refuse the resolved members a collection must not hold.
 These rules depend on the member, not on how the entry was written, so they are
 checked once the selection is resolved, before anything is written: a collection
 holds only what its kind allows, an album or an event is in one event at most,
-no event contains itself, and a public selection holds no media from a private
-album. ``collection check`` reports the same violations on a collection already
-written; refusing them here keeps the import from writing one.
+and no event contains itself. ``collection check`` reports the same violations on
+a collection already written; refusing them here keeps the import from writing
+one.
 """
 
 from collections.abc import Mapping
@@ -26,7 +26,7 @@ from photree.collection.store.protocol import (
     MemberId,
     MemberType,
 )
-from photree.foundation.ids import CollectionId, MediaId
+from photree.foundation.ids import CollectionId
 
 
 class MemberRuleErrorKind(StrEnum):
@@ -35,7 +35,6 @@ class MemberRuleErrorKind(StrEnum):
     NOT_ALLOWED = auto()
     IN_ANOTHER_EVENT = auto()
     MEMBERSHIP_CYCLE = auto()
-    PRIVATE_MEDIA = auto()
 
 
 @dataclass(frozen=True)
@@ -47,8 +46,6 @@ class MemberRuleError:
     ``IN_ANOTHER_EVENT``: the event ``other_event``, a folder name, lists it.
     ``MEMBERSHIP_CYCLE``: the member is an event that contains this one,
     directly or through its nested events, or is this event itself.
-    ``PRIVATE_MEDIA``: the image or video is from a private album, and the
-    selection is not private.
     """
 
     entry: str
@@ -60,12 +57,6 @@ class MemberRuleError:
     other_event: str | None = None
 
 
-def _private_media_ids(index: GalleryIndex) -> frozenset[MediaId]:
-    return frozenset(
-        m.media_id for album in index.albums if album.private for m in album.media
-    )
-
-
 @dataclass(frozen=True)
 class _Rules:
     """What the rules of one import look up."""
@@ -74,7 +65,6 @@ class _Rules:
     kind: CollectionKind
     events: Mapping[CollectionId, ScannedCollection]
     holders: Mapping[MemberId, tuple[CollectionId, ...]]
-    private_media: frozenset[MediaId]
 
     def allows(self, resolved: ResolvedEntry) -> bool:
         """Whether a collection of this kind may hold such a member."""
@@ -103,11 +93,7 @@ class _Rules:
                 # The import refuses both: nothing is added to one by hand.
                 return MemberRuleErrorKind.NOT_ALLOWED
             case CollectionKind.SELECTION:
-                return (
-                    MemberRuleErrorKind.PRIVATE_MEDIA
-                    if resolved.member_id in self.private_media
-                    else None
-                )
+                return None
             case CollectionKind.EVENT if self.other_event(resolved) is not None:
                 return MemberRuleErrorKind.IN_ANOTHER_EVENT
             case CollectionKind.EVENT if closes_cycle(
@@ -125,14 +111,11 @@ def check_member_rules(
     kind: CollectionKind,
     resolved: tuple[ResolvedEntry, ...],
     index: GalleryIndex,
-    *,
-    private: bool,
 ) -> tuple[MemberRuleError, ...]:
     """
     Return an error for each resolved entry the collection must not hold.
 
-    *kind* is the collection's, and *private* whether its own name carries the
-    ``[private]`` tag. Events are followed as *index* holds them.
+    *kind* is the collection's. Events are followed as *index* holds them.
     """
     events = {
         col.collection_id: col
@@ -149,7 +132,6 @@ def check_member_rules(
                 for event_id, event in events.items()
             },
         ),
-        frozenset() if private else _private_media_ids(index),
     )
     return tuple(
         MemberRuleError(

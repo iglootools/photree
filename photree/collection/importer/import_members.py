@@ -22,7 +22,6 @@ from photree.collection.importer.selection import (
     SelectionError,
     read_selection,
 )
-from photree.collection.naming import parse_collection_name
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
@@ -233,7 +232,6 @@ def plan_collection_import(
         kind,
         resolution.resolved,
         index,
-        private=parse_collection_name(collection_dir.resolve().name).private,
     )
     return CollectionImportPlan(
         result=CollectionImportResult(

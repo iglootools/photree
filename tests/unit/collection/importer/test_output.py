@@ -41,18 +41,6 @@ class TestFormatMemberRuleError:
         [
             (
                 MemberRuleError(
-                    "IMG_0001.HEIC",
-                    MemberRuleErrorKind.PRIVATE_MEDIA,
-                    MemberType.IMAGE,
-                    MediaId("photo"),
-                ),
-                (
-                    "[IMG_0001.HEIC] image from a private album: a selection without "
-                    "the [private] tag cannot hold it"
-                ),
-            ),
-            (
-                MemberRuleError(
                     "2024 - Faves",
                     MemberRuleErrorKind.MEMBERSHIP_CYCLE,
                     MemberType.COLLECTION,

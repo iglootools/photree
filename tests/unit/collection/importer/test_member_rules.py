@@ -26,7 +26,7 @@ _BEST = CollectionId("best")
 _PHOTO = MediaId("photo-1")
 
 
-_PRIVATE_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, MediaKey("0001"))
+_MEDIA = ScannedMedia(_PHOTO, MemberType.IMAGE, None, MediaKey("0001"))
 
 _INDEX = GalleryIndex(
     albums=(
@@ -36,8 +36,7 @@ _INDEX = GalleryIndex(
             _SECRET,
             "2024-07-15 - Secret [private]",
             "2024-07-15",
-            (_PRIVATE_MEDIA,),
-            private=True,
+            (_MEDIA,),
         ),
     ),
     collections=(
@@ -69,7 +68,6 @@ def _kinds(
     collection_id: CollectionId,
     kind: CollectionKind,
     *entries: ResolvedEntry,
-    private: bool = False,
 ) -> list[tuple[str, MemberRuleErrorKind]]:
     return [
         (e.entry, e.kind)
@@ -78,7 +76,6 @@ def _kinds(
             kind,
             entries,
             _INDEX,
-            private=private,
         )
     ]
 
@@ -116,7 +113,6 @@ class TestEvents:
             CollectionKind.EVENT,
             (entry,),
             _INDEX,
-            private=False,
         ) == (
             MemberRuleError(
                 _TAKEN,
@@ -156,10 +152,7 @@ class TestSelections:
             _entry(MemberType.COLLECTION, _BEST),
         ) == [(_BEST, MemberRuleErrorKind.NOT_ALLOWED)]
 
-    def test_media_of_a_private_album_needs_a_private_selection(self) -> None:
+    def test_takes_media_of_a_private_album(self) -> None:
         photo = _entry(MemberType.IMAGE, _PHOTO)
 
-        assert _kinds(_BEST, CollectionKind.SELECTION, photo) == [
-            (_PHOTO, MemberRuleErrorKind.PRIVATE_MEDIA),
-        ]
-        assert _kinds(_BEST, CollectionKind.SELECTION, photo, private=True) == []
+        assert _kinds(_BEST, CollectionKind.SELECTION, photo) == []

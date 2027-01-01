@@ -202,24 +202,12 @@ class TestCheckSelection:
             CollectionIssueCode.MISSING_COLLECTION,
         }
 
-    @pytest.mark.parametrize(
-        ("name", "codes"),
-        [
-            ("Best", [CollectionIssueCode.PUBLIC_SELECTION_HAS_PRIVATE_MEDIA]),
-            ("Best [private]", []),
-        ],
-    )
-    def test_private_media_needs_a_private_selection(
-        self,
-        tmp_path: Path,
-        name: str,
-        codes: list[CollectionIssueCode],
-    ) -> None:
+    def test_public_selection_may_hold_private_media(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         album_dir, _ = make_gallery_album(gallery, "2024-07-14 - One [private]")
-        selection, _ = make_selection(gallery, name, images=[_add_image(album_dir)])
+        selection, _ = make_selection(gallery, "Best", images=[_add_image(album_dir)])
 
-        assert _codes(selection, gallery) == codes
+        assert _codes(selection, gallery) == []
 
 
 class TestCheckEra:

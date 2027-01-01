@@ -190,8 +190,6 @@ class ScannedAlbum:
     dir_name: str
     album_date: str | None
     media: tuple[ScannedMedia, ...]
-    # Whether the album's name carries the [private] tag, which its media share.
-    private: bool = False
 
 
 @dataclass(frozen=True)
@@ -259,7 +257,6 @@ def _scanned_album(
             parsed.date if parsed is not None and is_valid_date(parsed.date) else None
         ),
         media=media,
-        private=parsed is not None and parsed.private,
     )
 
 
@@ -339,7 +336,7 @@ def scan_gallery(gallery_dir: Path) -> GalleryIndex:
 
     Importing into a collection changes only the albums and collections the index
     holds for it (see :func:`with_members`); everything else (IDs, names,
-    media keys, private tags) stays as scanned for every collection of a batch.
+    media keys) stays as scanned for every collection of a batch.
     An album or collection whose metadata cannot be read is left out and
     listed in ``unreadable_albums`` / ``unreadable_collections``.
     """

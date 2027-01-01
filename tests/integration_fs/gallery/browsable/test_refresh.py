@@ -293,14 +293,28 @@ class TestBrowsableRefreshTree:
         }
         assert shown("private") == {home.name: home.resolve()}
 
-    def test_selection_shows_media_of_a_private_event_in_the_private_half(
+    @pytest.mark.parametrize(
+        ("selection", "public"),
+        [
+            ("Best", ["2024-07-14 - Lake - main - IMG_0001.jpg"]),
+            # A private selection hides even what is public elsewhere.
+            ("Best [private]", []),
+        ],
+    )
+    def test_selection_shows_private_media_in_the_private_half_only(
         self,
         tmp_path: Path,
+        selection: str,
+        public: list[str],
     ) -> None:
         gallery = make_gallery(tmp_path)
         media = {}
         albums = {}
-        for name in ("2024-07-14 - Lake", "2024-07-15 - Party"):
+        for name in (
+            "2024-07-14 - Lake",
+            "2024-07-15 - Party",
+            "2024-07-16 - Home [private]",
+        ):
             album_dir, albums[name] = _setup_album(gallery, name)
             media[name] = generate_media_id()
             save_media_metadata(
@@ -318,22 +332,24 @@ class TestBrowsableRefreshTree:
             "2024-07-15 - Night [private]",
             albums=[albums["2024-07-15 - Party"]],
         )
-        make_selection(gallery, "Best", images=list(media.values()))
+        make_selection(gallery, selection, images=list(media.values()))
 
         assert refresh_browsable(gallery).success
 
         selections = {
-            half: [
+            half: sorted(
                 p.name
-                for p in (
-                    gallery / BROWSABLE_DIR / half / "selections/Best/images"
-                ).iterdir()
-            ]
+                for p in (gallery / BROWSABLE_DIR / half / "selections").glob(
+                    "*/images/*",
+                )
+            )
             for half in ("public", "private")
         }
         assert selections == {
-            "public": ["2024-07-14 - Lake - main - IMG_0001.jpg"],
-            "private": ["2024-07-15 - Party - main - IMG_0001.jpg"],
+            "public": public,
+            "private": sorted(
+                {f"{name} - main - IMG_0001.jpg" for name in media} - set(public),
+            ),
         }
 
 

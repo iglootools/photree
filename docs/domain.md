@@ -792,18 +792,16 @@ the selections of the event: one of them may be this selection.
 
 The `[private]` tag keeps an album or a collection out of `browsable/public/`.
 
-- **A public collection may hold private albums and events.** They are
-  left out of it under `browsable/public/`.
-- **A public selection holds no media from a private album.** `collection
-  import` refuses it, and the check reports it.
-- **What a private event holds is private**, whatever its own name says, and
-  media picked from it is left out of a selection under `browsable/public/`.
-- **A private era or theme** may hold public albums and events, which stay
-  public themselves.
-
-**Why media are treated more strictly:** an album is private by its own name, so
-a collection that lists it reveals nothing. A photo has no tag of its own, and
-is easily picked without noticing where it came from.
+- **A public collection may hold anything**, private or not. What is private in
+  it is shown under `browsable/private/` only, and the rest under
+  `browsable/public/`, at the same path. So a selection of the best photos of a
+  trip needs no second one for the private ones.
+- **A private collection is shown under `browsable/private/` only**, with all it
+  holds. What is public in it stays public at its other places.
+- **What a private event holds is private everywhere**, whatever its own name
+  says.
+- **An image or a video is as private as its album**, since it has no tag of its
+  own.
 
 ## GPS Track
 
