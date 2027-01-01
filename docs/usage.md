@@ -448,7 +448,7 @@ has:
 
 ```bash
 photree gallery list-metadata-suggestions
-photree gallery list-albums --output csv --output-file albums.csv
+photree gallery list-albums --output csv --file albums.csv
 ```
 
 To keep the list of activities short, look at those in use and merge the ones
