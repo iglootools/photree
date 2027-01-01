@@ -465,7 +465,7 @@ album metadata set` and `edit`. photree uses it and never writes it by itself.
 - **Its places**, as boxes, are where it was. Without them, that is the box
   around the photos and videos that have a position, which photree works out by
   itself. They are only written by hand, for the albums whose files have no
-  position.
+  position, in [`location.yaml`](./internals.md#curatedlocationyaml).
 - **Its people** are who was there, each by the ID they have in
   [the gallery](#people).
 

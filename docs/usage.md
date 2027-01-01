@@ -521,7 +521,8 @@ where at least that many of them were, in
 ### Edit and Back Up Curated Files
 
 The files you write about an album, such as `location.yaml`, are in its
-`.photree/curated/`. To back them up, or to edit many of them at once, copy them
+`.photree/curated/`. [internals.md](./internals.md#curatedmetadatayaml) gives
+the format of each. To back them up, or to edit many of them at once, copy them
 all to a new directory, then back:
 
 ```bash

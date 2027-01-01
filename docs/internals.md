@@ -694,6 +694,66 @@ the archive, and IDs shared by two items.
 Albums are loaded in bulk by every gallery command, and most only need the
 album ID: keeping the per-item IDs out of `album.yaml` keeps that load small.
 
+#### `curated/metadata.yaml`
+
+What an album is of. `album metadata set --kind` and `album metadata edit` write
+it, as may the user:
+
+```yaml
+kind: miscellaneous
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string, optional | `event`, which an album is when nothing is said, or `miscellaneous` for pictures only kept together |
+
+photree keeps whatever else the curated files hold, comments included: it adds,
+changes or removes single lines, and refuses a file laid out so that it cannot.
+
+#### `curated/activities.yaml`
+
+What was done, and the GPS tracks that recorded it:
+
+```yaml
+activities:
+- type: hiking
+- type: meal
+recorded:
+- gps-track: gps-track_CGfDXY8hcYzXeZjaxPrrn
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `activities[].type` | string | an activity, for the filters of the themes |
+| `recorded[].gps-track` | string | external ID of a GPS track, or of one of its recordings |
+
+An entry may say more in fields of its own, which photree ignores.
+
+#### `curated/location.yaml`
+
+Where the album was, for the regions of the themes. Nothing but the user writes
+it, for an album whose files have no position:
+
+```yaml
+areas:
+- south: 51.31     # decimal degrees
+  west: -116.23
+  north: 51.37
+  east: -116.15
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `areas` | list | boxes used in place of [the one around the located files](#album-bounds) |
+| `areas[].south`, `areas[].north` | float | latitudes of the lower and upper edges |
+| `areas[].west`, `areas[].east` | float | longitudes of the left and right edges; `west` is above `east` when the box crosses the 180th meridian |
+
+#### `curated/people.yaml`
+
+The gallery's file lists everyone the user named, with an ID. An album's file
+lists the IDs of those who were there. Both, and the gallery's
+`people-groups.yaml`, are shown in [domain.md — People](./domain.md#people).
+
 #### `collection.yaml`
 
 ```yaml
