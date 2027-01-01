@@ -1,6 +1,5 @@
 """What both image engines do alike, and which one a system gets."""
 
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,6 +10,7 @@ from photree.imageengine.engine import ImageEngine, ImageEngineError, ImageSize
 from photree.imageengine.engines import local_image_engine
 from photree.imageengine.pillow import PillowEngine
 from photree.imageengine.sips import SipsEngine
+from tests._runtime import Capability
 from tests.dng_files import DNG_SIZE, write_dng
 
 _CAPTURED = "2024:07:14 10:00:00"
@@ -21,14 +21,10 @@ _RED, _BLUE = (200, 40, 40), (40, 40, 200)
 
 ENGINES = [
     pytest.param(PillowEngine(), id="pillow"),
-    # By system and not by whether it is installed: a Mac without sips fails.
     pytest.param(
         SipsEngine(),
         id="sips",
-        marks=pytest.mark.skipif(
-            sys.platform != "darwin",
-            reason="sips is part of macOS",
-        ),
+        marks=pytest.mark.needs(Capability.SIPS),
     ),
 ]
 

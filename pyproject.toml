@@ -207,6 +207,7 @@ combine-as-imports = true
 
 [tool.pytest.ini_options]
 markers = [
+  "needs(*capabilities): runs only where they are provided (docs/test-runtimes.md)",
   "weekly: left to the weekly runs, unless --weekly is given (docs/guidelines/testing.md)",
 ]
 filterwarnings = [
@@ -406,6 +407,10 @@ paths = ["tests/integration_fs/"]
 
 # The generator of what only photree has, in tools/iglootools-photree/.
 # `iglootools repo checks lint` checks what it writes.
+[tool.iglootools.commands.gen.testmatrix]
+run = "iglootools-photree docs test-matrix"
+description = "Regenerate the matrix of tests and test runtimes in docs/test-runtimes.md"
+
 [tool.iglootools.commands.gen.configdocs]
 run = "iglootools-photree docs config-reference"
 description = "Regenerate the config field tables in docs/config-reference.md"

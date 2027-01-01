@@ -76,6 +76,7 @@ photree needs. The ones every iglootools project shares are in `iglootools`.
 
 | Command | What it does | Run by |
 |---|---|---|
+| `iglootools-photree docs test-matrix` | regenerates [the matrix of tests and test runtimes](test-runtimes.md#the-matrix) | `iglootools repo checks gen testmatrix` |
 | `iglootools-photree docs config-reference` | regenerates the field tables of [the configuration reference](config-reference.md) | `iglootools repo checks gen configdocs` |
 
 It is a package of its own, in

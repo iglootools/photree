@@ -1,4 +1,3 @@
-import shutil
 from pathlib import Path
 
 import pytest
@@ -15,13 +14,7 @@ from tests.testkit import (
     write_file,
 )
 
-requires_exiftool = pytest.mark.skipif(
-    shutil.which("exiftool") is None,
-    reason="exiftool not installed",
-)
 
-
-@requires_exiftool
 class TestAlbumCheckExifDateMismatch:
     def test_mismatch_fails_the_check_by_default(self, tmp_path: Path) -> None:
         runtime = real_exiftool_runtime()

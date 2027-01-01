@@ -14,6 +14,7 @@ Read it before writing a test. To run the suites, see
 - [Rules](#rules)
   - [Mark as weekly what a pull request should not wait for](#mark-as-weekly-what-a-pull-request-should-not-wait-for)
   - [Run a weekly workflow on the branch that changes what it covers](#run-a-weekly-workflow-on-the-branch-that-changes-what-it-covers)
+  - [Say what a test needs, never skip it by hand](#say-what-a-test-needs-never-skip-it-by-hand)
 - [Patches](#patches)
 - [Known gaps](#known-gaps)
 <!-- tocstop -->
@@ -22,7 +23,7 @@ Read it before writing a test. To run the suites, see
 
 | Suite | Check | What goes in it | Needs |
 |---|---|---|---|
-| `tests/unit/`, and `tests/iglootools_photree/` for [our own commands](../building-and-testing.md#commands-of-our-own) | `test unit` | Tests that need only memory or a temporary directory | Nothing; those of the real `exiftool` are skipped without it, and those of the real `sips` outside macOS |
+| `tests/unit/`, and `tests/iglootools_photree/` for [our own commands](../building-and-testing.md#commands-of-our-own) | `test unit` | Tests that need only memory or a temporary directory | `exiftool`, and what else [the test runtime](../test-runtimes.md) provides |
 | `tests/integration_fs/` | `test integration-fs` | Tests that build albums or galleries on disk, or run the CLI | A filesystem with hard links; the rest as above |
 
 Unit tests run in parallel, so they share no state: each writes under its own
@@ -75,6 +76,17 @@ Pull requests run on Linux only. Before the merge, run:
 
 **Not checked:** judgement.
 
+### Say what a test needs, never skip it by hand
+
+Mark a test that needs more than Python and a directory, such as `exiftool`,
+with [what it needs](../test-runtimes.md#what-a-test-needs). Do not skip it with
+`skipif` when that is missing.
+
+**Why:** a runtime that loses something would otherwise skip its tests and stay
+green.
+
+**Not checked:** judgement.
+
 ## Patches
 
 | File | What it replaces | Category | Why | Retires when |
@@ -89,6 +101,6 @@ says nothing of these:
 | Not covered | Why | What covers it instead |
 |---|---|---|
 | Conversions by the real `sips`, on a pull request | `sips` is part of macOS, and its tests are skipped elsewhere | The weekly `test-macos.yml`, and `iglootools repo checks preflight` on a Mac |
-| Renaming the current directory, on a Windows drive | It fails there, and the [installation guide](../installation.md#windows-in-wsl2) says so | Nothing automated |
+| Renaming the current directory, on a Windows drive | It [fails there](../test-runtimes.md#the-matrix), and the [installation guide](../installation.md#windows-in-wsl2) says so | Nothing automated |
 | Most of the DNG photos that cameras write, anywhere | The tests convert those they write themselves and, weekly, two real ones | Nothing automated |
 | Face detection by the real InsightFace model, anywhere | The model is a download of about 288 MB, so tests inject a fake detector | Nothing automated |

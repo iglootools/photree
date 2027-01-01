@@ -6,7 +6,6 @@ JPEGs only, and their galleries have faces off.
 """
 
 import csv
-import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -225,10 +224,6 @@ class TestCommands:
         event = gallery / "browsable/public/timeline/2024/2024-07-14 - Trip"
         assert [p.name for p in event.iterdir()] == ["2024-07-14 - Lake"]
 
-    @pytest.mark.skipif(
-        shutil.which("exiftool") is None,
-        reason="exiftool not installed",
-    )
     @pytest.mark.parametrize("link_mode", [LinkMode.HARDLINK, LinkMode.COPY])
     def test_fix_exif_reaches_every_view(
         self,

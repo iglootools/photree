@@ -74,7 +74,7 @@ version is left out would be upgraded, and its new formats never tried.
 | The programs it runs, if any | `photree/common/sysdeps.py`, with their purpose and how to install them |
 | The libraries it imports, if any | `dependencies` in `pyproject.toml`, under the marker of its systems, and the `dev` group without a marker |
 | Their licenses | [installation.md](../installation.md#licenses-of-the-linux-image-libraries), when one asks something of the users |
-| The tests all engines pass | `ENGINES` in `tests/unit/imageengine/test_engines.py`, skipped by system and not by whether it is installed |
+| The tests all engines pass | `ENGINES` in `tests/unit/imageengine/test_engines.py`, marked with [what the engine needs](../test-runtimes.md#what-a-test-needs) |
 | What is particular to it | a test module of its own, beside it |
 | A system no workflow runs on | a weekly workflow, listed in [continuous-integration.md](../continuous-integration.md#workflows) |
 | What it converts, and what it loses | the table in [features.md](../features.md#image-conversion) |

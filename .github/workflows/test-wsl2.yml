@@ -49,18 +49,16 @@ jobs:
         env:
           # renovate: datasource=github-releases depName=jdx/mise
           version: 2026.12.15
-        run: wsl --distribution Ubuntu-26.04 --user root -- bash tests/_runtimes/wsl2/set-up-distribution.sh $env:version
+        run: wsl --distribution Ubuntu-26.04 --user root -- bash tests/_runtime/wsl2/set-up-distribution.sh $env:version
       # In a step of its own: PowerShell only reports the failure of the last command of a step.
       - name: Restart the distribution
         run: wsl --terminate Ubuntu-26.04
       - run: wsl --distribution Ubuntu-26.04 --cd /home/tester/photree -- mise install --locked
       - run: wsl --distribution Ubuntu-26.04 --cd /home/tester/photree -- mise exec -- uv run --no-sync iglootools repo checks test
       # Albums on a Windows drive, where hard links and directory swaps are those of NTFS.
-      # Without the test that renames the current directory: WSL then no longer finds the files
-      # in it, as docs/installation.md tells users.
       - name: Test albums on a Windows drive
         run: >-
           wsl --distribution Ubuntu-26.04 --cd /home/tester/photree --
-          mise exec -- uv run --no-sync pytest --basetemp=/mnt/c/photree-tests/run
-          --deselect tests/integration_fs/album/cli/test_split_cmd.py::TestAlbumOfOneDay::test_the_current_directory_can_be_split
+          mise exec -- uv run --no-sync pytest
+          --test-runtime wsl2-windows-drive --basetemp=/mnt/c/photree-tests/run
           tests/integration_fs/album tests/integration_fs/gallery

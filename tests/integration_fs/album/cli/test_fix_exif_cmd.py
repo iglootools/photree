@@ -1,4 +1,3 @@
-import shutil
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -10,11 +9,6 @@ import pytest
 from photree.album.exif import TIMESTAMP_TAGS
 from photree.common.exif import read_exif_timestamps, set_exif_date_time
 from tests.fakes import invoke_cli
-
-requires_exiftool = pytest.mark.skipif(
-    shutil.which("exiftool") is None,
-    reason="exiftool not installed",
-)
 
 
 def _jpeg(path: Path) -> Path:
@@ -57,7 +51,6 @@ class TestFlagSelection:
         assert "Invalid timestamp" in result.output
 
 
-@requires_exiftool
 class TestExecution:
     def test_success_prints_check_after_work(self, tmp_path: Path) -> None:
         img = _jpeg(tmp_path / "a.jpg")
@@ -98,7 +91,6 @@ def _date_of(path: Path) -> datetime | None:
     return ts
 
 
-@requires_exiftool
 class TestDryRun:
     @pytest.mark.parametrize(
         ("option", "value", "new_value"),
@@ -147,7 +139,6 @@ class TestDryRun:
         assert _date_of(img) is None
 
 
-@requires_exiftool
 class TestReport:
     def test_shift_reports_old_and_new_dates(self, tmp_path: Path) -> None:
         img = _dated_jpeg(tmp_path / "a.jpg")
@@ -159,7 +150,6 @@ class TestReport:
         assert _date_of(img) == datetime(2024, 7, 20, 16, 55, 20)
 
 
-@requires_exiftool
 class TestPartialFailure:
     def test_shift_reports_only_the_file_it_could_not_write(
         self,
