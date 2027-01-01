@@ -7,6 +7,8 @@
   plugin
 - [docs/building-and-testing.md](docs/building-and-testing.md) — follow to run
   the unit and integration tests, format and lint
+- [docs/test-runtimes.md](docs/test-runtimes.md) — look up which tests run on
+  which system, or say what a new test needs
 - [docs/continuous-integration.md](docs/continuous-integration.md) — look up
   what each workflow runs, and the GitHub settings the repository depends on
 - [docs/releasing-and-publishing.md](docs/releasing-and-publishing.md) — follow

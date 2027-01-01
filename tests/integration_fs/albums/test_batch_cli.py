@@ -1,4 +1,3 @@
-import shutil
 from pathlib import Path
 
 import pytest
@@ -235,13 +234,6 @@ class TestRunBatchCheck:
         assert "2 failed" in result.output
 
 
-requires_exiftool = pytest.mark.skipif(
-    shutil.which("exiftool") is None,
-    reason="exiftool not installed",
-)
-
-
-@requires_exiftool
 class TestBatchCheckExifDateMatch:
     def test_refreshing_the_cache_does_not_run_the_disabled_date_match(
         self,

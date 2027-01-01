@@ -7,9 +7,14 @@ from typing import NoReturn
 
 import pytest
 
+from tests._runtime import add_runtime_option, selected_runtime
+from tests._runtime.capabilities import missing, needs_of, skip_what_cannot_run
+from tests._runtime.not_run import LACKING, count_lacking, format_not_run
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:  # noqa: DC02 -- pytest calls it
-    """Add ``--weekly``, which the weekly workflows pass."""
+    """Add ``--test-runtime``, and ``--weekly``, which the weekly workflows pass."""
+    add_runtime_option(parser)
     parser.addoption(
         "--weekly",
         action="store_true",
@@ -21,13 +26,36 @@ def pytest_collection_modifyitems(  # noqa: DC02 -- pytest calls it
     config: pytest.Config,
     items: list[pytest.Item],
 ) -> None:
-    """Leave out the tests marked weekly, unless they were asked for."""
+    """
+    Run each test where what it needs is provided.
+
+    Those marked weekly are left out, unless they were asked for.
+    """
+    runtime = selected_runtime(config)
+    skip_what_cannot_run(items, runtime)
+    for item in items:
+        lacking = missing(needs_of(item), runtime)
+        item.user_properties.extend((LACKING, need.value) for need in lacking)
     if config.getoption("--weekly"):
         return
     left_out = [i for i in items if i.get_closest_marker("weekly") is not None]
     if left_out:
         config.hook.pytest_deselected(items=left_out)
         items[:] = [i for i in items if i not in left_out]
+
+
+def pytest_terminal_summary(  # noqa: DC02 -- pytest calls it
+    terminalreporter: pytest.TerminalReporter,
+    config: pytest.Config,
+) -> None:
+    """Say which tests the runtime could not run."""
+    lacking = count_lacking(
+        p
+        for report in terminalreporter.getreports("skipped")
+        for p in report.user_properties
+    )
+    for line in format_not_run(lacking, selected_runtime(config)):
+        terminalreporter.write_line(line, yellow=True)
 
 
 @pytest.fixture

@@ -1,6 +1,5 @@
 """The ``album split`` command, end to end, with capture times read from a fake."""
 
-import shutil
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
@@ -21,6 +20,7 @@ from photree.album.store.protocol import CURATED_DIR
 from photree.collection.store.metadata import load_collection_metadata
 from photree.common.exif import set_exif_date_time
 from photree.foundation.layout import PHOTREE_DIR
+from tests._runtime import Capability
 from tests.fakes import (
     WRITTEN_TIMESTAMPS_RUNTIME,
     RecordingAlbumsRefresh,
@@ -137,6 +137,7 @@ class TestAlbumOfOneDay:
         assert "2024-07-14 - 02 - Lake (main: 2)" in output
         assert tree_snapshot(tmp_path) == before
 
+    @pytest.mark.needs(Capability.RENAMING_CURRENT_DIR)
     def test_the_current_directory_can_be_split(
         self,
         tmp_path: Path,
@@ -568,7 +569,6 @@ class TestUndatedMedia:
         assert "No capture date, placed beside the photo before it: main: 1" in output
 
 
-@pytest.mark.skipif(shutil.which("exiftool") is None, reason="exiftool not installed")
 def test_split_reads_real_exif_dates(tmp_path: Path) -> None:
     album = tmp_path / "2024-07-14 - Lake"
     archive = album / "std-main/orig-img"

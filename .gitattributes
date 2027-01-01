@@ -2,5 +2,5 @@
 # statistics. See mise.md in iglootools/common.
 demo/demo-magic.sh linguist-vendored
 
-# test-wsl2.yml runs it from a checkout made on Windows, where git would end its lines with CRLF.
-tests/_runtimes/wsl2/*.sh text eol=lf
+# A Windows checkout would otherwise end the lines of the scripts WSL2 runs with CRLF.
+*.sh text eol=lf

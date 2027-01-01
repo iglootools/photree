@@ -1,5 +1,4 @@
 import json
-import shutil
 import subprocess
 from collections.abc import Callable, Mapping
 from datetime import datetime, timedelta
@@ -29,11 +28,7 @@ from photree.common.exif import (
     write_exif_date,
     write_exif_date_changes,
 )
-
-requires_exiftool = pytest.mark.skipif(
-    shutil.which("exiftool") is None,
-    reason="exiftool not installed",
-)
+from tests._runtime import Capability
 
 
 def _extract_timestamp(metadata: Mapping[str, object]) -> datetime | None:
@@ -125,10 +120,7 @@ class TestTryStartExiftool:
     def test_returns_none_when_not_installed(self) -> None:
         assert try_start_exiftool(which=lambda _name: None) is None
 
-    @pytest.mark.skipif(
-        shutil.which("exiftool") is None,
-        reason="exiftool not installed",
-    )
+    @pytest.mark.needs(Capability.EXIFTOOL)
     def test_returns_helper_when_installed(self) -> None:
         et = try_start_exiftool()
         assert et is not None
@@ -212,7 +204,7 @@ def _dates(path: Path) -> dict[str, object]:
     return {key: value for key, value in entry.items() if key != "SourceFile"}
 
 
-@requires_exiftool
+@pytest.mark.needs(Capability.EXIFTOOL)
 class TestExifWriting:
     def test_write_exif_date_keeps_time(self, tmp_path: Path) -> None:
         img = _jpeg(tmp_path / "a.jpg")

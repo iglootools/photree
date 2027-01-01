@@ -16,8 +16,8 @@ How to get a machine ready to work on photree's code. To only use photree, see
 
    - **graphviz**: the `depgraph` lint and generator draw the Module Overview
      with it, so `iglootools repo checks lint` and `preflight` fail without it.
-   - **exiftool**: the EXIF tests skip without it, so a local run passes having
-     tested less than CI, which installs both.
+   - **exiftool**: the tests that read or write dates
+     [fail without it](test-runtimes.md#what-a-test-needs).
 
    On Linux, install `graphviz` and `libimage-exiftool-perl` instead, as the
    `preflight` workflow does.
