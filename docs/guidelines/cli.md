@@ -242,7 +242,7 @@ photree's form of
 [cli.md › Provide preflight checks and troubleshooting commands](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#provide-preflight-checks-and-troubleshooting-commands):
 anything that shells out to `exiftool`, or converts images, resolves its
 requirement through `clihelpers/sysdeps.py` (`import_deps()`, `refresh_deps()`,
-`face_detection_deps()`, `EXIF_DEPS`).
+`face_detection_deps()`, `check_deps()`, `EXIF_DEPS`).
 
 **Why:** a requirement written inline at the call site is missed when a new
 binary is added.

@@ -40,6 +40,7 @@ from photree.album.check.ios.sidecar import SidecarCheck, SidecarIssue, SidecarI
 from photree.album.check.jpeg import AlbumJpegIntegrityResult, JpegCheck
 from photree.album.check.leftovers import AlbumLeftoversCheck
 from photree.album.check.media_metadata import MediaMetadataCheck
+from photree.album.check.output.derived import unsupported_images_report
 from photree.album.check.output.fixes import suggest_exif_fixes
 from photree.album.check.std import (
     DuplicateStem,
@@ -99,6 +100,8 @@ def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> s
             return "interrupted import"
         case AlbumCheckWarningKind.TEMP_FILES:
             return "temporary files"
+        case AlbumCheckWarningKind.UNSUPPORTED_IMAGES:
+            return "unsupported images"
 
 
 def format_check_labels(
@@ -778,7 +781,11 @@ def format_album_preflight_checks(
             album_dir=album_dir,
             fatal_leftovers=fatal_leftovers,
         ),
-        _format_media_section(result, fatal_sidecar=fatal_sidecar),
+        _format_media_section(
+            result,
+            fatal_sidecar=fatal_sidecar,
+            fatal_unsupported=fatal_leftovers,
+        ),
         _format_naming_section(result, fatal_exif=fatal_exif, album_dir=album_dir),
         _format_cache_section(result, album_dir=album_dir),
     ]
@@ -874,6 +881,7 @@ def _format_media_section(
     result: AlbumPreflightResult,
     *,
     fatal_sidecar: bool,
+    fatal_unsupported: bool,
 ) -> str | None:
     if result.integrity is None and result.jpeg_check is None:
         return None
@@ -894,6 +902,16 @@ def _format_media_section(
                 *(
                     [format_jpeg_integrity_checks(result.jpeg_check)]
                     if result.jpeg_check is not None
+                    else []
+                ),
+                *(
+                    [
+                        unsupported_images_report(
+                            result.unsupported_images,
+                            icon=CROSS if fatal_unsupported else WARNING,
+                        ),
+                    ]
+                    if result.unsupported_images
                     else []
                 ),
             ],
@@ -1000,6 +1018,10 @@ def format_fatal_warnings(
                     if fatal_leftovers and result.leftovers_check is not None
                     else ()
                 )
+            ),
+            *(
+                indent(f"{CROSS} unsupported: {markup_escape(image.file_name)}")
+                for image in (result.unsupported_images if fatal_leftovers else ())
             ),
         ],
     )

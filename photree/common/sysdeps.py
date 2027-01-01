@@ -34,9 +34,9 @@ _PURPOSE: dict[SystemDependency, str] = {
 
 _INSTALL_HINT: dict[SystemDependency, str] = {
     SystemDependency.SIPS: dedent("""\
-        sips ships with macOS and cannot be installed separately; photree is
-        macOS-only today. Commands that offer --skip-heic-to-jpeg can run
-        without it."""),
+        sips ships with macOS and cannot be installed separately: if it is
+        missing, check that /usr/bin is in your PATH. Commands that offer
+        --skip-heic-to-jpeg can run without it."""),
     SystemDependency.EXIFTOOL: dedent("""\
         Install via: brew install exiftool (macOS)
         or apt install libimage-exiftool-perl (Linux)."""),

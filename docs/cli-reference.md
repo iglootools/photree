@@ -333,7 +333,7 @@ $ photree album import [OPTIONS]
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `-f, --force`: Skip preflight checks on the source directory.
 * `--replace`: Replace the edits of photos already imported, keeping their IDs.
-* `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the sips availability check).
+* `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the check that it is possible).
 * `--help`: Show this message and exit.
 
 ### `photree album init`
@@ -735,9 +735,9 @@ $ photree albums fix-ios [OPTIONS]
 
 Check system prerequisites and import tasks for batch import.
 
-Runs shared preflight checks (sips, Image Capture directory) once, then
-checks each album for non-empty to-import-{ios,std}-&lt;name&gt; staging entries.
-With --dir, a subdirectory without any staging entry is skipped, as
+Runs shared preflight checks (system dependencies, Image Capture directory)
+once, then checks each album for non-empty to-import-{ios,std}-&lt;name&gt; staging
+entries. With --dir, a subdirectory without any staging entry is skipped, as
 albums import skips it.
 
 **Usage**:
@@ -781,7 +781,7 @@ $ photree albums import [OPTIONS]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `-f, --force`: Skip preflight checks on the source directory.
-* `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the sips availability check).
+* `--skip-heic-to-jpeg`: Skip HEIC-to-JPEG conversion (and the check that it is possible).
 * `--help`: Show this message and exit.
 
 ### `photree albums init`

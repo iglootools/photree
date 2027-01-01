@@ -25,7 +25,7 @@ from photree.albums.output.check import batch_check_summary
 from photree.albums.output.step import format_step_error_labels
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, run_with_spinner
-from photree.clihelpers.sysdeps import CHECK_DEPS, EXIF_DEPS, require_system_deps
+from photree.clihelpers.sysdeps import check_deps, require_system_deps
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.output.formatting import format_flags
 from photree.common.sysdeps import WhichFn
@@ -154,7 +154,8 @@ def run_batch_check(
     ``exit_on_failure`` (the default) a failed run raises ``typer.Exit(1)``
     and an empty one ``typer.Exit(0)``; pass ``False`` to get the verdict
     back and keep going (``gallery check`` then checks collections too). A
-    missing ``sips`` always exits: it is a property of the machine.
+    missing ``exiftool`` that *refresh_exif_cache* needs always exits: it
+    is a property of the machine.
     """
     flags = _CheckFlags(
         checksum,
@@ -166,9 +167,8 @@ def run_batch_check(
         check_exif_date_match,
         refresh_exif_cache,
     )
-    # --refresh-exif-cache cannot degrade without exiftool, so it is required.
     require_system_deps(
-        (*CHECK_DEPS, *EXIF_DEPS) if refresh_exif_cache else CHECK_DEPS,
+        check_deps(refresh_exif_cache=refresh_exif_cache),
         which=which,
     )
     checked = _run_per_album_checks(

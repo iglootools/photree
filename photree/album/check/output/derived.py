@@ -1,8 +1,8 @@
 """
 Output formatting for the per-file failures of a refresh of derived data.
 
-The JPEG conversions and face detections that failed, shared by refresh,
-import and gallery import.
+The JPEG conversions and face detections that failed, and the images the image
+engine does not support, shared by refresh, import, gallery import and check.
 
 Formatters return unindented lines; nested detail lines are indented relative
 to their heading with :func:`~photree.common.output.formatting.indent`, and the call
@@ -14,13 +14,17 @@ source names, paths, filenames, issue messages) is escaped with
 result with markup enabled and must not escape it again.
 """
 
+from collections.abc import Sequence
+
 from photree.album.faces.failures import FaceFailure
 from photree.album.faces.output import format_face_failures
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.output import format_jpeg_failure
 from photree.album.store.media_source import MediaSourceName
+from photree.album.unsupported import UnsupportedImage
 from photree.common.output.formatting import (
     CROSS,
+    WARNING,
     indent,
     markup_escape,
 )
@@ -95,6 +99,37 @@ def derived_failures_report(
                 ]
                 if face_failures
                 else []
+            ),
+        ],
+    )
+
+
+def unsupported_images_report(
+    images: Sequence[UnsupportedImage],
+    *,
+    icon: str = WARNING,
+) -> str:
+    """
+    Format the images an image engine cannot read, as Rich markup.
+
+    One line per image, under what it was to be made into. The user is told that
+    the images are fine, and what would convert them.
+    """
+    engines = ", ".join(dict.fromkeys(image.engine for image in images))
+    return "\n".join(
+        [
+            (
+                f"{icon} {len(images)} image(s) not supported by the image engine"
+                f" ({markup_escape(engines)})"
+            ),
+            *(
+                indent(markup_escape(f"{image.directory}: {image.file_name}"), 2)
+                for image in images
+            ),
+            indent(
+                "The images themselves are kept, and so is the JPEG of each that had "
+                "one.\nRefresh the album on a Mac, or with a later release of photree, "
+                "to convert them.",
             ),
         ],
     )

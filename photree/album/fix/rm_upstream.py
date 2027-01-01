@@ -19,7 +19,7 @@ from photree.album.formats import IMG_EXTENSIONS
 from photree.album.jpeg import jpeg_name
 from photree.album.store.file_matching import find_files_by_key
 from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
-from photree.album.store.needs_rebuild import needs_rebuild
+from photree.album.store.needs_rebuild import needs_rebuild, read_unsupported
 from photree.common.filechanges import delete_files
 from photree.common.fs import list_files
 
@@ -76,17 +76,20 @@ class RmUpstreamRebuildNeededError(ValueError):
 
     Raised before anything is deleted, whatever ``force`` says: the files
     missing from *directories* were never written, so they are not deletions.
-    Refreshing the album rebuilds the directories.
+    Refreshing the album rebuilds the directories, except those also in
+    *unsupported*: they lack the JPEGs of images the image engine cannot read.
     """
 
     def __init__(
         self,
         media_source: MediaSourceName,
         directories: tuple[str, ...],
+        unsupported: tuple[str, ...] = (),
     ) -> None:
         """Build the error from the media source and the directories to rebuild."""
         self.media_source = media_source
         self.directories = directories
+        self.unsupported = unsupported
         super().__init__(
             f"{', '.join(directories)} of media source {media_source!r} "
             "have to be rebuilt: a refresh failed or was interrupted",
@@ -139,11 +142,17 @@ class RmUpstreamPlan:
     archive_video_keys: frozenset[MediaKey]
     skipped: tuple[RmUpstreamSkip, ...]
     dirs_to_rebuild: tuple[str, ...]
+    unsupported_dirs: tuple[str, ...] = ()
+    """Those of *dirs_to_rebuild* that only lack images the engine cannot read."""
 
     def rebuild_needed(self) -> RmUpstreamRebuildNeededError | None:
         """Return the error to raise if a signal dir has to be rebuilt, else None."""
         return (
-            RmUpstreamRebuildNeededError(self.ms.name, self.dirs_to_rebuild)
+            RmUpstreamRebuildNeededError(
+                self.ms.name,
+                self.dirs_to_rebuild,
+                self.unsupported_dirs,
+            )
             if self.dirs_to_rebuild
             else None
         )
@@ -302,6 +311,9 @@ def plan_rm_upstream(
             subdir
             for subdir in (ms.img_dir, ms.jpg_dir, ms.vid_dir)
             if needs_rebuild(album_dir, subdir)
+        ),
+        unsupported_dirs=(
+            (ms.jpg_dir,) if read_unsupported(album_dir, ms.jpg_dir) is not None else ()
         ),
     )
 

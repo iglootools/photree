@@ -8,6 +8,7 @@ import typer
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import album_runtime_of
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.album.faces.output import format_face_failures
 from photree.album.faces.refresh import (
     FaceRefreshResult,
@@ -101,6 +102,8 @@ def detect_faces_cmd(
         err_console.print("\nFailed images:")
         for line in format_face_failures(result.failures):
             err_console.print(indent(line), markup=False)
+    if not dry_run:
+        warn_unsupported_images([album_dir], runtime.cwd())
     # The faces found are new to the gallery even when some images failed.
     GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run).finish(
         [album_dir],
@@ -138,5 +141,10 @@ def _source_summary(ms_result: FaceSourceRefreshResult, *, dry_run: bool) -> str
                 else []
             ),
             *([f"{ms_result.failed} failed"] if ms_result.failed else []),
+            *(
+                [f"{len(ms_result.unsupported)} unsupported"]
+                if ms_result.unsupported
+                else []
+            ),
         ],
     )

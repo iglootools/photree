@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import TypedDict
 
 from photree.album.check.browsable import BrowsableDirCheck, check_browsable_dir
-from photree.album.check.jpeg import JpegCheck, check_jpeg_dir
+from photree.album.check.jpeg import JpegCheck, check_source_jpegs
 from photree.album.store.media_source import (
     KeyFn,
     MediaSource,
@@ -180,7 +180,7 @@ def check_std_media_source_integrity(
             media_extensions=ms.vid_extensions,
             **browsable_opts,
         ),
-        browsable_jpg=check_jpeg_dir(album_dir / ms.img_dir, album_dir / ms.jpg_dir),
+        browsable_jpg=check_source_jpegs(album_dir, ms),
         duplicate_stems=tuple(
             dup
             for subdir_name in ms.all_subdirs

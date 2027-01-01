@@ -11,7 +11,7 @@ from photree.album.check.browsable import (
     filter_live_photo_extras,
 )
 from photree.album.check.ios.sidecar import SidecarCheck, check_sidecars
-from photree.album.check.jpeg import JpegCheck, check_jpeg_dir
+from photree.album.check.jpeg import JpegCheck, check_source_jpegs
 from photree.album.live_photo import (
     compute_live_photo_videos,
     find_lone_videos,
@@ -317,7 +317,7 @@ def check_ios_media_source_integrity(
     return IosMediaSourceIntegrityResult(
         browsable_img=browsable_img,
         browsable_vid=browsable_vid,
-        browsable_jpg=check_jpeg_dir(album_dir / ms.img_dir, album_dir / ms.jpg_dir),
+        browsable_jpg=check_source_jpegs(album_dir, ms),
         sidecars=_check_ios_sidecars(album_dir, ms),
         duplicate_numbers=_check_ios_duplicates(album_dir, ms),
         miscategorized=(

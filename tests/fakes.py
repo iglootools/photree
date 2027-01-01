@@ -16,7 +16,7 @@ from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.faces.detect import MakeThumbnailFn, ThumbnailResult
 from photree.album.faces.protocol import EMBEDDING_DIM
 from photree.album.importer import album_import
-from photree.album.jpeg import jpeg_name
+from photree.album.jpeg import ConvertFile, jpeg_name
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.album.regroup.split import ReadTimestampsFn
 from photree.album.store.media_source import MediaKey
@@ -25,6 +25,8 @@ from photree.cli.collections_update import plan_collections_update
 from photree.cli.gallery_refresh import refresh_changed_albums, refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.common.sysdeps import SystemDependency, WhichFn
+from photree.imageengine.engine import ImageEngine, UnsupportedImageError
+from photree.imageengine.sips import SipsEngine
 
 FAKE_HOME = Path("/nonexistent/photree-test-home")
 """A home directory that does not exist: no config file, no Image Capture dir."""
@@ -36,7 +38,11 @@ def fake_which(*present: SystemDependency) -> WhichFn:
     return lambda name: f"/usr/bin/{name}" if name in names else None
 
 
-def fake_runtime(*present: SystemDependency, cpu_count: int = 2) -> Runtime:
+def fake_runtime(
+    *present: SystemDependency,
+    image_engine: ImageEngine | None = None,
+    cpu_count: int = 2,
+) -> Runtime:
     """
     Return a CLI runtime on which only *present* are installed.
 
@@ -49,8 +55,12 @@ def fake_runtime(*present: SystemDependency, cpu_count: int = 2) -> Runtime:
     that gets past the gate and then shells out still runs the real binary,
     or fails with ``FileNotFoundError`` where it is missing; either way, the
     fake media files of a test fail to convert.
+
+    What a command requires is that of *image_engine*, ``sips`` by default, on
+    every system. The conversions themselves are those of this machine's.
     """
     return Runtime(
+        image_engine=image_engine if image_engine is not None else SipsEngine(),
         which=fake_which(*present),
         home=lambda: FAKE_HOME,
         environ={},
@@ -135,15 +145,21 @@ FAKE_ORIGINAL_SIZE = (4032, 3024)
 """The ``(width, height)`` :func:`fake_make_thumbnail` reports for an original."""
 
 
-def fake_make_thumbnail(*, broken: frozenset[str] = frozenset()) -> MakeThumbnailFn:
+def fake_make_thumbnail(
+    *,
+    broken: frozenset[str] = frozenset(),
+    unsupported: frozenset[str] = frozenset(),
+) -> MakeThumbnailFn:
     """
-    Return a thumbnailer that needs no ``sips``: a black JPEG for every key.
+    Return a thumbnailer that needs no image engine: a black JPEG for every key.
 
     Keys in *broken* get a file that is not an image, which detection then
-    reports as failed.
+    reports as failed, and those in *unsupported* none.
     """
 
-    def make(key: MediaKey, file_name: str, src: Path, dst: Path) -> ThumbnailResult:  # noqa: ARG001 - MakeThumbnailFn's signature
+    def make(key: MediaKey, file_name: str, src: Path, dst: Path) -> ThumbnailResult:
+        if key in unsupported:
+            raise UnsupportedImageError(path=src, detail="unsupported", engine="fake")
         dst.parent.mkdir(parents=True, exist_ok=True)
         width, height = FAKE_THUMBNAIL_SIZE
         if key in broken:
@@ -270,3 +286,18 @@ def copy_convert_single(src: Path, dst_dir: Path) -> Path | None:
     dst = dst_dir / target
     shutil.copy(src, dst)
     return dst
+
+
+def refusing_convert(*unsupported: str, engine: str) -> ConvertFile:
+    """
+    Return :func:`copy_convert_single`, for an image engine that refuses some files.
+
+    *unsupported* are their names, and *engine* the identity it refuses them under.
+    """
+
+    def convert(src: Path, dst_dir: Path, /) -> Path | None:
+        if src.name in unsupported:
+            raise UnsupportedImageError(path=src, detail="unsupported", engine=engine)
+        return copy_convert_single(src, dst_dir)
+
+    return convert

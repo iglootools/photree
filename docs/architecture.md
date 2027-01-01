@@ -25,8 +25,10 @@ guide the design are in [README.md](../README.md).
   layer imports either.
 - **[pydantic](https://docs.pydantic.dev/)** for the metadata files: each is a
   model, read and validated in one place.
-- **exiftool**, through PyExifTool, for capture dates, and **`sips`**, part of
-  macOS, for image conversions. Both are external programs.
+- **exiftool**, through PyExifTool, for capture dates. It is an external
+  program.
+- **`sips`**, part of macOS, for image conversions, and elsewhere **Pillow**,
+  **pillow-heif** and **rawpy**.
 - **InsightFace**, **ONNX Runtime**, **FAISS** and **scikit-learn** for the
   faces. They are slow to import, so only the functions that use them do.
 
@@ -166,6 +168,7 @@ for how to change them.
   batch layer through `albums/batchcli/`, which never imports `albums/cli/`.
   The exceptions are the album-level CLI pieces other groups build on, each
   listed in the contract: `album/cli/runtime.py` (the CLI runtime),
+  `album/cli/unsupported.py` (the warning about unsupported images),
   `album/cli/import_preflight.py` (for `albums import` and `import-check`),
   and the stats tables in `album/cli/stats_output.py` and
   `collection/cli/stats_output.py` (for `albums stats`, `gallery stats` and
@@ -206,7 +209,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Layer | Packages | Contents |
 |---|---|---|
 | Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem and EXIF wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
-| Image engine | `imageengine/` | What converts images, behind one interface (`engine.py`): `sips.py` runs macOS's `sips`, and `engines.py` picks the engine of the machine |
+| Image engine | `imageengine/` | What converts images, behind one interface (`engine.py`): `sips.py` runs macOS's `sips`, `pillow.py` uses Python libraries on the other systems, and `engines.py` picks the engine of the machine. Adding one: [image-engines.md](guidelines/image-engines.md) |
 | Foundation | `foundation/` | The types every other package builds on: `ids` (the type of each kind of ID), `activity` (the type of an activity), `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `commandlog` (the lock and the log of the one command changing files), `staging` (where a command builds or sets aside directories) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |

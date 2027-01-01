@@ -74,7 +74,7 @@ class Runtime:
     """The ports of a command."""
 
     which: WhichFn = shutil.which
-    """Finds an external binary (``sips``, ``exiftool``) on ``PATH``."""
+    """Finds an external binary (such as ``exiftool``) on ``PATH``."""
     image_engine: ImageEngine = field(default_factory=local_image_engine)
     """Converts images: what a command requires depends on the one in use."""
     cwd: Callable[[], Path] = Path.cwd

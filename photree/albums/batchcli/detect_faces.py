@@ -4,6 +4,7 @@ from pathlib import Path
 
 import typer
 
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.album.faces.detect import FaceAnalyzerFactory, MakeThumbnailFn
 from photree.albums.batchcli.failures import (
     exit_if_no_albums,
@@ -74,6 +75,8 @@ def run_batch_detect_faces(
     typer.echo(
         format_dry_run(f"\n{tally}, {len(result.failures)} failed.", dry_run=dry_run),
     )
+    if not dry_run:
+        warn_unsupported_images(albums, cwd)
     finish_batch(
         result.failures,
         "detect-faces",

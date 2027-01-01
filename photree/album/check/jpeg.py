@@ -8,6 +8,7 @@ from photree.album.formats import (
     COPY_AS_IS_TO_JPEG_EXTENSIONS,
 )
 from photree.album.store.media_source import MediaSource
+from photree.album.store.needs_rebuild import read_unsupported
 from photree.common.fs import file_ext, list_files
 from photree.common.progress import FileEnd
 
@@ -54,6 +55,7 @@ def check_jpeg_dir(
     main_img_dir: Path,
     main_jpg_dir: Path,
     *,
+    unsupported: frozenset[str] = frozenset(),
     on_file_checked: FileEnd | None = None,
 ) -> JpegCheck:
     """
@@ -61,6 +63,7 @@ def check_jpeg_dir(
 
     Convertible images expect a ``.jpg`` of the same stem, and JPEG and
     PNG images expect a copy of the same name; other files expect nothing.
+    The JPEG of an *unsupported* image is not missing when it is not there.
     *on_file_checked* is called with each present (``True``), missing or
     extra (``False``) JPEG name.
     """
@@ -74,7 +77,11 @@ def check_jpeg_dir(
     }
 
     present = [name for name in sorted(expected_jpegs) if name in jpeg_files]
-    missing = [name for name in sorted(expected_jpegs) if name not in jpeg_files]
+    missing = [
+        name
+        for name, image in sorted(expected_jpegs.items())
+        if name not in jpeg_files and image not in unsupported
+    ]
     extra = sorted(jpeg_files - set(expected_jpegs.keys()))
 
     if on_file_checked:
@@ -92,6 +99,21 @@ def check_jpeg_dir(
     )
 
 
+def check_source_jpegs(album_dir: Path, ms: MediaSource) -> JpegCheck:
+    """
+    Check the JPEG directory of the media source *ms*.
+
+    Images the album records as unsupported may go without a JPEG: the warning
+    about them is :func:`photree.album.unsupported.find_unsupported_images`'s.
+    """
+    recorded = read_unsupported(album_dir, ms.jpg_dir)
+    return check_jpeg_dir(
+        album_dir / ms.img_dir,
+        album_dir / ms.jpg_dir,
+        unsupported=frozenset(recorded.files if recorded is not None else ()),
+    )
+
+
 def check_album_jpeg_integrity(
     album_dir: Path,
     media_sources: list[MediaSource],
@@ -99,10 +121,7 @@ def check_album_jpeg_integrity(
     """Only checks media sources that have a ``{name}-img/`` directory."""
     return AlbumJpegIntegrityResult(
         by_media_source=tuple(
-            (
-                ms,
-                check_jpeg_dir(album_dir / ms.img_dir, album_dir / ms.jpg_dir),
-            )
+            (ms, check_source_jpegs(album_dir, ms))
             for ms in media_sources
             if (album_dir / ms.img_dir).is_dir()
         ),

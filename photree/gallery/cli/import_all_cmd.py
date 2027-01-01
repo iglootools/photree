@@ -7,6 +7,7 @@ from typing import Annotated
 import typer
 
 from photree.album.cli.runtime import album_runtime_of
+from photree.album.cli.unsupported import warn_unsupported_images
 from photree.clihelpers.commands import Changes, Params, changes_gallery, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -172,8 +173,7 @@ def import_all_cmd(
         typer.echo("Nothing to import.")
         raise typer.Exit(code=0)
 
-    typer.echo(f"Found {len(to_import)} album(s).\n")
-    typer.echo("Import:")
+    typer.echo(f"Found {len(to_import)} album(s).\n\nImport:")
     result = run_batch_import(
         to_import,
         resolved_gallery,
@@ -204,11 +204,12 @@ def import_all_cmd(
         if not dry_run and result.imported
         else []
     )
-    placed = set(result.placed)
+    placed = _placed_albums(to_import, result)
+    warn_unsupported_images([] if dry_run else placed, cwd)
     refreshed = refresh_after_import(
         GalleryRefresh(runtime, enabled=gallery_refresh, dry_run=dry_run),
         resolved_gallery,
-        [plan.target for plan in to_import if plan.source in placed],
+        placed,
     )
 
     typer.echo(
@@ -248,6 +249,15 @@ def _resolve_albums_or_exit(
         typer.echo("No album directories found.")
         raise typer.Exit(code=0)
     return albums
+
+
+def _placed_albums(
+    to_import: list[AlbumPlan],
+    result: BatchImportResult,
+) -> list[Path]:
+    """Return where the albums that are now in the gallery are."""
+    placed = set(result.placed)
+    return [plan.target for plan in to_import if plan.source in placed]
 
 
 def _post_import_check(

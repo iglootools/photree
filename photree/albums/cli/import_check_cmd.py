@@ -191,9 +191,9 @@ def import_check_cmd(
     """
     Check system prerequisites and import tasks for batch import.
 
-    Runs shared preflight checks (sips, Image Capture directory) once, then
-    checks each album for non-empty to-import-{ios,std}-<name> staging entries.
-    With --dir, a subdirectory without any staging entry is skipped, as
+    Runs shared preflight checks (system dependencies, Image Capture directory)
+    once, then checks each album for non-empty to-import-{ios,std}-<name> staging
+    entries. With --dir, a subdirectory without any staging entry is skipped, as
     albums import skips it.
     """
     runtime = runtime_of(ctx)
@@ -204,7 +204,7 @@ def import_check_cmd(
             command="albums import-check",
         )
 
-    # Shared preflight (sips + IC directory, no per-album selection check)
+    # Shared preflight (dependencies + IC directory, no per-album selection check)
     run_import_preflight(source, config, runtime=runtime)
 
     albums, skipped = _resolve_candidates(

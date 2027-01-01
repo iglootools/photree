@@ -1,7 +1,7 @@
 """
 CLI gate for external binary (system dependency) requirements.
 
-Commands that shell out to ``sips`` or ``exiftool`` call
+Commands that convert images or shell out to ``exiftool`` call
 :func:`require_system_deps` before doing any work. Probing up front turns
 "every album failed for the same reason, halfway through" into a single
 actionable message printed before the first file is touched.
@@ -27,12 +27,18 @@ from photree.imageengine.engine import ImageEngine
 # Every command's requirement is declared here and nowhere else, so adding a
 # binary cannot leave one caller behind.
 EXIF_DEPS: tuple[SystemDependency, ...] = (SystemDependency.EXIFTOOL,)
-# The check commands never run sips: the JPEG check only compares file names.
-# They require it so that a check run on a machine without sips fails the
-# same way, up front, as a refresh would.
-# exiftool is deliberately absent: EXIF validation is optional there and
-# degrades to a "checks skipped" line (see internals.md, System Dependencies).
-CHECK_DEPS: tuple[SystemDependency, ...] = (SystemDependency.SIPS,)
+
+
+def check_deps(*, refresh_exif_cache: bool) -> tuple[SystemDependency, ...]:
+    """
+    Return the external binaries a check needs: none, unless it refreshes the cache.
+
+    A check converts no image: the JPEG check only compares file names. exiftool
+    is deliberately absent: EXIF validation is optional there and degrades to a
+    "checks skipped" line (see internals.md, System Dependencies), which
+    ``--refresh-exif-cache`` cannot do.
+    """
+    return EXIF_DEPS if refresh_exif_cache else ()
 
 
 def import_deps(
@@ -88,7 +94,8 @@ def require_system_deps(
     statuses = check_system_dependencies(dependencies, which=which)
     if header is not None:
         typer.echo(header)
-    console.print(format_statuses(statuses))
+    if statuses:
+        console.print(format_statuses(statuses))
 
     missing = missing_dependencies(statuses)
     if missing:

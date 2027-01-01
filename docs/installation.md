@@ -10,8 +10,11 @@ To work on its code, see
 - [Supported Platforms](#supported-platforms)
 - [System Requirements](#system-requirements)
   - [exiftool](#exiftool)
+  - [OpenCV on Linux](#opencv-on-linux)
+  - [Licenses of the Linux image libraries](#licenses-of-the-linux-image-libraries)
   - [Verifying prerequisites](#verifying-prerequisites)
   - [When a dependency is missing](#when-a-dependency-is-missing)
+- [Windows, in WSL2](#windows-in-wsl2)
 - [Install with uv](#install-with-uv)
 - [Install with pipx](#install-with-pipx)
 - [Shell Completion](#shell-completion)
@@ -19,17 +22,26 @@ To work on its code, see
 
 ## Supported Platforms
 
-photree currently requires **macOS** due to its dependency on `sips` (Scriptable
-Image Processing System) for HEIC/DNG-to-JPEG conversion and Image Capture for
-iOS imports. Linux support could be added in the future for non-iOS albums and
-imports that do not rely on these macOS-specific tools.
+| System | Support | Converts images with |
+|---|---|---|
+| macOS, on Apple silicon | full: the maintainer uses it there | `sips`, which comes with macOS |
+| Linux, on x86-64 and ARM64 | tested on every change, but little used | Python libraries, installed with photree |
+| Windows, [in WSL2](#windows-in-wsl2) | experimental: tested once a week | as on Linux |
+
+photree converts HEIC and DNG photos to JPEG, and makes the thumbnails that face
+detection reads. What the two ways of doing so make of a photo differs little:
+[Features › Image Conversion](features.md#image-conversion) has the details,
+such as the DNG photos that Linux cannot convert.
+
+An iPhone's photos are imported from a folder that macOS Image Capture filled.
+Elsewhere, copy that folder from a Mac, or import the photos
+[as those of any other camera](features.md#media-sources).
 
 ## System Requirements
 
-- macOS
 - Python 3.14
-- `sips` (ships with macOS)
 - [exiftool](https://exiftool.org/)
+- On Linux, the libraries that [OpenCV](#opencv-on-linux) needs
 
 ### exiftool
 
@@ -43,11 +55,41 @@ a refresh, and resolving collection selections.
 brew install exiftool
 ```
 
+**Linux** (Debian and Ubuntu):
+
+```bash
+sudo apt install libimage-exiftool-perl
+```
+
 Verify the installation:
 
 ```bash
 exiftool -ver
 ```
+
+### OpenCV on Linux
+
+Face detection uses OpenCV, which needs libraries that a desktop has and a
+server may not. Without them it fails, with an error such as
+`libxcb.so.1: cannot open shared object file`. On Debian and Ubuntu:
+
+```bash
+sudo apt install libgl1 libglib2.0-0
+```
+
+### Licenses of the Linux image libraries
+
+photree is under the Apache License 2.0. Outside macOS, installing it also
+installs [pillow-heif](https://pypi.org/project/pillow-heif/), to read HEIC.
+**The builds of pillow-heif on PyPI are under the GPL version 2**, because they
+include the x265 encoder, though its own code is under the BSD license.
+
+- **To use photree, this changes nothing**: the GPL puts no condition on running
+  a program.
+- **If you distribute photree with its dependencies**, such as in a Docker
+  image or an installer, the GPL applies to what you distribute: read it first.
+
+On macOS, pillow-heif is not installed.
 
 ### Verifying prerequisites
 
@@ -55,7 +97,8 @@ exiftool -ver
 photree check system
 ```
 
-It prints one line per external binary and exits 1 if any is missing.
+It names what converts the images and the formats it reads, prints one line per
+external binary, and exits 1 if any is missing.
 
 ### When a dependency is missing
 
@@ -67,10 +110,39 @@ than once per album, halfway through. See
 command requires what.
 
 The `check` commands only partly follow this. Without `exiftool` they report
-that the EXIF checks were skipped rather than failing. `album check`,
-`albums check` and `gallery check` still require `sips`, and `exiftool` too
-with `--refresh-exif-cache`, and abort without them. The
+that the EXIF checks were skipped rather than failing, except with
+`--refresh-exif-cache`, which needs it. The
 [Internals table](internals.md#system-dependencies) lists each case.
+
+## Windows, in WSL2
+
+photree does not run on Windows itself, but it runs in
+[WSL2](https://learn.microsoft.com/windows/wsl/install), the Linux that Windows
+can run. **This is experimental.** The maintainer has no Windows computer and
+does not use photree there. Only automated tests do, once a week, so keep
+another copy of your photos.
+
+Install Ubuntu in WSL2, then photree in Ubuntu as on any Linux. If your gallery
+is on a Windows drive, first let WSL keep file permissions there. Add this to
+`/etc/wsl.conf` in Ubuntu:
+
+```ini
+[automount]
+options = "metadata"
+```
+
+Then run `wsl --shutdown` in PowerShell, and open Ubuntu again.
+
+What to expect:
+
+- **Windows drives are under `/mnt`**: `C:` is `/mnt/c`.
+- **A gallery there is slower** than one in the files of Ubuntu itself, such as
+  in your home directory. Windows shows those under `\\wsl.localhost`.
+- **Do not rename an album from inside it** on a Windows drive, as `album split`
+  does. WSL then no longer finds its files: the command fails and puts
+  everything back. Run it from another directory, with `--album-dir`.
+- **Hard links need NTFS**, which Windows uses for its own drive. On a drive in
+  exFAT, as many USB drives are, use `--link-mode copy`.
 
 ## Install with uv
 

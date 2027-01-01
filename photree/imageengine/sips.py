@@ -38,6 +38,16 @@ class SipsEngine:
     """Converts images with ``sips``."""
 
     @property
+    def identity(self) -> str:
+        """Return ``sips``, which has no version of its own."""
+        return "sips"
+
+    @property
+    def formats(self) -> frozenset[str]:
+        """Return the extensions of the formats the engine converts to JPEG."""
+        return frozenset({".heic", ".heif", ".dng"})
+
+    @property
     def programs(self) -> tuple[SystemDependency, ...]:
         """Return ``sips``, the one program the engine runs."""
         return (SystemDependency.SIPS,)

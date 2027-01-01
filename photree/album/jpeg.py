@@ -24,6 +24,7 @@ from photree.album.formats import (
 from photree.common.fs import file_ext, list_files
 from photree.common.parallelism import ParallelResult, run_parallel
 from photree.common.progress import FileEnd
+from photree.imageengine.engine import UnsupportedImageError
 from photree.imageengine.engines import local_image_engine
 
 
@@ -123,22 +124,32 @@ class JpegConversionFailure:
 
 
 @dataclass(frozen=True)
+class UnsupportedConversion:
+    """A file whose format the image engine of identity *engine* cannot read."""
+
+    filename: str
+    engine: str
+
+
+@dataclass(frozen=True)
 class RefreshResult:
     """
     The outcome of a JPEG directory refresh.
 
     *converted* and *copied* count files that actually landed in the
-    destination; a file that raised is counted in *failed* instead.
+    destination; a file that raised is in *failed* instead, or in *unsupported*
+    when nothing is wrong with it but the image engine cannot read its format.
     """
 
     converted: int
     copied: int
     skipped: int
     failed: tuple[JpegConversionFailure, ...] = ()
+    unsupported: tuple[UnsupportedConversion, ...] = ()
 
     @property
     def success(self) -> bool:
-        """Return whether every file's JPEG variant was produced."""
+        """Return whether the JPEG variant of every supported file was produced."""
         return not self.failed
 
 
@@ -154,6 +165,7 @@ def refresh_jpeg_dir(
     src_dir: Path,
     dst_dir: Path,
     *,
+    previous_dir: Path | None = None,
     on_file_start: Callable[[str], None] | None = None,
     on_file_end: FileEnd | None = None,
     convert_file: ConvertFile = convert_single_file,
@@ -172,6 +184,9 @@ def refresh_jpeg_dir(
     Conversions run in parallel when *max_workers* > 1, sequentially otherwise
     (the default). Both paths call *convert_file* and record a per-file
     failure instead of abandoning the directory.
+
+    An unsupported image keeps the JPEG it has in *previous_dir*, the directory
+    this one replaces: another machine may have made it, and this one cannot.
     """
     if src_dir.is_dir() or dst_dir.is_dir():
         _clear_dir(dst_dir)
@@ -192,7 +207,22 @@ def refresh_jpeg_dir(
         if max_workers is not None and max_workers > 1
         else _run_sequential(tasks, on_start=on_file_start, on_end=on_file_end)
     )
-    return _summarize(results, skipped=len(all_files) - len(src_files))
+    summary = _summarize(results, skipped=len(all_files) - len(src_files))
+    if previous_dir is not None:
+        _keep_jpegs(summary.unsupported, previous_dir, dst_dir)
+    return summary
+
+
+def _keep_jpegs(
+    unsupported: Sequence[UnsupportedConversion],
+    previous_dir: Path,
+    dst_dir: Path,
+) -> None:
+    """Copy from *previous_dir* the JPEG of each of the *unsupported* images."""
+    for image in unsupported:
+        name = jpeg_name(image.filename)
+        if name is not None and (previous_dir / name).is_file():
+            shutil.copy2(previous_dir / name, dst_dir / name)
 
 
 def _run_sequential(
@@ -256,6 +286,11 @@ def _summarize(
         failed=tuple(
             JpegConversionFailure(filename=r.key, cause=r.exception)
             for r in results
-            if not r.success
+            if not r.success and not isinstance(r.exception, UnsupportedImageError)
+        ),
+        unsupported=tuple(
+            UnsupportedConversion(filename=r.key, engine=r.exception.engine)
+            for r in results
+            if isinstance(r.exception, UnsupportedImageError)
         ),
     )

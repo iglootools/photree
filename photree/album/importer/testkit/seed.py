@@ -90,7 +90,7 @@ class SeedResult:
 
 # Image Capture files, grouped by image number, following the conventions
 # documented in docs/domain.md. ``.HEIC`` entries start as JPEG content and are
-# converted to real HEIC when sips is available.
+# converted to real HEIC when the image engine is available.
 _IMAGE_CAPTURE_FILES: tuple[tuple[str, bytes], ...] = (
     # 0001: HEIC with edits
     ("IMG_0001.HEIC", _JPEG_BYTES),
@@ -142,7 +142,7 @@ def _convert_placeholders_to_heic(ic_dir: Path, engine: ImageEngine) -> None:
         jpg_tmp.unlink()
 
 
-def _seed_image_capture(ic_dir: Path, *, which: WhichFn) -> None:
+def _seed_image_capture(ic_dir: Path, *, engine: ImageEngine, which: WhichFn) -> None:
     """
     Seed an Image Capture directory with every kind of iOS file.
 
@@ -153,10 +153,7 @@ def _seed_image_capture(ic_dir: Path, *, which: WhichFn) -> None:
     for name, data in _IMAGE_CAPTURE_FILES:
         _write(ic_dir / name, data)
 
-    # Convert JPEG placeholders to valid HEIC files when sips is available
-    # (macOS only). On Linux, HEIC files keep JPEG content — the import
-    # workflow still works, but HEIC→JPEG conversion must use a noop converter.
-    engine = local_image_engine()
+    # Convert JPEG placeholders to valid HEIC files when the engine is available.
     if all(is_available(program, which=which) for program in engine.programs):
         _convert_placeholders_to_heic(ic_dir, engine)
 
@@ -192,6 +189,7 @@ def seed_demo(
     base_dir: Path,
     *,
     album_name: str = "2024-06-15 - Demo Album",
+    engine: ImageEngine | None = None,
     which: WhichFn = shutil.which,
 ) -> SeedResult:
     """
@@ -201,14 +199,18 @@ def seed_demo(
     - ``base_dir/image-capture/`` — realistic Image Capture directory
     - ``base_dir/<album_name>/to-import-ios-main/`` — album with selection files
 
-    *which* probes PATH for ``sips``; HEIC placeholders keep JPEG content when
-    it is absent.
+    *engine*, this machine's by default, makes the HEIC files. They keep JPEG
+    content when *which* does not find the programs it runs.
     """
     base_dir.mkdir(parents=True, exist_ok=True)
 
     ic_dir = base_dir / "image-capture"
     ic_dir.mkdir(parents=True, exist_ok=True)
-    _seed_image_capture(ic_dir, which=which)
+    _seed_image_capture(
+        ic_dir,
+        engine=engine if engine is not None else local_image_engine(),
+        which=which,
+    )
 
     album_dir = base_dir / album_name
     _seed_album(album_dir)

@@ -12,7 +12,7 @@ and builds on ``albums.index``; a top-level package would make ``albums``
 and it depend on each other.
 
 Import the specific module rather than this package: these operations have
-very different dependencies — refresh pulls in sips and exiftool, list pulls
+very different dependencies — refresh pulls in the image engine and exiftool, list pulls
 in neither — and a single module holding all of them made every command look
 like it depended on everything.
 """

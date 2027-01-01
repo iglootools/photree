@@ -17,6 +17,7 @@ from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.common.sysdeps import SystemDependency
+from photree.imageengine.pillow import PillowEngine
 from tests.fakes import fake_runtime, invoke_cli
 from tests.testkit import make_gallery, write_file
 
@@ -151,7 +152,7 @@ class TestCheckGate:
         "args",
         [["album", "check", "-a"], ["albums", "check", "-d"]],
     )
-    def test_missing_sips_aborts_before_checking(
+    def test_needs_no_image_engine(
         self,
         tmp_path: Path,
         args: list[str],
@@ -165,11 +166,9 @@ class TestCheckGate:
 
         result = invoke_cli([*args, str(target)], runtime=runtime)
 
-        assert result.exit_code == 1
-        assert "sips" in result.output
-        assert "Nothing was modified" in result.output
-        assert "Structure:" not in result.output
-        assert "Checking" not in result.output
+        assert "sips" not in result.output
+        assert "Nothing was modified" not in result.output
+        assert "missing dirs" in result.output or "Structure:" in result.output
 
     def test_album_check_refresh_exif_cache_requires_exiftool(
         self,
@@ -191,6 +190,16 @@ class TestCheckGate:
 
 
 class TestCheckSystemCmd:
+    def test_image_engine_without_programs_needs_only_exiftool(self) -> None:
+        runtime = fake_runtime(SystemDependency.EXIFTOOL, image_engine=PillowEngine())
+
+        result = invoke_cli(["check", "system"], runtime=runtime)
+
+        assert result.exit_code == 0, result.output
+        assert "image engine: pillow" in result.output
+        assert ".dng, .heic, .heif" in result.output
+        assert "sips" not in result.output
+
     def test_reports_missing_dependencies(self) -> None:
         runtime = fake_runtime()
 

@@ -58,14 +58,13 @@ database.
   database. Albums are plain directories, readable by any tool.
 - **Not a cloud service.** photree exports to directories — pair it with your
   own sync tool (MEGAsync, Syncthing, rsync, etc.).
-- **Not cross-platform for import.** The import pipeline requires macOS (`sips`
-  for HEIC-to-JPEG conversion). Exported albums are portable.
 
 ## Known Limitations
 
-- **macOS required for import.** The `sips` tool (included with macOS) is used
-  for HEIC/DNG-to-JPEG conversion. Import is not supported on Linux. Exported
-  albums work everywhere.
+- **Mostly used on macOS.** photree also runs on Linux, and experimentally on
+  Windows through WSL2, but the maintainer does not use it there. A few DNG
+  photos can only be converted on a Mac. See
+  [Supported Platforms](https://github.com/iglootools/photree/blob/main/docs/installation.md#supported-platforms).
 - **Device-aware import for iPhones only.** iPhone media is imported from macOS
   Image Capture, following its conventions (IMG_\* naming, AAE sidecars, IMG_E\*
   edits). Files from any other camera are imported as they are, as a std media
