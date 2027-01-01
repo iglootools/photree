@@ -8,6 +8,7 @@ import typer
 
 from photree.clihelpers.choices import kebab_choice
 from photree.clihelpers.paths import expand_user_path
+from photree.foundation.gallery_metadata import LINK_MODE_DESCRIPTION
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
 
@@ -116,7 +117,7 @@ GALLERY_LINK_MODE_OPTION = Annotated[
     LinkMode | None,
     typer.Option(
         "--link-mode",
-        help="Default link mode for refresh and other link-mode operations.",
+        help=LINK_MODE_DESCRIPTION,
     ),
 ]
 
@@ -124,7 +125,10 @@ LINK_MODE_OPTION = Annotated[
     LinkMode | None,
     typer.Option(
         "--link-mode",
-        help="How to create main files: hardlink (default), symlink, or copy.",
+        help=(
+            "How to create the browsable files: hardlink, symlink, or copy "
+            "(default: the gallery's link-mode, or hardlink outside a gallery)."
+        ),
     ),
 ]
 
