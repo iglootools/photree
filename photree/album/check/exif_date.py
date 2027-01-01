@@ -66,9 +66,9 @@ class AlbumNamingResult:
     """
     Full naming validation result for a single album.
 
-    Combines the name check (:func:`~.naming.check_album_naming`) with the
-    EXIF date match, which is why it lives here rather than in the pure
-    name-grammar module.
+    Combines the check of its name (:func:`~.naming.check_album_naming`) and of
+    those of its media sources with the EXIF date match, which is why it lives
+    here rather than in the pure name-grammar module.
     """
 
     parsed: ParsedAlbumName | None
@@ -77,7 +77,7 @@ class AlbumNamingResult:
 
     @property
     def success(self) -> bool:
-        """Return whether the name parsed with no issue; EXIF mismatches don't count."""
+        """Return whether the names have no issue; EXIF mismatches don't count."""
         # EXIF mismatch is a warning, not a failure
         return self.parsed is not None and not self.issues
 

@@ -1,6 +1,8 @@
 """
 Light check (naming + date collisions) run before ``album import``.
 
+The names are the album's and those of the media sources staged in it.
+
 The same check gates ``gallery import``, which tests collisions against the
 gallery's albums. An album being filled outside the gallery cannot see those,
 so here collisions are tested against the albums next to it (its siblings,
@@ -13,10 +15,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from photree.album.importer.tasks import discover_import_tasks
 from photree.album.naming import (
+    NameField,
     NamingIssue,
     check_album_naming,
     check_batch_date_collisions,
+    check_portable_dir_name,
     parse_album_name,
 )
 from photree.album.store.album_discovery import discover_peer_albums
@@ -28,7 +33,8 @@ class ImportNamingCheck:
     """
     The outcome of the light check run before an import.
 
-    *naming_errors* pairs each badly named album with its issues;
+    *naming_errors* pairs each album with the issues of its name and of the media
+    sources staged in it;
     *date_collisions* pairs each colliding date with the album names on it.
     """
 
@@ -37,7 +43,7 @@ class ImportNamingCheck:
 
     @property
     def success(self) -> bool:
-        """Return whether no album name is invalid and no date collides."""
+        """Return whether no name is invalid and no date collides."""
         return not self.naming_errors and not self.date_collisions
 
 
@@ -62,6 +68,19 @@ def _date_collisions(
     return tuple(c for c in collisions if names & set(c[1]))
 
 
+def _find_name_issues(album_dir: Path, rules: NameRules) -> tuple[NamingIssue, ...]:
+    # The sources staged only: one the album already holds is the album check's.
+    staged = dict.fromkeys(task.name for task in discover_import_tasks(album_dir))
+    return (
+        *check_album_naming(album_dir.name, rules),
+        *(
+            issue
+            for name in staged
+            for issue in check_portable_dir_name(name, NameField.MEDIA_SOURCE)
+        ),
+    )
+
+
 def check_import_naming(
     albums: Sequence[Path],
     *,
@@ -82,7 +101,7 @@ def check_import_naming(
         naming_errors=tuple(
             (a, issues)
             for a in albums
-            if (issues := check_album_naming(a.name, name_rules_for(a)))
+            if (issues := _find_name_issues(a, name_rules_for(a)))
         ),
         date_collisions=tuple(
             collision

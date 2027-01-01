@@ -22,6 +22,7 @@ workflows are in [usage.md](./usage.md), and every command and option in the
 - [Album](#album)
   - [Album Naming](#album-naming)
   - [Normalized Names](#normalized-names)
+  - [Portable Names](#portable-names)
   - [Date Collisions](#date-collisions)
   - [Splitting and Merging](#splitting-and-merging)
   - [Private Albums](#private-albums)
@@ -239,6 +240,8 @@ Constraints:
   its parts, with single ` - ` separators, in the order above.
 - **Normalized text**: see [Normalized Names](#normalized-names).
 - **At most 255 bytes** in UTF-8, the filesystem's limit for one name.
+- **Portable**: none of `:` `<` `>` `\` `|` `?` `*`, no control character, and
+  no dot at the end: see [Portable Names](#portable-names).
 
 ```text
 2024-07-14 - Hiking the Rockies
@@ -270,7 +273,7 @@ knows how to write it.
 | Rule | Example |
 |---|---|
 | An arrow is one character, with a space on each side | `Banff -> Jasper` → `Banff → Jasper` |
-| Quotes and apostrophes are straight | `L’été` → `L'été` |
+| Quotes and apostrophes are one character, `'` | `L’été` → `L'été`, `Pot du "nouveau"` → `Pot du 'nouveau'` |
 | `…` is three dots | `Wait…` → `Wait...` |
 | A long dash inside a word is a hyphen | `Paris–Lyon` → `Paris-Lyon` |
 | One space at a time, a plain one, none before a comma nor inside parentheses, one after a comma | `Banff ,AB` → `Banff, AB` |
@@ -282,7 +285,7 @@ knows how to write it.
 - A name that differs **only by the form of its accents** is not an error. HFS+
   and exFAT disks store the decomposed form whatever they are given, and photree
   reads both as one name. It writes the composed form when it names something.
-- The space French puts before `!` or `:` is kept: names are in any language.
+- The space French puts before `!` is kept: names are in any language.
 
 **The replacements** are a gallery's own, kept in its settings:
 
@@ -300,6 +303,25 @@ under its normalized name.
 the names of a gallery with each other: a title or a place spelled two ways, a
 place whose location ends differently from one album to the next, a series or a
 location the title repeats. They are guesses, so no check fails on them.
+
+### Portable Names
+
+A gallery is copied to other disks and to cloud storage, and some of them refuse
+names that macOS and Linux accept. So the name of an album, a collection, a GPS
+track, a [media source](#media-source), or a folder that groups any of them in
+the gallery, cannot hold:
+
+| Not allowed | Why |
+|---|---|
+| `:` | Windows refuses it, and rclone cannot open a folder of MEGA with one in its name |
+| `<` `>` `\` `\|` `?` `*` and control characters | Windows refuses them, on its own drives and through WSL2 |
+| A dot or a space at the end | Windows drops it |
+| `CON`, `NUL`, `COM1` and the like, which only a name without a date can be | Windows reads them as devices |
+
+photree reports these and leaves the new name to you, as only you know what the
+`:` stood for: often a comma does, but ` - ` would separate two fields. Windows
+refuses `"` too: `--normalize-names` replaces it by `'` in the name of an album
+or a collection, and it is reported in the others.
 
 ### Date Collisions
 
@@ -420,7 +442,8 @@ person or one device. An album usually has one, `main`; a shared trip might add
 A directory is a media source only when it holds `orig-img/` or `orig-vid/`.
 A name backs one source only: `ios-bruno/` and `std-bruno/` would share
 `bruno-img/` and the `bruno` media IDs, so an album holding both is an error,
-and import refuses to create one.
+and import refuses to create one. The name follows the rules of
+[Portable Names](#portable-names), as directories and files are named after it.
 
 ### Archive, Browsable, and Derived
 
@@ -691,7 +714,8 @@ outing may have several albums, or none.
 
 - **Its name** is `YYYY-MM-DD[ - PART][ - Title]`. The date is the day the
   outing started, however long it lasted. The part number (`01`, `02`) tells
-  apart the outings of one day, which must all have one.
+  apart the outings of one day, which must all have one. The title follows the
+  rules of [Portable Names](#portable-names).
 - **Each source has a directory**, named after the device or app its recordings
   are from: `oregon-550/`, `strava/`. The files in it keep the names they had.
   The sources of a track are meant to record the same outing; a different one

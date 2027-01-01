@@ -30,7 +30,12 @@ from photree.album.check.unexpected_dirs import (
     check_unexpected_dirs,
 )
 from photree.album.id import is_valid_id
-from photree.album.naming import check_album_naming, parse_album_name
+from photree.album.naming import (
+    NameField,
+    check_album_naming,
+    check_portable_dir_name,
+    parse_album_name,
+)
 from photree.album.store.album_discovery import discover_albums
 from photree.album.store.media_source import (
     MediaSource,
@@ -40,6 +45,7 @@ from photree.album.store.media_source import (
 from photree.album.store.media_sources_discovery import (
     discover_media_sources,
     find_media_source_conflicts,
+    find_media_source_names,
 )
 from photree.album.store.metadata import load_album_metadata
 from photree.common.exif import ExifTagReader
@@ -616,7 +622,14 @@ def _check_naming(
         )
         return AlbumNamingResult(
             parsed=parsed,
-            issues=check_album_naming(album_dir.name, name_rules),
+            issues=(
+                *check_album_naming(album_dir.name, name_rules),
+                *(
+                    issue
+                    for name in find_media_source_names(album_dir)
+                    for issue in check_portable_dir_name(name, NameField.MEDIA_SOURCE)
+                ),
+            ),
             exif_check=exif_check,
         )
 

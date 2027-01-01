@@ -186,6 +186,24 @@ class TestPlanRenamesFromCsv:
         assert "Europe" in actions[0].new_name
         assert errors == ()
 
+    def test_title_is_normalized_before_its_characters_are_refused(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        index = self._make_index(tmp_path)
+        ext_id = format_album_external_id(next(iter(index)))
+        row = {"id": ext_id, "series": "", "location": ""}
+
+        actions, errors = plan_renames_from_csv(
+            [{**row, "title": 'From "Lyon" -> Paris'}],
+            index,
+        )
+        assert errors == ()
+        assert actions[0].new_name.endswith("From 'Lyon' → Paris")
+
+        _, errors = plan_renames_from_csv([{**row, "title": "Lyon: Paris"}], index)
+        assert [e.kind for e in errors] == [RenamePlanErrorKind.INVALID_NAME]
+
     def test_invalid_album_id_format_error(self, tmp_path: Path) -> None:
         index = self._make_index(tmp_path)
         rows = [{"id": "invalid", "series": "", "title": "X", "location": ""}]

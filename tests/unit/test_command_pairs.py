@@ -22,7 +22,7 @@ ONE_ONLY: dict[tuple[str, str], str] = {
     ("album", "rm-media"): _NAMES_FILES,
     ("album", "show"): _ONE_TO_READ,
     ("album", "split"): "makes several albums of one: `albums merge` is the reverse",
-    ("collection", "init"): "takes the members, strategy and lifecycle of one",
+    ("collection", "init"): "takes the periods, the activities or the filter of one",
     ("collection", "metadata set"): "sets the values of one",
     ("collection", "show"): _ONE_TO_READ,
     ("gps-track", "show"): _ONE_TO_READ,
