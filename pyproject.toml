@@ -260,6 +260,7 @@ layers = [
   "photree.clihelpers",
   "photree.config",
   "photree.foundation",
+  "photree.imageengine",
   "photree.dates | photree.common",
 ]
 

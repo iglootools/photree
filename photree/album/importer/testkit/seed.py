@@ -10,8 +10,9 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.common.sips import convert_to_heic
-from photree.common.sysdeps import SystemDependency, WhichFn, is_available
+from photree.common.sysdeps import WhichFn, is_available
+from photree.imageengine.engine import ImageEngine
+from photree.imageengine.engines import local_image_engine
 
 # Minimal valid 1x1 JPEG, generated with Pillow (quality 75). An earlier
 # hand-written byte list was truncated: libjpeg decoded it but printed
@@ -129,7 +130,7 @@ _IMAGE_CAPTURE_FILES: tuple[tuple[str, bytes], ...] = (
 )
 
 
-def _convert_placeholders_to_heic(ic_dir: Path) -> None:
+def _convert_placeholders_to_heic(ic_dir: Path, engine: ImageEngine) -> None:
     """Replace the JPEG content of each ``.HEIC`` placeholder with real HEIC."""
     heic_paths = [
         ic_dir / name for name, _ in _IMAGE_CAPTURE_FILES if name.endswith(".HEIC")
@@ -137,7 +138,7 @@ def _convert_placeholders_to_heic(ic_dir: Path) -> None:
     for heic_path in heic_paths:
         jpg_tmp = heic_path.with_suffix(".tmp.jpg")
         heic_path.rename(jpg_tmp)
-        convert_to_heic(jpg_tmp, heic_path)
+        engine.convert_to_heic(jpg_tmp, heic_path)
         jpg_tmp.unlink()
 
 
@@ -155,8 +156,9 @@ def _seed_image_capture(ic_dir: Path, *, which: WhichFn) -> None:
     # Convert JPEG placeholders to valid HEIC files when sips is available
     # (macOS only). On Linux, HEIC files keep JPEG content — the import
     # workflow still works, but HEIC→JPEG conversion must use a noop converter.
-    if is_available(SystemDependency.SIPS, which=which):
-        _convert_placeholders_to_heic(ic_dir)
+    engine = local_image_engine()
+    if all(is_available(program, which=which) for program in engine.programs):
+        _convert_placeholders_to_heic(ic_dir, engine)
 
 
 def _seed_album(album_dir: Path) -> None:

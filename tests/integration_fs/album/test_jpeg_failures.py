@@ -18,8 +18,8 @@ from photree.album.jpeg import convert_single_file, refresh_jpeg_dir
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.common.sips import SipsError
 from photree.foundation.linking import LinkMode
+from photree.imageengine.sips import SipsError
 from tests.testkit import write_file
 
 

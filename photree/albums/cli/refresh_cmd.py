@@ -72,7 +72,7 @@ def refresh_cmd(
     runtime = runtime_of(ctx)
     cwd = runtime.cwd()
     which = runtime.which
-    require_system_deps(refresh_deps(), which=which)
+    require_system_deps(refresh_deps(runtime.image_engine), which=which)
 
     albums, display_base = resolve_check_batch_albums(base_dir, album_dirs, cwd=cwd)
     run_batch_refresh(

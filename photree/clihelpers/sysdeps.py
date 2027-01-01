@@ -21,12 +21,12 @@ from photree.common.sysdeps import (
     check_system_dependencies,
     missing_dependencies,
 )
+from photree.imageengine.engine import ImageEngine
 
 # Requirement sets, named so commands declare intent rather than a binary list.
 # Every command's requirement is declared here and nowhere else, so adding a
 # binary cannot leave one caller behind.
 EXIF_DEPS: tuple[SystemDependency, ...] = (SystemDependency.EXIFTOOL,)
-FACE_DETECTION_DEPS: tuple[SystemDependency, ...] = (SystemDependency.SIPS,)
 # The check commands never run sips: the JPEG check only compares file names.
 # They require it so that a check run on a machine without sips fails the
 # same way, up front, as a refresh would.
@@ -35,25 +35,30 @@ FACE_DETECTION_DEPS: tuple[SystemDependency, ...] = (SystemDependency.SIPS,)
 CHECK_DEPS: tuple[SystemDependency, ...] = (SystemDependency.SIPS,)
 
 
-def import_deps(*, skip_heic_to_jpeg: bool = False) -> tuple[SystemDependency, ...]:
+def import_deps(
+    engine: ImageEngine,
+    *,
+    skip_heic_to_jpeg: bool = False,
+) -> tuple[SystemDependency, ...]:
     """
-    External binaries an import needs.
+    External binaries an import converting images with *engine* needs.
 
     ``exiftool`` is always required: import ends with a derived-data refresh
-    that populates the EXIF timestamp cache. ``sips`` is only needed for the
+    that populates the EXIF timestamp cache. The engine's are only needed for the
     HEIC/DNG-to-JPEG conversion that ``--skip-heic-to-jpeg`` opts out of —
     a flag only the album-level import commands offer.
     """
-    return (
-        EXIF_DEPS
-        if skip_heic_to_jpeg
-        else (SystemDependency.SIPS, SystemDependency.EXIFTOOL)
-    )
+    return EXIF_DEPS if skip_heic_to_jpeg else (*engine.programs, *EXIF_DEPS)
 
 
-def refresh_deps() -> tuple[SystemDependency, ...]:
-    """Return the external binaries a refresh needs: ``sips`` and ``exiftool``."""
-    return import_deps()
+def face_detection_deps(engine: ImageEngine) -> tuple[SystemDependency, ...]:
+    """Return the external binaries face detection needs, for its thumbnails."""
+    return engine.programs
+
+
+def refresh_deps(engine: ImageEngine) -> tuple[SystemDependency, ...]:
+    """Return the external binaries a refresh needs: *engine*'s and ``exiftool``."""
+    return import_deps(engine)
 
 
 _ABORT_MESSAGE = dedent("""\

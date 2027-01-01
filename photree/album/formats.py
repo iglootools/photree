@@ -13,7 +13,7 @@ IOS_IMG_EXTENSIONS = frozenset({".dng", ".heic", ".heif", ".jpeg", ".jpg", ".png
 IOS_VID_EXTENSIONS = frozenset({".mov"})
 IOS_SIDECAR_EXTENSIONS = frozenset({".aae"})
 
-# Formats sips can convert to JPEG.
+# Formats whose JPEG variant is made by an image engine.
 CONVERT_TO_JPEG_EXTENSIONS = frozenset({".dng", ".heic", ".heif"})
 COPY_AS_IS_TO_JPEG_EXTENSIONS = frozenset({".jpg", ".jpeg", ".png"})
 

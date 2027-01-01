@@ -11,7 +11,7 @@ from photree.album.jpeg import (
     noop_convert_single,
     refresh_jpeg_dir,
 )
-from photree.common.sips import SipsError
+from photree.imageengine.sips import SipsError
 from tests.testkit import file_names, write_file
 
 

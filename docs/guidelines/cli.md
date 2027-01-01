@@ -240,9 +240,9 @@ which exits 2.
 
 photree's form of
 [cli.md › Provide preflight checks and troubleshooting commands](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#provide-preflight-checks-and-troubleshooting-commands):
-anything that shells out to `sips` or `exiftool` resolves its requirement
-through `clihelpers/sysdeps.py` (`import_deps()`, `refresh_deps()`,
-`EXIF_DEPS`, `FACE_DETECTION_DEPS`).
+anything that shells out to `exiftool`, or converts images, resolves its
+requirement through `clihelpers/sysdeps.py` (`import_deps()`, `refresh_deps()`,
+`face_detection_deps()`, `EXIF_DEPS`).
 
 **Why:** a requirement written inline at the call site is missed when a new
 binary is added.

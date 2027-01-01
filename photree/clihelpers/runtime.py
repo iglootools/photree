@@ -22,6 +22,8 @@ from photree.common.sysdeps import WhichFn
 from photree.config import PhotreeConfig, load_config
 from photree.config.loader import ConfigDirFn
 from photree.foundation.ids import AlbumId
+from photree.imageengine.engine import ImageEngine
+from photree.imageengine.engines import local_image_engine
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,8 @@ class Runtime:
 
     which: WhichFn = shutil.which
     """Finds an external binary (``sips``, ``exiftool``) on ``PATH``."""
+    image_engine: ImageEngine = field(default_factory=local_image_engine)
+    """Converts images: what a command requires depends on the one in use."""
     cwd: Callable[[], Path] = Path.cwd
     """The working directory: paths are shown relative to it, and searches
     (gallery, albums) start from it. It must be the process's own: relative

@@ -21,7 +21,7 @@ from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_REFRESH_OPTION
 from photree.clihelpers.paths import expand_user_path
-from photree.clihelpers.sysdeps import FACE_DETECTION_DEPS, require_system_deps
+from photree.clihelpers.sysdeps import face_detection_deps, require_system_deps
 from photree.common.output.formatting import format_dry_run, indent
 
 
@@ -67,7 +67,7 @@ def detect_faces_cmd(
     detection out of refresh and import.
     """
     runtime = album_runtime_of(ctx)
-    require_system_deps(FACE_DETECTION_DEPS, which=runtime.which)
+    require_system_deps(face_detection_deps(runtime.image_engine), which=runtime.which)
 
     with exit_on_media_source_conflict(runtime.cwd()):
         result = (

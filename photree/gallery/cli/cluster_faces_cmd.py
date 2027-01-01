@@ -11,7 +11,7 @@ from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sysdeps import (
-    FACE_DETECTION_DEPS,
+    face_detection_deps,
     refresh_deps,
     require_system_deps,
 )
@@ -68,7 +68,9 @@ def cluster_faces_cmd(
     # --redetect / --refresh-thumbs run a full album refresh first, which also
     # rebuilds the EXIF cache — so those flags widen the requirement set.
     require_system_deps(
-        refresh_deps() if (redetect or refresh_thumbs) else FACE_DETECTION_DEPS,
+        refresh_deps(runtime.image_engine)
+        if (redetect or refresh_thumbs)
+        else face_detection_deps(runtime.image_engine),
         which=which,
     )
 

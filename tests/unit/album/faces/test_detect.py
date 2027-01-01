@@ -10,7 +10,8 @@ import pytest
 from photree.album.faces import detect
 from photree.album.faces.protocol import EMBEDDING_DIM
 from photree.album.store.media_source import MediaKey
-from photree.common.sips import get_dimensions
+from photree.imageengine.engine import ImageSize
+from photree.imageengine.sips import get_dimensions
 from tests.fakes import FakeFace
 
 
@@ -55,7 +56,7 @@ class TestGenerateThumbnail:
         result = detect.generate_thumbnail(MediaKey("0410"), src.name, src, dst)
 
         assert (result.orig_width, result.orig_height) == original
-        assert get_dimensions(dst) == thumbnail
+        assert get_dimensions(dst) == ImageSize(*thumbnail)
 
 
 class TestDetectFacesLandmarks:
