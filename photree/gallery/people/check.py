@@ -4,9 +4,10 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from photree.album.people.groups import load_people_groups, people_groups_path
 from photree.album.people.register import load_album_people, load_people, people_path
 from photree.foundation.ids import PersonId
-from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.metadata_io import InvalidMetadataError, read_or_none
 
 
 @dataclass(frozen=True)
@@ -54,3 +55,22 @@ def check_people(
             *(i for d in album_dirs for i in _check_album(d, None)),
         )
     return tuple(i for d in album_dirs for i in _check_album(d, known))
+
+
+def check_people_groups(gallery_dir: Path) -> tuple[PeopleIssue, ...]:
+    """
+    Find what is wrong with the groups: who the gallery does not have, once each.
+
+    Nobody is reported when the people of the gallery cannot be read: that would
+    be everyone, and that file has an issue of its own.
+    """
+    path = people_groups_path(gallery_dir)
+    try:
+        groups = load_people_groups(gallery_dir)
+    except InvalidMetadataError as exc:
+        return (PeopleIssue(path, error=exc),)
+    known = read_or_none(load_people, gallery_dir)
+    unknown = {p for g in groups for p in g.people if known is not None} - set(
+        known or (),
+    )
+    return tuple(PeopleIssue(path, p) for p in sorted(unknown))

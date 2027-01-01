@@ -399,6 +399,7 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
     gallery.yaml            gallery-wide settings
     curated/                files the user wrote about the gallery (optional)
       people.yaml           the people the albums name: ID, name, nicknames
+      people-groups.yaml    the groups of people: name, people, at-least
       regions.geojson       the regions the themes can look for
     faces/                  face clustering data (see Face Clustering)
     staging/                what an import, refresh or rename is building or
@@ -805,6 +806,9 @@ browsable/
         <first date> - <period>/…   those of a titled period, instead of by year
     themes/
       <category>/…/<theme>/<YYYY>/…   its albums and events, as in the timeline
+      People/By person/<name>/<YYYY>/…  those of a person, with no collection
+      People/By group/<name>/<YYYY>/…   those of a group of people, likewise
+      People/By group member/<name>/<YYYY>/…  those with anyone of the group
     events/
       1-day/<event>/…               every event, nested ones included
       2-to-6-days/<event>/…
@@ -826,6 +830,11 @@ browsable/
   title. The albums left with the name of another entry, on a filesystem that
   ignores case, get the next free part numbers of their day, or keep their full
   name when they have a part: two links in one place refuse the whole refresh.
+- **A person** has the albums whose `people.yaml` names them, and a group of
+  people those that name enough of its people. An event is shown whole when
+  every album it holds is theirs, nested ones included. This is
+  worked out on each refresh, rather than kept as a theme for each person:
+  hundreds of directories would only repeat what the albums say.
 - **A selection of a collection** is also in the collection's directory,
   wherever that is: beside an event's albums, beside the years of an era or a
   theme, or inside the directory of a period.
@@ -1319,12 +1328,12 @@ The last step of a gallery refresh
 [rebuilds `browsable/`](#rebuild-what-is-derived) from scratch:
 
 1. **Read and plan everything.** The step stops before deleting anything on: an
-   album or collection whose metadata cannot be read, an album name that does
-   not parse, two albums or two collections sharing an ID (a copied directory:
-   only one could be rendered), or two different targets claiming one link name
-   (two albums with one name in one place). A member listed twice is linked
-   once. A member ID that no longer resolves is left out and reported as a
-   warning.
+   album or collection whose metadata cannot be read, a `people.yaml` or
+   `people-groups.yaml` that is invalid, an album name that does not parse, two
+   albums or two collections sharing an ID (a copied directory: only one could
+   be rendered), or two different targets claiming one link name (two albums
+   with one name in one place). A member listed twice is linked once. A member
+   ID that no longer resolves is left out and reported as a warning.
 2. **Check `browsable/` holds only directories and symlinks**, so a file a user
    saved there by mistake is never deleted.
 3. **Build the new tree out of sight, then

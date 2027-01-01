@@ -14,6 +14,7 @@ from photree.album.people.register import (
     Person,
     load_album_people,
     load_people,
+    name_key,
     people_path,
 )
 from photree.album.store.curated import check_curated_text, write_curated_text
@@ -64,11 +65,11 @@ def plan_person(
     :class:`~photree.album.store.curated.CuratedLayoutError` when the file must
     be edited by hand.
     """
-    wanted = {n.casefold(): n for n in (name, *nicknames)}
+    wanted = {name_key(n): n for n in (name, *nicknames)}
     for known in load_people(gallery_dir).values():
         for used in (known.name, *known.nicknames):
-            if used.casefold() in wanted:
-                raise KnownPersonError(known, wanted[used.casefold()])
+            if name_key(used) in wanted:
+                raise KnownPersonError(known, wanted[name_key(used)])
     person = Person(
         id=PersonId(format_external_id(PERSON_ID_PREFIX, str(uuid7()))),
         name=name,

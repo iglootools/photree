@@ -501,12 +501,50 @@ people:
 
 - **A name is written once.** Correcting it, or learning the surname of someone,
   changes one line, not each album they were in.
+- **Each person has a theme of their own**, which photree makes by itself:
+  [`browsable/`](#browsable-tree) has their albums under
+  `themes/People/By person/<name>/`, and an event whole when they were in each
+  of its albums. There is nothing to create or to keep up to date.
+- **Two people cannot have the same name**, since each has a directory. Tell
+  them apart in the name itself: `Ada (Oslo)`, or a surname. A nickname may be
+  shared.
 - **The two files are the user's**, comments included. An entry of an album may
   say more, such as how the user knows: photree reads only its `person`.
 - **Being there is not being in a photo.** Whoever held the camera was there, so
   the list is not worked out from the [faces](#faces).
 - `gallery people add` gives someone an ID, `gallery people list` shows them
   with how many albums they were in, and `album show` names those of an album.
+
+#### Groups of people
+
+A group is people who were often together: a school, a team, one side of a
+family. The user lists its people in the gallery's
+`.photree/curated/people-groups.yaml`, and photree finds its albums:
+
+```yaml
+# <gallery>/.photree/curated/people-groups.yaml
+groups:
+- name: Paddling club
+  people:
+  - person_CGfDXY8hcYzXeZjaxPrrp  # Ada
+  - person_CGfDXY8hcYzXeZjaxPrrq  # Bo
+  - person_CGfDXY8hcYzXeZjaxPrrr  # Cy
+  - person_CGfDXY8hcYzXeZjaxPrrs  # Di
+```
+
+- **An album is a group's when at least three of its people were there.** Two
+  friends of a group also meet without it. `at-least` sets another number for a
+  group: 2 for a small family.
+- **Someone may be in any number of groups**, and an album too.
+- **`browsable/` shows each group as a theme**, under
+  `themes/People/By group/<name>/`, as it does each person. Beside it,
+  `By group member/<name>/` has the albums with any of its people, however few:
+  a coffee with one friend of the group is there, and not in the other.
+- **A theme filled by hand remains the way** to gather the albums that no number
+  of people tells, such as the dinners with colleagues whose names nobody wrote.
+- **A group has no ID**, since nothing refers to it: rename it freely.
+- `gallery people group list` shows how many albums each has, so that the
+  number can be set by trying.
 
 ## Identity
 
@@ -1111,7 +1149,10 @@ several places, one for each way of looking for them:
 - **`eras/`**, by thread: the eras of one thread side by side, such as every
   place lived in. An era's titled periods each have a directory; the rest of it
   is by year.
-- **`themes/`**: each theme, in its category and folders, by year.
+- **`themes/`**: each theme, in its category and folders, by year. So is each of
+  the gallery's [people](#people) who was in an album, under
+  `People/By person/`, and each of their [groups](#groups-of-people), under
+  `People/By group/` and `People/By group member/`.
 - **`events/`**, by length: one day, a few days, a week or more. A long trip is
   easy to find without knowing its year. Nested events are listed too. A month
   or a year alone (`2024-07`) is a date known roughly, so it counts as one day.

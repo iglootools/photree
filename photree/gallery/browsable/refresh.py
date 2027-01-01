@@ -2,7 +2,7 @@
 Render a browsable directory structure with symlinks.
 
 Creates ``<gallery-dir>/browsable/``, whose public and private halves each show
-the gallery along its timeline, by era, event, theme and selection. Where each
+the gallery along its timeline, by era, event, theme, person and selection. Where each
 album goes is decided in :mod:`photree.gallery.browsable.layout`.
 
 Called by ``gallery refresh`` after album and collection refresh.
@@ -20,6 +20,8 @@ from operator import attrgetter, itemgetter
 from pathlib import Path
 
 from photree.album.naming import parse_album_name
+from photree.album.people.groups import load_people_groups
+from photree.album.people.register import load_album_people, load_people
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import MediaKey, MediaSource
@@ -40,7 +42,7 @@ from photree.common.fs import is_system_file
 from photree.common.replacement import replace_dir
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import BROWSABLE_DIR, COLLECTIONS_DIR
-from photree.foundation.metadata_io import read_or_none
+from photree.foundation.metadata_io import InvalidMetadataError, read_or_none
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 from photree.gallery.browsable.layout import (
     Contents,
@@ -50,6 +52,7 @@ from photree.gallery.browsable.layout import (
     ShownSelection,
     plan_layout,
 )
+from photree.gallery.people.groups import find_group_albums, find_group_member_albums
 from photree.gps_track.links import load_linked_gps_tracks
 
 
@@ -73,6 +76,9 @@ class BrowsableRefreshErrorKind(StrEnum):
 
     DUPLICATE_COLLECTION_ID = auto()
     """``collection_id``: an ID several collections share; ``collections``: those."""
+
+    UNREADABLE_PEOPLE = auto()
+    """``path``: invalid file of the people of the gallery, its groups or an album."""
 
     CYCLE = auto()
     """``path``: event that contains itself, directly or through others."""
@@ -548,6 +554,61 @@ def _dedupe_links(
     )
 
 
+@dataclass(frozen=True)
+class _PeopleAlbums:
+    """The albums of each person, of each group and of anyone of it, by name."""
+
+    people: Mapping[str, frozenset[AlbumId]]
+    groups: Mapping[str, frozenset[AlbumId]]
+    group_members: Mapping[str, frozenset[AlbumId]]
+
+
+def _scan_people(
+    gallery_dir: Path,
+    albums: Mapping[AlbumId, _AlbumEntry],
+) -> _PeopleAlbums | tuple[BrowsableRefreshError, ...]:
+    """
+    Return whose each album is, or an error per file of people that is invalid.
+
+    Someone the gallery does not have is left out: ``gallery check`` reports them.
+    """
+    errors: list[BrowsableRefreshError] = []
+
+    def read[T](load: Callable[[Path], T], directory: Path, default: T) -> T:
+        try:
+            return load(directory)
+        except InvalidMetadataError as exc:
+            errors.append(
+                BrowsableRefreshError(
+                    BrowsableRefreshErrorKind.UNREADABLE_PEOPLE,
+                    exc.path,
+                ),
+            )
+            return default
+
+    known = read(load_people, gallery_dir, {})
+    groups = read(load_people_groups, gallery_dir, ())
+    attendance = {
+        album_id: read(load_album_people, album.path, ())
+        for album_id, album in albums.items()
+    }
+    attended = {
+        person_id: frozenset(a for a, _ in pairs)
+        for person_id, pairs in groupby(
+            sorted(
+                ((a, p) for a, people in attendance.items() for p in people),
+                key=itemgetter(1),
+            ),
+            key=itemgetter(1),
+        )
+    }
+    return tuple(errors) or _PeopleAlbums(
+        {p.name: attended.get(p.id, frozenset()) for p in known.values()},
+        find_group_albums(groups, attendance),
+        find_group_member_albums(groups, attendance),
+    )
+
+
 def _of_kind(
     collections: Mapping[CollectionId, _CollectionEntry],
     kind: CollectionKind,
@@ -563,6 +624,7 @@ def _plan_albums_layout(
     albums: Mapping[AlbumId, _AlbumEntry],
     collections: Mapping[CollectionId, _CollectionEntry],
     gps_tracks: Mapping[AlbumId, tuple[Path, ...]],
+    people: _PeopleAlbums,
 ) -> Layout:
     return plan_layout(
         Contents(
@@ -572,6 +634,9 @@ def _plan_albums_layout(
             themes=_of_kind(collections, CollectionKind.THEME),
             selections=_of_kind(collections, CollectionKind.SELECTION),
             gps_tracks=gps_tracks,
+            people=people.people,
+            people_groups=people.groups,
+            people_group_members=people.group_members,
         ),
     )
 
@@ -611,7 +676,7 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     2. Plan the links of the albums, the selections and the GPS tracks, each
        under public/ or private/
 
-    Unreadable albums or collections, albums or collections sharing an ID,
+    Unreadable albums, collections or people, albums or collections sharing an ID,
     and links two targets would claim, are returned as the refusal, a result
     holding the errors; dangling collection members are reported and
     skipped, and a member listed twice is rendered once. A collection without
@@ -626,6 +691,9 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
     collections, collection_errors = _scan_collection_entries(gallery_dir)
     if album_errors or collection_errors:
         return BrowsableRefreshResult(errors=(*album_errors, *collection_errors))
+    people = _scan_people(gallery_dir, albums)
+    if not isinstance(people, _PeopleAlbums):
+        return BrowsableRefreshResult(errors=people)
 
     dangling = _dangling_members(collections, albums, media_locations)
     layout = _plan_albums_layout(
@@ -635,6 +703,7 @@ def plan_browsable(gallery_dir: Path) -> BrowsablePlan | BrowsableRefreshResult:
             gallery_dir,
             {album_id: album.path for album_id, album in albums.items()},
         ),
+        people,
     )
     planned = [
         *_plan_shown_albums(layout.albums, albums, browsable_dir),

@@ -59,7 +59,7 @@ from photree.gallery.faces.check import (
 from photree.gallery.folders import find_bad_folder_names
 from photree.gallery.leftovers import find_gallery_temp_files
 from photree.gallery.names import plan_gallery_names
-from photree.gallery.people.check import PeopleIssue, check_people
+from photree.gallery.people.check import PeopleIssue, check_people, check_people_groups
 from photree.gallery.suggestions.names import suggest_names
 from photree.gps_track.check import check_gps_tracks
 from photree.gps_track.links import GpsLinkIssue, check_gps_links
@@ -223,8 +223,8 @@ def _check_curated(albums: list[Path], cwd: Path) -> bool:
 
 
 def _check_people(gallery_dir: Path, albums: list[Path], cwd: Path) -> bool:
-    """Check the people and the albums they are in. Returns whether all passed."""
-    issues = check_people(gallery_dir, albums)
+    """Check the people, their groups and their albums. Returns whether all passed."""
+    issues = (*check_people(gallery_dir, albums), *check_people_groups(gallery_dir))
     if issues:
         typer.echo("\nPeople:")
         console.print(

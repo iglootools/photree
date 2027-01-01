@@ -481,7 +481,29 @@ people:
 ```
 
 `photree album show` names them, and `photree gallery check` reports an ID that
-nobody has. See [domain.md — People](./domain.md#people).
+nobody has. `photree gallery refresh` then gives each person a directory with
+their albums, in `browsable/public/themes/People/By person/`.
+
+People who were often together can be a group, in the gallery's
+`.photree/curated/people-groups.yaml`:
+
+```yaml
+groups:
+- name: Paddling club
+  at-least: 2 # 3 unless you say otherwise
+  people:
+  - person_CGfDXY8hcYzXeZjaxPrrp # Ada
+  - person_CGfDXY8hcYzXeZjaxPrrq # Bo
+```
+
+```bash
+# How many albums each group has
+photree gallery people group list
+```
+
+The next refresh shows the albums where at least that many of them were, in
+`browsable/public/themes/People/By group/`, and those with any of them in
+`By group member/`. See [domain.md — People](./domain.md#people).
 
 ### Edit and Back Up Curated Files
 

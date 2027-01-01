@@ -189,6 +189,8 @@ Batch operations across multiple albums under a directory.
 - **`gallery people add`** and **`gallery people list`**: Give the people you
   care about an ID, which albums list to say who was there, and see how many
   albums each was in
+- **`gallery people group list`**: List the groups of people you wrote, such as
+  a team, and how many albums enough of them were in
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and
@@ -243,8 +245,8 @@ collection is in sets its kind.
   from any album, and whole albums and events, shown inside the event, era or
   theme they are the best of
 - **One browsable tree** (`browsable/`, made of links) shows the gallery as a
-  timeline of events and single albums, by era, by theme, by length of event,
-  and by selection
+  timeline of events and single albums, by era, by theme, by person or group of
+  people, by length of event, and by selection
 - **Private content stays private**: a collection may mix private and public
   albums, images and videos, and the public browsable tree leaves the private
   ones out

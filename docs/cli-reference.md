@@ -1507,7 +1507,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `stats`: Show disk usage and content statistics...
 * `curated`: The files you wrote about albums...
 * `metadata`: Gallery metadata management.
-* `people`: The people of a gallery.
+* `people`: The people of a gallery, and the groups of...
 
 ### `photree gallery check`
 
@@ -2179,7 +2179,7 @@ $ photree gallery metadata set [OPTIONS]
 
 ### `photree gallery people`
 
-The people of a gallery.
+The people of a gallery, and the groups of them.
 
 **Usage**:
 
@@ -2195,6 +2195,7 @@ $ photree gallery people [OPTIONS] COMMAND [ARGS]...
 
 * `add`: Add someone to the people of the gallery,...
 * `list`: List the people of the gallery, with how...
+* `group`: The groups of people of a gallery, such as...
 
 #### `photree gallery people add`
 
@@ -2233,6 +2234,45 @@ who was there in its own .photree/curated/people.yaml, by ID.
 
 ```console
 $ photree gallery people list [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+#### `photree gallery people group`
+
+The groups of people of a gallery, such as a school or a team.
+
+**Usage**:
+
+```console
+$ photree gallery people group [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `list`: List the groups of people of the gallery,...
+
+##### `photree gallery people group list`
+
+List the groups of people of the gallery, with how many albums each has.
+
+They are those of the gallery&#x27;s .photree/curated/people-groups.yaml. An
+album is a group&#x27;s when enough of its people were there: its at-least, 3
+unless it says otherwise.
+
+**Usage**:
+
+```console
+$ photree gallery people group list [OPTIONS]
 ```
 
 **Options**:

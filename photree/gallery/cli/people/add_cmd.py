@@ -4,6 +4,7 @@ from typing import Annotated
 
 import typer
 
+from photree.album.people.register import is_usable_name
 from photree.album.store.curated import CuratedLayoutError
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.console import err_console
@@ -47,6 +48,9 @@ def add_cmd(
     names = [n.strip() for n in (name, *(nicknames or ()))]
     if not all(names):
         msg = "A name or a nickname cannot be empty."
+        raise usage_error(msg)
+    if not is_usable_name(names[0]):
+        msg = f"{names[0]!r} cannot be the name of a directory, which browsable/ needs."
         raise usage_error(msg)
     cwd = runtime_of(ctx).cwd()
     resolved = resolve_gallery_or_exit(gallery_dir, cwd=cwd)

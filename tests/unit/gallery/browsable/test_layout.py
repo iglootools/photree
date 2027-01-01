@@ -486,6 +486,52 @@ class TestPlanLayout:
             f"timeline/2024/2024-07-14 - Trip/2024-07-14 - Day out/gps-tracks/{lake}",
         ]
 
+    def test_people_have_their_albums_and_whole_the_events_that_are_all_theirs(
+        self,
+    ) -> None:
+        contents = Contents(
+            albums={
+                _LAKE: "2024-07-14 - Lake",
+                _PEAK: "2024-07-15 - Peak",
+                _TOWN: "2024-07-20 - Town",
+                _HOME: "2024-07-21 - Home",
+                _ALONE: "2025-01-05 - Dinner [private]",
+            },
+            events={
+                _TRIP: _event("2024-07-14--2024-07-15 - Trip", events=(_DAY, _CLIMB)),
+                _DAY: _event("2024-07-14 - Day out", albums=(_LAKE,)),
+                _CLIMB: _event("2024-07-15 - Climb", albums=(_PEAK,)),
+                _OSLO: _event("2024-07-20--2024-07-21 - Oslo", albums=(_TOWN, _HOME)),
+            },
+            eras={},
+            themes={},
+            selections={},
+            people={
+                "Ada Lind": frozenset({_LAKE, _PEAK, _TOWN, _ALONE}),
+                "Bo": frozenset(),
+            },
+            people_groups={"Paddlers": frozenset({_TOWN, _HOME})},
+            people_group_members={"Paddlers": frozenset({_LAKE, _TOWN, _HOME})},
+        )
+        ada = "themes/People/By person/Ada Lind"
+        trip = f"{ada}/2024/2024-07-14--2024-07-15 - Trip"
+
+        group = "themes/People/By group/Paddlers/2024/2024-07-20--2024-07-21 - Oslo"
+        anyone = "themes/People/By group member/Paddlers/2024"
+        assert _paths(contents, "themes") == [
+            f"{anyone}/2024-07-14 - Day out/2024-07-14 - Lake",
+            f"{anyone}/2024-07-20--2024-07-21 - Oslo/2024-07-20 - Town",
+            f"{anyone}/2024-07-20--2024-07-21 - Oslo/2024-07-21 - Home",
+            f"{group}/2024-07-20 - Town",
+            f"{group}/2024-07-21 - Home",
+            f"{trip}/2024-07-14 - Day out/2024-07-14 - Lake",
+            f"{trip}/2024-07-15 - Climb/2024-07-15 - Peak",
+            f"{ada}/2024/2024-07-20 - Town",
+        ]
+        assert _paths(contents, "themes", private=True) == [
+            f"{ada}/2025/2025-01-05 - Dinner [private]",
+        ]
+
     def test_event_kept_for_an_album_is_shown_as_the_album(self) -> None:
         contents = Contents(
             albums={

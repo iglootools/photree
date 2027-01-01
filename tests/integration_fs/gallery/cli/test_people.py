@@ -76,8 +76,13 @@ class TestAddPerson:
         assert "Edit it by hand" in output
         assert people_path(gallery).read_text(encoding="utf-8") == text
 
-    def test_an_empty_name_is_a_usage_error(self, gallery: Path) -> None:
-        assert _run(gallery, "people", "add", " ")[0] == 2
+    @pytest.mark.parametrize("name", [" ", "Ada/Bo", ".Ada", "Ada: a friend"])
+    def test_a_name_no_directory_can_have_is_a_usage_error(
+        self,
+        gallery: Path,
+        name: str,
+    ) -> None:
+        assert _run(gallery, "people", "add", name)[0] == 2
 
 
 class TestListPeople:
@@ -132,9 +137,11 @@ class TestCheck:
         [
             ("- name: Ada Lind", "id"),
             ("- {id: ada, name: Ada Lind}", "Invalid external ID 'ada'"),
-            ("- {id: ID, name: Ada Lind}\n- {id: ID, name: Bo}", "several people"),
+            ("- {id: ID, name: Ada Lind}\n- {id: ID, name: Bo}", "have the ID"),
+            ("- {id: ID, name: Ada Lind}\n- {id: OTHER, name: ada lind}", "the name"),
+            ("- {id: ID, name: Ada/Bo}", "cannot be the name of a directory"),
         ],
-        ids=["no-id", "bad-id", "same-id"],
+        ids=["no-id", "bad-id", "same-id", "same-name", "bad-name"],
     )
     def test_reports_the_file_of_the_gallery_once(
         self,
@@ -142,8 +149,9 @@ class TestCheck:
         content: str,
         problem: str,
     ) -> None:
-        ada = _add(gallery, "Ada Lind")
-        write_file(people_path(gallery), f"people:\n{content.replace('ID', ada)}\n")
+        ada, bo = _add(gallery, "Ada Lind"), _add(gallery, "Bo")
+        entries = content.replace("ID", ada).replace("OTHER", bo)
+        write_file(people_path(gallery), f"people:\n{entries}\n")
         _was_in(make_gallery_album(gallery, "2024-07-14 - Lake")[0], ada)
 
         code, output = _run(gallery, "check")
@@ -160,6 +168,15 @@ class TestCheck:
 
         assert code == 1
         assert "2024-07-14 - Lake/.photree/curated/people.yaml" in output
+
+
+def test_refresh_says_which_file_of_people_it_cannot_read(gallery: Path) -> None:
+    write_file(people_path(gallery), "people: [Ada]\n")
+
+    code, output = _run(gallery, "refresh")
+
+    assert code == 1
+    assert "people.yaml: the people cannot be read" in " ".join(output.split())
 
 
 def test_album_show_names_them(gallery: Path) -> None:

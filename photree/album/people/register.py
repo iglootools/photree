@@ -7,13 +7,16 @@ of those who were there, so that a name is written once and can be corrected.
 """
 
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated
 
-from pydantic import AfterValidator, Field
+from pydantic import AfterValidator
 
 from photree.album.id import parse_external_id
+from photree.album.naming import check_portable_dir_name
 from photree.album.store.protocol import CURATED_DIR
+from photree.common.unicode import nfc
 from photree.foundation.ids import PersonId
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import (
@@ -31,19 +34,55 @@ def _check_id(value: PersonId) -> PersonId:
     return value
 
 
+def is_usable_name(name: str) -> bool:
+    """Whether *name* can be that of a person: ``browsable/`` has a directory of it."""
+    return (
+        bool(name)
+        and "/" not in name
+        and not name.startswith(".")
+        and not check_portable_dir_name(name)
+    )
+
+
+def _check_name(value: str) -> str:
+    if not is_usable_name(value):
+        msg = f"{value!r} cannot be the name of a directory"
+        raise ValueError(msg)
+    return value
+
+
+type DirectoryName = Annotated[str, AfterValidator(_check_name)]
+"""A name that ``browsable/`` has a directory of."""
+
+
 class Person(PhotreeModel):
     """Someone of the gallery's ``.photree/curated/people.yaml``."""
 
     id: Annotated[PersonId, AfterValidator(_check_id)]
-    name: Annotated[str, Field(min_length=1)]
+    name: DirectoryName
     nicknames: tuple[str, ...] = ()
 
 
-def _check_unique(people: tuple[Person, ...]) -> tuple[Person, ...]:
-    repeated = sorted(i for i, n in Counter(p.id for p in people).items() if n > 1)
+def name_key(name: str) -> str:
+    """Return what two names share when a filesystem may take them for one."""
+    return nfc(name).casefold()
+
+
+def check_distinct(whom: str, what: str, values: Iterable[str]) -> None:
+    """Raise :class:`ValueError` when *whom*, such as people, share a *what*."""
+    repeated = sorted(v for v, n in Counter(map(name_key, values)).items() if n > 1)
     if repeated:
+        msg = f"several {whom} have the {what} {', '.join(repeated)}"
+        raise ValueError(msg)
+
+
+def _check_unique(people: tuple[Person, ...]) -> tuple[Person, ...]:
+    # An ID is in base58, whose letters differ by case.
+    ids = Counter(p.id for p in people)
+    if repeated := sorted(i for i, n in ids.items() if n > 1):
         msg = f"several people have the ID {', '.join(repeated)}"
         raise ValueError(msg)
+    check_distinct("people", "name", (p.name for p in people))
     return people
 
 
@@ -72,7 +111,7 @@ def load_people(gallery_dir: Path) -> dict[PersonId, Person]:
 
     Empty without a file. Raises
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` when it cannot
-    be read, or someone has no name, no valid ID or the ID of someone else.
+    be read, someone has no usable name or valid ID, or two people share either.
     """
     path = people_path(gallery_dir)
     raw = load_yaml_mapping(path) or {}

@@ -326,6 +326,11 @@ def format_browsable_error(
             )
         case BrowsableRefreshErrorKind.DUPLICATE_COLLECTION_ID:
             return _format_duplicate_collection_id(err, cwd, refresh)
+        case BrowsableRefreshErrorKind.UNREADABLE_PEOPLE:
+            return (
+                f"{_path(err.path, cwd)}: the people cannot be read\n"
+                f"Run {_gallery_command('check', cwd, gallery_dir)} to see why."
+            )
         case BrowsableRefreshErrorKind.CYCLE:
             collection_id = (
                 format_collection_external_id(err.collection_id)
