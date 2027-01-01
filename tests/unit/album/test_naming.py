@@ -3,19 +3,21 @@ from unicodedata import normalize
 import pytest
 
 from photree.album.naming import (
-    NameField,
-    NamingIssueCode,
     ParsedAlbumName,
     check_album_naming,
     check_batch_date_collisions,
-    check_name_fields,
-    check_tag_groups,
     find_lone_series,
     normalize_album_name,
     parse_album_name,
     reconstruct_name,
 )
 from photree.foundation.name_rules import NameRules
+from photree.foundation.naming import (
+    NameField,
+    NamingIssueCode,
+    check_name_fields,
+    check_tag_groups,
+)
 
 
 class TestParseAlbumName:

@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from photree.album.id import format_album_external_id, generate_album_id
-from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.id import generate_collection_id
 from photree.collection.output import (
@@ -17,6 +16,7 @@ from photree.collection.store.protocol import (
     MemberType,
 )
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
+from photree.foundation.naming import NamingIssue, NamingIssueCode
 
 
 class TestFormatCollectionIssue:

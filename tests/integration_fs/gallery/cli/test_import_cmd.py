@@ -16,7 +16,11 @@ import pytest
 from typer.testing import Result
 
 from photree.album.cli.runtime import AlbumRuntime
-from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
+from photree.album.derived.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
 from photree.album.id import generate_album_id
 from photree.album.refresh import (
     AlbumRefreshResult,

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from photree.album.naming import NamingIssueCode
+from photree.foundation.naming import NamingIssueCode
 from photree.gps_track.id import generate_gps_recording_id, generate_gps_track_id
 from photree.gps_track.naming import (
     check_gps_track_naming,

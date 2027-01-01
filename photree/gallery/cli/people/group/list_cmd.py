@@ -2,8 +2,6 @@
 
 import typer
 
-from photree.album.people.groups import load_people_groups
-from photree.album.people.register import load_album_people
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
@@ -18,7 +16,9 @@ from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
 from photree.foundation.metadata_io import read_or_none
 from photree.gallery.cli.people.group.app import app
-from photree.gallery.people.groups import find_group_albums
+from photree.people.group_albums import find_group_albums
+from photree.people.groups import load_people_groups
+from photree.people.register import load_album_people
 
 _CSV_HEADER = ("name", "people", "at-least", "albums")
 

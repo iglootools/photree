@@ -17,8 +17,9 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.batch.index import AlbumIndex
+from photree.album.gps_links import parse_gps_links
 from photree.album.naming import (
-    NamingIssue,
     ParsedAlbumName,
     check_album_naming,
     check_batch_date_collisions,
@@ -30,7 +31,6 @@ from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.curated import activities_path
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.albums.index import AlbumIndex
 from photree.collection.events.joining import (
     EventToJoin,
     ExistingEvent,
@@ -43,6 +43,7 @@ from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId
 from photree.foundation.metadata_io import load_yaml_mapping, read_or_none
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
+from photree.foundation.naming import NamingIssue
 from photree.gallery.importing.gps_intake import find_same_outing
 from photree.gallery.importing.importer import compute_target_dir
 from photree.gallery.importing.reimport_loss import (
@@ -51,7 +52,6 @@ from photree.gallery.importing.reimport_loss import (
     find_imported_difference,
     find_reimport_loss,
 )
-from photree.gps_track.links import parse_gps_links
 
 
 class ImportAction(StrEnum):

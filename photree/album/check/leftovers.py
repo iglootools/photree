@@ -9,9 +9,9 @@ deleting a leftover is the user's call, or the next run's.
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.exif_cache.store import exif_cache_dir
-from photree.album.faces.protocol import FACES_DIR
-from photree.album.importer.archive_copy import find_interrupted_import
+from photree.album.derived.exif_cache.store import exif_cache_dir
+from photree.album.derived.faces.protocol import FACES_DIR
+from photree.album.store.interrupted_import import find_interrupted_import
 from photree.album.store.needs_rebuild import find_dirs_to_rebuild
 from photree.album.store.protocol import MEDIA_IDS_DIR
 from photree.common.fs import find_temp_files

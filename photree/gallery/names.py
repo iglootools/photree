@@ -2,9 +2,9 @@
 
 from pathlib import Path
 
+from photree.album.batch.renamer import RenameAction, plan_normalized_names
 from photree.album.naming import normalize_album_name
 from photree.album.store.album_discovery import discover_gallery_albums
-from photree.albums.renamer import RenameAction, plan_normalized_names
 from photree.collection.naming import normalize_collection_name
 from photree.collection.store.collection_discovery import discover_collections
 from photree.foundation.gallery_metadata import resolve_name_rules

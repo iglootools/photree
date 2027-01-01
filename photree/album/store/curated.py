@@ -7,7 +7,7 @@ lists them by name: a new kind of curated file is kept with no change here.
 photree reads four things here: the kind of an album, its activities and its
 places, for the themes, and its links to GPS tracks. It writes the first two when
 told to, and the links when an import is given recordings. Who was there is read
-in :mod:`photree.album.people.register`.
+in :mod:`photree.people.register`.
 They are handled as bytes, since a rewrite would lose the comments of a file
 edited by hand.
 """
@@ -21,13 +21,11 @@ from pathlib import Path
 import yaml
 from pydantic import Field
 
-from photree.album.store.protocol import CURATED_DIR
-from photree.common.filechanges import make_dirs, replacing
 from photree.common.fs import is_system_file
 from photree.common.geo import Box
-from photree.common.replacement import replaced_file
 from photree.foundation.activity import Activity
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.curated_text import check_curated_text, write_curated_text
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
     load_yaml_mapping,
@@ -146,15 +144,6 @@ def parse_activity_types(activities: dict[str, object]) -> frozenset[Activity]:
     )
 
 
-class CuratedLayoutError(ValueError):
-    """A curated file that cannot be changed without rewriting it."""
-
-    def __init__(self, path: Path) -> None:
-        """Build the error from the path of the file."""
-        self.path = path
-        super().__init__(f"{path} is laid out in a way photree cannot change")
-
-
 def _with_entries(text: str, key: str, field: str, values: Sequence[str]) -> str:
     """Return *text* with an entry for each of *values*, its other lines as they are."""
     line = re.compile(
@@ -173,29 +162,6 @@ def _with_entries(text: str, key: str, field: str, values: Sequence[str]) -> str
         f"{line[0].rstrip()}\n" if line is not None and line[1] is None else f"{key}:\n"
     )
     return f"{before}{separator}{header}{entries}{rest}"
-
-
-def check_curated_text(path: Path, text: str, wanted: Mapping[str, object]) -> str:
-    """
-    Return *text*, the new content of *path*, when it says what is *wanted*.
-
-    The lines of the user are edited as text, to keep their comments, so an
-    unusual layout can defeat the edit: it raises :class:`CuratedLayoutError`.
-    """
-    try:
-        after = yaml.safe_load(text)
-    except yaml.YAMLError as exc:
-        raise CuratedLayoutError(path) from exc
-    if after != wanted:
-        raise CuratedLayoutError(path)
-    return text
-
-
-def write_curated_text(path: Path, text: str) -> None:
-    """Write *text* to the curated file at *path*, so that the command can undo it."""
-    make_dirs(path.parent)
-    with replacing(path), replaced_file(path) as f:
-        f.write(text.encode())
 
 
 def plan_entries(

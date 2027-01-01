@@ -6,15 +6,14 @@ from typing import Annotated
 import typer
 
 from photree.album import cli as album
-from photree.albums import cli as albums
-from photree.check import cli as check
-from photree.cli import command_log
+from photree.album.batch import cli as albums
+from photree.cli import check, command_log
 from photree.collection import cli as collection
-from photree.collections import cli as collections
+from photree.collection.batch import cli as collections
 from photree.demo.cli import cmd as demo
 from photree.gallery import cli as gallery
 from photree.gps_track import cli as gps_track
-from photree.gps_tracks import cli as gps_tracks
+from photree.gps_track.batch import cli as gps_tracks
 
 
 def _version_callback(*, value: bool) -> None:

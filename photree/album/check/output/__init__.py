@@ -4,7 +4,7 @@ Output formatting for album checks, one module per audience.
 One album's check (:mod:`.album`), its troubleshooting
 (:mod:`.troubleshoot`), and the per-file failures of a refresh of derived
 data (:mod:`.derived`). A check over many albums is rendered by
-:mod:`photree.albums.output.check`.
+:mod:`photree.album.batch.output.check`.
 
 Formatters return unindented lines; nested detail lines are indented relative
 to their heading with :func:`~photree.common.output.formatting.indent`, and the call

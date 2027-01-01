@@ -1,12 +1,12 @@
 import pytest
 
-from photree.album.id import InvalidExternalIdError
 from photree.collection.id import (
     COLLECTION_ID_PREFIX,
     format_collection_external_id,
     generate_collection_id,
     parse_collection_external_id,
 )
+from photree.foundation.external_id import InvalidExternalIdError
 
 
 class TestCollectionId:

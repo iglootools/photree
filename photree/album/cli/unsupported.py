@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from photree.album.check.output.derived import unsupported_images_report
-from photree.album.unsupported import find_unsupported_images
+from photree.album.derived.unsupported import find_unsupported_images
 from photree.clihelpers.console import err_console
 from photree.common.fs import relative_path
 

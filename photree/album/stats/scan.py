@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.derived.live_photo import detect_live_photo_keys
 from photree.album.formats import (
     IMG_EXTENSIONS,
     IOS_IMG_EXTENSIONS,
@@ -20,7 +21,6 @@ from photree.album.formats import (
     IOS_VID_EXTENSIONS,
     VID_EXTENSIONS,
 )
-from photree.album.live_photo import detect_live_photo_keys
 from photree.album.stats.aggregate import merge_size_stats
 from photree.album.stats.models import FormatStats, SizeStats, StorageRole
 from photree.album.store.file_matching import (

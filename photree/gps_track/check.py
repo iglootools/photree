@@ -6,9 +6,9 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.naming import NamingIssue
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.naming import NamingIssue
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
@@ -16,12 +16,12 @@ from photree.gps_track.id import (
 from photree.gps_track.naming import (
     check_gps_track_naming,
     compute_gps_track_name,
-    is_gps_track_name,
     is_named,
 )
 from photree.gps_track.recordings import find_missing_files, find_unregistered_files
 from photree.gps_track.store.discovery import (
     find_misplaced_files,
+    is_gps_track_name,
     list_recordings,
 )
 from photree.gps_track.store.metadata import load_gps_track_metadata

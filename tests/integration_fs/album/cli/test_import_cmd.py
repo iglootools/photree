@@ -4,11 +4,11 @@ import errno
 from pathlib import Path
 
 from photree.album.importer.album_import import AlbumImportResult
-from photree.album.importer.archive_copy import IMPORT_IN_PROGRESS_DIR
 from photree.album.importer.image_capture import ImportPlan, IosSourceImportResult
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, std_media_source
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.staging import IMPORT_IN_PROGRESS_DIR
 from tests.fakes import fake_album_runtime, invoke_cli
 from tests.testkit import make_gallery, write_file
 

@@ -4,8 +4,6 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.people.groups import people_groups_path
-from photree.album.people.register import people_path
 from photree.collection.check import (
     CollectionIssueCode,
     build_gallery_lookup,
@@ -15,7 +13,9 @@ from photree.collection.refresh import refresh_collections
 from photree.collection.refresh.result import CollectionRefreshErrorKind
 from photree.collection.store.metadata import load_collection_metadata
 from photree.foundation.ids import AlbumId
-from photree.gallery.people.register import add_person, plan_person
+from photree.people.groups import people_groups_path
+from photree.people.person_editing import add_person, plan_person
+from photree.people.register import people_path
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_gallery,

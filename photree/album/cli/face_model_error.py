@@ -1,6 +1,6 @@
 """Rendering of a face model archive that failed its download or pinned checksum."""
 
-from photree.album.faces.model import (
+from photree.album.derived.faces.model import (
     ModelChecksumError,
     ModelDownloadError,
     ModelDownloadFailureKind,

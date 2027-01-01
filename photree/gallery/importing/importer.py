@@ -18,10 +18,10 @@ from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.album.faces.detect import FaceAnalyzerFactory
-from photree.album.faces.failures import FaceFailure
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.jpeg import ConvertFile, JpegConversionFailure
 from photree.album.id import generate_album_id
-from photree.album.jpeg import ConvertFile, JpegConversionFailure
 from photree.album.refresh import (
     AlbumRefreshResult,
     RefreshFn,

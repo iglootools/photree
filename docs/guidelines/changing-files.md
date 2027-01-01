@@ -77,7 +77,7 @@ describes:
 |---|---|
 | A metadata file | `write_yaml` (`photree/foundation/metadata_io.py`) |
 | Any other file | `replaced_file` (`photree/common/replacement.py`) |
-| A derived directory of an album | `rebuilt_dir` (`photree/album/derived_dir.py`) |
+| A derived directory of an album | `rebuilt_dir` (`photree/album/derived/derived_dir.py`) |
 | Any other directory | `replace_dir` (`photree/common/replacement.py`) |
 
 Never empty a directory, or truncate a file, to fill it again.

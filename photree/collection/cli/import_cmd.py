@@ -33,7 +33,7 @@ from photree.collection.importer.output import (
     format_result_errors,
     format_unreadable_warnings,
 )
-from photree.collection.importer.resolve import scan_gallery
+from photree.collection.member_resolution import scan_gallery
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent

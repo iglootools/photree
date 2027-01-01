@@ -5,7 +5,7 @@ from typing import Annotated
 
 import typer
 
-from photree.albums.output import format_duplicate_ids_report
+from photree.album.batch.output import format_duplicate_ids_report
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION

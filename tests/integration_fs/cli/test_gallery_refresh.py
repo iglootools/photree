@@ -16,13 +16,13 @@ import typer
 from typer.core import TyperGroup
 
 from photree.album import cli as album_cli
-from photree.albums import cli as albums_cli
+from photree.album.batch import cli as albums_cli
 from photree.cli import main
 from photree.cli.collections_update import plan_collections_update
 from photree.cli.gallery_refresh import refresh_changed_albums, refresh_changed_gallery
 from photree.clihelpers.runtime import Runtime
 from photree.collection import cli as collection_cli
-from photree.collections import cli as collections_cli
+from photree.collection.batch import cli as collections_cli
 from photree.common.sysdeps import SystemDependency
 from photree.foundation.linking import LinkMode
 from photree.gallery import cli as gallery_cli

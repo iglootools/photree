@@ -71,7 +71,7 @@ def plan_curated_edit(album_dir: Path, edit: CuratedEdit) -> CuratedState:
     Return what the user says about *album_dir* once *edit* is made.
 
     Raises :class:`UnlistedActivityError` when an activity to remove is not
-    there, :class:`~photree.album.store.curated.CuratedLayoutError` when a file
+    there, :class:`~photree.foundation.curated_text.CuratedLayoutError` when a file
     must be edited by hand, and as :func:`load_curated_state` does.
     """
     current = load_curated_state(album_dir)

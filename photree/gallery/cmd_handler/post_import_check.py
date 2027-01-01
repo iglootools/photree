@@ -5,7 +5,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from photree.album import check as album_check
-from photree.albums.cmd_handler.check import AlbumCheckEnd, OnCheckEnd
+from photree.album.batch.cmd_handler.check import AlbumCheckEnd, OnCheckEnd
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode

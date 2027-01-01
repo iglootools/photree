@@ -3,7 +3,6 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from photree.album.naming import NamingIssue
 from photree.collection.id import generate_collection_id
 from photree.collection.naming import check_collection_naming
 from photree.collection.settings import (
@@ -20,6 +19,7 @@ from photree.collection.store.metadata import (
 from photree.collection.store.protocol import CollectionKind, CollectionMetadata
 from photree.foundation.ids import CollectionId
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
+from photree.foundation.naming import NamingIssue
 
 
 class CollectionAlreadyInitializedError(Exception):

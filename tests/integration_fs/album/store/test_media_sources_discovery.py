@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.batch.cmd_handler.check import AlbumCheckEnd, batch_check
 from photree.album.check import AlbumCheckFailureKind, run_album_check
 from photree.album.check.output.album import format_album_preflight_checks
 from photree.album.store.album_discovery import has_media_sources
@@ -16,7 +17,6 @@ from photree.album.store.media_sources_discovery import (
     find_media_source_conflicts,
     is_std_source_dir,
 )
-from photree.albums.cmd_handler.check import AlbumCheckEnd, batch_check
 from photree.foundation.linking import LinkMode
 from tests.testkit import write_file, write_files
 

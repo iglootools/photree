@@ -197,7 +197,7 @@ def plan_activity_rename_everywhere(
     Return what to change for the activity *old* of the gallery to be *new*.
 
     What has both keeps one. Raises :class:`ActivityRenameError` when it cannot be
-    renamed, :class:`~photree.album.store.curated.CuratedLayoutError` when the file
+    renamed, :class:`~photree.foundation.curated_text.CuratedLayoutError` when the file
     of an album must be edited by hand, and
     :class:`~photree.foundation.metadata_io.InvalidMetadataError` when a file
     cannot be read.

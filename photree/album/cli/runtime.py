@@ -11,13 +11,13 @@ from dataclasses import dataclass, field, fields
 
 import typer
 
-from photree.album.exif import read_exif_timestamps_by_file
-from photree.album.faces.detect import (
+from photree.album.derived.faces.detect import (
     FaceAnalyzerFactory,
     MakeThumbnailFn,
     generate_thumbnail,
     memoized_face_analyzer_factory,
 )
+from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.importer import album_import
 from photree.album.importer.album_import import AlbumImportResult
 from photree.album.refresh import RefreshFn, refresh_album_derived_data

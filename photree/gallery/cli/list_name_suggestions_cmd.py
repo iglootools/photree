@@ -4,10 +4,10 @@ from pathlib import Path
 
 import typer
 
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
 from photree.album.id import format_album_external_id
 from photree.album.naming import reconstruct_name
 from photree.album.store.metadata import load_album_metadata
-from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
     GALLERY_DIR_OPTION,

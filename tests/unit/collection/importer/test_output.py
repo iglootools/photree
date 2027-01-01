@@ -10,7 +10,7 @@ from photree.collection.importer.output import (
     format_member_rule_error,
     format_resolution_error,
 )
-from photree.collection.importer.resolve import ResolutionError, ResolutionErrorKind
+from photree.collection.member_resolution import ResolutionError, ResolutionErrorKind
 from photree.collection.store.protocol import CollectionKind, MemberType
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 

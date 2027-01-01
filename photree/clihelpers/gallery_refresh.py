@@ -7,8 +7,8 @@ collections, ``browsable/``) goes stale with them, so each of these commands
 ends by refreshing it, as the ``gallery import`` commands do. A command that
 creates albums, such as ``album split``, also refreshes those outside a gallery.
 
-The refreshes themselves belong to ``gallery/`` and ``albums/``, which sit above
-the callers: they are reached through the runtime's ``refresh_gallery`` and
+The refreshes themselves belong to ``gallery/`` and ``album/batch/``, which sit
+above the callers: they are reached through the runtime's ``refresh_gallery`` and
 ``refresh_albums`` ports, which ``photree.cli`` fills in.
 """
 

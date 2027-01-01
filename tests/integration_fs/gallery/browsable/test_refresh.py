@@ -5,8 +5,6 @@ from pathlib import Path
 import pytest
 
 from photree.album.id import generate_album_id, generate_media_id
-from photree.album.people.groups import people_groups_path
-from photree.album.people.register import people_path
 from photree.album.store.media_metadata import (
     MediaMetadata,
     MediaSourceMediaMetadata,
@@ -35,11 +33,13 @@ from photree.gallery.browsable.refresh import (
     plan_browsable,
     refresh_browsable,
 )
-from photree.gallery.people.register import add_person, plan_person
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
 )
+from photree.people.groups import people_groups_path
+from photree.people.person_editing import add_person, plan_person
+from photree.people.register import people_path
 from tests.testkit import (
     HIKE_START,
     make_era,

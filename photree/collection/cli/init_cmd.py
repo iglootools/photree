@@ -4,7 +4,6 @@ from pathlib import Path
 
 import typer
 
-from photree.album.output import format_naming_issue
 from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -56,6 +55,7 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.output import format_naming_issue
 
 
 @app.command("init")

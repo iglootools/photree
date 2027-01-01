@@ -5,11 +5,11 @@ from pathlib import Path
 import pytest
 
 from photree.album.importer.archive_copy import (
-    IMPORT_IN_PROGRESS_DIR,
     clear_interrupted_import,
     copy_into_archive,
 )
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.staging import IMPORT_IN_PROGRESS_DIR
 
 
 def _source(tmp_path: Path, name: str) -> Path:

@@ -5,12 +5,12 @@ from typing import Annotated
 
 import typer
 
-from photree.album.store.album_discovery import discover_gallery_albums
-from photree.albums.batchcli.export import (
+from photree.album.batch.batchcli.export import (
     resolve_export_settings_or_exit,
     run_batch_export,
 )
-from photree.albums.cmd_handler.exporter import find_export_dirs
+from photree.album.batch.cmd_handler.exporter import find_export_dirs
+from photree.album.store.album_discovery import discover_gallery_albums
 from photree.clihelpers.commands import logged, reads_batch
 from photree.clihelpers.options import (
     ALBUM_LAYOUT_OPTION,

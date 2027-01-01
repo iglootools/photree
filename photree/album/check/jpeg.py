@@ -104,7 +104,7 @@ def check_source_jpegs(album_dir: Path, ms: MediaSource) -> JpegCheck:
     Check the JPEG directory of the media source *ms*.
 
     Images the album records as unsupported may go without a JPEG: the warning
-    about them is :func:`photree.album.unsupported.find_unsupported_images`'s.
+    about them is :func:`photree.album.derived.unsupported.find_unsupported_images`'s.
     """
     recorded = read_unsupported(album_dir, ms.jpg_dir)
     return check_jpeg_dir(

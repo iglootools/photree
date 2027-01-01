@@ -4,8 +4,8 @@ from pathlib import Path
 
 import typer
 
-from photree.albums.index import AlbumIndex, MissingAlbumIdError
-from photree.albums.output import format_missing_ids_report
+from photree.album.batch.index import AlbumIndex, MissingAlbumIdError
+from photree.album.batch.output import format_missing_ids_report
 from photree.clihelpers.console import err_console
 from photree.clihelpers.progress import run_with_spinner
 from photree.gallery.index import build_album_id_to_path_index

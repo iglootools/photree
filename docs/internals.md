@@ -1394,7 +1394,7 @@ The rules are in `collection/themes/query/`, which reads no file:
 
 The activities of an album are the `type` of each entry of the `activities` of
 its `curated/activities.yaml`, and those of each GPS track, or recording, that
-its `recorded` list links to (`gps_track/links.py`). The `activities` of
+its `recorded` list links to (`album/gps_links.py`). The `activities` of
 the track's metadata, when it has that key, replace what its recordings say.
 
 The regions of a filter are those of `.photree/curated/regions.geojson`
@@ -1407,7 +1407,7 @@ share of its area inside them is what counts.
 The eras of a filter are worked out from their periods, not read from the lists
 saved in them, so a period that changes moves the theme in the same refresh.
 
-How many people were in an album (`album/people/crowd.py`) is read only when a
+How many people were in an album (`album/crowd.py`) is read only when a
 filter asks for it: the length of its `people.yaml`, or the most faces one image
 has in its [face data](#face-detection), whichever is more. A face counts when
 the detector is sure enough of it and it is wide enough not to be someone far
@@ -1463,7 +1463,7 @@ by name.
 InsightFace downloads its models from a GitHub release tag that can move, and
 checks no hash. photree downloads the `buffalo_l` archive itself, the first time
 a face is to be detected, from the URL and sha256 pinned in
-`photree/album/faces/model.py`:
+`photree/album/derived/faces/model.py`:
 
 - **The archive is verified before it is extracted** into
   `~/.insightface/models/<name>/`; a mismatch stops the run with both hashes
@@ -1744,7 +1744,7 @@ do not collide, and store the album-relative path.
 Asking where every album of a gallery was would mean reading every EXIF cache,
 which is one entry per photo. So once a refresh has brought that cache up to
 date, it saves the box around the located files in `.photree/cache/bounds.yaml`
-(`album/bounds.py`):
+(`album/derived/bounds.py`):
 
 ```yaml
 south: 51.31813              # decimal degrees, null when nothing is located
@@ -2117,7 +2117,7 @@ no better on the same machine.
   would be deleted, also later and on another machine.
 
 - **The commands that refresh albums list it** at the end, and the checks warn.
-  Both read what the album records (`photree/album/unsupported.py`).
+  Both read what the album records (`photree/album/derived/unsupported.py`).
 
 ## External Commands
 

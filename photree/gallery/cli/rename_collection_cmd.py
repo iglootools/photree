@@ -5,8 +5,7 @@ from typing import Annotated
 
 import typer
 
-from photree.album.output import format_naming_issue
-from photree.albums.batchcli.rename import (
+from photree.album.batch.batchcli.rename import (
     print_renames,
     rename_or_exit,
     require_no_collision,
@@ -19,6 +18,7 @@ from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
+from photree.foundation.output import format_naming_issue
 from photree.gallery.cli.app import app
 from photree.gallery.collection_renaming import (
     CollectionRenameError,

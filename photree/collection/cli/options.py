@@ -6,7 +6,6 @@ from typing import Annotated
 
 import typer
 
-from photree.album.people.groups import load_people_groups
 from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.usage import usage_error
 from photree.collection.output import format_settings_error
@@ -16,6 +15,7 @@ from photree.collection.themes.regions import load_regions
 from photree.foundation.activity import Activity
 from photree.foundation.gallery_metadata import find_gallery_dir
 from photree.foundation.ids import CollectionId, RegionId
+from photree.people.groups import load_people_groups
 
 COLLECTION_DIR_OPTION = Annotated[
     Path,

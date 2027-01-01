@@ -4,8 +4,8 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.naming import NamingIssue
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.naming import NamingIssue
 
 
 class CollectionRefreshErrorKind(StrEnum):

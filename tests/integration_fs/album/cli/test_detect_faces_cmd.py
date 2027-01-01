@@ -2,16 +2,16 @@
 
 from pathlib import Path
 
-from photree.album.faces.failures import FaceFailureStage
-from photree.album.faces.store import load_face_data
+from photree.album.batch.cmd_handler.detect_faces import (
+    IncompleteFaceDetectionError,
+    batch_detect_faces,
+)
+from photree.album.derived.faces.failures import FaceFailureStage
+from photree.album.derived.faces.store import load_face_data
 from photree.album.id import generate_album_id
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.albums.cmd_handler.detect_faces import (
-    IncompleteFaceDetectionError,
-    batch_detect_faces,
-)
 from tests.fakes import (
     FakeFaceDetector,
     fake_face_runtime,

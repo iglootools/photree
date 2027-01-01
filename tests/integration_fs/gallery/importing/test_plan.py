@@ -1,9 +1,9 @@
 from pathlib import Path
 
+from photree.album.batch.index import AlbumIndex
 from photree.album.id import generate_album_id
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.albums.index import AlbumIndex
 from photree.collection.events.joining import ExistingEvent
 from photree.collection.id import generate_collection_id
 from photree.gallery.importing.plan import (

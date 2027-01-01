@@ -6,7 +6,7 @@ from typing import Annotated
 
 import typer
 
-from photree.album.id import InvalidExternalIdError
+from photree.album.gps_links import load_album_activities
 from photree.album.store.metadata import load_album_metadata
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -19,6 +19,7 @@ from photree.collection.store.protocol import CollectionKind
 from photree.common.output.formatting import markup_escape
 from photree.common.unicode import nfc
 from photree.foundation.activity import Activity
+from photree.foundation.external_id import InvalidExternalIdError
 from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR, SELECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
@@ -29,7 +30,6 @@ from photree.gallery.output import (
     format_theme_suggestions,
 )
 from photree.gallery.suggestions.themes import suggest_theme_members
-from photree.gps_track.links import load_album_activities
 
 EVENT_OPTION = Annotated[
     str | None,

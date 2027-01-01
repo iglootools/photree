@@ -3,7 +3,7 @@ The refreshes an album command ends with, as ports of ``Runtime``.
 
 ``refresh_gallery`` is for the gallery holding the albums, ``refresh_albums`` for
 albums outside any. They live here because the commands that need them sit below
-``gallery/`` and ``albums/``, and only the root CLI may import every command group.
+``gallery/`` and ``album/batch/``, and only the root CLI may import every command group.
 """
 
 from collections.abc import Callable
@@ -11,8 +11,8 @@ from pathlib import Path
 
 import typer
 
+from photree.album.batch.batchcli.refresh import run_batch_refresh
 from photree.album.output import format_os_error
-from photree.albums.batchcli.refresh import run_batch_refresh
 from photree.cli.domain_errors import DOMAIN_ERRORS, format_domain_error
 from photree.clihelpers.console import err_console
 from photree.clihelpers.runtime import GalleryRefreshRequest, Runtime

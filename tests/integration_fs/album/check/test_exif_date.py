@@ -5,12 +5,12 @@ from photree.album.check.exif_date import (
     ExifTimestampCheck,
     check_exif_date_match,
 )
-from photree.album.exif_cache.protocol import (
+from photree.album.derived.exif_cache.protocol import (
     EXIF_CACHE_VERSION,
     ExifCache,
     ExifCacheEntry,
 )
-from photree.album.exif_cache.store import save_exif_cache
+from photree.album.derived.exif_cache.store import save_exif_cache
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from tests.fakes import FakeExifTool
 from tests.testkit import write_file

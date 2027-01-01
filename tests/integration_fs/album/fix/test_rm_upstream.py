@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.derived.jpeg import ConvertFile
 from photree.album.fix import (
     MissingArchiveError,
     RmUpstreamRebuildNeededError,
@@ -12,7 +13,6 @@ from photree.album.fix import (
 )
 from photree.album.fix.output import format_fix_result
 from photree.album.fix.rm_upstream import MediaKind, plan_rm_upstream_all
-from photree.album.jpeg import ConvertFile
 from photree.album.output import format_album_error
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source

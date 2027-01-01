@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
+from photree.album.batch.index import AlbumIndex, build_album_index
 from photree.album.store.album_discovery import discover_gallery_albums
-from photree.albums.index import AlbumIndex, build_album_index
 
 
 def build_album_id_to_path_index(gallery_dir: Path) -> AlbumIndex:

@@ -14,7 +14,6 @@ from photree.album.curating import (
     plan_curated_edit,
 )
 from photree.album.output import format_kind
-from photree.album.store.curated import CuratedLayoutError
 from photree.album.store.metadata import load_album_metadata
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -23,6 +22,7 @@ from photree.clihelpers.runtime import Runtime
 from photree.clihelpers.usage import usage_error
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
+from photree.foundation.curated_text import CuratedLayoutError
 
 ALBUM_DIR_OPTION = Annotated[
     Path,

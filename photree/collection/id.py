@@ -2,7 +2,7 @@
 
 from uuid import uuid7
 
-from photree.album.id import format_external_id, parse_external_id
+from photree.foundation.external_id import format_external_id, parse_external_id
 from photree.foundation.ids import CollectionId, ExternalId
 
 COLLECTION_ID_PREFIX = "collection"

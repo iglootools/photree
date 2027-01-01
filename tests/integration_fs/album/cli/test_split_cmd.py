@@ -9,17 +9,16 @@ import numpy as np
 import pytest
 from typer.testing import Result
 
-from photree.album.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
-from photree.album.exif_cache.store import exif_cache_dir, save_exif_cache
-from photree.album.faces.store import FaceData, faces_dir, save_face_data
+from photree.album.derived.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
+from photree.album.derived.exif_cache.store import exif_cache_dir, save_exif_cache
+from photree.album.derived.faces.store import FaceData, faces_dir, save_face_data
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild, needs_rebuild
-from photree.album.store.protocol import CURATED_DIR
 from photree.collection.store.metadata import load_collection_metadata
 from photree.common.exif import set_exif_date_time
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from tests._runtime import Capability
 from tests.fakes import (
     WRITTEN_TIMESTAMPS_RUNTIME,

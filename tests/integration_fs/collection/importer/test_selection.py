@@ -4,12 +4,12 @@ from pathlib import Path
 
 from photree.collection.importer.selection import (
     SELECTION_CSV,
-    SelectionEntry,
     SelectionError,
     SelectionErrorKind,
     has_selection,
     read_selection,
 )
+from photree.collection.member_resolution import SelectionEntry
 
 
 def _write_csv_bytes(collection_dir: Path, content: bytes) -> Path:

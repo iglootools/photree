@@ -22,7 +22,10 @@ This module performs **no** filesystem mutations.
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.album.naming import (
+from photree.dates import PERIOD_PREFIX_RE, is_open_ended, parse_year_prefix
+from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR
+from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
+from photree.foundation.naming import (
     NameField,
     NamingIssue,
     NamingIssueCode,
@@ -36,9 +39,6 @@ from photree.album.naming import (
     is_legacy_date_name,
     split_tags,
 )
-from photree.dates import PERIOD_PREFIX_RE, is_open_ended, parse_year_prefix
-from photree.foundation.layout import COLLECTIONS_DIR, EVENTS_DIR
-from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
 
 
 @dataclass(frozen=True)

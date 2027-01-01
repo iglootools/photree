@@ -16,12 +16,12 @@ result with markup enabled and must not escape it again.
 
 from collections.abc import Sequence
 
-from photree.album.faces.failures import FaceFailure
-from photree.album.faces.output import format_face_failures
-from photree.album.jpeg import JpegConversionFailure
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.faces.output import format_face_failures
+from photree.album.derived.jpeg import JpegConversionFailure
+from photree.album.derived.unsupported import UnsupportedImage
 from photree.album.output import format_jpeg_failure
 from photree.album.store.media_source import MediaSourceName
-from photree.album.unsupported import UnsupportedImage
 from photree.common.output.formatting import (
     CROSS,
     WARNING,

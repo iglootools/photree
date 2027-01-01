@@ -3,13 +3,13 @@
 from collections.abc import Sequence
 from pathlib import Path
 
-from photree.album.output import format_naming_issue
 from photree.album.regroup.merge import AlbumMergePlan
 from photree.album.regroup.rules import RegroupError, RegroupErrorKind
 from photree.album.regroup.split import AlbumSplitPlan, SplitPart
 from photree.album.store.media_source import MediaSourceName
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
+from photree.foundation.output import format_naming_issue
 
 _MAX_LISTED = 10
 

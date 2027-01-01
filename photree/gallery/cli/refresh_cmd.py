@@ -4,7 +4,7 @@ from typing import Annotated
 
 import typer
 
-from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit

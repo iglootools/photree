@@ -2,7 +2,6 @@ import errno
 from pathlib import Path
 
 from photree.album.id import format_album_external_id, format_image_external_id
-from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.collection.id import format_collection_external_id
 from photree.collection.refresh.result import (
     CollectionRefreshError,
@@ -11,6 +10,7 @@ from photree.collection.refresh.result import (
 )
 from photree.collection.store.protocol import MemberType
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
+from photree.foundation.naming import NamingIssue, NamingIssueCode
 from photree.gallery.browsable.refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,

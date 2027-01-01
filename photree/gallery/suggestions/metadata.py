@@ -12,10 +12,10 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.curating import CuratedState, load_curated_state
+from photree.album.gps_links import load_album_activities
 from photree.album.naming import parse_album_name
 from photree.dates import date_range, is_date_range
 from photree.foundation.activity import Activity
-from photree.gps_track.links import load_album_activities
 
 LONG_ALBUM_DAYS = 7
 """How many days an album lasts at least for its kind to be asked."""

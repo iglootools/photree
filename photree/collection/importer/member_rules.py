@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum, auto
 
-from photree.collection.importer.resolve import (
+from photree.collection.member_resolution import (
     GalleryIndex,
     ResolvedEntry,
     ScannedCollection,

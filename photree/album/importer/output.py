@@ -48,12 +48,13 @@ from photree.album.importer.preflight import (
 )
 from photree.album.importer.selection import SelectionCsvErrorKind, SelectionCsvProblem
 from photree.album.importer.std import StdNoMediaError, StdUnsupportedEntries
-from photree.album.naming import NamingIssueCode
-from photree.album.output import format_naming_issue, format_os_error
+from photree.album.output import format_os_error
 from photree.album.store.media_source import MediaSource, MediaSourceType
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CHECK, CROSS, indent, markup_escape
 from photree.common.output.sysdeps import format_missing_troubleshoot, format_statuses
+from photree.foundation.naming import NamingIssueCode
+from photree.foundation.output import format_naming_issue
 
 _MAX_SHOWN = 10
 

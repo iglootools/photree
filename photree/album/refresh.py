@@ -4,32 +4,35 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
-from photree.album.bounds import refresh_bounds
-from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
 from photree.album.check.browsable import (
     check_browsable_dir,
     filter_live_photo_extras,
 )
 from photree.album.check.jpeg import check_source_jpegs
 from photree.album.check.media_metadata import check_media_metadata
-from photree.album.derived_dir import drop_leftover_builds, rebuilt_dir
-from photree.album.exif_cache.refresh import refresh_exif_cache
-from photree.album.exif_cache.store import drop_stale_exif_caches
-from photree.album.faces.detect import FaceAnalyzerFactory
-from photree.album.faces.failures import FaceFailure
-from photree.album.faces.refresh import refresh_face_data
-from photree.album.faces.store import drop_stale_face_data
-from photree.album.id import generate_media_id
-from photree.album.jpeg import (
+from photree.album.derived.bounds import refresh_bounds
+from photree.album.derived.browsable import (
+    compute_browsable_files,
+    refresh_browsable_dir,
+)
+from photree.album.derived.derived_dir import drop_leftover_builds, rebuilt_dir
+from photree.album.derived.exif_cache.refresh import refresh_exif_cache
+from photree.album.derived.exif_cache.store import drop_stale_exif_caches
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.faces.refresh import refresh_face_data
+from photree.album.derived.faces.store import drop_stale_face_data
+from photree.album.derived.jpeg import (
     ConvertFile,
     JpegConversionFailure,
     convert_single_file,
     refresh_jpeg_dir,
 )
-from photree.album.live_photo import (
+from photree.album.derived.live_photo import (
     augment_browsable_img_with_live_photo_videos,
     compute_live_photo_videos,
 )
+from photree.album.id import generate_media_id
 from photree.album.store.file_matching import scan_media_keys
 from photree.album.store.media_metadata import (
     MediaMetadata,
@@ -100,7 +103,7 @@ class AlbumRefreshResult:
     from face clustering.
 
     An image the machine's engine does not support is no failure: the album
-    records it (:mod:`photree.album.unsupported`).
+    records it (:mod:`photree.album.derived.unsupported`).
 
     Both failure fields are ``(media_source_name, failure)`` pairs; *plan* is
     the plan the refresh carried out.
@@ -485,7 +488,7 @@ def carry_out_album_refresh(
     Carry out *plan*'s steps in order, returning the plan and its failures.
 
     The browsable and JPEG steps build each directory out of sight and swap it
-    in (:mod:`photree.album.derived_dir`). They mark it for rebuild beforehand,
+    in (:mod:`photree.album.derived.derived_dir`). They mark it for rebuild beforehand,
     and clear the mark once every file is in place
     (:mod:`photree.album.store.needs_rebuild`); the marks and the
     caches no media source owns any more are dropped first.

@@ -13,10 +13,14 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from photree.album.gps_links import (
+    add_gps_links,
+    find_link_obstacle,
+    load_linked_gps_tracks,
+)
 from photree.album.naming import parse_album_name
 from photree.album.staging import GPS_IMPORT_DIR
 from photree.album.store.album_discovery import discover_gallery_albums
-from photree.album.store.curated import CuratedLayoutError
 from photree.album.store.metadata import load_album_metadata
 from photree.collection.events.joining import (
     add_event_activities,
@@ -27,21 +31,17 @@ from photree.collection.store.metadata import load_collection_metadata
 from photree.common.filechanges import delete_path
 from photree.dates import is_day_precision
 from photree.foundation.activity import Activity
+from photree.foundation.curated_text import CuratedLayoutError
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import InvalidMetadataError, read_or_none
 from photree.foundation.name_rules import normalize_text
-from photree.gps_track.id import format_gps_track_external_id
-from photree.gps_track.links import (
-    add_gps_links,
-    find_link_obstacle,
-    load_linked_gps_tracks,
-)
-from photree.gps_track.parsing.protocol import RecordingError
-from photree.gps_tracks.importer import (
+from photree.gps_track.batch.importer import (
     GpsImport,
     carry_out_gps_import,
     planned_gps_import,
 )
+from photree.gps_track.id import format_gps_track_external_id
+from photree.gps_track.parsing.protocol import RecordingError
 
 _WALK = Activity("walk")
 

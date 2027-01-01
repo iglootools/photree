@@ -12,27 +12,11 @@ import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
+from photree.album.store.interrupted_import import import_in_progress_dir
 from photree.common.filechanges import creating, delete_path, make_dirs, rename_path
-from photree.foundation.layout import PHOTREE_DIR
-from photree.foundation.staging import IMPORT_IN_PROGRESS_DIR
 
 # Beside the copies, which are under the archive dirs' own names (ios-*, std-*).
 _REPLACED_DIR = "replaced"
-
-
-def _in_progress_dir(album_dir: Path) -> Path:
-    return album_dir / PHOTREE_DIR / IMPORT_IN_PROGRESS_DIR
-
-
-def find_interrupted_import(album_dir: Path) -> Path | None:
-    """
-    Return the in-progress dir an import killed while copying left, if any.
-
-    Only copies the import made are there, so it is safe to delete, and the
-    next import of the album deletes it (:func:`clear_interrupted_import`).
-    """
-    in_progress = _in_progress_dir(album_dir)
-    return in_progress if in_progress.is_dir() else None
 
 
 def _copy_to_in_progress(
@@ -41,7 +25,7 @@ def _copy_to_in_progress(
     dst_dir: Path,
 ) -> tuple[Path, Path]:
     """Copy *src* beside its peers in the in-progress dir; return (copy, final)."""
-    tmp_dir = _in_progress_dir(album_dir) / dst_dir.relative_to(album_dir)
+    tmp_dir = import_in_progress_dir(album_dir) / dst_dir.relative_to(album_dir)
     tmp_dir.mkdir(parents=True, exist_ok=True)
     return Path(shutil.copy(src, tmp_dir / src.name)), dst_dir / src.name
 
@@ -76,7 +60,7 @@ def _swap_into_place(
     replacing: Sequence[Path],
 ) -> None:
     """Move *replacing* aside, then *staged* into place; on failure, move it back."""
-    aside = _in_progress_dir(album_dir) / _REPLACED_DIR
+    aside = import_in_progress_dir(album_dir) / _REPLACED_DIR
     moves = [(path, aside / path.relative_to(album_dir)) for path in replacing]
     try:
         for path, backup in moves:
@@ -101,7 +85,7 @@ def clear_interrupted_import(album_dir: Path) -> None:
     import commands call it before validating, since an import refused by
     validation never reaches :func:`copy_into_archive`, which clears it too.
     """
-    shutil.rmtree(_in_progress_dir(album_dir), ignore_errors=True)
+    shutil.rmtree(import_in_progress_dir(album_dir), ignore_errors=True)
 
 
 def copy_into_archive(

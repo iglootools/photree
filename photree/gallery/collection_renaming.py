@@ -5,8 +5,8 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.batch.renamer import RenameAction
 from photree.album.naming import (
-    NamingIssue,
     check_album_naming,
     normalize_album_name,
     parse_album_name,
@@ -14,7 +14,6 @@ from photree.album.naming import (
 )
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
-from photree.albums.renamer import RenameAction
 from photree.collection.membership import compute_held
 from photree.collection.naming import (
     ParsedCollectionName,
@@ -35,6 +34,7 @@ from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.name_rules import NameRules
+from photree.foundation.naming import NamingIssue
 
 
 class CollectionRenameErrorKind(StrEnum):

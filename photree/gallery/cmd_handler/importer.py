@@ -5,7 +5,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
+from photree.album.gps_links import add_gps_links
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.album.store.curated import add_activities
 from photree.album.store.metadata import load_album_metadata
@@ -30,7 +31,6 @@ from photree.gallery.importing.importer import (
     planned_import_result,
 )
 from photree.gallery.importing.plan import AlbumPlan, ImportAction
-from photree.gps_track.links import add_gps_links
 
 
 class UnexecutablePlanError(ValueError):

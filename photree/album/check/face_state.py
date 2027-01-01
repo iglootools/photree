@@ -10,12 +10,12 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.faces.protocol import (
+from photree.album.derived.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DEFAULT_MODEL_VERSION,
     FaceProcessingState,
 )
-from photree.album.faces.store import (
+from photree.album.derived.faces.store import (
     FaceData,
     LegacyFaceDataError,
     data_path,

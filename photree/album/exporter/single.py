@@ -27,16 +27,19 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
-from photree.album.live_photo import (
+from photree.album.derived.browsable import (
+    compute_browsable_files,
+    refresh_browsable_dir,
+)
+from photree.album.derived.live_photo import (
     augment_browsable_img_with_live_photo_videos,
     compute_live_photo_videos,
 )
 from photree.album.store.media_source import MediaSource
 from photree.album.store.media_sources_discovery import discover_media_sources
-from photree.album.store.protocol import CACHE_DIR, CURATED_DIR, NEEDS_REBUILD_DIR
+from photree.album.store.protocol import CACHE_DIR, NEEDS_REBUILD_DIR
 from photree.dates import parse_month_prefix, parse_year_prefix
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
 from photree.foundation.staging import STAGING_DIR

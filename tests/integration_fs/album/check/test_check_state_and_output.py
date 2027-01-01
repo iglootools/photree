@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from rich.console import Console
 
+from photree.album.batch.output.check import duplicate_ids_report
 from photree.album.check import AlbumIdCheck, AlbumIntegrityResult
 from photree.album.check.exif_cache_state import (
     ExifCacheStateCheck,
@@ -43,18 +44,22 @@ from photree.album.check.testkit import (
     STD_INTEGRITY_FAILURES,
     STD_INTEGRITY_OK,
 )
-from photree.album.exif_cache.protocol import ExifCache
-from photree.album.exif_cache.store import save_exif_cache
-from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
-from photree.album.faces.protocol import (
+from photree.album.derived.exif_cache.protocol import ExifCache
+from photree.album.derived.exif_cache.store import save_exif_cache
+from photree.album.derived.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
+from photree.album.derived.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DEFAULT_MODEL_VERSION,
     FaceProcessedKey,
     FaceProcessingState,
 )
-from photree.album.faces.store import FaceData, save_face_data, save_face_state
-from photree.album.faces.testkit import write_legacy_face_data
-from photree.album.jpeg import JpegConversionFailure
+from photree.album.derived.faces.store import FaceData, save_face_data, save_face_state
+from photree.album.derived.faces.testkit import write_legacy_face_data
+from photree.album.derived.jpeg import JpegConversionFailure
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
     MediaKey,
@@ -62,7 +67,6 @@ from photree.album.store.media_source import (
     ios_media_source,
     std_media_source,
 )
-from photree.albums.output.check import duplicate_ids_report
 from photree.foundation.ids import AlbumId, MediaId
 
 MAIN = ios_media_source("main")

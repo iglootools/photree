@@ -7,8 +7,6 @@ Formatters return unindented lines, the caller indents.
 from collections.abc import Iterable
 from pathlib import Path
 
-from photree.album.output import format_naming_issue
-from photree.album.store.curated import CuratedLayoutError
 from photree.common.fs import relative_path
 from photree.common.output.formatting import (
     CHECK,
@@ -17,9 +15,10 @@ from photree.common.output.formatting import (
     indent,
     markup_escape,
 )
+from photree.foundation.curated_text import CuratedLayoutError
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
-from photree.foundation.output import format_metadata_problem
+from photree.foundation.output import format_metadata_problem, format_naming_issue
 from photree.gps_track.check import (
     GpsTrackCheckResult,
     GpsTrackIssue,
