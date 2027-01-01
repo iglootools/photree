@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from pathlib import Path
 
-from photree.album.exif_cache.protocol import EXIF_CACHE_DIR, ExifCache
+from photree.album.derived.exif_cache.protocol import EXIF_CACHE_DIR, ExifCache
 from photree.album.store.media_source import MediaSourceName
 from photree.common.filechanges import derived_change
 from photree.foundation.layout import PHOTREE_DIR

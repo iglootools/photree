@@ -11,10 +11,10 @@ from photree.album.batch.cmd_handler.importer import ImportFailureStage
 from photree.album.batch.output import importer as batch_import_output
 from photree.album.cli.import_preflight import run_import_preflight
 from photree.album.cli.unsupported import warn_unsupported_images
-from photree.album.faces.detect import memoized_face_analyzer_factory
+from photree.album.derived.faces.detect import memoized_face_analyzer_factory
+from photree.album.derived.jpeg import convert_single_file, noop_convert_single
 from photree.album.importer import output as importer_output
 from photree.album.importer.album_import import TaskIssue
-from photree.album.jpeg import convert_single_file, noop_convert_single
 from photree.clihelpers.commands import changes_batch, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh

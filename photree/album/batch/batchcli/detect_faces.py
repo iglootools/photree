@@ -12,7 +12,7 @@ from photree.album.batch.batchcli.failures import (
 from photree.album.batch.batchcli.resolution import make_display_fn
 from photree.album.batch.cmd_handler.detect_faces import batch_detect_faces
 from photree.album.cli.unsupported import warn_unsupported_images
-from photree.album.faces.detect import FaceAnalyzerFactory, MakeThumbnailFn
+from photree.album.derived.faces.detect import FaceAnalyzerFactory, MakeThumbnailFn
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.progress import BatchProgressBar
 from photree.clihelpers.runtime import Runtime

@@ -14,7 +14,11 @@ from photree.album.batch.cmd_handler.refresh import (
     batch_refresh,
 )
 from photree.album.batch.output.step import format_step_error, format_step_error_labels
-from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
+from photree.album.derived.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
 from photree.album.importer.album_import import AlbumImportResult
 from photree.album.importer.output import import_problems
 from photree.album.refresh import AlbumRefreshResult

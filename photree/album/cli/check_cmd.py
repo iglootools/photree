@@ -13,7 +13,7 @@ from photree.album.check.output import (
 )
 from photree.album.cli.app import app
 from photree.album.cli.media_source_conflict import format_media_source_conflict
-from photree.album.exif_cache.refresh import (
+from photree.album.derived.exif_cache.refresh import (
     refresh_exif_cache as refresh_album_exif_cache,
 )
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS

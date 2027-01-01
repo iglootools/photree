@@ -1,6 +1,9 @@
 from pathlib import Path
 
-from photree.album.browsable import RefreshBrowsableDirResult, refresh_browsable_dir
+from photree.album.derived.browsable import (
+    RefreshBrowsableDirResult,
+    refresh_browsable_dir,
+)
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, ios_img_number, stem_key
 from photree.foundation.linking import LinkMode

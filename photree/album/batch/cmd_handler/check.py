@@ -9,7 +9,7 @@ from photree.album import check as album_check, naming as album_naming
 from photree.album.batch.cmd_handler import BatchFailure, failures_of, run_album_step
 from photree.album.batch.index import find_duplicate_album_ids
 from photree.album.batch.media_index import find_duplicate_media_ids
-from photree.album.exif_cache.refresh import refresh_exif_cache
+from photree.album.derived.exif_cache.refresh import refresh_exif_cache
 from photree.album.naming import BatchNamingResult
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.metadata import load_album_metadata

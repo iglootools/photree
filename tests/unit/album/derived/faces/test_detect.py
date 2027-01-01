@@ -6,8 +6,8 @@ import cv2
 import numpy as np
 import pytest
 
-from photree.album.faces import detect
-from photree.album.faces.protocol import EMBEDDING_DIM
+from photree.album.derived.faces import detect
+from photree.album.derived.faces.protocol import EMBEDDING_DIM
 from photree.album.store.media_source import MediaKey
 from tests.fakes import FakeFace
 

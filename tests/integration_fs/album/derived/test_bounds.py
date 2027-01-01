@@ -4,18 +4,18 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.bounds import (
+from photree.album.derived.bounds import (
     bounds_path,
     compute_bounds,
     load_album_boxes,
     refresh_bounds,
 )
-from photree.album.exif_cache.protocol import (
+from photree.album.derived.exif_cache.protocol import (
     EXIF_CACHE_VERSION,
     ExifCache,
     ExifCacheEntry,
 )
-from photree.album.exif_cache.store import save_exif_cache
+from photree.album.derived.exif_cache.store import save_exif_cache
 from photree.album.store.curated import find_curated_problems, location_path
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.common.exif import GpsPosition

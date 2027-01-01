@@ -12,7 +12,7 @@ from pathlib import Path
 
 from pydantic import Field
 
-from photree.album.exif_cache.summary import load_positions
+from photree.album.derived.exif_cache.summary import load_positions
 from photree.album.store.curated import load_curated_boxes
 from photree.common.exif import GpsPosition
 from photree.common.geo import Box, unwrap_longitudes, wrap_longitude

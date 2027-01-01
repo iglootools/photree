@@ -12,7 +12,7 @@ from photree.album.check.browsable import (
 )
 from photree.album.check.ios.sidecar import SidecarCheck, check_sidecars
 from photree.album.check.jpeg import JpegCheck, check_source_jpegs
-from photree.album.live_photo import (
+from photree.album.derived.live_photo import (
     compute_live_photo_videos,
     find_lone_videos,
 )

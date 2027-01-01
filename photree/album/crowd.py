@@ -2,8 +2,8 @@
 
 from pathlib import Path
 
-from photree.album.faces.protocol import FACES_DATA_SUFFIX
-from photree.album.faces.store import faces_dir, read_most_faces
+from photree.album.derived.faces.protocol import FACES_DATA_SUFFIX
+from photree.album.derived.faces.store import faces_dir, read_most_faces
 from photree.foundation.metadata_io import read_or_none
 from photree.people.register import load_album_people
 

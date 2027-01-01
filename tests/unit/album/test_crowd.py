@@ -3,7 +3,7 @@ from pathlib import Path
 import numpy as np
 
 from photree.album.crowd import count_people_seen
-from photree.album.faces.store import FaceData, data_path, save_face_data
+from photree.album.derived.faces.store import FaceData, data_path, save_face_data
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.people.register import people_path
 from tests.testkit import write_file

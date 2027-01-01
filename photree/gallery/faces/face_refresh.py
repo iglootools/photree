@@ -11,8 +11,8 @@ from uuid import uuid7
 
 import numpy as np
 
-from photree.album.faces.protocol import EMBEDDING_DIM, FACES_DIR
-from photree.album.faces.store import load_face_data, read_face_count
+from photree.album.derived.faces.protocol import EMBEDDING_DIM, FACES_DIR
+from photree.album.derived.faces.store import load_face_data, read_face_count
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_source import MediaKey, MediaSourceName
 from photree.album.store.metadata import load_album_metadata

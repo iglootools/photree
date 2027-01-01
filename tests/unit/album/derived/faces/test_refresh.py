@@ -5,13 +5,17 @@ import cv2
 import numpy as np
 import pytest
 
-from photree.album.faces.detect import ThumbnailResult, UnreadableThumbnailError
-from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
-from photree.album.faces.protocol import (
+from photree.album.derived.faces.detect import ThumbnailResult, UnreadableThumbnailError
+from photree.album.derived.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
+from photree.album.derived.faces.protocol import (
     FaceProcessedKey,
     FaceProcessingState,
 )
-from photree.album.faces.refresh import (
+from photree.album.derived.faces.refresh import (
     FaceRefreshResult,
     FaceSourceRefreshResult,
     detect_single,
@@ -21,7 +25,7 @@ from photree.album.faces.refresh import (
     refresh_face_data,
     reuse_thumbnail,
 )
-from photree.album.faces.store import (
+from photree.album.derived.faces.store import (
     data_path,
     has_legacy_face_data,
     load_face_data,
@@ -29,7 +33,7 @@ from photree.album.faces.store import (
     save_face_state,
     state_path,
 )
-from photree.album.faces.testkit import write_legacy_face_data
+from photree.album.derived.faces.testkit import write_legacy_face_data
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
     MediaKey,

@@ -8,8 +8,8 @@ from typing import Any
 
 import pytest
 
-from photree.album.faces.detect import memoized_face_analyzer_factory
-from photree.album.faces.model import (
+from photree.album.derived.faces.detect import memoized_face_analyzer_factory
+from photree.album.derived.faces.model import (
     BUFFALO_L,
     VERIFIED_MARKER,
     ModelArchive,

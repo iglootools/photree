@@ -5,9 +5,9 @@ Also words the derived-data failures of a batch import, which ends with the
 same refresh. Plain text.
 """
 
-from photree.album.faces.failures import FaceFailure
-from photree.album.faces.output import format_face_failures
-from photree.album.jpeg import JpegConversionFailure
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.faces.output import format_face_failures
+from photree.album.derived.jpeg import JpegConversionFailure
 from photree.album.output import format_jpeg_failure
 from photree.album.store.media_source import MediaSourceName
 

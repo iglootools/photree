@@ -4,8 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from photree.album.faces.protocol import EMBEDDING_DIM
-from photree.album.faces.store import data_path
+from photree.album.derived.faces.protocol import EMBEDDING_DIM
+from photree.album.derived.faces.store import data_path
 from photree.album.store.media_source import MediaSourceName
 
 

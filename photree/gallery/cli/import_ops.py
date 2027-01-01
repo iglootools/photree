@@ -13,7 +13,7 @@ from photree.album import check as album_check
 from photree.album.batch.batchcli.check import on_check_end
 from photree.album.batch.index import AlbumIndex
 from photree.album.check.output import album as album_output, derived as derived_output
-from photree.album.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
 from photree.album.id import format_album_external_id
 from photree.album.refresh import RefreshFn
 from photree.album.store.album_discovery import discover_potential_albums

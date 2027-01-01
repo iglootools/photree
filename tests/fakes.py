@@ -12,11 +12,11 @@ import numpy as np
 from typer.testing import CliRunner, Result  # noqa: TID251 - wrapped by invoke_cli
 
 from photree.album.cli.runtime import AlbumRuntime, RunImportFn, widen
+from photree.album.derived.faces.detect import MakeThumbnailFn, ThumbnailResult
+from photree.album.derived.faces.protocol import EMBEDDING_DIM
+from photree.album.derived.jpeg import ConvertFile, jpeg_name
 from photree.album.exif import read_exif_timestamps_by_file
-from photree.album.faces.detect import MakeThumbnailFn, ThumbnailResult
-from photree.album.faces.protocol import EMBEDDING_DIM
 from photree.album.importer import album_import
-from photree.album.jpeg import ConvertFile, jpeg_name
 from photree.album.refresh import RefreshFn, refresh_album_derived_data
 from photree.album.regroup.split import ReadTimestampsFn
 from photree.album.store.media_source import MediaKey

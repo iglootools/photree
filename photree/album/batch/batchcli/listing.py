@@ -7,7 +7,7 @@ import typer
 from photree.album.batch.batchcli.resolution import format_album_name
 from photree.album.batch.output import format_missing_ids_report
 from photree.album.curating import CuratedState, load_curated_state
-from photree.album.exif_cache.summary import (
+from photree.album.derived.exif_cache.summary import (
     AlbumPosition,
     CaptureSummary,
     load_capture_summary,

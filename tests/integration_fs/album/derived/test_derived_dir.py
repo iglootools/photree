@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.derived_dir import drop_leftover_builds, rebuilt_dir
-from photree.album.jpeg import noop_convert_single
+from photree.album.derived.derived_dir import drop_leftover_builds, rebuilt_dir
+from photree.album.derived.jpeg import noop_convert_single
 from photree.album.refresh import refresh_album_derived_data
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import StagingKind, staging_dir

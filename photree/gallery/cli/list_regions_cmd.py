@@ -4,7 +4,7 @@ from pathlib import Path
 
 import typer
 
-from photree.album.bounds import load_album_boxes
+from photree.album.derived.bounds import load_album_boxes
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (

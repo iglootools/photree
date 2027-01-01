@@ -1,10 +1,10 @@
 from pathlib import Path
 
 from photree.album.check.media_metadata import check_media_metadata
-from photree.album.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
-from photree.album.exif_cache.store import exif_cache_dir, save_exif_cache
-from photree.album.faces.protocol import FaceProcessingState
-from photree.album.faces.store import (
+from photree.album.derived.exif_cache.protocol import EXIF_CACHE_VERSION, ExifCache
+from photree.album.derived.exif_cache.store import exif_cache_dir, save_exif_cache
+from photree.album.derived.faces.protocol import FaceProcessingState
+from photree.album.derived.faces.store import (
     FaceData,
     faces_dir,
     save_face_data,

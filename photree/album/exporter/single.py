@@ -27,8 +27,11 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.browsable import compute_browsable_files, refresh_browsable_dir
-from photree.album.live_photo import (
+from photree.album.derived.browsable import (
+    compute_browsable_files,
+    refresh_browsable_dir,
+)
+from photree.album.derived.live_photo import (
     augment_browsable_img_with_live_photo_videos,
     compute_live_photo_videos,
 )

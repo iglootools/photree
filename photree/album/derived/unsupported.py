@@ -3,15 +3,15 @@ The images of an album that no image engine it was refreshed with could read.
 
 A refresh records them where it notices them: in the mark of the JPEG directory
 (:mod:`photree.album.store.needs_rebuild`) and beside the face state
-(:mod:`photree.album.faces.store`). Read from there rather than carried in the
+(:mod:`photree.album.derived.faces.store`). Read from there rather than carried in the
 result of each command, they are also there for a check, and on another machine.
 """
 
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.faces.protocol import FACES_UNSUPPORTED_SUFFIX
-from photree.album.faces.store import faces_dir, load_unsupported_images
+from photree.album.derived.faces.protocol import FACES_UNSUPPORTED_SUFFIX
+from photree.album.derived.faces.store import faces_dir, load_unsupported_images
 from photree.album.store.media_source import MediaSourceName
 from photree.album.store.needs_rebuild import find_unsupported
 

@@ -11,7 +11,7 @@ iOS media sources.
 
 from pathlib import Path
 
-from photree.album.browsable import place_file
+from photree.album.derived.browsable import place_file
 from photree.album.store.file_matching import dedup_media_dict
 from photree.album.store.media_source import KeyFn, MediaKey
 from photree.common.fs import file_ext, list_files
@@ -131,7 +131,7 @@ def augment_browsable_img_with_live_photo_videos(
     Place Live Photo videos in the browsable img dir, returning how many.
 
     *link_dir* is where that directory ends up when it is built elsewhere (see
-    :func:`~photree.album.browsable.place_file`).
+    :func:`~photree.album.derived.browsable.place_file`).
     """
     videos = compute_live_photo_videos(
         orig_img_dir,

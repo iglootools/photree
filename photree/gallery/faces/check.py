@@ -9,7 +9,7 @@ structured issues; the CLI layer renders them.
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.faces.protocol import FACES_DIR
+from photree.album.derived.faces.protocol import FACES_DIR
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_source import MediaSourceName
 from photree.album.store.metadata import load_album_metadata

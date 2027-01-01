@@ -10,7 +10,7 @@ from photree.album.batch.output.refresh import (
     format_derived_failures,
     format_jpeg_failures,
 )
-from photree.album.faces.output import format_face_failures
+from photree.album.derived.faces.output import format_face_failures
 from photree.album.output import format_album_error
 
 

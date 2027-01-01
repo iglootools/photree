@@ -6,13 +6,13 @@ from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.exif import TIMESTAMP_TAGS
-from photree.album.exif_cache.protocol import (
+from photree.album.derived.exif_cache.protocol import (
     EXIF_CACHE_VERSION,
     ExifCache,
     ExifCacheEntry,
 )
-from photree.album.exif_cache.store import load_exif_cache, save_exif_cache
+from photree.album.derived.exif_cache.store import load_exif_cache, save_exif_cache
+from photree.album.exif import TIMESTAMP_TAGS
 from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.exif import (

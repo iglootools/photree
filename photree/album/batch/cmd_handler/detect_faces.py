@@ -12,13 +12,13 @@ from photree.album.batch.cmd_handler import (
     failures_of,
     run_album_step,
 )
-from photree.album.faces.detect import (
+from photree.album.derived.faces.detect import (
     FaceAnalyzerFactory,
     MakeThumbnailFn,
     generate_thumbnail,
 )
-from photree.album.faces.failures import FaceFailure
-from photree.album.faces.refresh import plan_face_refresh, refresh_face_data
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.faces.refresh import plan_face_refresh, refresh_face_data
 from photree.album.store.media_source import MediaSourceName
 
 

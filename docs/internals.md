@@ -1463,7 +1463,7 @@ by name.
 InsightFace downloads its models from a GitHub release tag that can move, and
 checks no hash. photree downloads the `buffalo_l` archive itself, the first time
 a face is to be detected, from the URL and sha256 pinned in
-`photree/album/faces/model.py`:
+`photree/album/derived/faces/model.py`:
 
 - **The archive is verified before it is extracted** into
   `~/.insightface/models/<name>/`; a mismatch stops the run with both hashes
@@ -1744,7 +1744,7 @@ do not collide, and store the album-relative path.
 Asking where every album of a gallery was would mean reading every EXIF cache,
 which is one entry per photo. So once a refresh has brought that cache up to
 date, it saves the box around the located files in `.photree/cache/bounds.yaml`
-(`album/bounds.py`):
+(`album/derived/bounds.py`):
 
 ```yaml
 south: 51.31813              # decimal degrees, null when nothing is located
@@ -2117,7 +2117,7 @@ no better on the same machine.
   would be deleted, also later and on another machine.
 
 - **The commands that refresh albums list it** at the end, and the checks warn.
-  Both read what the album records (`photree/album/unsupported.py`).
+  Both read what the album records (`photree/album/derived/unsupported.py`).
 
 ## External Commands
 

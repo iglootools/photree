@@ -13,10 +13,10 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album import browsable as browsable_module
+from photree.album.derived import browsable as browsable_module
+from photree.album.derived.jpeg import jpeg_name
 from photree.album.fix.helpers import require_archive
 from photree.album.formats import IMG_EXTENSIONS
-from photree.album.jpeg import jpeg_name
 from photree.album.store.file_matching import find_files_by_key
 from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
 from photree.album.store.needs_rebuild import needs_rebuild, read_unsupported

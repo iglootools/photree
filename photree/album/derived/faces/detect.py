@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Protocol, cast
 
-from photree.album.faces.model import (
+from photree.album.derived.faces.model import (
     DownloadFn,
     ModelChecksumError,
     ModelDownloadError,
@@ -22,7 +22,7 @@ from photree.album.faces.model import (
     ensure_model,
     resolve_model_archive,
 )
-from photree.album.faces.protocol import (
+from photree.album.derived.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DETECTOR_SIZE,
     THUMB_MAX_DIMENSION,
@@ -114,10 +114,11 @@ def create_face_analyzer(
 
     The model archive (~300 MB) is downloaded on first use into *root*
     (``~/.insightface`` by default) and checked against its pinned sha256
-    before insightface sees it (:func:`~photree.album.faces.model.ensure_model`);
+    before insightface sees it
+    (:func:`~photree.album.derived.faces.model.ensure_model`);
     later calls load it from there (a few seconds). Raises
-    :class:`~photree.album.faces.model.ModelChecksumError` on a mismatch, and
-    :class:`~photree.album.faces.model.ModelDownloadError` when the download
+    :class:`~photree.album.derived.faces.model.ModelChecksumError` on a mismatch, and
+    :class:`~photree.album.derived.faces.model.ModelDownloadError` when the download
     fails or stalls.
     """
     model_root = root if root is not None else Path("~/.insightface").expanduser()

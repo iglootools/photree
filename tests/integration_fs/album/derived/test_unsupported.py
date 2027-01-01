@@ -4,22 +4,28 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.faces.protocol import UnsupportedFaceImage, UnsupportedFaceImages
-from photree.album.faces.refresh import FaceSourceRefreshResult, refresh_face_data
-from photree.album.faces.store import (
+from photree.album.derived.faces.protocol import (
+    UnsupportedFaceImage,
+    UnsupportedFaceImages,
+)
+from photree.album.derived.faces.refresh import (
+    FaceSourceRefreshResult,
+    refresh_face_data,
+)
+from photree.album.derived.faces.store import (
     load_face_state,
     load_unsupported_images,
     save_unsupported_images,
 )
+from photree.album.derived.jpeg import ConvertFile
+from photree.album.derived.unsupported import find_unsupported_images
 from photree.album.fix import RmUpstreamRebuildNeededError, run_fix
 from photree.album.id import generate_album_id
-from photree.album.jpeg import ConvertFile
 from photree.album.refresh import plan_album_refresh, refresh_album_derived_data
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import find_dirs_to_rebuild
 from photree.album.store.protocol import AlbumMetadata
-from photree.album.unsupported import find_unsupported_images
 from photree.foundation.linking import LinkMode
 from photree.imageengine.engine import ImageEngineError
 from photree.imageengine.engines import local_image_engine

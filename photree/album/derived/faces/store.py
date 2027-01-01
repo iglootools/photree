@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, TYPE_CHECKING
 
-from photree.album.faces.protocol import (
+from photree.album.derived.faces.protocol import (
     EMBEDDING_DIM,
     FACES_DATA_SUFFIX,
     FACES_DIR,

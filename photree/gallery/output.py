@@ -12,7 +12,7 @@ from itertools import groupby
 from operator import attrgetter
 from pathlib import Path
 
-from photree.album.faces.output import format_face_failures
+from photree.album.derived.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
 from photree.album.output import (
     LONE_SERIES,

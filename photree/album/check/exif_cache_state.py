@@ -10,8 +10,8 @@ only the files whose mtime changed and dropping removed ones.
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.exif_cache.protocol import EXIF_CACHE_DIR
-from photree.album.exif_cache.store import cache_path
+from photree.album.derived.exif_cache.protocol import EXIF_CACHE_DIR
+from photree.album.derived.exif_cache.store import cache_path
 from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.foundation.layout import PHOTREE_DIR
 

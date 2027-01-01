@@ -2,8 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from photree.album.exif_cache.protocol import ExifCacheEntry
-from photree.album.exif_cache.summary import summarize_captures
+from photree.album.derived.exif_cache.protocol import ExifCacheEntry
+from photree.album.derived.exif_cache.summary import summarize_captures
 
 
 def _entry(

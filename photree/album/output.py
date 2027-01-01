@@ -7,12 +7,12 @@ when they print with Rich markup on.
 
 from pathlib import Path
 
-from photree.album.browsable import CrossDeviceHardlinkError
+from photree.album.derived.browsable import CrossDeviceHardlinkError
+from photree.album.derived.jpeg import JpegConversionFailure
 from photree.album.fix.rm_upstream import (
     RmUpstreamRebuildNeededError,
     RmUpstreamRefusedError,
 )
-from photree.album.jpeg import JpegConversionFailure
 from photree.album.store.curated import AlbumKind
 from photree.album.store.media_source import MediaSourceName
 from photree.common.fs import relative_path

@@ -12,8 +12,9 @@ from photree.album.cli.import_preflight import run_import_preflight
 from photree.album.cli.media_source_conflict import exit_on_media_source_conflict
 from photree.album.cli.runtime import RunImportFn, album_runtime_of
 from photree.album.cli.unsupported import warn_unsupported_images
-from photree.album.faces.detect import FaceAnalyzerFactory
-from photree.album.faces.model import ModelChecksumError, ModelDownloadError
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.model import ModelChecksumError, ModelDownloadError
+from photree.album.derived.jpeg import convert_single_file, noop_convert_single
 from photree.album.importer import output as importer_output
 from photree.album.importer.album_import import (
     AlbumImportResult,
@@ -32,7 +33,6 @@ from photree.album.importer.collision import (
 from photree.album.importer.naming_gate import check_import_naming
 from photree.album.importer.selection import SelectionCsvError
 from photree.album.importer.tasks import discover_import_tasks
-from photree.album.jpeg import convert_single_file, noop_convert_single
 from photree.album.naming import parse_album_name
 from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import console, err_console

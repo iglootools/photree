@@ -13,8 +13,8 @@ from photree.album.batch.cmd_handler.importer import (
     scan_albums,
     validate_albums,
 )
+from photree.album.derived.jpeg import JpegConversionFailure
 from photree.album.importer.album_import import AlbumImportResult
-from photree.album.jpeg import JpegConversionFailure
 from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
 from photree.foundation.layout import PHOTREE_DIR

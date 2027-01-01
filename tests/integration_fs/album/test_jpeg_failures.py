@@ -13,8 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.derived.jpeg import convert_single_file, refresh_jpeg_dir
 from photree.album.id import generate_album_id
-from photree.album.jpeg import convert_single_file, refresh_jpeg_dir
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata

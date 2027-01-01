@@ -4,7 +4,12 @@ from pathlib import Path
 
 from photree.album.batch.cmd_handler.importer import AlbumFailure
 from photree.album.batch.output.importer import batch_failures, failure_reason
-from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
+from photree.album.derived.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
+from photree.album.derived.jpeg import JpegConversionFailure
 from photree.album.importer.album_import import (
     EmptyImageCaptureDirError,
     NoImportTasksError,
@@ -14,7 +19,6 @@ from photree.album.importer.collision import (
     MediaSourceClashError,
     MediaSourceClashErrorKind,
 )
-from photree.album.jpeg import JpegConversionFailure
 from photree.album.store.media_source import (
     DEFAULT_MEDIA_SOURCE,
     MediaKey,

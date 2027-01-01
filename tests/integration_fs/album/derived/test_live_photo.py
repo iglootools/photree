@@ -1,6 +1,8 @@
 from pathlib import Path
 
-from photree.album.live_photo import augment_browsable_img_with_live_photo_videos
+from photree.album.derived.live_photo import (
+    augment_browsable_img_with_live_photo_videos,
+)
 from photree.album.store.media_source import ios_media_source
 from photree.foundation.linking import LinkMode
 from tests.testkit import file_names, write_files

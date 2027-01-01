@@ -3,8 +3,8 @@
 from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
-from photree.album.bounds import load_album_boxes
 from photree.album.crowd import count_people_seen
+from photree.album.derived.bounds import load_album_boxes
 from photree.album.gps_links import load_album_activities
 from photree.collection.store.protocol import (
     CollectionMetadata,

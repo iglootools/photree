@@ -5,13 +5,13 @@ from typing import override
 import numpy as np
 import pytest
 
-from photree.album.faces.protocol import (
+from photree.album.derived.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DEFAULT_MODEL_VERSION,
     FaceProcessedKey,
     FaceProcessingState,
 )
-from photree.album.faces.store import (
+from photree.album.derived.faces.store import (
     FaceData,
     LegacyFaceDataError,
     data_path,
@@ -25,7 +25,7 @@ from photree.album.faces.store import (
     save_face_state,
     state_path,
 )
-from photree.album.faces.testkit import write_legacy_face_data
+from photree.album.derived.faces.testkit import write_legacy_face_data
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.foundation.metadata_io import InvalidMetadataError
 

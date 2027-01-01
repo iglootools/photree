@@ -2,8 +2,8 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.derived.jpeg import noop_convert_single
 from photree.album.id import generate_album_id
-from photree.album.jpeg import noop_convert_single
 from photree.album.refresh import AlbumRefreshResult
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE

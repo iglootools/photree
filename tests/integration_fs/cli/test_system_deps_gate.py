@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.exif_cache.store import exif_cache_dir
+from photree.album.derived.exif_cache.store import exif_cache_dir
 from photree.album.id import generate_album_id
 from photree.album.staging import ios_import_dir
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE

@@ -1,8 +1,8 @@
 from pathlib import Path
 
 from photree.album.check.leftovers import AlbumLeftoversCheck, check_album_leftovers
-from photree.album.exif_cache.store import cache_path
-from photree.album.faces.store import state_path
+from photree.album.derived.exif_cache.store import cache_path
+from photree.album.derived.faces.store import state_path
 from photree.album.staging import ios_import_csv
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.needs_rebuild import mark_for_rebuild

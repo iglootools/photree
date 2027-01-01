@@ -8,9 +8,13 @@ from photree.album.batch.cli.import_cmd import retry_commands
 from photree.album.batch.cmd_handler import run_album_step
 from photree.album.batch.cmd_handler.importer import AlbumFailure, ImportFailureStage
 from photree.album.batch.cmd_handler.stats import batch_stats
-from photree.album.faces.failures import FaceFailure, FaceFailureKind, FaceFailureStage
+from photree.album.derived.faces.failures import (
+    FaceFailure,
+    FaceFailureKind,
+    FaceFailureStage,
+)
+from photree.album.derived.jpeg import JpegConversionFailure
 from photree.album.id import format_album_external_id
-from photree.album.jpeg import JpegConversionFailure
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaKey
 from photree.foundation.layout import PHOTREE_DIR

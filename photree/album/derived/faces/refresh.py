@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 
-from photree.album.faces.detect import (
+from photree.album.derived.faces.detect import (
     DetectedFace,
     FaceAnalyzerFactory,
     FaceDetector,
@@ -15,12 +15,12 @@ from photree.album.faces.detect import (
     generate_thumbnail,
     thumb_filename,
 )
-from photree.album.faces.failures import (
+from photree.album.derived.faces.failures import (
     FaceFailure,
     FaceFailureKind,
     FaceFailureStage,
 )
-from photree.album.faces.protocol import (
+from photree.album.derived.faces.protocol import (
     DEFAULT_MODEL_NAME,
     DEFAULT_MODEL_VERSION,
     FaceProcessedKey,
@@ -28,7 +28,7 @@ from photree.album.faces.protocol import (
     UnsupportedFaceImage,
     UnsupportedFaceImages,
 )
-from photree.album.faces.store import (
+from photree.album.derived.faces.store import (
     FaceData,
     filter_face_data,
     has_legacy_face_data,

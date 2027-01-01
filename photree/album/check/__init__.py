@@ -29,6 +29,7 @@ from photree.album.check.unexpected_dirs import (
     UnexpectedDirsCheck,
     check_unexpected_dirs,
 )
+from photree.album.derived.unsupported import UnsupportedImage, find_unsupported_images
 from photree.album.naming import check_album_naming, parse_album_name
 from photree.album.store.album_discovery import discover_albums
 from photree.album.store.media_source import (
@@ -42,7 +43,6 @@ from photree.album.store.media_sources_discovery import (
     find_media_source_names,
 )
 from photree.album.store.metadata import load_album_metadata
-from photree.album.unsupported import UnsupportedImage, find_unsupported_images
 from photree.common.exif import ExifTagReader
 from photree.common.progress import FileEnd
 from photree.foundation.external_id import is_valid_id

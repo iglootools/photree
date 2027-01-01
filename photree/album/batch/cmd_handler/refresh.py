@@ -13,7 +13,7 @@ from photree.album.batch.cmd_handler import (
     failures_of,
     run_album_step,
 )
-from photree.album.faces.detect import (
+from photree.album.derived.faces.detect import (
     FaceAnalyzerFactory,
     memoized_face_analyzer_factory,
 )

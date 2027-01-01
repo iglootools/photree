@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from photree.album.faces.store import FaceData, save_face_data
+from photree.album.derived.faces.store import FaceData, save_face_data
 from photree.album.id import generate_album_id
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata

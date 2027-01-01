@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.jpeg import (
+from photree.album.derived.jpeg import (
     JpegAction,
     RefreshResult,
     convert_single_file,

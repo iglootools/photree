@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import Path
 from statistics import median
 
-from photree.album.exif_cache.protocol import ExifCacheEntry
-from photree.album.exif_cache.store import load_exif_cache
+from photree.album.derived.exif_cache.protocol import ExifCacheEntry
+from photree.album.derived.exif_cache.store import load_exif_cache
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.common.exif import GpsPosition
 from photree.common.geo import unwrap_longitudes, wrap_longitude

@@ -10,8 +10,13 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.album.faces.detect import FaceAnalyzerFactory
-from photree.album.faces.failures import FaceFailure
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.jpeg import (
+    ConvertFile,
+    JpegConversionFailure,
+    convert_single_file,
+)
 from photree.album.id import generate_album_id
 from photree.album.importer import image_capture, std
 from photree.album.importer.collision import (
@@ -41,7 +46,6 @@ from photree.album.importer.std import (
     validate_std_task,
 )
 from photree.album.importer.tasks import ImportTask, discover_import_tasks
-from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.refresh import AlbumRefreshResult, refresh_album_derived_data
 from photree.album.store.media_source import (
     MediaSource,

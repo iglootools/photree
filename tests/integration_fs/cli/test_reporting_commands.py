@@ -6,12 +6,12 @@ from pathlib import Path
 import pytest
 from typer.testing import Result
 
-from photree.album.exif_cache.protocol import (
+from photree.album.derived.exif_cache.protocol import (
     EXIF_CACHE_VERSION,
     ExifCache,
     ExifCacheEntry,
 )
-from photree.album.exif_cache.store import save_exif_cache
+from photree.album.derived.exif_cache.store import save_exif_cache
 from photree.album.id import format_album_external_id, generate_album_id
 from photree.album.refresh import refresh_album_derived_data
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE

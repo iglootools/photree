@@ -162,10 +162,10 @@ for how to change them.
   `demo`). The entry point, `cli/`, sits above every group and may import any of
   them.
 - **Only `demo/cli/` imports the testkits.** The `testkit` modules
-  (`album/check/`, `album/faces/`, `album/importer/` and `album/stats/`) hold
-  the fake data the tests and `photree demo` use, and ship inside the packages
-  they fake; a protected contract keeps every other production module off
-  them. Tests sit outside the `photree` package, so the contract does not
+  (`album/check/`, `album/derived/faces/`, `album/importer/` and `album/stats/`)
+  hold the fake data the tests and `photree demo` use, and ship inside the
+  packages they fake; a protected contract keeps every other production module
+  off them. Tests sit outside the `photree` package, so the contract does not
   restrict them.
 - **The rules of the themes read no file.** `collection/themes/query/` decides
   what a theme matches from facts it is given; other modules read them from the
@@ -222,12 +222,13 @@ side; output modules live next to the logic they render (`output.py` or
     edits the files the user writes about an album.
   - `crowd.py` (how many people were in an album), `curating.py` (setting the
     kind and activities of an album), `gps_links.py` (the GPS tracks it links
-    to), `bounds.py` (where it was).
-  - `importer/` (`album import`, Image Capture selection, std staging,
-    collision checks, preflight), `exporter/` (export to a share directory),
-    `refresh.py` with `browsable.py`, `jpeg.py`, `exif_cache/` and `faces/`
-    (derived data), `media.py` (move/remove media across sources),
-    `regroup/` (`album split` and `albums merge`).
+    to).
+  - `importer/` (`album import`, Image Capture selection, std staging, collision
+    checks, preflight), `exporter/` (export to a share directory), `derived/`
+    (what can be rebuilt from the originals: `browsable.py`, `jpeg.py`,
+    `live_photo.py`, `exif_cache/`, `faces/`, and `bounds.py`, where the album
+    was), `refresh.py` (running them all), `media.py` (move/remove media across
+    sources), `regroup/` (`album split` and `albums merge`).
   - `check/` (the full check, including `exif_date.py` for EXIF date
     matching), `fix/` (repairs, with iOS-specific fixes in `fix/ios/`),
     `stats/`.

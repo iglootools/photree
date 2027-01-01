@@ -5,8 +5,13 @@ from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.faces.detect import FaceAnalyzerFactory
-from photree.album.faces.failures import FaceFailure
+from photree.album.derived.faces.detect import FaceAnalyzerFactory
+from photree.album.derived.faces.failures import FaceFailure
+from photree.album.derived.jpeg import (
+    ConvertFile,
+    JpegConversionFailure,
+    convert_single_file,
+)
 from photree.album.importer import album_import
 from photree.album.importer.album_import import (
     AlbumImportResult,
@@ -22,7 +27,6 @@ from photree.album.importer.tasks import (
     discover_import_tasks,
     has_import_tasks,
 )
-from photree.album.jpeg import ConvertFile, JpegConversionFailure, convert_single_file
 from photree.album.store.album_discovery import AlbumSelectionError, is_album
 from photree.album.store.media_source import MediaSourceName
 from photree.common.exif import ExifTagReader
