@@ -7,12 +7,10 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.id import InvalidExternalIdError, parse_album_external_id
+from photree.album.id import parse_album_external_id
 from photree.album.naming import (
-    NamingIssue,
     ParsedAlbumName,
     check_album_naming,
-    check_name_fields,
     normalize_album_name,
     parse_album_name,
     reconstruct_name,
@@ -23,8 +21,10 @@ from photree.album.store.hidden_names import (
 from photree.common.filechanges import make_dirs, rename_path
 from photree.common.kebab import kebab
 from photree.common.unicode import nfc
+from photree.foundation.external_id import InvalidExternalIdError
 from photree.foundation.ids import AlbumId
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
+from photree.foundation.naming import NamingIssue, check_name_fields
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 type NameRulesFor = Callable[[Path], NameRules]

@@ -6,9 +6,9 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.naming import NamingIssue
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.naming import NamingIssue
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,

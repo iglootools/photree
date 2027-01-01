@@ -5,14 +5,16 @@ import pytest
 from photree.album.id import (
     IMAGE_ID_PREFIX,
     VIDEO_ID_PREFIX,
-    InvalidExternalIdError,
-    InvalidExternalIdKind,
     format_album_external_id,
-    format_external_id,
     format_image_external_id,
     format_video_external_id,
     generate_album_id,
     generate_media_id,
+)
+from photree.foundation.external_id import (
+    InvalidExternalIdError,
+    InvalidExternalIdKind,
+    format_external_id,
     parse_external_id,
 )
 

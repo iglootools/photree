@@ -18,12 +18,12 @@ from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 from itertools import count
 
-from photree.album.naming import (
+from photree.foundation.name_rules import replace_unportable_characters
+from photree.foundation.naming import (
     NamingIssue,
     NamingIssueCode,
     check_portable_dir_name,
 )
-from photree.foundation.name_rules import replace_unportable_characters
 from photree.gps_track.store.discovery import is_gps_track_name
 from photree.gps_track.store.protocol import GpsTrackMetadata
 

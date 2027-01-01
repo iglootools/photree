@@ -8,8 +8,8 @@ from photree.album.refresh import AlbumRefreshResult
 from photree.album.store.media_metadata import load_media_metadata
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
-from photree.album.store.protocol import CURATED_DIR, AlbumMetadata
-from photree.foundation.layout import PHOTREE_DIR
+from photree.album.store.protocol import AlbumMetadata
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.gallery.importing.importer import (
     ImportPipeline,
     TargetExistsError,

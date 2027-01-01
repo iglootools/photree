@@ -7,7 +7,6 @@ from pathlib import Path
 
 from photree.album.batch.renamer import RenameAction
 from photree.album.naming import (
-    NamingIssue,
     check_album_naming,
     normalize_album_name,
     parse_album_name,
@@ -35,6 +34,7 @@ from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.name_rules import NameRules
+from photree.foundation.naming import NamingIssue
 
 
 class CollectionRenameErrorKind(StrEnum):

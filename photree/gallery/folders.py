@@ -4,11 +4,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.naming import NamingIssue, check_portable_dir_name
 from photree.album.store.album_discovery import has_media_sources
 from photree.collection.store.collection_discovery import is_collection
 from photree.common.fs import partition_subdirectories
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
+from photree.foundation.naming import NamingIssue, check_portable_dir_name
 from photree.gps_track.store.discovery import is_gps_track
 
 _IS_CONTENT: tuple[tuple[str, Callable[[Path], bool]], ...] = (

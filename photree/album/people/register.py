@@ -13,17 +13,16 @@ from typing import Annotated
 
 from pydantic import AfterValidator
 
-from photree.album.id import parse_external_id
-from photree.album.naming import check_portable_dir_name
-from photree.album.store.protocol import CURATED_DIR
 from photree.common.unicode import nfc
+from photree.foundation.external_id import parse_external_id
 from photree.foundation.ids import PersonId
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.metadata_io import (
     load_yaml_mapping,
     validate_metadata,
 )
 from photree.foundation.model import PhotreeModel
+from photree.foundation.naming import check_portable_dir_name
 
 PEOPLE_YAML = "people.yaml"
 PERSON_ID_PREFIX = "person"

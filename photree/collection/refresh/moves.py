@@ -5,7 +5,6 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.naming import MAX_NAME_BYTES
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -15,6 +14,7 @@ from photree.collection.store.hidden_names import moving_dir
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import make_dirs, rename_path
 from photree.foundation.ids import CollectionId
+from photree.foundation.naming import MAX_NAME_BYTES
 from photree.foundation.staging import StagingKind, prune_staging_dir
 
 

@@ -3,7 +3,6 @@ from pathlib import Path
 import pytest
 
 from photree.album.id import generate_album_id, generate_media_id
-from photree.album.naming import NamingIssueCode
 from photree.album.store.media_metadata import (
     MediaMetadata,
     MediaSourceMediaMetadata,
@@ -26,6 +25,7 @@ from photree.collection.store.protocol import (
     SelectionSubject,
     ThemeCategory,
 )
+from photree.foundation.naming import NamingIssueCode
 from tests.fakes import invoke_cli
 from tests.testkit import (
     make_collection,

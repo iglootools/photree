@@ -14,13 +14,11 @@ from pathlib import Path
 
 from photree.album.faces.output import format_face_failures
 from photree.album.id import format_album_external_id
-from photree.album.naming import NamingIssue, NamingIssueCode
 from photree.album.output import (
     LONE_SERIES,
     LONE_SERIES_FIX,
     format_album_error,
     format_jpeg_failure,
-    format_naming_issue,
 )
 from photree.collection.events.joining import EventToJoin, NestedElsewhere
 from photree.collection.id import format_collection_external_id
@@ -28,6 +26,8 @@ from photree.collection.store.protocol import MemberType
 from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.foundation.ids import AlbumId, CollectionId, ExternalId
+from photree.foundation.naming import NamingIssue, NamingIssueCode
+from photree.foundation.output import format_naming_issue
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
 from photree.gallery.importing.gps_intake import GpsIntake
 from photree.gallery.importing.importer import TargetExistsError

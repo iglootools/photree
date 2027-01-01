@@ -19,6 +19,7 @@ from itertools import groupby
 from operator import attrgetter, itemgetter
 from pathlib import Path
 
+from photree.album.gps_links import load_linked_gps_tracks
 from photree.album.naming import parse_album_name
 from photree.album.people.groups import load_people_groups
 from photree.album.people.register import load_album_people, load_people
@@ -53,7 +54,6 @@ from photree.gallery.browsable.layout import (
     plan_layout,
 )
 from photree.gallery.people.groups import find_group_albums, find_group_member_albums
-from photree.gps_track.links import load_linked_gps_tracks
 
 
 class BrowsableRefreshErrorKind(StrEnum):

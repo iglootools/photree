@@ -10,13 +10,13 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from photree.album.store.curated import (
-    CuratedLayoutError,
     activities_path,
     add_entries,
     parse_activity_types,
     plan_entries,
 )
 from photree.foundation.activity import Activity
+from photree.foundation.curated_text import CuratedLayoutError
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import (
     InvalidMetadataError,

@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 
 from photree.album.bounds import load_album_boxes
+from photree.album.gps_links import load_album_activities
 from photree.album.people.crowd import count_people_seen
 from photree.album.people.groups import PeopleGroup
 from photree.album.people.register import load_album_people
@@ -15,7 +16,6 @@ from photree.collection.themes.query.facts import AlbumFacts
 from photree.collection.themes.regions import Region, compute_region_shares
 from photree.foundation.ids import AlbumId, CollectionId, RegionId
 from photree.foundation.metadata_io import read_or_none
-from photree.gps_track.links import load_album_activities
 
 
 def load_album_facts(

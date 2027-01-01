@@ -5,17 +5,13 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.naming import (
-    NamingIssue,
-    ParsedAlbumName,
-    check_album_naming,
-    parse_album_name,
-)
+from photree.album.naming import ParsedAlbumName, check_album_naming, parse_album_name
 from photree.album.store.album_discovery import discover_peer_albums, is_album
 from photree.album.store.metadata import load_album_metadata
 from photree.common.kebab import kebab
 from photree.dates import is_day_precision, parse_year_prefix
 from photree.foundation.ids import AlbumId
+from photree.foundation.naming import NamingIssue
 
 
 class RegroupErrorKind(StrEnum):

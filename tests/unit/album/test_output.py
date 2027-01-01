@@ -1,12 +1,8 @@
 import pytest
 
-from photree.album.naming import (
-    NameField,
-    NamingIssue,
-    NamingIssueCode,
-    check_album_naming,
-)
-from photree.album.output import format_naming_issue
+from photree.album.naming import check_album_naming
+from photree.foundation.naming import NameField, NamingIssue, NamingIssueCode
+from photree.foundation.output import format_naming_issue
 
 
 class TestFormatNamingIssue:

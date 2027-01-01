@@ -17,7 +17,7 @@ from pathlib import Path
 from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.exif_cache.store import load_exif_cache
 from photree.album.formats import VID_EXTENSIONS
-from photree.album.naming import NamingIssue, ParsedAlbumName
+from photree.album.naming import ParsedAlbumName
 from photree.album.store.file_matching import (
     ios_find_files_by_number,
     std_find_files_by_stem,
@@ -35,6 +35,7 @@ from photree.dates import (
     timestamp_in_range,
     timestamp_on_day,
 )
+from photree.foundation.naming import NamingIssue
 
 
 @dataclass(frozen=True)

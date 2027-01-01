@@ -11,10 +11,9 @@ from photree.album.exporter.single import (
 )
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE, std_media_source
 from photree.album.store.needs_rebuild import mark_for_rebuild
-from photree.album.store.protocol import CURATED_DIR
 from photree.config import ConfigError, ConfigErrorKind
 from photree.dates import DatePrefixError, DatePrefixKind
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.share_layout import AlbumShareLayout, ShareDirectoryLayout
 from tests.testkit import file_names, mark_album, write_files

@@ -21,13 +21,7 @@ from operator import itemgetter
 from pathlib import Path
 
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
-from photree.album.id import (
-    ALBUM_ID_PREFIX,
-    IMAGE_ID_PREFIX,
-    VIDEO_ID_PREFIX,
-    InvalidExternalIdError,
-    parse_external_id,
-)
+from photree.album.id import ALBUM_ID_PREFIX, IMAGE_ID_PREFIX, VIDEO_ID_PREFIX
 from photree.album.naming import parse_album_name
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import load_media_metadata
@@ -54,6 +48,7 @@ from photree.collection.store.protocol import (
 )
 from photree.common.fs import file_ext
 from photree.dates import is_valid_date, timestamp_in_range
+from photree.foundation.external_id import InvalidExternalIdError, parse_external_id
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError

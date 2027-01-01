@@ -1,14 +1,14 @@
 from pathlib import Path
 
-from photree.foundation.activity import Activity
-from photree.foundation.ids import ExternalId
-from photree.foundation.layout import PHOTREE_DIR
-from photree.foundation.metadata_io import write_yaml
-from photree.gps_track.links import (
+from photree.album.gps_links import (
     check_gps_links,
     find_album_activities,
     parse_gps_links,
 )
+from photree.foundation.activity import Activity
+from photree.foundation.ids import ExternalId
+from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.metadata_io import write_yaml
 
 _KNOWN = ExternalId("gps-track_known")
 

@@ -8,14 +8,7 @@ Formatters return unindented lines, the caller indents.
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 
-from photree.album.id import (
-    ALBUM_ID_PREFIX,
-    IMAGE_ID_PREFIX,
-    VIDEO_ID_PREFIX,
-    format_id_or_raw,
-)
-from photree.album.naming import NamingIssueCode
-from photree.album.output import format_naming_issue
+from photree.album.id import ALBUM_ID_PREFIX, IMAGE_ID_PREFIX, VIDEO_ID_PREFIX
 from photree.collection.check import CollectionCheckIssue, CollectionIssueCode
 from photree.collection.id import COLLECTION_ID_PREFIX, format_collection_external_id
 from photree.collection.settings import (
@@ -39,9 +32,11 @@ from photree.collection.store.protocol import (
     ThemeFilter,
 )
 from photree.common.fs import relative_path
+from photree.foundation.external_id import format_id_or_raw
 from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR, THEMES_DIR
-from photree.foundation.output import format_metadata_problem
+from photree.foundation.naming import NamingIssueCode
+from photree.foundation.output import format_metadata_problem, format_naming_issue
 
 
 def _metadata_problem(issue: CollectionCheckIssue) -> str:

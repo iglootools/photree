@@ -7,12 +7,9 @@ import typer
 
 from photree.album.batch.batchcli.check import run_batch_check
 from photree.album.batch.batchcli.resolution import resolve_gallery_albums
+from photree.album.gps_links import GpsLinkIssue, check_gps_links
 from photree.album.naming import find_lone_series, parse_album_name
-from photree.album.output import (
-    LONE_SERIES,
-    LONE_SERIES_FIX,
-    format_naming_issue,
-)
+from photree.album.output import LONE_SERIES, LONE_SERIES_FIX
 from photree.album.store.curated import find_curated_problems
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
 from photree.clihelpers.console import console, err_console
@@ -44,7 +41,7 @@ from photree.common.output.formatting import (
 )
 from photree.common.unicode import nfc
 from photree.foundation.gallery_metadata import resolve_name_rules
-from photree.foundation.output import format_metadata_problem
+from photree.foundation.output import format_metadata_problem, format_naming_issue
 from photree.gallery.cli.app import app
 from photree.gallery.cli.check_output import format_temp_files
 from photree.gallery.faces.check import (
@@ -62,7 +59,6 @@ from photree.gallery.names import plan_gallery_names
 from photree.gallery.people.check import PeopleIssue, check_people, check_people_groups
 from photree.gallery.suggestions.names import suggest_names
 from photree.gps_track.check import check_gps_tracks
-from photree.gps_track.links import GpsLinkIssue, check_gps_links
 from photree.gps_track.output import (
     format_gps_track_result,
     format_gps_track_suggestions,

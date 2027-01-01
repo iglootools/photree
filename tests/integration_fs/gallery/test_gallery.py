@@ -15,10 +15,11 @@ from photree.album.id import (
     generate_album_id,
     parse_album_external_id,
 )
-from photree.album.naming import NameField, NamingIssueCode, parse_album_name
+from photree.album.naming import parse_album_name
 from photree.album.stats.testkit import ALBUMS_STATS
 from photree.foundation.ids import AlbumId
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.foundation.naming import NameField, NamingIssueCode
 from photree.gallery.index import build_album_id_to_path_index
 from photree.gallery.stats import compute_gallery_stats
 from tests.testkit import add_ios_media_source, make_album

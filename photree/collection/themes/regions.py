@@ -15,10 +15,9 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, Field
 
-from photree.album.store.protocol import CURATED_DIR
 from photree.common.geo import Box, Point, Polygon, compute_share_inside
 from photree.foundation.ids import RegionId
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.metadata_io import (
     InvalidMetadataError,
     MetadataErrorKind,

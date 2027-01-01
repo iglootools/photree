@@ -7,7 +7,6 @@ from photree.foundation.model import PhotreeModel
 
 ALBUM_YAML = "album.yaml"
 MEDIA_IDS_DIR = "media-ids"
-CURATED_DIR = "curated"
 CACHE_DIR = "cache"
 NEEDS_REBUILD_DIR = "needs-rebuild"
 

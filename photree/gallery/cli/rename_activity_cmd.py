@@ -5,7 +5,6 @@ from typing import Annotated
 
 import typer
 
-from photree.album.store.curated import CuratedLayoutError
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
@@ -20,6 +19,7 @@ from photree.clihelpers.usage import usage_error
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
 from photree.foundation.activity import Activity
+from photree.foundation.curated_text import CuratedLayoutError
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.gallery.activities import (
     ActivityRenameError,

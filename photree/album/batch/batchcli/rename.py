@@ -21,7 +21,6 @@ from photree.album.batch.renamer import (
     check_rename_collisions,
     execute_renames,
 )
-from photree.album.output import format_naming_issue
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.runtime import Runtime
@@ -34,6 +33,7 @@ from photree.foundation.gallery_metadata import (
     resolve_name_rules,
 )
 from photree.foundation.ids import AlbumId
+from photree.foundation.output import format_naming_issue
 
 
 def format_rename_plan_error(error: RenamePlanError) -> str:

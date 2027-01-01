@@ -21,10 +21,7 @@ from photree.album.people.groups import (
     people_groups_path,
 )
 from photree.album.people.register import Person, load_people, name_key
-from photree.album.store.curated import (
-    CuratedLayoutError,
-    check_curated_text,
-)
+from photree.foundation.curated_text import CuratedLayoutError, check_curated_text
 from photree.foundation.ids import PersonId
 from photree.foundation.metadata_io import load_yaml_mapping
 
@@ -117,7 +114,7 @@ def plan_group(
 
     It goes at the end of the file. Raises :class:`WhoError`,
     :class:`KnownGroupError`, :class:`GroupTooSmallError`, or
-    :class:`~photree.album.store.curated.CuratedLayoutError` when the file must be
+    :class:`~photree.foundation.curated_text.CuratedLayoutError` when the file must be
     edited by hand.
     """
     known = _find_group(load_people_groups(gallery_dir), name)

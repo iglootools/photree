@@ -11,13 +11,13 @@ from photree.album.batch.batchcli.rename import (
     require_no_collision,
 )
 from photree.album.batch.renamer import RenameAction
-from photree.album.naming import MAX_NAME_BYTES
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.runtime import Runtime
 from photree.clihelpers.usage import mutually_exclusive_error
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
+from photree.foundation.naming import MAX_NAME_BYTES
 
 
 def require_only_normalize_names(*, other_fixes: bool) -> None:

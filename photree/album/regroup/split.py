@@ -25,7 +25,7 @@ from photree.album.media import (
     find_variant_files,
     remove_empty_dirs,
 )
-from photree.album.naming import PART_DIGITS, ParsedAlbumName, reconstruct_name
+from photree.album.naming import ParsedAlbumName, reconstruct_name
 from photree.album.regroup.rules import (
     NamedAlbum,
     RegroupError,
@@ -63,6 +63,7 @@ from photree.dates import (
     is_day_precision,
 )
 from photree.foundation.ids import AlbumId
+from photree.foundation.naming import PART_DIGITS
 from photree.foundation.staging import StagingKind, prune_staging_dir, staging_dir
 
 DEFAULT_MAX_MEDIA = 80

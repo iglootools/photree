@@ -1394,7 +1394,7 @@ The rules are in `collection/themes/query/`, which reads no file:
 
 The activities of an album are the `type` of each entry of the `activities` of
 its `curated/activities.yaml`, and those of each GPS track, or recording, that
-its `recorded` list links to (`gps_track/links.py`). The `activities` of
+its `recorded` list links to (`album/gps_links.py`). The `activities` of
 the track's metadata, when it has that key, replace what its recordings say.
 
 The regions of a filter are those of `.photree/curated/regions.geojson`

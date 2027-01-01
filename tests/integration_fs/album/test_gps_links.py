@@ -4,12 +4,12 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.gps_links import load_album_activities
 from photree.album.store.curated import activities_path
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
 )
-from photree.gps_track.links import load_album_activities
 from photree.gps_track.store.metadata import save_gps_track_metadata
 from tests.testkit import make_gallery, make_gallery_album, make_gps_track, write_file
 

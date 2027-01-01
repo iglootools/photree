@@ -6,7 +6,6 @@ import pytest
 
 from photree.album.store.curated import (
     AlbumKind,
-    CuratedLayoutError,
     activities_path,
     curated_metadata_path,
     load_curated_metadata,
@@ -14,6 +13,7 @@ from photree.album.store.curated import (
     set_album_kind,
 )
 from photree.foundation.activity import Activity
+from photree.foundation.curated_text import CuratedLayoutError
 from photree.foundation.metadata_io import InvalidMetadataError
 from tests.testkit import write_file
 

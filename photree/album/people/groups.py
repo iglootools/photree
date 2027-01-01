@@ -16,9 +16,8 @@ from photree.album.people.register import (
     DirectoryName,
     check_distinct,
 )
-from photree.album.store.protocol import CURATED_DIR
 from photree.foundation.ids import PersonId
-from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.metadata_io import (
     load_yaml_mapping,
     validate_metadata,

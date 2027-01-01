@@ -50,7 +50,6 @@ from photree.album.check.std import (
 from photree.album.check.unexpected_dirs import UnexpectedDirsCheck
 from photree.album.id import format_album_external_id
 from photree.album.naming import BatchNamingResult
-from photree.album.output import format_naming_issue
 from photree.album.store.media_source import MediaSource, MediaSourceName
 from photree.common.output.formatting import (
     CHECK,
@@ -61,6 +60,7 @@ from photree.common.output.formatting import (
     markup_escape,
 )
 from photree.foundation.ids import MediaId
+from photree.foundation.output import format_naming_issue
 
 
 def format_check_label(kind: AlbumCheckFailureKind | AlbumCheckWarningKind) -> str:

@@ -5,19 +5,20 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.gps_links import parse_gps_links
 from photree.album.staging import GPS_IMPORT_DIR
-from photree.album.store.curated import CuratedLayoutError, activities_path
+from photree.album.store.curated import activities_path
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
+from photree.foundation.curated_text import CuratedLayoutError
 from photree.foundation.metadata_io import load_yaml_mapping
 from photree.gallery.importing.gps_intake import take_in_recordings
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
 )
-from photree.gps_track.links import parse_gps_links
 from photree.gps_track.store.discovery import discover_gps_tracks
 from photree.gps_track.store.metadata import (
     load_gps_track_metadata,

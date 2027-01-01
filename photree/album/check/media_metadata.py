@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.album.id import is_valid_id
 from photree.album.store.file_matching import scan_media_keys
 from photree.album.store.media_metadata import (
     MediaSourceMediaMetadata,
     load_media_metadata,
 )
 from photree.album.store.media_source import MediaKey, MediaSource, MediaSourceName
+from photree.foundation.external_id import is_valid_id
 from photree.foundation.ids import MediaId
 
 

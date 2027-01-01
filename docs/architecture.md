@@ -57,6 +57,7 @@ graph TD
     album --> config
     album --> dates
     album --> foundation
+    album --> gps_track
     album --> imageengine
     cli --> album
     cli --> clihelpers
@@ -76,7 +77,6 @@ graph TD
     collection --> common
     collection --> dates
     collection --> foundation
-    collection --> gps_track
     config --> common
     config --> foundation
     demo --> album
@@ -91,7 +91,6 @@ graph TD
     gallery --> dates
     gallery --> foundation
     gallery --> gps_track
-    gps_track --> album
     gps_track --> clihelpers
     gps_track --> common
     gps_track --> foundation
@@ -142,7 +141,8 @@ for how to change them.
   such as the stats tables in `*/cli/stats_output.py`.
   `tests/unit/test_core_imports.py` imports every core module in a fresh
   interpreter and asserts that neither Rich nor Typer is loaded.
-- **`clihelpers/` sits low in the stack only because `album/cli/` uses it**;
+- **`clihelpers/` sits low in the stack only because the `cli/` of every domain
+  uses it**;
   the contracts keep it out of the core of every package above it.
 - **Command groups share `album/batch/batchcli/`, not each other.** No `cli/`
   package imports another, directly or indirectly: `gallery/cli/` reuses the
@@ -191,12 +191,12 @@ Where each concern lives, ordered by the layers above, from the base up:
 |---|---|---|
 | Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem and EXIF wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
 | Image engine | `imageengine/` | What converts images, behind one interface (`engine.py`): `sips.py` runs macOS's `sips`, `pillow.py` uses Python libraries on the other systems, and `engines.py` picks the engine of the machine. Adding one: [image-engines.md](guidelines/image-engines.md) |
-| Foundation | `foundation/` | The types every other package builds on: `ids` (the type of each kind of ID), `activity` (the type of an activity), `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `commandlog` (the lock and the log of the one command changing files), `staging` (where a command builds or sets aside directories) |
+| Foundation | `foundation/` | The types every other package builds on: `ids` (the type of each kind of ID), `activity` (the type of an activity), `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `naming` (the naming issues and checks every kind of name shares), `external_id` (the `prefix_base58` form of an ID), `curated_text` (changing a file the user wrote without losing its comments), `commandlog` (the lock and the log of the one command changing files), `staging` (where a command builds or sets aside directories) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |
+| GPS track | `gps_track/` | Everything about GPS tracks, one or, in `batch/`, many, described below |
 | Album | `album/` | Everything about albums, one or, in `batch/`, many, described below |
 | Collection | `collection/` | Everything about collections, one or, in `batch/`, many, described below |
-| GPS track | `gps_track/` | Everything about GPS tracks, one or, in `batch/`, many, described below |
 | Gallery & tools | `gallery/`, `demo/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo` |
 | Root app | `cli/` | The top-level Typer app (`app.py`), which mounts every command group; `photree check system` (`check/`); the wording of the domain errors no command handles (`domain_errors.py`); the gallery refresh album commands end with (`gallery_refresh.py`); the collections a split or merge updates (`collections_update.py`); `photree command-log`, which resumes or undoes an interrupted command of any group (`command_log.py`) |
 
@@ -214,7 +214,8 @@ side; output modules live next to the logic they render (`output.py` or
     gives an album its ID for `init` and `fix --id`. `curated.py` reads and
     edits the files the user writes about an album.
   - `people/` (who was in an album, and the groups of people of a gallery),
-    `curating.py` (setting the kind and activities of an album), `bounds.py`
+    `curating.py` (setting the kind and activities of an album), `gps_links.py`
+    (the GPS tracks it links to), `bounds.py`
     (where it was).
   - `importer/` (`album import`, Image Capture selection, std staging,
     collision checks, preflight), `exporter/` (export to a share directory),
@@ -240,10 +241,10 @@ side; output modules live next to the logic they render (`output.py` or
   `themes`), orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 
-- **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
-  `parsing/` (what a recording's file says, one module per family of formats),
-  `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
-  `links.py` (the links from albums to GPS tracks), `check.py`.
+- **`gps_track/`**, which knows nothing of albums — `naming.py`, `id.py`,
+  `store/` (metadata and discovery), `parsing/` (what a recording's file says,
+  one module per family of formats), `recordings.py` (giving IDs to a track's
+  files, for `init` and `refresh`), `check.py`.
 
 - **`album/batch/`**, the operations on many albums — `cmd_handler/` holds the
   pure batch logic, one module per operation, including the batch import
@@ -292,6 +293,7 @@ side; output modules live next to the logic they render (`output.py` or
 | A command | `cli/<command>_cmd.py` of its group's package, under the scopes and names of [cli.md](guidelines/cli.md#commands). Its logic goes beside `cli/`, and its text in the package's `output.py` or `output/` |
 | A batch form of a command | `album/batch/cmd_handler/` for the logic, `album/batch/batchcli/` for what `albums` and `gallery` share ([cli.md](guidelines/cli.md#split-a-batch-operation-into-command-wrapper-and-handler)) |
 | An option several commands take | `clihelpers/options.py` |
+| A naming rule that albums, collections and GPS tracks share | `foundation/naming.py`, and its text in `foundation/output.py` |
 | A check of an album | `album/check/`, or `album/check/ios/` when it is for iOS sources only; its text in `album/check/output/` |
 | A field of a metadata file | the model: `album/store/`, `collection/store/protocol.py`, `gps_track/store/protocol.py` or `foundation/gallery_metadata.py`; and its row in [internals.md](internals.md#metadata-files) |
 | A field of the config file | `config/protocol.py` and `config/loader.py` |

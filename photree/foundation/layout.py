@@ -1,6 +1,7 @@
 """Fixed names of photree's managed directories and marker files."""
 
 PHOTREE_DIR = ".photree"
+CURATED_DIR = "curated"
 ALBUMS_DIR = "albums"
 COLLECTIONS_DIR = "collections"
 EVENTS_DIR = "events"

@@ -4,12 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.store.curated import (
-    CuratedLayoutError,
-    activities_path,
-    add_activities,
-)
+from photree.album.store.curated import activities_path, add_activities
 from photree.foundation.activity import Activity
+from photree.foundation.curated_text import CuratedLayoutError
 
 
 def _write(album_dir: Path, text: str) -> Path:

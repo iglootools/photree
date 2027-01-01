@@ -9,8 +9,6 @@ next step.
 from pathlib import Path
 
 from photree.album.batch.output import format_duplicate_ids_report
-from photree.album.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
-from photree.album.output import format_naming_issue
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
 from photree.collection.output import (
@@ -27,7 +25,8 @@ from photree.collection.refresh.result import (
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.common.output.fs import format_os_error
-from photree.foundation.output import format_metadata_problem
+from photree.foundation.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
+from photree.foundation.output import format_metadata_problem, format_naming_issue
 from photree.gallery.browsable.refresh import (
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,

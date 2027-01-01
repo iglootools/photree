@@ -25,13 +25,14 @@ from photree.album.batch.output import check as batch_output
 from photree.album.batch.output.check import batch_check_summary
 from photree.album.batch.output.step import format_step_error_labels
 from photree.album.check.output import album as album_output
-from photree.album.id import ALBUM_ID_PREFIX, IMAGE_ID_PREFIX, format_id_or_raw
+from photree.album.id import ALBUM_ID_PREFIX, IMAGE_ID_PREFIX
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import BatchProgressBar, run_with_spinner
 from photree.clihelpers.sysdeps import check_deps, require_system_deps
 from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.output.formatting import format_flags
 from photree.common.sysdeps import WhichFn
+from photree.foundation.external_id import format_id_or_raw
 from photree.foundation.gallery_metadata import resolve_link_mode, resolve_name_rules
 
 

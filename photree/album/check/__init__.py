@@ -29,13 +29,7 @@ from photree.album.check.unexpected_dirs import (
     UnexpectedDirsCheck,
     check_unexpected_dirs,
 )
-from photree.album.id import is_valid_id
-from photree.album.naming import (
-    NameField,
-    check_album_naming,
-    check_portable_dir_name,
-    parse_album_name,
-)
+from photree.album.naming import check_album_naming, parse_album_name
 from photree.album.store.album_discovery import discover_albums
 from photree.album.store.media_source import (
     MediaSource,
@@ -51,9 +45,11 @@ from photree.album.store.metadata import load_album_metadata
 from photree.album.unsupported import UnsupportedImage, find_unsupported_images
 from photree.common.exif import ExifTagReader
 from photree.common.progress import FileEnd
+from photree.foundation.external_id import is_valid_id
 from photree.foundation.ids import AlbumId
 from photree.foundation.linking import LinkMode
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
+from photree.foundation.naming import NameField, check_portable_dir_name
 
 MediaSourceIntegrityResult = (
     IosMediaSourceIntegrityResult | StdMediaSourceIntegrityResult

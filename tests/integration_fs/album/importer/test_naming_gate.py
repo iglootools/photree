@@ -3,9 +3,9 @@
 from pathlib import Path
 
 from photree.album.importer.naming_gate import check_import_naming
-from photree.album.naming import NamingIssueCode
 from photree.album.store.protocol import ALBUM_YAML
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.naming import NamingIssueCode
 
 
 def _existing_album(parent: Path, name: str) -> Path:

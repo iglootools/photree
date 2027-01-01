@@ -1,6 +1,5 @@
 import pytest
 
-from photree.album.naming import NameField, NamingIssueCode
 from photree.collection.naming import (
     ParsedCollectionName,
     check_collection_naming,
@@ -8,6 +7,7 @@ from photree.collection.naming import (
     parse_collection_year,
     reconstruct_collection_name,
 )
+from photree.foundation.naming import NameField, NamingIssueCode
 
 
 class TestParseCollectionName:

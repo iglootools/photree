@@ -8,7 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid7
 
-from photree.album.id import format_external_id
 from photree.album.people.register import (
     PERSON_ID_PREFIX,
     Person,
@@ -17,7 +16,8 @@ from photree.album.people.register import (
     name_key,
     people_path,
 )
-from photree.album.store.curated import check_curated_text, write_curated_text
+from photree.foundation.curated_text import check_curated_text, write_curated_text
+from photree.foundation.external_id import format_external_id
 from photree.foundation.ids import PersonId
 from photree.foundation.metadata_io import load_yaml_mapping, read_or_none
 
@@ -62,7 +62,7 @@ def plan_person(
 
     The entry goes at the end of the file, whose lines stay as they are. Raises
     :class:`KnownPersonError` when a name is taken, whatever its case, and
-    :class:`~photree.album.store.curated.CuratedLayoutError` when the file must
+    :class:`~photree.foundation.curated_text.CuratedLayoutError` when the file must
     be edited by hand.
     """
     wanted = {name_key(n): n for n in (name, *nicknames)}

@@ -10,7 +10,6 @@ from photree.album.batch.batchcli.rename import (
     rename_or_exit,
     require_no_collision,
 )
-from photree.album.output import format_naming_issue
 from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh, managed_gallery_of
@@ -19,6 +18,7 @@ from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
+from photree.foundation.output import format_naming_issue
 from photree.gallery.cli.app import app
 from photree.gallery.collection_renaming import (
     CollectionRenameError,
