@@ -122,21 +122,10 @@ graph TD
 
 ### Layering
 
-The top-level packages form layers. A package imports only from layers below
-it, and packages on the same line (`|`) do not import each other:
-
-```text
-cli
-gallery | demo | check
-albums | collections | gps_tracks
-collection
-gps_track
-album
-clihelpers
-config
-foundation
-dates | common
-```
+The top-level packages form layers: a package imports only from layers below it,
+so that a change to one reaches only those above. The
+[Package Map](#package-map) follows their order, and the exact list is the
+layers contract in `pyproject.toml`.
 
 These rules are enforced by `iglootools repo checks lint boundaries` (part of
 `iglootools repo checks lint`) through the
