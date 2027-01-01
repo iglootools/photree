@@ -35,6 +35,8 @@ describes.
   organized: the modules, the layering and where each concern lives
 - [docs/internals.md](docs/internals.md) — understand the on-disk layout, the
   metadata formats, and the refresh and import algorithms
+- [docs/architecture-decision-record.md](docs/architecture-decision-record.md) —
+  find out what was decided, and why, before arguing it again
 
 ## Reference
 
