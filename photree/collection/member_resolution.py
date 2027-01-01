@@ -1,5 +1,5 @@
 """
-Resolve collection import entries against a gallery.
+Find the members of a gallery that entries name.
 
 Takes a list of selection entries (IDs, directory names, media filenames)
 and resolves each to a concrete member (album, collection, image, or video)
@@ -43,7 +43,6 @@ from photree.album.store.media_source import (
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import COLLECTION_ID_PREFIX
-from photree.collection.importer.selection import SelectionEntry
 from photree.collection.store.collection_discovery import discover_collections
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
@@ -58,6 +57,14 @@ from photree.dates import is_valid_date, timestamp_in_range
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
+
+
+@dataclass(frozen=True)
+class SelectionEntry:
+    """A selection entry with optional date hint for disambiguation."""
+
+    value: str
+    date_hint: datetime | None = None
 
 
 @dataclass(frozen=True)

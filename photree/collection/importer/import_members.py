@@ -9,18 +9,18 @@ from photree.collection.importer.member_rules import (
     MemberRuleError,
     check_member_rules,
 )
-from photree.collection.importer.resolve import (
-    GalleryIndex,
-    ResolutionError,
-    ResolutionWarning,
-    ResolvedMembers,
-    resolve_entries,
-)
 from photree.collection.importer.selection import (
     SELECTION_CSV,
     SELECTION_DIR,
     SelectionError,
     read_selection,
+)
+from photree.collection.member_resolution import (
+    GalleryIndex,
+    ResolutionError,
+    ResolutionWarning,
+    ResolvedMembers,
+    resolve_entries,
 )
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (

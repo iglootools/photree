@@ -24,18 +24,8 @@ from photree.album.naming import (
     check_portable_dir_name,
 )
 from photree.foundation.name_rules import replace_unportable_characters
+from photree.gps_track.store.discovery import is_gps_track_name
 from photree.gps_track.store.protocol import GpsTrackMetadata
-
-_START_RE = re.compile(r"^(\d{8}T\d{6}Z)(?: - .+)?$")
-
-
-def is_gps_track_name(name: str) -> bool:
-    """Return whether *name* starts with a time, as that of a GPS track does."""
-    match = _START_RE.match(name)
-    try:
-        return match is not None and bool(datetime.fromisoformat(match[1]))
-    except ValueError:
-        return False
 
 
 def check_gps_track_naming(name: str) -> tuple[NamingIssue, ...]:

@@ -274,6 +274,13 @@ layers = [
   "photree.dates | photree.common",
 ]
 
+# The layers above order the top-level packages only. This keeps the modules of each package,
+# at every depth, from importing each other in a circle.
+[[tool.importlinter.contracts]]
+name = "No package has modules that depend on each other"
+type = "acyclic_siblings"
+ancestors = ["photree"]
+
 # The standard contracts for the CLI and the core (python-tooling.md in iglootools/common,
 # "Start from the standard contracts for the CLI and the core"). The CLI layer is cli/,
 # every */cli/ sub-app, the batch layer albums/batchcli/ and clihelpers/; every other

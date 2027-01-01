@@ -142,6 +142,9 @@ breaks a rule. See
 [python.md › Change the import-linter contracts deliberately](https://github.com/iglootools/common/blob/main/guidelines/coding/python.md#change-the-import-linter-contracts-deliberately-never-to-let-an-edge-through)
 for how to change them.
 
+- **Inside a package, no two modules or subpackages depend on each other**, at
+  any depth, directly or through others: what both need goes into a third, below
+  them.
 - **`photree` never imports `iglootools_photree`**, the package of
   [our own commands](building-and-testing.md#commands-of-our-own), which users
   do not have. In that package, only `cli.py` imports `rich` or `typer`.
@@ -246,16 +249,18 @@ side; output modules live next to the logic they render (`output.py` or
     `stats/`.
 
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery), `init.py`,
-  `importer/` (`collection import`), `check.py`, `membership.py` (the membership
-  graph: its cycles, and which events list a member), `events/joining.py` (the
-  event an imported album goes into), `events/dates.py` (an event's date, from
-  its members'), `eras/members.py` (what an era holds, from its periods),
-  `themes/` (their rules in `query/`, and loading), `settings.py` (the settings
-  of each kind), `album_replacement.py` (the albums an event or a selection
-  lists, once some are split or merged), `themes/declining.py` (the suggestions
-  a theme turns down), `eras/period_editing.py` (changing one period of an era),
-  `stats/`, and `refresh/` (`scan`; `events`, with `moves`, which renames them;
-  `eras`; and `themes`), orchestrated by `refresh_collections`. See
+  `importer/` (`collection import`), `member_resolution.py` (the members that
+  the entries of an import, or of a declined suggestion, name), `check.py`,
+  `membership.py` (the membership graph: its cycles, and which events list a
+  member), `events/joining.py` (the event an imported album goes into),
+  `events/dates.py` (an event's date, from its members'), `eras/members.py`
+  (what an era holds, from its periods), `themes/` (their rules in `query/`, and
+  loading), `settings.py` (the settings of each kind), `album_replacement.py`
+  (the albums an event or a selection lists, once some are split or merged),
+  `themes/declining.py` (the suggestions a theme turns down),
+  `eras/period_editing.py` (changing one period of an era), `stats/`, and
+  `refresh/` (`scan`; `events`, with `moves`, which renames them; `eras`; and
+  `themes`), orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
 
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),

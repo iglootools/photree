@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
-from photree.collection.importer.resolve import (
+from photree.collection.member_resolution import (
     GalleryIndex,
     ResolutionError,
     ResolvedEntry,
+    SelectionEntry,
     resolve_entries,
 )
-from photree.collection.importer.selection import SelectionEntry
 from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,

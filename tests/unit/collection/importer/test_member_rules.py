@@ -4,7 +4,7 @@ from photree.collection.importer.member_rules import (
     MemberRuleErrorKind,
     check_member_rules,
 )
-from photree.collection.importer.resolve import (
+from photree.collection.member_resolution import (
     GalleryIndex,
     ResolvedEntry,
     ScannedAlbum,

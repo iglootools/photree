@@ -14,7 +14,7 @@ from photree.clihelpers.runtime import runtime_of
 from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.importer.output import format_resolution_error
-from photree.collection.importer.resolve import scan_gallery
+from photree.collection.member_resolution import scan_gallery
 from photree.collection.themes.declining import (
     DeclineError,
     DeclineErrorKind,

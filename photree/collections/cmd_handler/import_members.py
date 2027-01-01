@@ -11,12 +11,12 @@ from photree.collection.importer.import_members import (
     carry_out_collection_import,
     plan_collection_import,
 )
-from photree.collection.importer.resolve import (
+from photree.collection.importer.selection import has_selection
+from photree.collection.member_resolution import (
     GalleryIndex,
     scan_gallery,
     with_members,
 )
-from photree.collection.importer.selection import has_selection
 from photree.common.exif import ExifTagReader
 from photree.common.journal import item_done, undone_on_failure
 from photree.common.progress import ItemEnd

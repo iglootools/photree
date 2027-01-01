@@ -19,7 +19,6 @@ from photree.collection.importer.import_members import (
     import_collection_members,
     plan_collection_import,
 )
-from photree.collection.importer.resolve import scan_gallery
 from photree.collection.importer.selection import (
     SELECTION_CSV,
     SELECTION_DIR,
@@ -27,6 +26,7 @@ from photree.collection.importer.selection import (
     SelectionErrorKind,
     read_selection,
 )
+from photree.collection.member_resolution import scan_gallery
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import (
     CollectionMetadata,

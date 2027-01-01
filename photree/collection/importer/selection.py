@@ -21,6 +21,7 @@ from pathlib import Path
 
 from photree.album.exif import read_exif_timestamps_by_file
 from photree.album.formats import IMG_EXTENSIONS, VID_EXTENSIONS
+from photree.collection.member_resolution import SelectionEntry
 from photree.common.exif import ExifTagReader
 from photree.common.fs import file_ext, list_files
 
@@ -29,14 +30,6 @@ SELECTION_CSV = "to-import.csv"
 
 _MEDIA_EXTENSIONS = IMG_EXTENSIONS | VID_EXTENSIONS
 _TIMESTAMP_FORMATS = ("%Y-%m-%dT%H:%M:%S%z", "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d")
-
-
-@dataclass(frozen=True)
-class SelectionEntry:
-    """A selection entry with optional date hint for disambiguation."""
-
-    value: str
-    date_hint: datetime | None = None
 
 
 class SelectionErrorKind(StrEnum):

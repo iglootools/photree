@@ -17,17 +17,17 @@ from photree.collection.importer.member_rules import (
     MemberRuleError,
     MemberRuleErrorKind,
 )
-from photree.collection.importer.resolve import (
-    ResolutionError,
-    ResolutionErrorKind,
-    ResolutionWarning,
-    ResolvedMembers,
-)
 from photree.collection.importer.selection import (
     SELECTION_CSV,
     SELECTION_DIR,
     SelectionError,
     SelectionErrorKind,
+)
+from photree.collection.member_resolution import (
+    ResolutionError,
+    ResolutionErrorKind,
+    ResolutionWarning,
+    ResolvedMembers,
 )
 from photree.collection.output import (
     format_era_settings_command,

@@ -3,7 +3,6 @@ import os
 from pathlib import Path
 
 from photree.album.importer.album_import import AlbumImportResult
-from photree.album.importer.archive_copy import IMPORT_IN_PROGRESS_DIR
 from photree.album.jpeg import JpegConversionFailure
 from photree.album.staging import ios_import_csv, ios_import_dir, std_import_dir
 from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceName
@@ -21,6 +20,7 @@ from photree.albums.cmd_handler.importer import (
 from photree.foundation.layout import PHOTREE_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.metadata_io import InvalidMetadataError, MetadataErrorKind
+from photree.foundation.staging import IMPORT_IN_PROGRESS_DIR
 from tests.fakes import noop_convert
 from tests.testkit import make_album
 

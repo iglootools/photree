@@ -1,5 +1,7 @@
 """Find the GPS tracks of a gallery, their recordings, and the files out of place."""
 
+import re
+from datetime import datetime
 from pathlib import Path
 
 from photree.common.fs import (
@@ -9,8 +11,18 @@ from photree.common.fs import (
     partition_subdirectories,
 )
 from photree.foundation.layout import GPS_TRACKS_DIR
-from photree.gps_track.naming import is_gps_track_name
 from photree.gps_track.store.metadata import gps_track_metadata_path
+
+_START_RE = re.compile(r"^(\d{8}T\d{6}Z)(?: - .+)?$")
+
+
+def is_gps_track_name(name: str) -> bool:
+    """Return whether *name* starts with a time, as that of a GPS track does."""
+    match = _START_RE.match(name)
+    try:
+        return match is not None and bool(datetime.fromisoformat(match[1]))
+    except ValueError:
+        return False
 
 
 def is_gps_track(directory: Path) -> bool:

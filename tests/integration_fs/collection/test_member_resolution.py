@@ -19,12 +19,12 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import (
     format_collection_external_id,
 )
-from photree.collection.importer.resolve import (
+from photree.collection.member_resolution import (
     ResolutionErrorKind,
+    SelectionEntry,
     resolve_entries,
     scan_gallery,
 )
-from photree.collection.importer.selection import SelectionEntry
 from photree.foundation.ids import AlbumId, MediaId
 from tests.testkit import (
     make_event,

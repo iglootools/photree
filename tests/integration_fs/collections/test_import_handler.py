@@ -7,8 +7,8 @@ from photree.collection.importer.import_members import (
     CollectionImportErrorKind,
 )
 from photree.collection.importer.member_rules import MemberRuleErrorKind
-from photree.collection.importer.resolve import GalleryIndex, scan_gallery
 from photree.collection.importer.selection import SELECTION_CSV
+from photree.collection.member_resolution import GalleryIndex, scan_gallery
 from photree.collection.store.metadata import (
     load_collection_metadata,
 )

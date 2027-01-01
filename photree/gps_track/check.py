@@ -16,12 +16,12 @@ from photree.gps_track.id import (
 from photree.gps_track.naming import (
     check_gps_track_naming,
     compute_gps_track_name,
-    is_gps_track_name,
     is_named,
 )
 from photree.gps_track.recordings import find_missing_files, find_unregistered_files
 from photree.gps_track.store.discovery import (
     find_misplaced_files,
+    is_gps_track_name,
     list_recordings,
 )
 from photree.gps_track.store.metadata import load_gps_track_metadata
