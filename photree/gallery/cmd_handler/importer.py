@@ -16,8 +16,7 @@ from photree.common.exif import ExifTagReader, exiftool_session
 from photree.common.journal import item_done, undone_on_failure
 from photree.common.sysdeps import WhichFn
 from photree.foundation.linking import LinkMode
-from photree.gallery.import_plan import AlbumPlan, ImportAction
-from photree.gallery.importer import (
+from photree.gallery.importing.importer import (
     STAGE_COPY,
     STAGE_ID,
     STAGE_REFRESH_DERIVED,
@@ -30,6 +29,7 @@ from photree.gallery.importer import (
     plan_album_import,
     planned_import_result,
 )
+from photree.gallery.importing.plan import AlbumPlan, ImportAction
 from photree.gps_track.links import add_gps_links
 
 

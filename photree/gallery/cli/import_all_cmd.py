@@ -53,7 +53,7 @@ from photree.gallery.cli.import_ops import (
 )
 from photree.gallery.cli.index_ops import build_index_or_exit
 from photree.gallery.cmd_handler.importer import BatchImportResult
-from photree.gallery.import_plan import AlbumPlan
+from photree.gallery.importing.plan import AlbumPlan
 from photree.gallery.output import (
     format_import_all_summary,
     import_all_failed,

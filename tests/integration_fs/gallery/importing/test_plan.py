@@ -6,7 +6,7 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.albums.index import AlbumIndex
 from photree.collection.events.joining import ExistingEvent
 from photree.collection.id import generate_collection_id
-from photree.gallery.import_plan import (
+from photree.gallery.importing.plan import (
     ClobberConflict,
     GalleryDuplicate,
     ImportAction,

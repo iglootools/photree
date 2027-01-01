@@ -43,9 +43,9 @@ from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId
 from photree.foundation.metadata_io import load_yaml_mapping, read_or_none
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
-from photree.gallery.gps_intake import find_same_outing
-from photree.gallery.importer import compute_target_dir
-from photree.gallery.reimport_loss import (
+from photree.gallery.importing.gps_intake import find_same_outing
+from photree.gallery.importing.importer import compute_target_dir
+from photree.gallery.importing.reimport_loss import (
     ImportedDifference,
     ReimportLoss,
     find_imported_difference,

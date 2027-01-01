@@ -19,7 +19,7 @@ from photree.albums.output.step import format_step_error, format_step_error_labe
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
 from photree.foundation.linking import LinkMode
 from photree.gallery.cmd_handler.importer import import_failure_of
-from photree.gallery.importer import (
+from photree.gallery.importing.importer import (
     AlbumImportResult as GalleryImportResult,
     ImportPipeline,
     import_album,

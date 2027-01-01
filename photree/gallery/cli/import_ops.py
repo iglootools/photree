@@ -44,7 +44,8 @@ from photree.gallery.cmd_handler.importer import (
 from photree.gallery.cmd_handler.post_import_check import (
     run_batch_post_import_check as _run_batch_post_import_check,
 )
-from photree.gallery.import_plan import (
+from photree.gallery.importing.importer import AlbumImportResult
+from photree.gallery.importing.plan import (
     NO_ASSIGNMENT,
     AlbumPlan,
     GalleryImportPlan,
@@ -52,7 +53,6 @@ from photree.gallery.import_plan import (
     ImportAssignment,
     plan_imports,
 )
-from photree.gallery.importer import AlbumImportResult
 from photree.gallery.output import (
     format_forced_losses,
     format_import_error,

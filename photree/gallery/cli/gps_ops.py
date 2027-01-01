@@ -9,8 +9,11 @@ from photree.album.staging import GPS_IMPORT_DIR
 from photree.clihelpers.console import err_console
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
-from photree.gallery.gps_intake import find_staged_recordings, take_in_recordings
-from photree.gallery.import_plan import AlbumPlan
+from photree.gallery.importing.gps_intake import (
+    find_staged_recordings,
+    take_in_recordings,
+)
+from photree.gallery.importing.plan import AlbumPlan
 from photree.gallery.output import format_gps_intake
 from photree.gps_track.output import format_link_obstacle, format_recording_error
 from photree.gps_tracks.importer import planned_gps_import

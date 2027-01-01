@@ -228,6 +228,7 @@ side; output modules live next to the logic they render (`output.py` or
   - `check/` (the full check, including `exif_date.py` for EXIF date
     matching), `fix/` (repairs, with iOS-specific fixes in `fix/ios/`),
     `stats/`.
+
 - **`collection/`** — `naming.py`, `store/` (metadata and discovery), `init.py`,
   `importer/` (`collection import`), `check.py`, `membership.py` (the membership
   graph: its cycles, and which events list a member), `events/joining.py` (the
@@ -240,10 +241,12 @@ side; output modules live next to the logic they render (`output.py` or
   `stats/`, and `refresh/` (`scan`; `events`, with `moves`, which renames them;
   `eras`; and `themes`), orchestrated by `refresh_collections`. See
   [internals.md — Collection Refresh](./internals.md#collection-refresh).
+
 - **`gps_track/`** — `naming.py`, `id.py`, `store/` (metadata and discovery),
   `parsing/` (what a recording's file says, one module per family of formats),
   `recordings.py` (giving IDs to a track's files, for `init` and `refresh`),
   `links.py` (the links from albums to GPS tracks), `check.py`.
+
 - **`albums/`** — `cmd_handler/` holds the pure batch logic, one module per
   operation, including the batch import (`importer.py`) and export
   (`exporter.py`) that `albums import`, `albums export` and `gallery export`
@@ -255,19 +258,28 @@ side; output modules live next to the logic they render (`output.py` or
   themselves. `index.py` and `media_index.py` map IDs to paths and detect
   duplicates; `renamer.py` plans and makes batch renames, from a CSV or to
   normalize names.
+
 - **`collections/`** — `cmd_handler/` holds the pure batch logic
   (`collections import`); `cli/` the `collections` commands, which render it.
+
 - **`gps_tracks/`** — `cmd_handler.py` initializes, refreshes and names every
   GPS track of a gallery; `importer.py` brings recordings into them; `cli/` the
   `gps-tracks` commands.
-- **`gallery/`** — gallery-level orchestration only: `import_plan.py`,
-  `importer.py` and `cmd_handler/` (`gallery import`), `browsable/refresh.py`
-  (the `browsable/` tree), with `browsable/layout.py` (what goes where in it),
-  `settings.py` (`gallery init` and `gallery metadata set`), `names.py` and
-  `suggestions/names.py` (normalizing names, and suggesting better ones),
-  `collection_renaming.py`, `suggestions/events.py` (the event an album or
-  another event may belong to), `suggestions/themes.py` (what a theme may lack),
-  `faces/` (clustering), `people/` (adding, counting and checking the people and
-  their groups), `gps_intake.py` (the recordings staged in albums), `index.py`,
-  `stats.py`. `gallery refresh` delegates the collections to
+
+- **`gallery/`** — gallery-level orchestration only:
+  - `importing/` (`gallery import`) — `plan.py` (what an import does, and what
+    stops it), `importer.py` (building an album and moving it into place),
+    `reimport_loss.py` (what a reimport would lose), `gps_intake.py` (the
+    recordings staged in albums). `cmd_handler/` runs it on a batch.
+  - `browsable/` — `layout.py` (what goes where in the `browsable/` tree),
+    `refresh.py` (writing it).
+  - `suggestions/` — better names (`names.py`), the event an album or another
+    event may belong to (`events.py`), what a theme may lack (`themes.py`), and
+    the albums whose activities or kind may be worth saying (`metadata.py`).
+  - `people/` (adding, counting and checking the people and their groups),
+    `faces/` (clustering), `settings.py` (`gallery init` and
+    `gallery metadata set`), `names.py` (normalizing names),
+    `collection_renaming.py`, `activities.py`, `index.py`, `stats.py`.
+
+  `gallery refresh` delegates the collections to
   `collection.refresh_collections`.
