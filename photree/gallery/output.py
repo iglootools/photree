@@ -29,8 +29,9 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import CROSS, WARNING, indent, markup_escape
 from photree.foundation.ids import AlbumId, CollectionId, ExternalId
 from photree.gallery.cmd_handler.importer import AlbumImportFailure, BatchImportResult
-from photree.gallery.gps_intake import GpsIntake
-from photree.gallery.import_plan import (
+from photree.gallery.importing.gps_intake import GpsIntake
+from photree.gallery.importing.importer import TargetExistsError
+from photree.gallery.importing.plan import (
     AlbumInEvent,
     AlbumPlan,
     ClobberConflict,
@@ -38,8 +39,7 @@ from photree.gallery.import_plan import (
     GalleryImportPlan,
     SourceDuplicate,
 )
-from photree.gallery.importer import TargetExistsError
-from photree.gallery.reimport_loss import ImportedDifference, ReimportLoss
+from photree.gallery.importing.reimport_loss import ImportedDifference, ReimportLoss
 from photree.gallery.suggestions.themes import ThemeSuggestion
 from photree.gps_tracks.output import format_gps_import
 

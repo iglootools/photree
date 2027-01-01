@@ -43,7 +43,7 @@ from photree.gallery.cli.import_ops import (
     run_single_import,
 )
 from photree.gallery.cli.index_ops import build_index_or_exit
-from photree.gallery.import_plan import ImportAction
+from photree.gallery.importing.plan import ImportAction
 
 
 def _changes(params: Params, cwd: Path) -> Changes:

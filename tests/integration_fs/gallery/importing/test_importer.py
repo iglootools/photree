@@ -8,7 +8,7 @@ from photree.album.refresh import AlbumRefreshResult
 from photree.album.store.metadata import load_album_metadata, save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.dates import DatePrefixError
-from photree.gallery.importer import (
+from photree.gallery.importing.importer import (
     ImportPipeline,
     TargetExistsError,
     compute_target_dir,

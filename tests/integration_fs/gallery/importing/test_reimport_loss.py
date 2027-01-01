@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from photree.album.staging import GPS_IMPORT_DIR
-from photree.gallery.reimport_loss import (
+from photree.gallery.importing.reimport_loss import (
     ImportedDifference,
     ReimportLoss,
     find_imported_difference,

@@ -22,7 +22,7 @@ from photree.foundation.activity import Activity
 from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR, SELECTIONS_DIR
 from photree.foundation.metadata_io import read_or_none
-from photree.gallery.import_plan import AlbumPlan, ImportAssignment
+from photree.gallery.importing.plan import AlbumPlan, ImportAssignment
 from photree.gallery.output import (
     THEME_SUGGESTIONS_HINT,
     format_joined_events,

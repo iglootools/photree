@@ -601,7 +601,7 @@ activity differently in each of its exports.
 
 The `to-import-gps-tracks/` of the gallery's albums are emptied at the start of
 `gallery refresh`, and of the refresh that ends a command, such as
-`gallery import` (`gallery/gps_intake.py`). The files go where
+`gallery import` (`gallery/importing/gps_intake.py`). The files go where
 `gps-tracks import` puts them, and are deleted from the album. The directory
 goes with the last of them.
 
@@ -1099,9 +1099,9 @@ fresh UUIDs. The result is swapped in.
 
 Everything the gallery copy gained since the first import would go with it, so
 before anything is written, each file of the gallery copy is compared with the
-source (`gallery/reimport_loss.py`), leaving out the browsable and JPEG
-directories and hidden files. The whole run is refused, dry runs included, when
-a file:
+source (`gallery/importing/reimport_loss.py`), leaving out the browsable and
+JPEG directories and hidden files. The whole run is refused, dry runs included,
+when a file:
 
 - is **not in the source**, and would be deleted: a photo imported straight into
   the gallery album, a note;

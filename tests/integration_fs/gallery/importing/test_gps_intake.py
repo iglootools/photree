@@ -12,7 +12,7 @@ from photree.collection.store.metadata import (
     save_collection_metadata,
 )
 from photree.foundation.metadata_io import load_yaml_mapping
-from photree.gallery.gps_intake import take_in_recordings
+from photree.gallery.importing.gps_intake import take_in_recordings
 from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
