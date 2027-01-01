@@ -10,7 +10,7 @@ from pathlib import Path
 
 import typer
 
-from photree.albums.batchcli.refresh import run_batch_refresh
+from photree.album.batch.batchcli.refresh import run_batch_refresh
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.progress import StageProgressBar, run_with_spinner
 from photree.clihelpers.runtime import Runtime
@@ -40,9 +40,9 @@ from photree.gallery.cli.refresh_output import (
     format_collection_refresh_error,
     format_dangling_members,
 )
+from photree.gps_track.batch.cmd_handler import refresh_gps_tracks
+from photree.gps_track.batch.output import format_gps_refresh_report
 from photree.gps_track.recordings import RefreshStatus
-from photree.gps_tracks.cmd_handler import refresh_gps_tracks
-from photree.gps_tracks.output import format_gps_refresh_report
 
 
 def run_gallery_refresh(

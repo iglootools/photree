@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.batch.renamer import RenameAction
 from photree.album.naming import (
     NamingIssue,
     check_album_naming,
@@ -14,7 +15,6 @@ from photree.album.naming import (
 )
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.metadata import load_album_metadata
-from photree.albums.renamer import RenameAction
 from photree.collection.membership import compute_held
 from photree.collection.naming import (
     ParsedCollectionName,

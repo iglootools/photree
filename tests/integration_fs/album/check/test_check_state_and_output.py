@@ -7,6 +7,7 @@ from pathlib import Path
 import numpy as np
 from rich.console import Console
 
+from photree.album.batch.output.check import duplicate_ids_report
 from photree.album.check import AlbumIdCheck, AlbumIntegrityResult
 from photree.album.check.exif_cache_state import (
     ExifCacheStateCheck,
@@ -62,7 +63,6 @@ from photree.album.store.media_source import (
     ios_media_source,
     std_media_source,
 )
-from photree.albums.output.check import duplicate_ids_report
 from photree.foundation.ids import AlbumId, MediaId
 
 MAIN = ios_media_source("main")

@@ -15,9 +15,9 @@ from photree.gallery.importing.gps_intake import (
 )
 from photree.gallery.importing.plan import AlbumPlan
 from photree.gallery.output import format_gps_intake
+from photree.gps_track.batch.importer import planned_gps_import
+from photree.gps_track.batch.output import format_gps_import
 from photree.gps_track.output import format_link_obstacle, format_recording_error
-from photree.gps_tracks.importer import planned_gps_import
-from photree.gps_tracks.output import format_gps_import
 
 
 def take_in_staged_recordings(gallery_dir: Path, cwd: Path, *, dry_run: bool) -> bool:

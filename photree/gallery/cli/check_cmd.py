@@ -5,6 +5,8 @@ from typing import Annotated
 
 import typer
 
+from photree.album.batch.batchcli.check import run_batch_check
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
 from photree.album.naming import find_lone_series, parse_album_name
 from photree.album.output import (
     LONE_SERIES,
@@ -12,8 +14,6 @@ from photree.album.output import (
     format_naming_issue,
 )
 from photree.album.store.curated import find_curated_problems
-from photree.albums.batchcli.check import run_batch_check
-from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged, reports_command
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.options import (

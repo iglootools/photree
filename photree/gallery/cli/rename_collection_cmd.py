@@ -5,12 +5,12 @@ from typing import Annotated
 
 import typer
 
-from photree.album.output import format_naming_issue
-from photree.albums.batchcli.rename import (
+from photree.album.batch.batchcli.rename import (
     print_renames,
     rename_or_exit,
     require_no_collision,
 )
+from photree.album.output import format_naming_issue
 from photree.clihelpers.commands import changes_param, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh, managed_gallery_of

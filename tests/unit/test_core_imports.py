@@ -2,7 +2,7 @@
 Importing core code loads neither Rich nor Typer.
 
 The CLI layer is ``photree.cli``, ``photree.clihelpers``, each package's
-``cli`` sub-app and ``photree.albums.batchcli``; presentation lives in the
+``cli`` sub-app and ``photree.album.batch.batchcli``; presentation lives in the
 ``output`` modules, which only that layer imports. The import-linter contracts
 exempt the CLI layer as a whole, so they cannot see a core module reaching it
 through an edge they ignore; this asserts the outcome instead.
@@ -76,8 +76,8 @@ def test_core_package_does_not_load_presentation(package: str) -> None:
 
 
 def test_core_modules_are_discovered() -> None:
-    assert {"album", "albums", "common", "gallery"} <= set(CORE_PACKAGES)
-    assert "photree.albums.cmd_handler.check" in _core_modules("albums")
+    assert {"album", "common", "gallery"} <= set(CORE_PACKAGES)
+    assert "photree.album.batch.cmd_handler.check" in _core_modules("album")
     assert "photree.album.check.output.album" not in _core_modules("album")
-    assert "photree.albums.batchcli.check" not in _core_modules("albums")
+    assert "photree.album.batch.batchcli.check" not in _core_modules("album")
     assert "photree.gallery.cli.app" not in _core_modules("gallery")

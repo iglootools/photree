@@ -8,9 +8,9 @@ next step.
 
 from pathlib import Path
 
+from photree.album.batch.output import format_duplicate_ids_report
 from photree.album.naming import MAX_NAME_BYTES, NamingIssue, NamingIssueCode
 from photree.album.output import format_naming_issue
-from photree.albums.output import format_duplicate_ids_report
 from photree.clihelpers.resolution import format_gallery_flag
 from photree.collection.id import format_collection_external_id
 from photree.collection.output import (

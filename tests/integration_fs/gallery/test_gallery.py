@@ -4,6 +4,12 @@ from pathlib import Path
 
 import pytest
 
+from photree.album.batch.index import (
+    AlbumIdNotFoundError,
+    build_album_index,
+    resolve_album_path_by_id,
+)
+from photree.album.batch.renamer import RenamePlanErrorKind, plan_renames_from_csv
 from photree.album.id import (
     format_album_external_id,
     generate_album_id,
@@ -11,12 +17,6 @@ from photree.album.id import (
 )
 from photree.album.naming import NameField, NamingIssueCode, parse_album_name
 from photree.album.stats.testkit import ALBUMS_STATS
-from photree.albums.index import (
-    AlbumIdNotFoundError,
-    build_album_index,
-    resolve_album_path_by_id,
-)
-from photree.albums.renamer import RenamePlanErrorKind, plan_renames_from_csv
 from photree.foundation.ids import AlbumId
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.gallery.index import build_album_id_to_path_index

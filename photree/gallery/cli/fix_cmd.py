@@ -4,13 +4,13 @@ from typing import Annotated
 
 import typer
 
-from photree.album.fix import FixValidationError, validate_fix_flags
-from photree.albums.batchcli.fix import run_batch_fix
-from photree.albums.batchcli.normalize import (
+from photree.album.batch.batchcli.fix import run_batch_fix
+from photree.album.batch.batchcli.normalize import (
     require_only_normalize_names,
     run_normalize_names,
 )
-from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
+from photree.album.fix import FixValidationError, validate_fix_flags
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,

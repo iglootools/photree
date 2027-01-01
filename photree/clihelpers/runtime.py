@@ -99,7 +99,7 @@ class Runtime:
     this package, so ``photree.cli`` fills it in; without it, the command tells
     the user to refresh the gallery (``clihelpers/gallery_refresh.py``)."""
     refresh_albums: RefreshAlbumsFn | None = None
-    """Refreshes the albums a command changed outside any gallery. ``albums/``
+    """Refreshes the albums a command changed outside any gallery. ``album/batch/``
     sits above this package, so ``photree.cli`` fills it in too."""
 
     plan_collections_update: PlanCollectionsUpdateFn = lambda _gallery, _ids: (

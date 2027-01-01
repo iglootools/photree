@@ -17,6 +17,7 @@ from dataclasses import dataclass, replace
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.album.batch.index import AlbumIndex
 from photree.album.naming import (
     NamingIssue,
     ParsedAlbumName,
@@ -30,7 +31,6 @@ from photree.album.store.album_discovery import has_media_sources
 from photree.album.store.curated import activities_path
 from photree.album.store.metadata import load_album_metadata
 from photree.album.store.protocol import AlbumMetadata
-from photree.albums.index import AlbumIndex
 from photree.collection.events.joining import (
     EventToJoin,
     ExistingEvent,

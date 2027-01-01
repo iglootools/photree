@@ -187,8 +187,8 @@ photree's form of
   ```
 
 - **A step with no count** (resolving the album list, building an index) runs
-  under `run_with_spinner`; album resolution in `albums/batchcli/resolution.py`
-  already does.
+  under `run_with_spinner`; album resolution in
+  `album/batch/batchcli/resolution.py` already does.
 
 - A bar labels its step "Checking..." while it runs, then "✓ check" or
   "✗ check".
@@ -276,7 +276,7 @@ import `clihelpers`, and what renders the statuses instead, is in
 Finding the gallery (walking up to `.photree/gallery.yaml`) reads ambient state,
 like probing PATH, so it is the CLI layer's job too. Core functions take the
 resolved value, such as `link_mode: LinkMode` on `refresh_album_derived_data`
-and `run_album_check`, and the CLI (or `albums/batchcli/`) calls
+and `run_album_check`, and the CLI (or `album/batch/batchcli/`) calls
 `foundation.gallery_metadata.resolve_link_mode`. A batch handler whose albums
 may live in different galleries takes a resolver instead (`link_mode_for=...` on
 `batch_refresh`, `batch_check` and the album batch import), still supplied by
@@ -294,18 +294,18 @@ photree's form of
 [cli.md › Report progress from the core through callbacks](https://github.com/iglootools/common/blob/main/guidelines/coding/cli.md#report-progress-from-the-core-through-callbacks-and-draw-it-in-the-cli),
 in three layers:
 
-1. **CLI command** (`albums/cli/*_cmd.py`, `gallery/cli/*_cmd.py`) — argument
-   parsing, delegates to the shared wrapper
-2. **Batch wrapper** (`albums/batchcli/<operation>.py`) — progress bars,
+1. **CLI command** (`album/batch/cli/*_cmd.py`, `gallery/cli/*_cmd.py`) —
+   argument parsing, delegates to the shared wrapper
+2. **Batch wrapper** (`album/batch/batchcli/<operation>.py`) — progress bars,
    output formatting, `typer.Exit`. Shared between `albums` and `gallery`
    commands
-3. **Command handler** (`albums/cmd_handler/*.py`) — pure business logic with
-   callbacks. A callback receives a record,
-   never a label: `on_end(name, error)` gets the exception an album's step
-   raised (or `None`), a check's `on_end` an `AlbumCheckEnd` with its problem
-   kinds, and the wrapper words them (`on_step_end`, `on_check_end`). It
-   stays in `albums/` because it is the domain of "a set of albums" (alongside
-   `albums/index.py` and `albums/renamer.py`)
+3. **Command handler** (`album/batch/cmd_handler/*.py`) — pure business logic
+   with callbacks. A callback receives a record, never a label:
+   `on_end(name, error)` gets the exception an album's step raised (or `None`),
+   a check's `on_end` an `AlbumCheckEnd` with its problem kinds, and the wrapper
+   words them (`on_step_end`, `on_check_end`). It stays in `album/batch/`
+   because it is the domain of "a set of albums" (alongside
+   `album/batch/index.py` and `album/batch/renamer.py`)
 
 Which layer may import which is in
 [architecture.md › Layering](../architecture.md#layering).
@@ -315,7 +315,7 @@ group imports the other.
 
 **Checked by:** `lint-boundaries`. **Not checked:** judgement.
 
-Album resolution helpers live in `albums/batchcli/resolution.py`:
+Album resolution helpers live in `album/batch/batchcli/resolution.py`:
 
 - `resolve_check_batch_albums` — for check/list/refresh commands
 - `resolve_batch_albums` — for archive-based commands (fix-ios)

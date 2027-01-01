@@ -11,6 +11,7 @@ from rich.panel import Panel
 from rich.syntax import Syntax
 from rich.text import Text
 
+from photree.album.batch.output import importer as batch_import_output
 from photree.album.check.output import (
     album as album_output,
     troubleshoot as troubleshoot_output,
@@ -35,7 +36,6 @@ from photree.album.importer.testkit.preflight import (
 )
 from photree.album.importer.testkit.validation import VALIDATION_ERRORS
 from photree.album.stats.testkit import ALBUM_STATS, ALBUMS_STATS
-from photree.albums.output import importer as batch_import_output
 from photree.clihelpers.console import console, err_console
 from photree.clihelpers.paths import expand_user_path
 from photree.clihelpers.runtime import runtime_of

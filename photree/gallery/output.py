@@ -41,7 +41,7 @@ from photree.gallery.importing.plan import (
 )
 from photree.gallery.importing.reimport_loss import ImportedDifference, ReimportLoss
 from photree.gallery.suggestions.themes import ThemeSuggestion
-from photree.gps_tracks.output import format_gps_import
+from photree.gps_track.batch.output import format_gps_import
 
 
 def _shown(path: Path, cwd: Path) -> str:

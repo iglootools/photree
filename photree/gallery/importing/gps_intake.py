@@ -30,6 +30,11 @@ from photree.foundation.activity import Activity
 from photree.foundation.ids import ExternalId
 from photree.foundation.metadata_io import InvalidMetadataError, read_or_none
 from photree.foundation.name_rules import normalize_text
+from photree.gps_track.batch.importer import (
+    GpsImport,
+    carry_out_gps_import,
+    planned_gps_import,
+)
 from photree.gps_track.id import format_gps_track_external_id
 from photree.gps_track.links import (
     add_gps_links,
@@ -37,11 +42,6 @@ from photree.gps_track.links import (
     load_linked_gps_tracks,
 )
 from photree.gps_track.parsing.protocol import RecordingError
-from photree.gps_tracks.importer import (
-    GpsImport,
-    carry_out_gps_import,
-    planned_gps_import,
-)
 
 _WALK = Activity("walk")
 

@@ -2,8 +2,8 @@
 
 import typer
 
-from photree.albums.batchcli.listmedia import run_batch_list_media
-from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.album.batch.batchcli.listmedia import run_batch_list_media
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.options import (
     GALLERY_DIR_OPTION,
     OUTPUT_FILE_OPTION,

@@ -12,7 +12,8 @@ as collections or a future entity type. Read it before adding one.
 - [ ] **Discovery**: `is_<entity>`, `discover_<entities>` functions
 - [ ] **CLI commands at all three levels**: single (`<entity> <op>`), batch
       (`<entities> <op>`), gallery (`gallery <op>`), following
-      [cli.md](./cli.md)
+      [cli.md](./cli.md); the batch ones go in `<entity>/batch/`, not in a
+      package of their own
 - [ ] **Standard operations**: init, show, check, import, metadata set, list
       (with CSV output), stats
 - [ ] **Stats**: disk usage and content statistics at all three levels (single,

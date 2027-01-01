@@ -259,8 +259,7 @@ name = "Top-level layering"
 type = "layers"
 layers = [
   "photree.cli",
-  "photree.gallery | photree.demo | photree.check",
-  "photree.albums | photree.collections | photree.gps_tracks",
+  "photree.gallery | photree.demo",
   "photree.collection",
   # Below collection, whose themes look at what the tracks of an album recorded.
   "photree.gps_track",
@@ -281,9 +280,22 @@ name = "No package has modules that depend on each other"
 type = "acyclic_siblings"
 ancestors = ["photree"]
 
+# What handles many items is built on what handles one, never the reverse, and the batches
+# of a domain know nothing of another's. The layers above see only whole domains.
+[[tool.importlinter.contracts]]
+name = "Only whole-gallery code and the root CLI build on a batch"
+type = "protected"
+# Listed one by one: photree.*.batch would match photree.common.batch too.
+protected_modules = [
+  "photree.album.batch",
+  "photree.collection.batch",
+  "photree.gps_track.batch",
+]
+allowed_importers = ["photree.cli", "photree.gallery", "photree.demo"]
+
 # The standard contracts for the CLI and the core (python-tooling.md in iglootools/common,
 # "Start from the standard contracts for the CLI and the core"). The CLI layer is cli/,
-# every */cli/ sub-app, the batch layer albums/batchcli/ and clihelpers/; every other
+# every cli/ sub-app, the batch layer album/batch/batchcli/ and clihelpers/; every other
 # module is the core or a handler, and words nothing.
 [[tool.importlinter.contracts]]
 name = "Core modules and handlers do not depend on presentation"
@@ -295,17 +307,17 @@ forbidden_modules = [
   "rich",
   "typer",
   "photree.cli",
-  "photree.*.cli",
-  "photree.albums.batchcli",
+  "photree.**.cli",
+  "photree.album.batch.batchcli",
   "photree.clihelpers",
 ]
 ignore_imports = [
   # The presentation layers themselves.
   "photree.cli -> **",
   "photree.cli.** -> **",
-  "photree.*.cli -> **",
-  "photree.*.cli.** -> **",
-  "photree.albums.batchcli.** -> **",
+  "photree.**.cli -> **",
+  "photree.**.cli.** -> **",
+  "photree.album.batch.batchcli.** -> **",
   "photree.clihelpers.** -> **",
 ]
 
@@ -318,8 +330,8 @@ type = "protected"
 protected_modules = ["photree.**.output"]
 allowed_importers = [
   "photree.cli",
-  "photree.*.cli",
-  "photree.albums.batchcli",
+  "photree.**.cli",
+  "photree.album.batch.batchcli",
   "photree.clihelpers",
   "photree.**.output",
 ]
@@ -328,11 +340,11 @@ allowed_importers = [
 name = "Only CLI code imports a CLI sub-app or the batch layer"
 type = "protected"
 # The forbidden contract above skips a source and a target that overlap, so it cannot
-# see a core module importing its own package's cli/, or albums/ importing batchcli/.
+# see a core module importing its own package's cli/ or batchcli/.
 # Unlike the standard contract, the batch layer and the other sub-apps may import a
 # sub-app: which pieces they share is the independence contract's to list.
-protected_modules = ["photree.*.cli", "photree.albums.batchcli"]
-allowed_importers = ["photree.cli", "photree.*.cli", "photree.albums.batchcli"]
+protected_modules = ["photree.**.cli", "photree.album.batch.batchcli"]
+allowed_importers = ["photree.cli", "photree.**.cli", "photree.album.batch.batchcli"]
 
 [[tool.importlinter.contracts]]
 name = "Only the CLI of iglootools-photree depends on CLI frameworks"
@@ -351,24 +363,24 @@ protected_modules = ["photree.**.testkit"]
 allowed_importers = ["photree.demo.cli", "photree.**.testkit"]
 
 # Command groups do not import each other, directly or indirectly: they share the batch
-# layer, albums/batchcli, and the few album-level CLI pieces listed below. A new shared
+# layer, album/batch/batchcli, and the few album-level CLI pieces listed below. A new shared
 # piece is an architecture change: list it here and in architecture.md together.
 [[tool.importlinter.contracts]]
 name = "Command groups do not import each other"
 type = "independence"
-modules = ["photree.*.cli"]
+modules = ["photree.**.cli"]
 ignore_imports = [
   # The CLI runtime (the ports tests replace) that album-level work reads, whichever
   # group runs it.
-  "photree.*.cli.* -> photree.album.cli.runtime",
+  "photree.**.cli.* -> photree.album.cli.runtime",
   # The warning about the images that the image engine does not support, which every
   # command that refreshes albums ends with.
-  "photree.*.cli.* -> photree.album.cli.unsupported",
-  "photree.albums.batchcli.* -> photree.album.cli.unsupported",
+  "photree.**.cli.* -> photree.album.cli.unsupported",
+  "photree.album.batch.batchcli.* -> photree.album.cli.unsupported",
   # The import preflight that albums import and import-check run on each album.
-  "photree.albums.cli.* -> photree.album.cli.import_preflight",
+  "photree.album.batch.cli.* -> photree.album.cli.import_preflight",
   # The stats tables, which the albums and gallery reports build on and demo shows.
-  "photree.albums.batchcli.stats -> photree.album.cli.stats_output",
+  "photree.album.batch.batchcli.stats -> photree.album.cli.stats_output",
   "photree.gallery.cli.stats_output -> photree.album.cli.stats_output",
   "photree.gallery.cli.stats_output -> photree.collection.cli.stats_output",
   "photree.demo.cli.cmd -> photree.album.cli.stats_output",
@@ -378,8 +390,8 @@ ignore_imports = [
 [[tool.importlinter.contracts]]
 name = "The batch layer does not import the albums command group"
 type = "forbidden"
-source_modules = ["photree.albums.batchcli"]
-forbidden_modules = ["photree.albums.cli"]
+source_modules = ["photree.album.batch.batchcli"]
+forbidden_modules = ["photree.album.batch.cli"]
 
 # The rules of the themes stay apart from the files that the facts are read from. Indirect
 # imports are allowed: the model of a collection, which has the filter, needs some.

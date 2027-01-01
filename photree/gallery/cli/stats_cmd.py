@@ -2,8 +2,8 @@
 
 import typer
 
-from photree.albums.batchcli.resolution import resolve_gallery_albums
-from photree.albums.batchcli.stats import run_batch_stats
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
+from photree.album.batch.batchcli.stats import run_batch_stats
 from photree.clihelpers.options import GALLERY_DIR_OPTION
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of

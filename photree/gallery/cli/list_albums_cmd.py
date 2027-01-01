@@ -4,8 +4,8 @@ from typing import Annotated
 
 import typer
 
-from photree.albums.batchcli.listing import run_batch_list_albums
-from photree.albums.batchcli.resolution import resolve_gallery_albums
+from photree.album.batch.batchcli.listing import run_batch_list_albums
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.options import (
     GALLERY_DIR_OPTION,
     OUTPUT_FILE_OPTION,

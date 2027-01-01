@@ -2,9 +2,9 @@
 
 import typer
 
+from photree.album.batch.batchcli.fix import run_batch_fix_ios
+from photree.album.batch.batchcli.resolution import resolve_gallery_albums
 from photree.album.fix.ios import FixIosValidationError, validate_fix_flags
-from photree.albums.batchcli.fix import run_batch_fix_ios
-from photree.albums.batchcli.resolution import resolve_gallery_albums
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
