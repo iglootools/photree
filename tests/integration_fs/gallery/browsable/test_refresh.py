@@ -1,4 +1,5 @@
 import os
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -13,17 +14,17 @@ from photree.album.store.media_source import DEFAULT_MEDIA_SOURCE, MediaSourceNa
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
-from photree.collection.store.metadata import save_collection_metadata
+from photree.collection.store.metadata import (
+    load_collection_metadata,
+    save_collection_metadata,
+)
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
-    CollectionStrategy,
     MemberType,
 )
 from photree.foundation.ids import AlbumId
 from photree.foundation.layout import BROWSABLE_DIR
-from photree.gallery.browsable_refresh import (
+from photree.gallery.browsable.refresh import (
     BrowsablePlan,
     BrowsableRefreshError,
     BrowsableRefreshErrorKind,
@@ -32,7 +33,19 @@ from photree.gallery.browsable_refresh import (
     plan_browsable,
     refresh_browsable,
 )
-from tests.testkit import make_gallery, make_gallery_collection, write_file
+from photree.gps_track.id import (
+    format_gps_recording_external_id,
+    format_gps_track_external_id,
+)
+from tests.testkit import (
+    HIKE_START,
+    make_era,
+    make_event,
+    make_gallery,
+    make_gps_track,
+    make_selection,
+    write_file,
+)
 
 
 def _setup_album(
@@ -68,8 +81,7 @@ class TestBrowsableRefreshAlbums:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "albums"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07-14 - Trip"
         )
@@ -88,14 +100,13 @@ class TestBrowsableRefreshAlbums:
             gallery
             / BROWSABLE_DIR
             / "private"
-            / "albums"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07-14 - Secret [private]"
         )
         assert (private_album / "main-jpg").is_symlink()
 
-        public_path = gallery / BROWSABLE_DIR / "public" / "albums" / "by-year" / "2024"
+        public_path = gallery / BROWSABLE_DIR / "public"
         assert not public_path.exists()
 
     def test_symlinks_are_relative(self, tmp_path: Path) -> None:
@@ -108,8 +119,7 @@ class TestBrowsableRefreshAlbums:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "albums"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07-14 - Trip"
             / "main-jpg"
@@ -124,14 +134,12 @@ class TestBrowsableRefreshCollections:
         gallery = make_gallery(tmp_path)
         _, aid = _setup_album(gallery, "2024-07-14 - Trip")
 
-        col_dir = gallery / "collections" / "2024" / "2024-07 - Summer"
+        col_dir = gallery / "collections" / "events" / "2024" / "2024-07 - Summer"
         col_dir.mkdir(parents=True)
         save_collection_metadata(
             col_dir,
             CollectionMetadata(
                 id=generate_collection_id(),
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
                 albums=[aid],
             ),
         )
@@ -144,27 +152,22 @@ class TestBrowsableRefreshCollections:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "collections"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07 - Summer"
         )
-        assert (
-            col_browsable / "albums" / "2024-07-14 - Trip" / "main-jpg"
-        ).is_symlink()
+        assert (col_browsable / "2024-07-14 - Trip" / "main-jpg").is_symlink()
 
-    def test_renders_dateless_collection_under_all_time(self, tmp_path: Path) -> None:
+    def test_renders_event_without_a_date_as_undated(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
         _, aid = _setup_album(gallery, "2024-07-14 - Trip")
 
-        col_dir = gallery / "collections" / "Best of All Time"
+        col_dir = gallery / "collections" / "events" / "Best of All Time"
         col_dir.mkdir(parents=True)
         save_collection_metadata(
             col_dir,
             CollectionMetadata(
                 id=generate_collection_id(),
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
                 albums=[aid],
             ),
         )
@@ -176,43 +179,198 @@ class TestBrowsableRefreshCollections:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "collections"
-            / "all-time"
+            / "timeline"
+            / "undated"
             / "Best of All Time"
         )
-        assert (
-            col_browsable / "albums" / "2024-07-14 - Trip" / "main-jpg"
-        ).is_symlink()
+        assert (col_browsable / "2024-07-14 - Trip" / "main-jpg").is_symlink()
 
-    def test_renders_chapter_under_by_chapter(self, tmp_path: Path) -> None:
+
+def _tree(gallery: Path, half: str) -> list[str]:
+    """Return what holds the links of a half of the tree: albums and selections."""
+    root = gallery / BROWSABLE_DIR / half
+    return sorted(
+        {str(p.parent.relative_to(root)) for p in root.rglob("*") if p.is_symlink()},
+    )
+
+
+class TestBrowsableRefreshTree:
+    def test_shows_an_album_on_the_timeline_in_its_event_and_in_its_era(
+        self,
+        tmp_path: Path,
+    ) -> None:
         gallery = make_gallery(tmp_path)
-        _, aid = _setup_album(gallery, "2024-07-14 - Trip")
-
-        col_dir = gallery / "collections" / "2024" / "2024 - Student Years"
-        col_dir.mkdir(parents=True)
+        _, lake = _setup_album(gallery, "2024-07-14 - Trip to Lisbon - Lake")
+        _, home = _setup_album(gallery, "2024-08-01 - Home")
+        _, trip = make_event(
+            gallery,
+            "2024-07-14 - Trip to Lisbon",
+            albums=[lake],
+        )
+        era = make_era(gallery, "Oslo", periods=["2024"])
+        metadata = load_collection_metadata(era)
+        assert metadata is not None
         save_collection_metadata(
-            col_dir,
-            CollectionMetadata(
-                id=generate_collection_id(),
-                members=CollectionMembers.SMART,
-                lifecycle=CollectionLifecycle.EXPLICIT,
-                strategy=CollectionStrategy.CHAPTER,
-                albums=[aid],
+            era,
+            metadata.model_copy(update={"albums": [home], "collections": [trip]}),
+        )
+
+        assert refresh_browsable(gallery).success
+
+        assert _tree(gallery, "public") == [
+            "eras/home/2024 - Oslo/2024/2024-07-14 - Trip to Lisbon/2024-07-14 - Lake",
+            "eras/home/2024 - Oslo/2024/2024-08-01 - Home",
+            "events/1-day/2024-07-14 - Trip to Lisbon/2024-07-14 - Lake",
+            "timeline/2024/2024-07-14 - Trip to Lisbon/2024-07-14 - Lake",
+            "timeline/2024/2024-08-01 - Home",
+        ]
+        assert _tree(gallery, "private") == []
+
+    def test_private_album_of_a_public_event_is_only_in_the_private_half(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        ids = [
+            _setup_album(gallery, album)[1]
+            for album in ("2024-07-14 - Lake", "2024-07-15 - Party [private]")
+        ]
+        event = "2024-07-14--2024-07-15 - Trip"
+        make_event(gallery, event, albums=ids)
+
+        assert refresh_browsable(gallery).success
+
+        assert {half: _tree(gallery, half) for half in ("public", "private")} == {
+            "public": [
+                f"events/2-to-6-days/{event}/2024-07-14 - Lake",
+                f"timeline/2024/{event}/2024-07-14 - Lake",
+            ],
+            "private": [
+                f"events/2-to-6-days/{event}/2024-07-15 - Party [private]",
+                f"timeline/2024/{event}/2024-07-15 - Party [private]",
+            ],
+        }
+
+    def test_gps_tracks_are_as_private_as_the_album_that_links_to_them(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        (lake, lake_track), (hills, hills_track), (home, home_track) = (
+            make_gps_track(gallery, HIKE_START + timedelta(hours=hours))
+            for hours in (0, 2, 9)
+        )
+        [recording] = hills_track.recordings
+        links = {
+            "2024-07-14 - Day out": (
+                format_gps_track_external_id(lake_track.id),
+                format_gps_recording_external_id(recording),
+                "gps-track_unknown",
             ),
-        )
+            "2024-07-14 - Party [private]": (
+                format_gps_track_external_id(home_track.id),
+            ),
+        }
+        ids = []
+        for name, tracks in links.items():
+            album, album_id = _setup_album(gallery, name)
+            write_file(
+                album / ".photree/curated/activities.yaml",
+                "recorded:\n" + "".join(f"  - gps-track: {t}\n" for t in tracks),
+            )
+            ids.append(album_id)
+        make_event(gallery, "2024-07-14 - Trip", albums=ids)
 
-        result = refresh_browsable(gallery)
-        assert result.success
+        assert refresh_browsable(gallery).success
 
-        col_browsable = (
-            gallery
-            / BROWSABLE_DIR
-            / "public"
-            / "collections"
-            / "by-chapter"
-            / "2024 - Student Years"
+        def shown(half: str) -> dict[str, Path]:
+            event = gallery / BROWSABLE_DIR / half / "timeline/2024/2024-07-14 - Trip"
+            return {p.name: p.resolve() for p in (event / "gps-tracks").iterdir()}
+
+        assert shown("public") == {
+            hills.name: hills.resolve(),
+            lake.name: lake.resolve(),
+        }
+        assert shown("private") == {home.name: home.resolve()}
+
+    @pytest.mark.parametrize(
+        ("selection", "public"),
+        [
+            ("Best", ["2024-07-14 - Lake - main - IMG_0001.jpg"]),
+            # A private selection hides even what is public elsewhere.
+            ("Best [private]", []),
+        ],
+    )
+    def test_selection_shows_private_media_in_the_private_half_only(
+        self,
+        tmp_path: Path,
+        selection: str,
+        public: list[str],
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        media = {}
+        albums = {}
+        for name in (
+            "2024-07-14 - Lake",
+            "2024-07-15 - Party",
+            "2024-07-16 - Home [private]",
+        ):
+            album_dir, albums[name] = _setup_album(gallery, name)
+            media[name] = generate_media_id()
+            save_media_metadata(
+                album_dir,
+                MediaMetadata(
+                    media_sources={
+                        DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                            images={media[name]: "0001"},
+                        ),
+                    },
+                ),
+            )
+        make_event(
+            gallery,
+            "2024-07-15 - Night [private]",
+            albums=[albums["2024-07-15 - Party"]],
         )
-        assert (col_browsable / "albums").is_dir()
+        make_selection(gallery, selection, images=list(media.values()))
+
+        assert refresh_browsable(gallery).success
+
+        selections = {
+            half: sorted(
+                p.name
+                for p in (gallery / BROWSABLE_DIR / half / "selections").glob(
+                    "*/images/*",
+                )
+            )
+            for half in ("public", "private")
+        }
+        assert selections == {
+            "public": public,
+            "private": sorted(
+                {f"{name} - main - IMG_0001.jpg" for name in media} - set(public),
+            ),
+        }
+
+
+class TestBrowsableRefreshPrivateMembers:
+    def test_public_half_shows_nothing_private_of_a_public_event(
+        self,
+        tmp_path: Path,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        ids = [
+            _setup_album(gallery, album)[1]
+            for album in ("2024-07-14 - Lake", "2024-07-15 - Party [private]")
+        ]
+        _, nested = make_event(gallery, "2024-07-15 - Night [private]")
+        make_event(gallery, "2024-07 - Trip", albums=ids, collections=[nested])
+
+        assert refresh_browsable(gallery).success
+
+        shown = {p.name for p in (gallery / BROWSABLE_DIR / "public").rglob("*")}
+        assert "2024-07-14 - Lake" in shown
+        assert not [name for name in shown if "[private]" in name]
 
 
 class TestBrowsableRefreshCycleDetection:
@@ -222,26 +380,22 @@ class TestBrowsableRefreshCycleDetection:
         cid_a = generate_collection_id()
         cid_b = generate_collection_id()
 
-        col_a = gallery / "collections" / "2024" / "2024 - A"
+        col_a = gallery / "collections" / "events" / "2024" / "2024 - A"
         col_a.mkdir(parents=True)
         save_collection_metadata(
             col_a,
             CollectionMetadata(
                 id=cid_a,
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
                 collections=[cid_b],
             ),
         )
 
-        col_b = gallery / "collections" / "2024" / "2024 - B"
+        col_b = gallery / "collections" / "events" / "2024" / "2024 - B"
         col_b.mkdir(parents=True)
         save_collection_metadata(
             col_b,
             CollectionMetadata(
                 id=cid_b,
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
                 collections=[cid_a],
             ),
         )
@@ -314,14 +468,12 @@ class TestBrowsableRefreshDryRun:
     ) -> None:
         """Regression: a dry run dropped cycle errors and reported success."""
         gallery = make_gallery(tmp_path)
-        col_a, cid_a = make_gallery_collection(gallery, "2024 - A")
-        _, cid_b = make_gallery_collection(gallery, "2024 - B", collections=[cid_a])
+        col_a, cid_a = make_event(gallery, "2024 - A")
+        _, cid_b = make_event(gallery, "2024 - B", collections=[cid_a])
         save_collection_metadata(
             col_a,
             CollectionMetadata(
                 id=cid_a,
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
                 collections=[cid_b],
             ),
         )
@@ -333,29 +485,6 @@ class TestBrowsableRefreshDryRun:
             BrowsableRefreshErrorKind.CYCLE,
             BrowsableRefreshErrorKind.CYCLE,
         ]
-
-
-def _save_collection(
-    gallery: Path,
-    name: str,
-    *,
-    albums: list[str] | None = None,
-    images: list[str] | None = None,
-) -> tuple[Path, str]:
-    col_dir = gallery / "collections" / "2024" / name
-    col_dir.mkdir(parents=True)
-    cid = generate_collection_id()
-    save_collection_metadata(
-        col_dir,
-        CollectionMetadata(
-            id=cid,
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-            albums=albums or [],
-            images=images or [],
-        ),
-    )
-    return col_dir, cid
 
 
 class TestBrowsableRefreshMediaMembers:
@@ -382,7 +511,7 @@ class TestBrowsableRefreshMediaMembers:
                 },
             ),
         )
-        _save_collection(gallery, "2024-07 - Picks", images=[image_id])
+        make_selection(gallery, "2024-07 - Picks", images=[image_id])
 
         result = refresh_browsable(gallery)
 
@@ -391,9 +520,7 @@ class TestBrowsableRefreshMediaMembers:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "collections"
-            / "by-year"
-            / "2024"
+            / "selections"
             / "2024-07 - Picks"
             / "images"
         )
@@ -401,7 +528,7 @@ class TestBrowsableRefreshMediaMembers:
             "2024-07-14 - Camera - cam - IMG_1234.jpg",
         ]
 
-    def test_collections_picking_from_one_album_each_link_their_own_files(
+    def test_selections_picking_from_one_album_each_link_their_own_files(
         self,
         tmp_path: Path,
     ) -> None:
@@ -422,15 +549,15 @@ class TestBrowsableRefreshMediaMembers:
                 },
             ),
         )
-        _save_collection(gallery, "2024-07 - Picks", images=[ids["0001"], ids["0003"]])
-        _save_collection(gallery, "2024-07 - Best", images=[ids["0002"]])
+        make_selection(gallery, "2024-07 - Picks", images=[ids["0001"], ids["0003"]])
+        make_selection(gallery, "2024-07 - Best", images=[ids["0002"]])
 
         result = refresh_browsable(gallery)
 
         assert result.success
-        by_year = gallery / BROWSABLE_DIR / "public" / "collections" / "by-year"
+        selections = gallery / BROWSABLE_DIR / "public" / "selections"
         assert {
-            name: sorted(p.name for p in (by_year / "2024" / name / "images").iterdir())
+            name: sorted(p.name for p in (selections / name / "images").iterdir())
             for name in ("2024-07 - Picks", "2024-07 - Best")
         } == {
             "2024-07 - Picks": [
@@ -448,7 +575,7 @@ class TestBrowsableRefreshDanglingMembers:
         _, aid = _setup_album(gallery, "2024-07-14 - Trip")
         missing_album = generate_album_id()
         missing_image = generate_media_id()
-        col_dir, _ = _save_collection(
+        col_dir, _ = make_event(
             gallery,
             "2024-07 - Summer",
             albums=[aid, missing_album],
@@ -474,7 +601,7 @@ class TestBrowsableRefreshScanErrors:
 
         assert not refresh_browsable(gallery).success
         # The previous render survives: nothing is removed before the scan passes.
-        assert (gallery / BROWSABLE_DIR / "public" / "albums").is_dir()
+        assert (gallery / BROWSABLE_DIR / "public" / "timeline").is_dir()
 
     def test_unreadable_collection_reports_its_path(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
@@ -514,7 +641,7 @@ class TestBrowsableRefreshDuplicateAlbumIds:
             ),
         )
         # The previous render survives.
-        assert (gallery / BROWSABLE_DIR / "public" / "albums").is_dir()
+        assert (gallery / BROWSABLE_DIR / "public" / "timeline").is_dir()
 
 
 class TestBrowsableRefreshDuplicateCollectionIds:
@@ -525,15 +652,13 @@ class TestBrowsableRefreshDuplicateCollectionIds:
         """Regression: only the last collection was rendered, and the refresh passed."""
         gallery = make_gallery(tmp_path)
         _, aid = _setup_album(gallery, "2024-07-14 - Trip")
-        col_dir, cid = make_gallery_collection(gallery, "2024 - Summer", albums=[aid])
+        col_dir, cid = make_event(gallery, "2024 - Summer", albums=[aid])
         assert refresh_browsable(gallery).success
-        copy, _ = make_gallery_collection(gallery, "2024 - Summer copy")
+        copy, _ = make_event(gallery, "2024 - Summer copy")
         save_collection_metadata(
             copy,
             CollectionMetadata(
                 id=cid,
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
             ),
         )
 
@@ -548,7 +673,7 @@ class TestBrowsableRefreshDuplicateCollectionIds:
             ),
         )
         # The previous render survives.
-        assert (gallery / BROWSABLE_DIR / "public" / "collections").is_dir()
+        assert (gallery / BROWSABLE_DIR / "public" / "timeline").is_dir()
 
 
 class TestBrowsableRefreshFilesystemErrors:
@@ -599,13 +724,13 @@ class TestBrowsableRefreshFilesystemErrors:
 
 
 class TestBrowsableRefreshLinkCollisions:
-    def test_album_listed_twice_in_a_collection_renders_once(
+    def test_album_listed_twice_in_an_event_renders_once(
         self,
         tmp_path: Path,
     ) -> None:
         gallery = make_gallery(tmp_path)
         _, aid = _setup_album(gallery, "2024-07-14 - Trip")
-        _save_collection(gallery, "2024-07 - Summer", albums=[aid, aid])
+        make_event(gallery, "2024-07 - Summer", albums=[aid, aid])
 
         result = refresh_browsable(gallery)
 
@@ -614,11 +739,9 @@ class TestBrowsableRefreshLinkCollisions:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "collections"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07 - Summer"
-            / "albums"
             / "2024-07-14 - Trip"
         )
         assert sorted(p.name for p in album_links.iterdir()) == [
@@ -644,8 +767,7 @@ class TestBrowsableRefreshLinkCollisions:
             gallery
             / BROWSABLE_DIR
             / "public"
-            / "albums"
-            / "by-year"
+            / "timeline"
             / "2024"
             / "2024-07-14 - Trip"
             / "main-jpg"

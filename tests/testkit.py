@@ -10,23 +10,36 @@ import numpy as np
 
 from photree.album.id import generate_album_id
 from photree.album.refresh import refresh_album_derived_data
+from photree.album.store.curated import activities_path
 from photree.album.store.media_source import MAIN_MEDIA_SOURCE
 from photree.album.store.metadata import save_album_metadata
 from photree.album.store.needs_rebuild import mark_for_rebuild
 from photree.album.store.protocol import AlbumMetadata
+from photree.collection.eras.members import compute_era_date
 from photree.collection.id import generate_collection_id
+from photree.collection.init import init_collection
+from photree.collection.naming import dated_name, event_target_dir
+from photree.collection.settings import GivenSettings, parse_period
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
+    CATEGORY_DIRS,
     CollectionMetadata,
-    CollectionStrategy,
+    ThemeCategory,
+    Thread,
 )
 from photree.common.exif import exiftool_session, set_exif_date_time
 from photree.common.journal import Journal
+from photree.foundation.activity import Activity
 from photree.foundation.gallery_metadata import GalleryMetadata, save_gallery_metadata
 from photree.foundation.ids import AlbumId, CollectionId
-from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
+from photree.foundation.layout import (
+    ALBUMS_DIR,
+    COLLECTIONS_DIR,
+    ERAS_DIR,
+    GPS_TRACKS_DIR,
+    SELECTIONS_DIR,
+    THEMES_DIR,
+)
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
 from photree.gps_track.naming import compute_gps_track_name, format_start
@@ -211,17 +224,29 @@ def make_gallery_album(
     name: str,
     *,
     album_id: str | None = None,
+    activities: Sequence[str] = (),
 ) -> tuple[Path, AlbumId]:
-    """:func:`make_album` in the gallery's year directory, ``albums/<year>/``."""
-    return make_album(gallery / ALBUMS_DIR / name[:4], name, album_id=album_id)
+    """
+    :func:`make_album` in the gallery's year directory, ``albums/<year>/``.
+
+    With *activities*, it has a ``curated/activities.yaml`` that lists them.
+    """
+    album_dir, made_id = make_album(
+        gallery / ALBUMS_DIR / name[:4],
+        name,
+        album_id=album_id,
+    )
+    if activities:
+        write_file(
+            activities_path(album_dir),
+            "\n".join(["activities:", *(f"- type: {a}" for a in activities), ""]),
+        )
+    return album_dir, made_id
 
 
 class CollectionFields(TypedDict, total=False):
-    """The :class:`CollectionMetadata` fields :func:`make_collection` takes."""
+    """The member lists of :class:`CollectionMetadata` :func:`make_collection` takes."""
 
-    members: CollectionMembers
-    lifecycle: CollectionLifecycle
-    strategy: CollectionStrategy
     albums: Sequence[str]
     collections: Sequence[str]
     images: Sequence[str]
@@ -232,18 +257,14 @@ def make_collection(
     parent: Path,
     name: str,
     *,
-    members: CollectionMembers = CollectionMembers.MANUAL,
-    lifecycle: CollectionLifecycle = CollectionLifecycle.EXPLICIT,
-    strategy: CollectionStrategy = CollectionStrategy.IMPORT,
     albums: Sequence[str] = (),
     collections: Sequence[str] = (),
     images: Sequence[str] = (),
     videos: Sequence[str] = (),
 ) -> tuple[Path, CollectionId]:
     """
-    Create collection *name* under *parent* with its ``collection.yaml``.
+    Create collection *name* under *parent*, holding the given member IDs.
 
-    A manual, explicit collection by default, holding the given member IDs.
     Returns the collection's directory and its new ID.
     """
     collection_dir = parent / name
@@ -253,9 +274,6 @@ def make_collection(
         collection_dir,
         CollectionMetadata(
             id=collection_id,
-            members=members,
-            lifecycle=lifecycle,
-            strategy=strategy,
             albums=list(albums),
             collections=list(collections),
             images=list(images),
@@ -265,13 +283,62 @@ def make_collection(
     return collection_dir, collection_id
 
 
-def make_gallery_collection(
+def make_event(
     gallery: Path,
     name: str,
     **fields: Unpack[CollectionFields],
 ) -> tuple[Path, CollectionId]:
-    """:func:`make_collection` in the gallery's ``collections/<year>/``."""
-    return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
+    """:func:`make_collection` where the gallery keeps an event of that name."""
+    return make_collection(event_target_dir(gallery, name).parent, name, **fields)
+
+
+def make_era(
+    gallery: Path,
+    name: str,
+    *,
+    periods: Sequence[str],
+    thread: Thread = Thread.HOME,
+) -> Path:
+    """
+    Create an era, named after its periods as the gallery keeps it, not refreshed.
+
+    *periods* are as ``--period`` takes them.
+    """
+    era_date = compute_era_date([parse_period(period) for period in periods])
+    era_dir = gallery / COLLECTIONS_DIR / ERAS_DIR / dated_name(name, era_date)
+    era_dir.mkdir(parents=True)
+    init_collection(era_dir, settings=GivenSettings(thread=thread, periods=periods))
+    return era_dir
+
+
+def make_theme(
+    gallery: Path,
+    name: str,
+    *,
+    category: ThemeCategory = ThemeCategory.OUTDOORS_AND_SPORTS,
+    activities: Sequence[str] = ("knitting",),
+) -> Path:
+    """Create a theme of that *category*, with that filter, not refreshed."""
+    theme_dir = gallery / COLLECTIONS_DIR / THEMES_DIR / CATEGORY_DIRS[category] / name
+    theme_dir.mkdir(parents=True)
+    init_collection(
+        theme_dir,
+        settings=GivenSettings(activities=tuple(map(Activity, activities))),
+    )
+    return theme_dir
+
+
+def make_selection(
+    gallery: Path,
+    name: str,
+    **fields: Unpack[CollectionFields],
+) -> tuple[Path, CollectionId]:
+    """:func:`make_collection` in the gallery's ``collections/selections/``."""
+    return make_collection(
+        gallery / COLLECTIONS_DIR / SELECTIONS_DIR,
+        name,
+        **fields,
+    )
 
 
 HIKE_START = datetime(2024, 7, 14, 7, 30, tzinfo=timezone(timedelta(hours=-6)))

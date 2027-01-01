@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from photree.album.id import generate_album_id, generate_media_id
 from photree.album.naming import NamingIssueCode
 from photree.album.store.media_metadata import (
@@ -14,318 +16,359 @@ from photree.collection.check import (
     check_collection,
 )
 from photree.collection.id import generate_collection_id
+from photree.collection.refresh import refresh_collections
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
-    CollectionStrategy,
+    SelectionSubject,
+    ThemeCategory,
 )
 from tests.fakes import invoke_cli
 from tests.testkit import (
+    make_collection,
+    make_era,
+    make_event,
     make_gallery,
     make_gallery_album,
-    make_gallery_collection,
+    make_selection,
+    make_theme,
     write_file,
 )
 
 
-class TestCheckMemberExistence:
-    def test_valid_album_member(self, tmp_path: Path) -> None:
+def _codes(collection_dir: Path, gallery: Path) -> list[CollectionIssueCode]:
+    result = check_collection(collection_dir, build_gallery_lookup(gallery))
+    return [i.code for i in result.issues]
+
+
+def _add_image(album_dir: Path) -> str:
+    """Give the album one image, and return its ID."""
+    image_id = generate_media_id()
+    save_media_metadata(
+        album_dir,
+        MediaMetadata(
+            media_sources={
+                DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
+                    images={image_id: "0001"},
+                ),
+            },
+        ),
+    )
+    return image_id
+
+
+class TestCheckEvent:
+    def test_dated_event_of_albums_and_events_passes(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_gallery_collection(
+        _, one = make_gallery_album(gallery, "2024-07-14 - One")
+        _, two = make_gallery_album(gallery, "2024-07-16 - Two [private]")
+        _, nested = make_event(gallery, "2024-07-14 - Hike", albums=[one])
+        event, _ = make_event(
             gallery,
-            "2024-07 - July",
-            albums=[album_id],
+            "2024-07-14--2024-07-16 - Trip",
+            albums=[two],
+            collections=[nested],
         )
 
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert result.success
+        assert _codes(event, gallery) == []
 
-    def test_missing_album_member(self, tmp_path: Path) -> None:
+    @pytest.mark.parametrize("name", ["2024-07 - Empty", "Empty"])
+    def test_empty_event_passes(self, tmp_path: Path, name: str) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(
+        event, _ = make_event(gallery, name)
+
+        assert _codes(event, gallery) == []
+
+    def test_members_missing_from_the_gallery(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        event, _ = make_event(
             gallery,
-            "2024-07 - July",
+            "Trip",
             albums=[generate_album_id()],
-        )
-
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert not result.success
-        assert any(i.code == CollectionIssueCode.MISSING_ALBUM for i in result.issues)
-
-    def test_missing_image_member(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(
-            gallery,
-            "2024-07 - July",
-            images=[generate_media_id()],
-        )
-
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert not result.success
-        assert any(i.code == CollectionIssueCode.MISSING_IMAGE for i in result.issues)
-
-    def test_valid_image_member(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        album_dir, _ = make_gallery_album(gallery, "2024-07-14 - Trip")
-        img_id = generate_media_id()
-        save_media_metadata(
-            album_dir,
-            MediaMetadata(
-                media_sources={
-                    DEFAULT_MEDIA_SOURCE: MediaSourceMediaMetadata(
-                        images={img_id: "0001"},
-                    ),
-                },
-            ),
-        )
-        col_dir, _ = make_gallery_collection(gallery, "2024-07 - July", images=[img_id])
-
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert result.success
-
-    def test_missing_collection_member(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(
-            gallery,
-            "2024-07 - July",
             collections=[generate_collection_id()],
         )
 
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert not result.success
-        assert any(
-            i.code == CollectionIssueCode.MISSING_COLLECTION for i in result.issues
-        )
+        assert _codes(event, gallery) == [
+            CollectionIssueCode.MISSING_ALBUM,
+            CollectionIssueCode.MISSING_COLLECTION,
+        ]
 
-
-class TestCheckDateCoverage:
-    def test_album_within_range(self, tmp_path: Path) -> None:
+    def test_media_and_selections_are_not_allowed(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir, _ = make_gallery_collection(
+        album_dir, _ = make_gallery_album(gallery, "2024-07-14 - One")
+        image = _add_image(album_dir)
+        _, selection = make_selection(gallery, "Best")
+        event, _ = make_event(
             gallery,
-            "2024-07 - July",
-            albums=[album_id],
+            "Trip",
+            collections=[selection],
+            images=[image],
         )
 
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert result.success
+        result = check_collection(event, build_gallery_lookup(gallery))
 
-    def test_album_outside_range(self, tmp_path: Path) -> None:
+        assert [(i.code, i.member_id) for i in result.issues] == [
+            (CollectionIssueCode.MEMBER_NOT_ALLOWED, selection),
+            (CollectionIssueCode.MEMBER_NOT_ALLOWED, image),
+        ]
+
+    def test_album_in_two_events_is_reported_on_both(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-08-01 - August Trip")
-        col_dir, _ = make_gallery_collection(
-            gallery,
-            "2024-07 - July",
-            albums=[album_id],
-        )
-
+        _, album = make_gallery_album(gallery, "2024-07-14 - One")
+        first, _ = make_event(gallery, "2024-07-14 - A", albums=[album])
+        second, _ = make_event(gallery, "2024-07-14 - B", albums=[album])
         lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert not result.success
-        assert any(
-            i.code == CollectionIssueCode.DATE_NOT_COVERED for i in result.issues
-        )
 
-    def test_dateless_collection_skips_date_check(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        col_dir = gallery / "collections" / "Best Of"
-        col_dir.mkdir(parents=True)
-        save_collection_metadata(
-            col_dir,
-            CollectionMetadata(
-                id=generate_collection_id(),
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
-                albums=[album_id],
-            ),
-        )
+        assert [
+            (i.code, i.member_id, i.other_event)
+            for event in (first, second)
+            for i in check_collection(event, lookup).issues
+        ] == [
+            (CollectionIssueCode.IN_ANOTHER_EVENT, album, "2024-07-14 - B"),
+            (CollectionIssueCode.IN_ANOTHER_EVENT, album, "2024-07-14 - A"),
+        ]
 
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert result.success
-
-
-class TestCheckCollectionConfig:
-    def test_implicit_smart_passes(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(
-            gallery,
-            "2024-07 - July",
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=CollectionStrategy.ALBUM_SERIES,
-        )
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert result.success
-
-    def test_implicit_manual_fails(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        col_dir = gallery / "collections" / "2024" / "2024-07 - July"
-        col_dir.mkdir(parents=True)
-        # Manually write invalid combination (bypassing validation)
-        save_collection_metadata(
-            col_dir,
-            CollectionMetadata(
-                id=generate_collection_id(),
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.IMPLICIT,
-            ),
-        )
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert not result.success
-        assert any(
-            i.code == CollectionIssueCode.INVALID_COLLECTION_CONFIG
-            for i in result.issues
-        )
-
-
-class TestCheckEmpty:
-    def test_empty_collection_passes(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(gallery, "2024-07 - July")
-
-        lookup = build_gallery_lookup(gallery)
-        result = check_collection(col_dir, lookup)
-        assert result.success
-
-
-def _setup_chapter(gallery: Path, year: str, name: str) -> tuple[Path, str]:
-    col_dir = gallery / "collections" / year / name
-    col_dir.mkdir(parents=True)
-    cid = generate_collection_id()
-    save_collection_metadata(
-        col_dir,
-        CollectionMetadata(
-            id=cid,
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-            strategy=CollectionStrategy.CHAPTER,
-        ),
+    @pytest.mark.parametrize(
+        ("name", "event_date"),
+        [("2024-08 - Trip", "2024-08"), ("2024 - Trip", "2024"), ("Trip", None)],
     )
-    return col_dir, cid
-
-
-class TestCheckChapterOverlap:
-    def test_overlap_across_year_directories_detected(self, tmp_path: Path) -> None:
-        # Regression: chapters were only compared with siblings in the same
-        # collections/YYYY/ directory, so these two never conflicted.
+    def test_date_differing_from_the_members(
+        self,
+        tmp_path: Path,
+        name: str,
+        event_date: str | None,
+    ) -> None:
         gallery = make_gallery(tmp_path)
-        montreal, _ = _setup_chapter(gallery, "2019", "2019--2022 - Montreal")
-        _setup_chapter(gallery, "2021", "2021--2023 - Toronto")
+        _, album = make_gallery_album(gallery, "2024-07-14 - One")
+        event, _ = make_event(gallery, name, albums=[album])
 
-        result = check_collection(montreal, build_gallery_lookup(gallery))
+        result = check_collection(event, build_gallery_lookup(gallery))
 
-        assert [i.code for i in result.issues] == [
-            CollectionIssueCode.CHAPTER_DATE_OVERLAP,
+        assert [(i.code, i.name_date, i.expected_date) for i in result.issues] == [
+            (CollectionIssueCode.EVENT_DATE_DIFFERS, event_date, "2024-07-14"),
         ]
 
-    def test_non_overlapping_chapters_pass(self, tmp_path: Path) -> None:
+
+class TestCheckSelection:
+    def test_selection_of_media_passes(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        montreal, _ = _setup_chapter(gallery, "2019", "2019--2020 - Montreal")
-        toronto, _ = _setup_chapter(gallery, "2021", "2021--2023 - Toronto")
-        lookup = build_gallery_lookup(gallery)
+        album_dir, _ = make_gallery_album(gallery, "2024-07-14 - One")
+        selection, _ = make_selection(gallery, "Best", images=[_add_image(album_dir)])
 
-        assert check_collection(montreal, lookup).success
-        assert check_collection(toronto, lookup).success
+        assert _codes(selection, gallery) == []
 
-    def test_chapters_sharing_one_boundary_day_overlap(self, tmp_path: Path) -> None:
-        # Both ranges include 2019-06-30, so the life period is claimed twice.
+    def test_missing_media(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        paris, _ = _setup_chapter(gallery, "2017", "2017-01-01--2019-06-30 - Paris")
-        _setup_chapter(gallery, "2019", "2019-06-30--2022-12-31 - Montreal")
-
-        result = check_collection(paris, build_gallery_lookup(gallery))
-
-        assert [i.code for i in result.issues] == [
-            CollectionIssueCode.CHAPTER_DATE_OVERLAP,
-        ]
-
-    def test_adjacent_chapters_pass(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        paris, _ = _setup_chapter(gallery, "2017", "2017-01-01--2019-06-29 - Paris")
-        montreal, _ = _setup_chapter(
+        selection, _ = make_selection(
             gallery,
-            "2019",
-            "2019-06-30--2022-12-31 - Montreal",
+            "Best",
+            images=[generate_media_id()],
+            videos=[generate_media_id()],
         )
-        lookup = build_gallery_lookup(gallery)
 
-        assert check_collection(paris, lookup).success
-        assert check_collection(montreal, lookup).success
+        assert _codes(selection, gallery) == [
+            CollectionIssueCode.MISSING_IMAGE,
+            CollectionIssueCode.MISSING_VIDEO,
+        ]
 
-    def test_date_range_collection_does_not_count_as_chapter(
+    def test_may_hold_albums_and_events_even_private(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, lake = make_gallery_album(gallery, "2024-07-14 - Lake")
+        _, home = make_gallery_album(gallery, "2024-07-15 - Home [private]")
+        _, trip = make_event(gallery, "2024-07-14 - Trip", albums=[lake])
+        selection, _ = make_selection(
+            gallery,
+            "Best",
+            albums=[lake, home],
+            collections=[trip],
+        )
+
+        assert _codes(selection, gallery) == []
+
+    def test_missing_album_and_event(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        selection, _ = make_selection(
+            gallery,
+            "Best",
+            albums=[generate_album_id()],
+            collections=[generate_collection_id()],
+        )
+
+        assert set(_codes(selection, gallery)) == {
+            CollectionIssueCode.MISSING_ALBUM,
+            CollectionIssueCode.MISSING_COLLECTION,
+        }
+
+    def test_public_selection_may_hold_private_media(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        album_dir, _ = make_gallery_album(gallery, "2024-07-14 - One [private]")
+        selection, _ = make_selection(gallery, "Best", images=[_add_image(album_dir)])
+
+        assert _codes(selection, gallery) == []
+
+
+class TestCheckEra:
+    def test_refreshed_era_passes_until_an_album_joins_it(
         self,
         tmp_path: Path,
     ) -> None:
         gallery = make_gallery(tmp_path)
-        montreal, _ = _setup_chapter(gallery, "2019", "2019--2022 - Montreal")
-        make_gallery_collection(
-            gallery,
-            "2020 - Year",
-            members=CollectionMembers.SMART,
-            strategy=CollectionStrategy.DATE_RANGE,
-        )
+        make_gallery_album(gallery, "2024-07-14 - One")
+        make_event(gallery, "2024-08 - Planned")
+        era = make_era(gallery, "Lisbon", periods=["2024"])
+        refresh_collections(gallery)
+        assert _codes(era, gallery) == []
 
-        assert check_collection(montreal, build_gallery_lookup(gallery)).success
+        make_gallery_album(gallery, "2024-07-15 - Two")
 
+        assert _codes(era, gallery) == [CollectionIssueCode.ERA_OUT_OF_DATE]
 
-class TestCheckPrivateSmart:
-    def test_non_private_members_reported(self, tmp_path: Path) -> None:
+    def test_era_without_settings(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
-        _, sub_id = make_gallery_collection(gallery, "2024-08 - August")
-        col_dir, _ = make_gallery_collection(
-            gallery,
-            "2024 - Best Of [private]",
-            members=CollectionMembers.SMART,
-            strategy=CollectionStrategy.DATE_RANGE,
-            albums=[album_id],
-            collections=[sub_id],
-        )
+        era, _ = make_collection(gallery / "collections" / "eras", "Lisbon")
 
-        result = check_collection(col_dir, build_gallery_lookup(gallery))
+        assert _codes(era, gallery) == [CollectionIssueCode.INCOMPLETE_ERA]
 
-        assert [(i.code, i.member_id) for i in result.issues] == [
-            (CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_ALBUM, album_id),
-            (CollectionIssueCode.PRIVATE_SMART_HAS_NON_PRIVATE_COLLECTION, sub_id),
+    @pytest.mark.parametrize(
+        ("name", "name_date"),
+        [("Lisbon", None), ("2023 - Lisbon", "2023")],
+    )
+    def test_era_not_named_after_its_periods(
+        self,
+        tmp_path: Path,
+        name: str,
+        name_date: str | None,
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2023-07--"])
+        era = era.rename(era.with_name(name))
+
+        result = check_collection(era, build_gallery_lookup(gallery))
+
+        assert [(i.code, i.name_date, i.expected_date) for i in result.issues] == [
+            (CollectionIssueCode.ERA_DATE_DIFFERS, name_date, "2023--"),
         ]
 
-    def test_private_members_pass(self, tmp_path: Path) -> None:
+
+class TestCheckTheme:
+    def test_refreshed_theme_passes_until_an_album_matches(
+        self,
+        tmp_path: Path,
+    ) -> None:
         gallery = make_gallery(tmp_path)
-        _, album_id = make_gallery_album(gallery, "2024-07-14 - Trip [private]")
-        _, sub_id = make_gallery_collection(gallery, "2024-08 - August [private]")
-        col_dir, _ = make_gallery_collection(
+        theme = make_theme(gallery, "Rides", activities=["cycling"])
+        refresh_collections(gallery)
+        assert _codes(theme, gallery) == []
+
+        make_gallery_album(
             gallery,
-            "2024 - Best Of [private]",
-            members=CollectionMembers.SMART,
-            strategy=CollectionStrategy.DATE_RANGE,
-            albums=[album_id],
-            collections=[sub_id],
+            "2024-07-14 - Night ride",
+            activities=["cycling"],
         )
 
-        assert check_collection(col_dir, build_gallery_lookup(gallery)).success
+        assert _codes(theme, gallery) == [CollectionIssueCode.THEME_OUT_OF_DATE]
+
+    def test_theme_that_lists_an_album_by_hand(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        _, album = make_gallery_album(gallery, "2024-07-16 - Repairs")
+        theme = make_theme(gallery, "Rides", activities=["cycling"])
+        refresh_collections(gallery)
+        metadata = load_collection_metadata(theme)
+        assert metadata is not None
+        save_collection_metadata(
+            theme,
+            metadata.model_copy(update={"albums": [album]}),
+        )
+
+        assert _codes(theme, gallery) == [CollectionIssueCode.MEMBER_NOT_ALLOWED]
+
+    def test_theme_without_a_filter(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        theme = make_theme(gallery, "Rides")
+        metadata = load_collection_metadata(theme)
+        assert metadata is not None
+        save_collection_metadata(theme, metadata.model_copy(update={"filter": None}))
+        refresh_collections(gallery)
+
+        assert _codes(theme, gallery) == [CollectionIssueCode.THEME_WITHOUT_FILTER]
+
+    def test_theme_in_no_category(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        theme = make_theme(gallery, "Rides")
+        refresh_collections(gallery)
+        misplaced = theme.rename(theme.parent.parent / "Rides")
+
+        assert _codes(misplaced, gallery) == [CollectionIssueCode.NO_CATEGORY]
+
+    def test_two_themes_of_one_name(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        theme = make_theme(gallery, "Rides")
+        make_theme(gallery, "Rides", category=ThemeCategory.PEOPLE)
+        refresh_collections(gallery)
+
+        [issue] = check_collection(theme, build_gallery_lookup(gallery)).issues
+
+        assert issue.code is CollectionIssueCode.THEME_NAME_TAKEN
+        assert issue.other_theme == "People/Rides"
+
+
+class TestCheckSubject:
+    @pytest.mark.parametrize(
+        ("period", "codes"),
+        [
+            (None, []),
+            ("Summer", []),
+            ("Winter", [CollectionIssueCode.MISSING_SUBJECT_PERIOD]),
+        ],
+    )
+    def test_selection_of_a_period_the_era_has(
+        self,
+        tmp_path: Path,
+        period: str | None,
+        codes: list[CollectionIssueCode],
+    ) -> None:
+        gallery = make_gallery(tmp_path)
+        era = make_era(gallery, "Lisbon", periods=["2024 - Summer"])
+        metadata = load_collection_metadata(era)
+        assert metadata is not None
+        selection = _selection_of(gallery, metadata.id, period)
+
+        assert _codes(selection, gallery) == codes
+
+    def test_selection_of_nothing_in_the_gallery(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        selection = _selection_of(gallery, "gone")
+
+        assert _codes(selection, gallery) == [CollectionIssueCode.MISSING_SUBJECT]
+
+
+def _selection_of(gallery: Path, subject: str, period: str | None = None) -> Path:
+    selection, selection_id = make_selection(gallery, "Best")
+    save_collection_metadata(
+        selection,
+        CollectionMetadata(
+            id=selection_id,
+            of=SelectionSubject(collection=subject, period=period),
+        ),
+    )
+    return selection
+
+
+class TestCheckKind:
+    def test_collection_in_no_kinds_directory(self, tmp_path: Path) -> None:
+        gallery = make_gallery(tmp_path)
+        old, _ = make_collection(gallery / "collections" / "2024", "2024 - Trip")
+
+        assert _codes(old, gallery) == [CollectionIssueCode.NO_KIND]
 
 
 class TestCheckInvalidMetadata:
     def test_corrupt_metadata_reported_not_crashing(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(gallery, "2024-07 - July")
+        col_dir, _ = make_event(gallery, "2024-07 - July")
         (col_dir / ".photree" / "collection.yaml").write_text(
             "- not a mapping\n",
             encoding="utf-8",
@@ -346,9 +389,9 @@ class TestCheckUnreadableAlbum:
         broken, _ = make_gallery_album(gallery, "2024-07-14 - Broken")
         (broken / ".photree" / "album.yaml").write_text("- nope\n", encoding="utf-8")
         _, album_id = make_gallery_album(gallery, "2024-07-20 - Fine")
-        col_dir, _ = make_gallery_collection(
+        col_dir, _ = make_event(
             gallery,
-            "2024-07 - July",
+            "2024-07-20 - Trip",
             albums=[album_id],
         )
 
@@ -364,9 +407,9 @@ class TestCheckUnreadableAlbum:
         gallery = make_gallery(tmp_path)
         album_dir, album_id = make_gallery_album(gallery, "2024-07-14 - Trip")
         write_file(album_dir / ".photree" / "media-ids" / "main.yaml", "- nope\n")
-        col_dir, _ = make_gallery_collection(
+        col_dir, _ = make_event(
             gallery,
-            "2024-07 - July",
+            "2024-07-14 - Trip",
             albums=[album_id],
         )
 
@@ -379,7 +422,7 @@ class TestCheckUnreadableAlbum:
         gallery = make_gallery(tmp_path)
         broken, _ = make_gallery_album(gallery, "2024-07-14 - Broken")
         (broken / ".photree" / "album.yaml").write_text("- nope\n", encoding="utf-8")
-        make_gallery_collection(gallery, "2024-07 - July")
+        make_event(gallery, "2024-07 - July")
 
         result = invoke_cli(["collections", "check", "-g", str(gallery)])
 
@@ -400,8 +443,8 @@ def _add_sub_collection(col_dir: Path, sub_id: str) -> None:
 class TestCheckMembershipCycle:
     def test_mutual_members_reported_on_both(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        a_dir, a_id = make_gallery_collection(gallery, "2024 - A")
-        b_dir, b_id = make_gallery_collection(gallery, "2024 - B", collections=[a_id])
+        a_dir, a_id = make_event(gallery, "2024 - A")
+        b_dir, b_id = make_event(gallery, "2024 - B", collections=[a_id])
         _add_sub_collection(a_dir, b_id)
         lookup = build_gallery_lookup(gallery)
 
@@ -414,7 +457,7 @@ class TestCheckMembershipCycle:
 
     def test_self_membership_reported(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, cid = make_gallery_collection(gallery, "2024 - A")
+        col_dir, cid = make_event(gallery, "2024 - A")
         _add_sub_collection(col_dir, cid)
 
         result = check_collection(col_dir, build_gallery_lookup(gallery))
@@ -423,33 +466,26 @@ class TestCheckMembershipCycle:
 
     def test_longer_cycle_reported_only_on_its_members(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        b_dir, b_id = make_gallery_collection(gallery, "2024 - B")
-        c_dir, c_id = make_gallery_collection(gallery, "2024 - C", collections=[b_id])
+        b_dir, b_id = make_event(gallery, "2024 - B")
+        c_dir, c_id = make_event(gallery, "2024 - C", collections=[b_id])
         _add_sub_collection(b_dir, c_id)
-        a_dir, _ = make_gallery_collection(gallery, "2024 - A", collections=[b_id])
+        a_dir, _ = make_event(gallery, "2024 - A", collections=[b_id])
         lookup = build_gallery_lookup(gallery)
 
-        assert check_collection(a_dir, lookup).success
-        assert not check_collection(b_dir, lookup).success
-        assert not check_collection(c_dir, lookup).success
-
-    def test_nested_collections_pass(self, tmp_path: Path) -> None:
-        gallery = make_gallery(tmp_path)
-        _, c_id = make_gallery_collection(gallery, "2024 - C")
-        _, b_id = make_gallery_collection(gallery, "2024 - B", collections=[c_id])
-        a_dir, _ = make_gallery_collection(
-            gallery,
-            "2024 - A",
-            collections=[b_id, c_id],
-        )
-
-        assert check_collection(a_dir, build_gallery_lookup(gallery)).success
+        assert {
+            event.name: [
+                i.member_id
+                for i in check_collection(event, lookup).issues
+                if i.code is CollectionIssueCode.MEMBERSHIP_CYCLE
+            ]
+            for event in (a_dir, b_dir, c_dir)
+        } == {"2024 - A": [], "2024 - B": [c_id], "2024 - C": [b_id]}
 
 
 class TestCollectionCheckCmd:
     def test_missing_metadata_points_to_init(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir = gallery / "collections" / "2024" / "2024-07 - July"
+        col_dir = gallery / "collections" / "events" / "2024" / "2024-07 - July"
         col_dir.mkdir(parents=True)
 
         result = invoke_cli(
@@ -463,7 +499,7 @@ class TestCollectionCheckCmd:
 class TestCheckCollectionName:
     def test_name_breaking_the_convention_is_an_issue(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir, _ = make_gallery_collection(gallery, "2024-13 - Foo [secret]")
+        col_dir, _ = make_event(gallery, "2024-13 - Foo [secret]")
 
         result = check_collection(col_dir, build_gallery_lookup(gallery))
 
@@ -479,7 +515,7 @@ class TestCheckCollectionName:
 
     def test_name_is_checked_without_metadata(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        col_dir = gallery / "collections" / "Foo@Bar"
+        col_dir = gallery / "collections" / "events" / "Foo@Bar"
         col_dir.mkdir(parents=True)
 
         result = check_collection(col_dir, build_gallery_lookup(gallery))
@@ -491,7 +527,7 @@ class TestCheckCollectionName:
 
     def test_gallery_check_reports_the_name(self, tmp_path: Path) -> None:
         gallery = make_gallery(tmp_path)
-        make_gallery_collection(gallery, "2024 - Foo [secret]")
+        make_event(gallery, "2024 - Foo [secret]")
 
         result = invoke_cli(["gallery", "check", "--gallery-dir", str(gallery)])
 

@@ -16,8 +16,6 @@ from photree.album.store.protocol import AlbumMetadata
 from photree.collection.id import generate_collection_id
 from photree.collection.store.metadata import save_collection_metadata
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
     CollectionMetadata,
 )
 from photree.foundation.gallery_metadata import (
@@ -29,9 +27,10 @@ from photree.foundation.layout import PHOTREE_DIR, SHARE_SENTINEL
 from tests.fakes import invoke_cli
 from tests.testkit import (
     CollectionFields,
+    make_event,
     make_gallery,
     make_gallery_album,
-    make_gallery_collection,
+    make_selection,
     write_file,
 )
 
@@ -45,14 +44,12 @@ def _setup_album(gallery: Path, name: str) -> Path:
 
 
 def _dangling_collection(gallery: Path) -> Path:
-    col_dir = gallery / "collections" / "2024" / "2024-07 - Summer"
+    col_dir = gallery / "collections" / "events" / "2024" / "2024-07 - Summer"
     col_dir.mkdir(parents=True)
     save_collection_metadata(
         col_dir,
         CollectionMetadata(
             id=generate_collection_id(),
-            members=CollectionMembers.MANUAL,
-            lifecycle=CollectionLifecycle.EXPLICIT,
             albums=[generate_album_id()],
         ),
     )
@@ -90,7 +87,8 @@ class TestGalleryCheckPhases:
         assert result.exit_code == 1
         assert (
             "'photree collection check --dir "
-            '"gallery/collections/2024/2024-07 - Summer" --gallery-dir "gallery"\''
+            '"gallery/collections/events/2024/2024-07 - Summer" '
+            '--gallery-dir "gallery"\''
         ) in result.output
 
     @pytest.mark.parametrize(
@@ -111,7 +109,8 @@ class TestGalleryCheckPhases:
         gallery = make_gallery(tmp_path, faces_enabled=False)
         fields: CollectionFields = {}
         fields[field] = ["not-a-uuid"]
-        make_gallery_collection(gallery, "2024-07 - Summer", **fields)
+        make = make_event if field in ("albums", "collections") else make_selection
+        make(gallery, "2024-07 - Summer", **fields)
 
         result = invoke_cli(["gallery", "check", "-g", str(gallery)])
 
@@ -122,14 +121,10 @@ class TestGalleryCheckPhases:
     def test_collection_id_that_is_not_a_uuid_fails(self, tmp_path: Path) -> None:
         """Regression: the collection passed."""
         gallery = make_gallery(tmp_path, faces_enabled=False)
-        col_dir, _ = make_gallery_collection(gallery, "2024-07 - Summer")
+        col_dir, _ = make_event(gallery, "2024-07 - Summer")
         save_collection_metadata(
             col_dir,
-            CollectionMetadata(
-                id=CollectionId("not-a-uuid"),
-                members=CollectionMembers.MANUAL,
-                lifecycle=CollectionLifecycle.EXPLICIT,
-            ),
+            CollectionMetadata(id=CollectionId("not-a-uuid")),
         )
 
         result = invoke_cli(["gallery", "check", "-g", str(gallery)])
@@ -183,6 +178,7 @@ class TestGalleryCheckPhases:
         [
             "albums/Trips: 2024",
             "collections/Trips: 2024",
+            "collections/themes/Outdoors and sports/Trips: 2024",
             "gps-tracks/Trips: 2024",
         ],
     )

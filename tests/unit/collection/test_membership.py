@@ -1,6 +1,11 @@
-from photree.collection.membership import closes_cycle, reachable_collections
-from photree.foundation.ids import CollectionId
+from photree.collection.membership import (
+    closes_cycle,
+    compute_holders,
+    reachable_collections,
+)
+from photree.foundation.ids import AlbumId, CollectionId
 
+_X, _Y = map(AlbumId, "xy")
 _A, _B, _C, _D = map(CollectionId, "abcd")
 
 
@@ -25,3 +30,14 @@ class TestClosesCycle:
 
     def test_unrelated_member_closes_no_cycle(self) -> None:
         assert not closes_cycle(_A, _B, {_B: [_C], _A: [_B]})
+
+
+class TestComputeHolders:
+    def test_maps_each_member_to_the_collections_listing_it(self) -> None:
+        assert compute_holders({_A: [_X, _Y], _B: [_Y], _C: []}) == {
+            _X: (_A,),
+            _Y: (_A, _B),
+        }
+
+    def test_a_member_listed_twice_by_a_collection_has_it_once(self) -> None:
+        assert compute_holders({_A: [_X, _X]}) == {_X: (_A,)}

@@ -12,6 +12,9 @@ Jan 1..Dec 31, ``2024-07--2024-08-03`` is Jul 1..Aug 3. A spec can match the
 grammar yet not be a real date (``2024-02-30``, ``2024-13``, a range ending
 before it starts); :func:`date_range` returns ``None`` for those.
 
+A *period*, which only an era has, may also have no end: ``2024-07--`` is Jul 1
+and every day after it.
+
 This module is pure: no filesystem access, no knowledge of albums or
 collections beyond the grammar they share.
 """
@@ -28,6 +31,9 @@ _DATE_SPEC = rf"{_SINGLE_DATE}(?:--{_SINGLE_DATE})?"
 
 DATE_PREFIX_RE = re.compile(rf"^({_DATE_SPEC}) - ")
 """Matches the ``DATE - `` prefix of a name; group 1 is the date spec."""
+
+PERIOD_PREFIX_RE = re.compile(rf"^({_SINGLE_DATE}(?:--(?:{_SINGLE_DATE})?)?) - ")
+"""As :data:`DATE_PREFIX_RE`, also matching a period without an end."""
 
 _DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -81,6 +87,16 @@ class DatePrefixError(ValueError):
         self.kind = kind
 
 
+def is_open_ended(period: str) -> bool:
+    """Whether *period* has a start and no end, such as ``2024-07--``."""
+    return period.endswith("--")
+
+
+def is_date_range(spec: str) -> bool:
+    """Whether *spec* has two ends, such as ``2024-07-14--2024-07-16``."""
+    return "--" in spec
+
+
 def is_day_precision(spec: str) -> bool:
     """Whether *spec* is a single day (``YYYY-MM-DD``), not a range or coarser."""
     return _DAY_RE.match(spec) is not None
@@ -123,6 +139,21 @@ def date_range(spec: str) -> DateRange | None:
         return None
     start, end = start_bounds[0], end_bounds[1]
     return (start, end) if start <= end else None
+
+
+def period_range(period: str) -> DateRange | None:
+    """
+    Return the range of *period*, a date spec or a start without an end.
+
+    ``2024-07--`` runs from Jul 1, 2024 to the last date there is. ``None`` as
+    for :func:`date_range`.
+    """
+    match period.partition("--"):
+        case (start, "--", ""):
+            bounds = _single_date_bounds(start)
+            return (bounds[0], date.max) if bounds is not None else None
+        case _:
+            return date_range(period)
 
 
 def format_days(first: date, last: date) -> str:

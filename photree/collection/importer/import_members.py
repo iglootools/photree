@@ -22,16 +22,16 @@ from photree.collection.importer.selection import (
     SelectionError,
     read_selection,
 )
-from photree.collection.naming import parse_collection_name
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
+    CollectionKind,
     CollectionMetadata,
     MemberId,
+    ThemeFilter,
 )
 from photree.common.exif import ExifTagReader
 from photree.common.filechanges import delete_path, remove_empty_dir
@@ -43,8 +43,9 @@ class CollectionImportErrorKind(StrEnum):
     """Why a collection cannot be imported into at all."""
 
     NO_METADATA = auto()
-    IMPLICIT_COLLECTION = auto()
-    SMART_COLLECTION = auto()
+    NO_KIND = auto()
+    COMPUTED_MEMBERS = auto()
+    THEME = auto()  # *theme_filter*: what it looks for, if it has one
     NO_SELECTION = auto()
 
 
@@ -57,10 +58,17 @@ class CollectionImportError(Exception):
     :func:`photree.collection.importer.output.format_import_error`.
     """
 
-    def __init__(self, kind: CollectionImportErrorKind, collection_dir: Path) -> None:
+    def __init__(
+        self,
+        kind: CollectionImportErrorKind,
+        collection_dir: Path,
+        *,
+        theme_filter: ThemeFilter | None = None,
+    ) -> None:
         """Build the error from why the import is refused and the collection's path."""
         self.kind = kind
         self.collection_dir = collection_dir
+        self.theme_filter = theme_filter
         super().__init__(f"{kebab(kind)}: {collection_dir}")
 
 
@@ -74,7 +82,7 @@ class CollectionImportResult:
     errors: tuple[ResolutionError, ...]
     warnings: tuple[ResolutionWarning, ...] = ()
     selection_errors: tuple[SelectionError, ...] = ()
-    # Resolved entries the collection must not hold (private, cycle).
+    # Resolved entries the collection must not hold.
     member_errors: tuple[MemberRuleError, ...] = ()
     # The gallery's albums and collections that could not be read while
     # resolving (see GalleryIndex): entries they hold may be not found.
@@ -114,42 +122,54 @@ def _cleanup_selection(collection_dir: Path) -> None:
         delete_path(csv_path)
 
 
-def _load_importable(collection_dir: Path) -> CollectionMetadata:
-    """Load the collection's metadata, refusing collections that cannot import."""
-    metadata = load_collection_metadata(collection_dir)
-    match metadata:
-        case None:
+def _load_importable(
+    collection_dir: Path,
+) -> tuple[CollectionMetadata, CollectionKind]:
+    """
+    Load the collection's metadata and kind, refusing one that has none.
+
+    And an era or a theme: a refresh works out what they hold.
+    """
+    match (
+        load_collection_metadata(collection_dir),
+        find_collection_kind(collection_dir.resolve()),
+    ):
+        case (None, _):
             raise CollectionImportError(
                 CollectionImportErrorKind.NO_METADATA,
                 collection_dir,
             )
-        case CollectionMetadata(lifecycle=CollectionLifecycle.IMPLICIT):
+        case (_, None):
             raise CollectionImportError(
-                CollectionImportErrorKind.IMPLICIT_COLLECTION,
+                CollectionImportErrorKind.NO_KIND,
                 collection_dir,
             )
-        case CollectionMetadata(members=CollectionMembers.SMART):
+        case (_, CollectionKind.ERA):
             raise CollectionImportError(
-                CollectionImportErrorKind.SMART_COLLECTION,
+                CollectionImportErrorKind.COMPUTED_MEMBERS,
                 collection_dir,
             )
-        case _:
-            return metadata
+        case (metadata, CollectionKind.THEME):
+            raise CollectionImportError(
+                CollectionImportErrorKind.THEME,
+                collection_dir,
+                theme_filter=metadata.filter,
+            )
+        case (metadata, kind):
+            return metadata, kind
 
 
 def _merged_metadata(
     metadata: CollectionMetadata,
     members: ResolvedMembers,
 ) -> CollectionMetadata:
-    return CollectionMetadata(
-        id=metadata.id,
-        members=metadata.members,
-        lifecycle=metadata.lifecycle,
-        strategy=metadata.strategy,
-        albums=_merge_ids(metadata.albums, members.albums),
-        collections=_merge_ids(metadata.collections, members.collections),
-        images=_merge_ids(metadata.images, members.images),
-        videos=_merge_ids(metadata.videos, members.videos),
+    return metadata.model_copy(
+        update={
+            "albums": _merge_ids(metadata.albums, members.albums),
+            "collections": _merge_ids(metadata.collections, members.collections),
+            "images": _merge_ids(metadata.images, members.images),
+            "videos": _merge_ids(metadata.videos, members.videos),
+        },
     )
 
 
@@ -180,14 +200,13 @@ def plan_collection_import(
     collection that cannot be imported into fails without a gallery scan.
     Unusable selection rows (e.g. an unparseable date) fail the import
     before anything is resolved, and so does a resolved member the
-    collection must not hold (see :mod:`.member_rules`): a private one in a
-    non-private collection, or one that contains the collection back.
+    collection must not hold (see :mod:`.member_rules`).
 
     Raises :class:`CollectionImportError` when the collection has no
-    metadata, cannot be imported into (implicit/smart), or has no
+    metadata, is in no kind's directory, is an era or a theme, or has no
     selection entries.
     """
-    metadata = _load_importable(collection_dir)
+    metadata, kind = _load_importable(collection_dir)
 
     sources = read_selection(collection_dir, exiftool=exiftool)
     if sources.errors:
@@ -210,9 +229,9 @@ def plan_collection_import(
     resolution = resolve_entries(sources.merged, index)
     member_errors = check_member_rules(
         metadata.id,
+        kind,
         resolution.resolved,
         index,
-        private=parse_collection_name(collection_dir.name).private,
     )
     return CollectionImportPlan(
         result=CollectionImportResult(

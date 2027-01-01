@@ -362,9 +362,8 @@ the job.
 | `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); rebuild marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
 | `album refresh`: face data | temporary files, `.npz` before state | Converges |
-| `gallery refresh`: album renames (phase 2) | command log; plan first | Undone |
-| `gallery refresh`: implicit collections (phase 3) | command log; plan first; staging area (`staging/moving/<id>/<name>`) | An error undoes the moves, lists the other writes done, and the next refresh finishes them. Killed, undone |
-| `gallery refresh`: smart collections (phase 4) | temporary file, per collection | Converges |
+| `gallery refresh`: event renames | command log; plan first; staging area (`staging/moving/<id>/<name>`) | Undone |
+| `gallery refresh`: eras and themes | command log; temporary file, per collection | Converges. Killed, undone |
 | `gallery refresh`: `browsable/` | plan first; build hidden (`staging/browsable/`) | The old tree stays; the next refresh rebuilds it |
 | Face clustering | build hidden (`staging/faces/`) | The previous files stay whole. Killed between the renames of a filesystem that cannot exchange directories, detected: the next run re-clusters in full |
 | `album mv-media` | command log; plan first; move back | Undone |
@@ -407,9 +406,16 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
       2024-07-14 - 01 - Canada Trip - Hiking the Rockies/
       2024-07-15 - 02 - Canada Trip - Lake Louise/
   collections/
-    2024/
-      2024-07-14--2024-07-15 - Canada Trip/
-    Best of All Time/
+    events/
+      2024/
+        2024-07-14--2024-07-15 - Canada Trip/
+    eras/
+      2009-- - Living in Lisbon/
+    themes/
+      Outdoors and sports/
+        Hiking/
+    selections/
+      Best of All Time/
   gps-tracks/
     2024/
       20240714T133000Z - hiking - 6h40 - 13.4km - 980m/
@@ -421,10 +427,13 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
   `albums/2024/`). Discovery accepts an album at any depth under `albums/`, and
   nothing checks the year directory: the layout is what import produces, not a
   rule photree enforces.
-- **`collections/`** holds the collections. `gallery refresh` creates implicit
-  collections under the start year of their date range; explicit collections go
-  wherever the user creates them, by convention the same way, or directly under
-  `collections/` when dateless. Discovery is recursive here too.
+- **`collections/`** holds the collections, in a directory for each
+  [kind](./domain.md#collection), which is the only place the kind is recorded.
+  The [category](./domain.md#theme-categories) of a theme is likewise the
+  directory it is in.
+  Discovery is recursive here too, and a collection found outside those
+  directories fails the checks and stops `gallery refresh`. The refresh files
+  events under the year they start; the others stay where they are.
 - **`gps-tracks/`** holds the GPS tracks, by convention under the year their
   name starts with. Discovery is recursive, and finds a directory by the time
   its name starts with before it has metadata.
@@ -521,7 +530,7 @@ left empty and unmarked.
 <collection>/
   .photree/
     collection.yaml         collection metadata
-  to-import/                selection for collection import (input)
+  to-import/                files naming what collection import adds (input)
   to-import.csv             the same, as a CSV; both are read and merged
 ```
 
@@ -677,9 +686,6 @@ album ID: keeping the per-item IDs out of `album.yaml` keeps that load small.
 
 ```yaml
 id: 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e1
-members: smart
-lifecycle: implicit
-strategy: album-series
 albums:
 - 0192d4e1-7c3f-7b4a-8c5e-f6a7b8c9d0e2
 collections: []
@@ -690,16 +696,45 @@ videos: []
 | Field | Type | Description |
 |---|---|---|
 | `id` | string | UUID v7 identifying the collection |
-| `members` | string | `smart` or `manual` |
-| `lifecycle` | string | `implicit` or `explicit` |
-| `strategy` | string | `import`, `date-range`, `album-series` or `chapter` |
 | `albums` | list[string] | album IDs |
 | `collections` | list[string] | collection IDs |
 | `images` | list[string] | image IDs |
 | `videos` | list[string] | video IDs |
 
-What each combination means is in
-[domain.md — Collection](./domain.md#collection).
+An event, an era and a theme use the first two lists, and a selection the last
+two; see [domain.md — Collection](./domain.md#collection). The era's lists are
+written by `gallery refresh`. An era also has:
+
+| Field | Type | Description |
+|---|---|---|
+| `thread` | string | what the era is about: `home`, `occupation`, `lifestyle` or `relationship` |
+| `periods` | list | the periods, which may not share a day |
+| `periods[].dates` | string | a date as in a name, or a start without an end (`2024-07--`) |
+| `periods[].title` | string, optional | name of the period; names a directory too |
+
+An event may also have:
+
+| Field | Type | Description |
+|---|---|---|
+| `activities` | list[string], optional | what the event was as a whole, such as `trip`, for the filters of the themes |
+
+A theme lists nothing in `albums` and `collections`. It has:
+
+| Field | Type | Description |
+|---|---|---|
+| `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
+| `matched.albums` | list[string] | IDs of the albums the filter matched, written by `gallery refresh` |
+| `matched.collections` | list[string] | IDs of the events the filter matched, written by `gallery refresh` |
+
+A selection may also have:
+
+| Field | Type | Description |
+|---|---|---|
+| `of.collection` | string | ID of the event, era or theme it is of |
+| `of.period` | string, optional | title of the one period of that era |
+
+The dates and names are checked when the file is read, so an era with a wrong
+date or overlapping periods is reported like any unreadable `collection.yaml`.
 
 #### `gallery.yaml`
 
@@ -737,37 +772,64 @@ of the whole gallery, made of relative symlinks so the gallery can move.
 ```text
 browsable/
   public/
-    albums/
-      by-year/<YYYY>/<album>/
+    timeline/
+      <YYYY>/<album>/               an album that is in no event
         main-jpg -> ../../../../../albums/<YYYY>/<album>/main-jpg
         main-vid -> …
-    collections/
-      by-year/<YYYY>/<collection>/
-        albums/<album>/…            each album member, as above
-        collections/<collection>/…  each collection member, recursively
+      <YYYY>/<event>/               an event that is in no other
+        <album>/…                   each of its albums, as above
+        <nested event>/…            each of its events, recursively
+        gps-tracks/<track> -> …     the tracks its albums link to
+    eras/
+      <thread>/<era>/
+        <YYYY>/…                    its albums and events, as in the timeline
+        <first date> - <period>/…   those of a titled period, instead of by year
+    themes/
+      <category>/…/<theme>/<YYYY>/…   its albums and events, as in the timeline
+    events/
+      1-day/<event>/…               every event, nested ones included
+      2-to-6-days/<event>/…
+      7-days-or-more/<event>/…
+    selections/
+      <selection>/
         images/<album> - <media source> - <file>.jpg
         videos/<album> - <media source> - <file>.mov
-      all-time/<dateless collection>/…
-      by-chapter/<chapter collection>/…
   private/
     (the same)
 ```
 
 - **Albums** link each media source's `<name>-jpg/` and `<name>-vid/` that
   exists: JPEGs rather than `<name>-img/`, since every viewer opens them.
-- **Collections** render their members inside them, and every album and
-  collection also appears at the top of its bucket, sub-collections included.
-- **Images and videos** of a collection are linked file by file from
+- **Years and periods** go by the first day, as an era's members do, so an album
+  is never split. An event without a date, which is one without albums, would go
+  under `undated/`.
+- **Names inside an event** leave out the album's series when it is the event's
+  title. The albums left with the name of another entry, on a filesystem that
+  ignores case, get the next free part numbers of their day, or keep their full
+  name when they have a part: two links in one place refuse the whole refresh.
+- **A selection of a collection** is also in the collection's directory,
+  wherever that is: beside an event's albums, beside the years of an era or a
+  theme, or inside the directory of a period.
+- **The GPS tracks of an event** are those that the `recorded` list of its own
+  albums links to, by the ID of the track or of a recording; those of a nested
+  event are inside it. Each is in the half its album is in, and in both when a
+  public and a private album link to it. A link that leads nowhere is left out:
+  `gallery check` reports it.
+- **Images and videos** of a selection are linked file by file from
   `<name>-jpg/` and `<name>-vid/`, matched by the media source's own key rule
   (image number for iOS, stem for std). The link name carries the album and the
   media source, so two albums' `IMG_0001.jpg` do not collide. An ID that
   resolves to a key with no file links nothing.
-- **Buckets**: `by-year/<start year>` for dated albums and collections,
-  `all-time/` for dateless collections, `by-chapter/` for chapter collections
-  whatever their date.
-- **Visibility** is decided per entry by its `[private]` tag. A public
-  collection listing a private album renders that album's links under
-  `public/`.
+- **Visibility** is decided for each album at each place: private when the album
+  or an event that holds it is, directly or not, or when the era or theme it is
+  shown in is. The private half has the same paths, so it holds only the private
+  albums of a public event. A selection's file goes by the selection and its
+  album.
+- **The albums of events that contain each other** are shown as if they were in
+  no event.
+
+`gallery/browsable/layout.py` decides the places from names and metadata alone;
+`gallery/browsable/refresh.py` reads the gallery and writes the links.
 
 ## Processes
 
@@ -992,12 +1054,12 @@ new album is a normal import.
 The gallery copy's `album.yaml`, `media-ids/` and `curated/` are kept;
 everything else in its `.photree/` (`cache/`, `needs-rebuild/`) is dropped.
 `curated/` holds the files a person wrote about the album, which nothing can
-rebuild. photree does not read them yet, and copies every file there as it is,
-whatever its name. A file only the source has is kept too. The source's media is
-copied into the hidden `.photree/staging/reimport/<album>`, the kept metadata
-restored over it (the source's own, when the gallery copy has none), and derived
-data rebuilt: media IDs keep the UUID of every surviving key, drop removed keys,
-and give new keys fresh UUIDs. The result is swapped in.
+rebuild, so photree copies every file there as it is, whatever its name. A file
+only the source has is kept too. The source's media is copied into the hidden
+`.photree/staging/reimport/<album>`, the kept metadata restored over it (the
+source's own, when the gallery copy has none), and derived data rebuilt: media
+IDs keep the UUID of every surviving key, drop removed keys, and give new keys
+fresh UUIDs. The result is swapped in.
 
 Everything the gallery copy gained since the first import would go with it, so
 before anything is written, each file of the gallery copy is compared with the
@@ -1064,12 +1126,12 @@ Before step 1, the markers of directories no media source owns are dropped.
 
 ### Refreshing the gallery after a command
 
-The commands that change albums, and `collection init` and the collection
-imports, end by refreshing the gallery holding them
-(`photree/clihelpers/gallery_refresh.py`), with the cycle `gallery refresh` runs
-(`run_gallery_refresh`), limited to the albums that changed. After the albums
-come the gallery's own steps: face clustering, when the gallery has
-`faces-enabled`, collections, and `browsable/`.
+The commands that change albums, and `collection init`,
+`collection metadata set` and the collection imports, end by refreshing the
+gallery holding them (`photree/clihelpers/gallery_refresh.py`), with the cycle
+`gallery refresh` runs (`run_gallery_refresh`), limited to the albums that
+changed. After the albums come the gallery's own steps: face clustering, when
+the gallery has `faces-enabled`, collections, and `browsable/`.
 
 - **Which gallery**: the one found by walking up from each changed album or
   collection, when it is under the gallery's `albums/` or `collections/`. An
@@ -1086,10 +1148,6 @@ come the gallery's own steps: face clustering, when the gallery has
   rewrites the originals in place, and the JPEG check compares names only.
 - **Nothing changed, nothing refreshed**: a fix that finds nothing to fix, and a
   dry run, which says what it would refresh.
-- **Not after `collection metadata set`**, nor `collection init --lifecycle
-  implicit`: a refresh can drop the members of a collection just converted, and
-  deletes an implicit collection no album series matches. The user runs it when
-  ready.
 - **Not after `gallery cluster-faces`**, which changes no album: the refresh
   would cluster again at the threshold of `gallery.yaml`, undoing `--threshold`.
   Nor after `gallery metadata set`: its settings apply at the next refresh.
@@ -1103,16 +1161,13 @@ come the gallery's own steps: face clustering, when the gallery has
 
 ### Collection refresh
 
-A gallery refresh updates collection membership after the album refresh and
-face clustering, in four phases (`photree/collection/refresh/`, one module per
-phase). Each phase works on the previous one's result in memory, so a dry run
-predicts the real run.
+After the album refresh and face clustering, a gallery refresh checks the
+collections, dates the events, and fills the eras and the themes
+(`photree/collection/refresh/`). It never changes what an event or a selection
+lists, nor renames an album. Everything is planned before the first change, and
+a dry run reports the plan.
 
-A filesystem error while a phase applies its changes stops the refresh with
-that error, listing the changes already applied, album renames included. The
-`browsable/` step is then not run.
-
-#### Phase 1: scan
+#### Scan
 
 Reads every album and collection. The refresh stops before changing anything
 on:
@@ -1122,106 +1177,78 @@ on:
 - an album without a readable `album.yaml`, or a collection without a readable
   `collection.yaml`;
 - a collection name that breaks the
-  [naming rules](./domain.md#collection-naming).
+  [naming rules](./domain.md#collection-naming);
+- a collection outside the directories of the
+  [kinds](./domain.md#collection).
 
-#### Phase 2: album title sync
+#### Dating the events
 
-Renames albums to follow their collections' lifecycle; see
-[domain.md — Lifecycle](./domain.md#lifecycle) for examples.
+Each event is named after the narrowest date that covers its albums and its
+nested events, computed from the innermost events outwards
+(`collection/events/dates.py`). It moves when its start year changes, leaving
+the old year directory empty. An event without an album in the gallery keeps its
+name.
 
-- **An album with a series, listed by an explicit collection of that title**,
-  loses the series: the collection now owns the grouping. An explicit
-  collection never renames an album it does not list.
-- **An album without a series, in an implicit collection that was just
-  converted** from explicit, gains the collection's title as its series. An
-  implicit collection counts as just converted when none of its members carries
-  its title. Otherwise the user took the album out of the series, and phase 3
-  drops it from the collection.
+The refresh stops, with nothing renamed, on:
 
-All renames are planned and checked first: a target that exists, or two albums
-renaming to one name, is an error and nothing is renamed.
+- an album or an event that several events list;
+- an event that contains itself;
+- a name that would be over 255 bytes with its new date;
+- a new name that is taken, by a directory the plan does not itself move away or
+  by another event of the plan. Directories are compared rather than names, so
+  a case-only rename (`Trip` to `trip`) does not collide with itself on a
+  case-insensitive filesystem.
 
-The renames are made all or none: when one fails, those before it are undone.
+Each rename goes through the gallery's staging area,
+`.photree/staging/moving/<id>/<name>`, so two events can swap names. The renames
+are made all or none: a failed one rolls back those already done, and lists any
+directory it could not put back. The eras, the themes and the `browsable/` step
+are then not run.
 
-##### Why all or none
+#### Naming and filling the eras
 
-Once one member carries the title again, the names alone read as "the user took
-the others out of the series", and phase 3 would drop them from the
-collection.
+Each era is named after the years from its first period to its last
+(`compute_era_date` in `collection/eras/members.py`). Its rename is refused on a
+name too long or taken, and made in the same all-or-none batch as those of the
+events.
 
-#### Phase 3: implicit collections
+Each era lists the albums in no event and the events in no other event whose
+first day is in one of its periods, sorted by that day
+(`collection/eras/members.py`). The events are taken with the dates the previous
+step gives them, so one refresh is enough. The `collection.yaml` of an era is
+written only when its lists change.
 
-Creates, updates, renames and deletes the implicit collections that album series
-imply.
+An era without a thread or a period stops the refresh before anything changes.
+When an era cannot be saved, the refresh stops there, says what it changed, and
+the next one finishes.
 
-1. **Group albums into runs.** Albums sorted by directory name; each contiguous
-   run sharing a series is one group (accents compare the same in either Unicode
-   form), so a series that reappears later forms a
-   second group. Private albums are then left out, since an implicit
-   collection's name carries no `[private]` tag; an all-private run makes no
-   collection. The date range comes from the public albums.
+#### Filling the themes
 
-2. **Match each run to an existing implicit collection**, keeping its ID:
-   - **same name**, date range included: nothing changed;
-   - **same title, sharing at least one album**: albums were added or removed.
-     The collection is renamed to the new range and its members updated (the one
-     sharing most albums wins);
-   - **same members, any title**: the series was renamed.
+The directories of the theme categories that are missing are created first, even
+when no theme needs them.
 
-   Each collection is claimed by one run at most. Two runs that would produce
-   one name (same date, parts 01/02/03 with series A, B, A) are a conflict, and
-   nothing is written. So is a run whose collection name would exceed 255 bytes
-   (a long series over a date range): the message names the series and its
-   albums, and how to shorten the series with `rename-from-csv`.
+The filter of each theme is applied to the activities of every album and event
+(`collection/themes/`). An event has those written in it, and matches
+too when each album in it, those of its nested events included, has one that the
+filter looks for: this is worked out anew each time and written nowhere. What
+the filter matches is saved in `matched`, apart from the lists that the user
+fills in other collections. What the theme shows inside an event that matched is
+left out of `matched`.
 
-3. **Create** a collection for each unmatched run, in `collections/<start
-   year>/`. An updated collection keeps its other fields; only `albums`,
-   `lifecycle` and `strategy` are rewritten.
+The activities of an album are the `type` of each entry of the `activities` of
+its `curated/activities.yaml`, and those of each GPS track, or recording, that
+its `recorded` list links to (`gps_track/links.py`). The `activities` of
+the track's metadata, when it has that key, replace what its recordings say.
 
-4. **Delete orphans**: implicit collections no run matched, whether the series
-   disappeared, became all-private, or lost every album it had. The
-   `collection.yaml` goes, then `.photree/` and the directory once nothing else
-   is in them (Finder's `.DS_Store` aside); a directory still holding notes or
-   a cover image stays as a plain directory, and is reported. An explicit
-   collection still listing an orphan's ID then reports a dangling member.
+They are read only when a theme has a filter, since that is one file per album
+and per track. One that cannot be read counts as having none, and
+`gallery check` reports it.
 
-The whole phase is planned and checked before anything is written. A rename or
-creation target that exists is an error, unless the plan itself moves that
-directory away; directories are compared rather than names, so a case-only
-rename (`Trip` to `trip`) does not collide with itself on a case-insensitive
-filesystem. Each move goes through the gallery's staging area,
-`.photree/staging/moving/<id>/<name>`, which makes case-only renames and one
-collection taking another's vacated name work; a failed move rolls back the
-moves already done and lists any directory it could not put back. A collection
-whose year changes moves to another `collections/YYYY/`, leaving the old year
-directory empty.
+#### Why the lists are saved
 
-**Limitation:** renaming a series and adding or removing albums before one
-refresh leaves no tier able to match, so the old collection is deleted and a new
-one created, with a new ID. Make the two changes in separate refreshes to keep
-it.
-
-#### Phase 4: smart collections
-
-Fills each smart collection with strategy `date-range` or `chapter`
-(`album-series` ones are phase 3's):
-
-- **Members are the albums and collections whose date range lies entirely
-  within the collection's**, bounds included. Overlap is not enough.
-- **Private ones list only private members**, public ones only public members.
-- **A collection never lists itself**, nor another date-derived smart
-  collection with exactly the same range, which would list it back, nor any
-  collection that already contains it, directly or through others: each would
-  close a cycle.
-- **Smart collections are settled widest range first** (then by start date,
-  then ID), each judging "contains it" on the manual and implicit lists and the
-  smart lists settled before it. Two smart collections cannot form a cycle on
-  their own, since containment between them is strict, so every cycle runs
-  through a manual or implicit list, and going widest first keeps the date
-  hierarchy between smart collections while dropping the link back up. The
-  result does not depend on the order collections are found in.
-- **The matched IDs replace `albums` and `collections`**; `images` and `videos`
-  are cleared.
+They could be computed each time they are read. Saved, they can be read without
+photree, and every command that counts, checks or renders the members of a
+collection treats an era or a theme as any other.
 
 ### Refreshing the `browsable/` tree
 
@@ -1241,9 +1268,8 @@ The last step of a gallery refresh
    [swap it in](#keep-reads-working-during-a-write).** A write that fails leaves
    the old tree in place.
 
-A collection reached again while rendering its own members is a cycle: that
-branch is left out, the rest of the tree is built, and the command reports the
-cycle and exits 1. A dry run reports it the same way.
+Events that contain each other are left out, the rest of the tree is built, and
+the command reports them and exits 1. A dry run reports them the same way.
 
 ### Face detection
 
@@ -1571,8 +1597,7 @@ refused):
   are kept from the current name. Fields are compared after NFC normalization,
   so macOS's decomposed names do not read as changes.
 - **The new name must parse back to the same fields**, or the row is refused: a
-  title `Paris @ Night` would read back as a location, and `A - B` as a series
-  that refresh would turn into a collection.
+  title `Paris @ Night` would read back as a location, and `A - B` as a series.
 - **The new name is [normalized](./domain.md#normalized-names)**, so a CSV
   edited in a spreadsheet, which likes curly quotes, gives names that pass the
   checks.
@@ -1589,8 +1614,7 @@ move done and lists any album it could not put back, with where it belongs.
 `gallery fix --normalize-names` renames the albums and the collections of a
 gallery to their [normalized names](./domain.md#normalized-names), in one run of
 the same machinery: all of them, or none when two would get one name or a name
-would be over 255 bytes. The collections are part of it because an implicit
-collection is matched to its albums by their series.
+would be over 255 bytes.
 
 `albums fix --normalize-names` renames only the albums it is given, each with
 the rules of its gallery. Neither combines with the other fixes, which work on
@@ -1607,11 +1631,13 @@ media filename is matched by key in every album of the gallery:
 - **Several**: the date hint keeps the candidates whose album date range
   contains it; without a hint the entry is ambiguous, and refused.
 - **Two entries resolving to one item** are a duplicate, and refused.
-- **A private member of a non-private collection**, and **a collection that
-  already contains the target** (or the target itself), are refused, all
-  before anything is written. In a `collections import` batch, each collection
-  sees the sub-collections the ones before it added, so two collections cannot
-  list each other in one run.
+- **What the collection may not hold** is refused, before anything is written: a
+  member its kind does not hold, one that another event lists, or an event that
+  already contains the target (or the target itself). An era takes no import at
+  all, since a refresh would replace what it added, nor does a theme, which its
+  filter fills ([why](./domain.md#why-nothing-is-added-to-a-theme-by-hand)). In
+  a `collections import` batch, each collection sees what the ones before it
+  added, so two events cannot take one album, nor list each other, in one run.
 
 The date hint comes from the staged file's EXIF for `to-import/`, and from the
 `date` column for the CSV. Entries are deduplicated on the value and the date
@@ -1690,8 +1716,9 @@ its own, or has none while another does. Without the mark, `fix --rm-upstream`
 would take the missing files for
 [deletions](#carrying-deletions-back-to-the-archive) and delete their originals.
 
-Both commands also rewrite the manual collections that list the albums. They are
-read before the first change, so one that cannot be read stops the command.
+Both commands also rewrite the events and themes that list the albums, and leave
+the eras to the refresh. Every collection is read before the first change, so
+one that cannot be read stops the command.
 
 ### Carrying deletions back to the archive
 

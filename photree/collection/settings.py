@@ -1,245 +1,255 @@
 """
-Decide a collection's settings from the ones ``collection metadata set`` is given.
+Set what a collection needs besides its members, which depends on its kind.
 
-Converting a collection to another lifecycle changes which members and
-strategy are valid with it, so the settings not given are inferred from the
-new lifecycle rather than kept, and the conversion needs only
-``--lifecycle``.
+An era has a thread and periods, a theme has a filter, an event may have
+activities, and a selection may be of another collection.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum, auto
 from pathlib import Path
 
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import (
     load_collection_metadata,
     save_collection_metadata,
 )
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
+    CollectionKind,
     CollectionMetadata,
-    CollectionStrategy,
-    default_members,
-    default_strategy,
-    is_valid_collection_config,
+    EraPeriod,
+    SelectionSubject,
+    ThemeFilter,
+    Thread,
+    find_overlapping_periods,
+    is_directory_name,
 )
 from photree.common.kebab import kebab
+from photree.dates import period_range
+from photree.foundation.activity import Activity
 
 
-@dataclass(frozen=True)
-class CollectionSettingsPlan:
-    """
-    The settings a collection gets, and which of them were inferred.
-
-    ``inferred`` names the fields (``members``, ``strategy``) whose value was
-    not given but follows from the new lifecycle.
-    """
-
-    members: CollectionMembers
-    lifecycle: CollectionLifecycle
-    strategy: CollectionStrategy
-    inferred: frozenset[str] = frozenset()
-
-
-def plan_collection_settings(
-    current: CollectionMetadata,
-    *,
-    members: CollectionMembers | None,
-    lifecycle: CollectionLifecycle | None,
-    strategy: CollectionStrategy | None,
-) -> CollectionSettingsPlan:
-    """
-    Return the settings *current* gets from those given (``None``: not given).
-
-    A setting given always wins. When *lifecycle* changes the lifecycle, the
-    members not given become the new lifecycle's (smart for implicit, manual
-    for explicit), and the strategy not given the default for the resulting
-    members and lifecycle (album-series, date-range or import). Otherwise a
-    setting not given keeps its current value. The plan is not validated:
-    the caller checks the combination.
-    """
-    new_lifecycle = lifecycle if lifecycle is not None else current.lifecycle
-    converting = new_lifecycle != current.lifecycle
-    new_members = (
-        members
-        if members is not None
-        else default_members(new_lifecycle)
-        if converting
-        else current.members
-    )
-    new_strategy = (
-        strategy
-        if strategy is not None
-        else default_strategy(new_members, new_lifecycle)
-        if converting
-        else current.strategy
-    )
-    return CollectionSettingsPlan(
-        members=new_members,
-        lifecycle=new_lifecycle,
-        strategy=new_strategy,
-        inferred=frozenset(
-            field
-            for field, given in (("members", members), ("strategy", strategy))
-            if converting and given is None
-        ),
-    )
-
-
-class CollectionSettingsErrorKind(StrEnum):
-    """Why ``collection metadata set`` leaves a collection's settings alone."""
+class SettingsErrorKind(StrEnum):
+    """Why the settings given cannot be used."""
 
     NO_METADATA = auto()
-    """The directory has no ``collection.yaml``."""
-    INVALID_CONFIG = auto()
-    """The settings asked for do not go together: see :attr:`plan`."""
-    DROPS_MEDIA = auto()
-    """Switching to smart members drops images or videos, without ``force``."""
+    WRONG_KIND = auto()  # *needed_kinds*: what the setting given is for
+    INCOMPLETE_ERA = auto()  # an era needs a thread and a period
+    INVALID_PERIOD = auto()  # *value*
+    OVERLAPPING_PERIODS = auto()  # *value* names the two
+    EMPTY_FILTER_VALUE = auto()
+    THEME_WITHOUT_FILTER = auto()  # nothing else fills a theme
+    SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
+    UNKNOWN_PERIOD = auto()  # *value*: no period of the subject has that title
+    PERIOD_WITHOUT_SUBJECT = auto()
 
 
-class CollectionSettingsError(ValueError):
-    """
-    A settings change refused before anything is written.
-
-    *plan* is set for :attr:`CollectionSettingsErrorKind.INVALID_CONFIG`,
-    *dropped_images* and *dropped_videos* for
-    :attr:`CollectionSettingsErrorKind.DROPS_MEDIA`.
-    """
+class SettingsError(ValueError):
+    """The settings given do not make a collection of its kind."""
 
     def __init__(
         self,
-        kind: CollectionSettingsErrorKind,
-        collection_dir: Path,
+        kind: SettingsErrorKind,
+        value: str = "",
         *,
-        plan: CollectionSettingsPlan | None = None,
-        dropped_images: int = 0,
-        dropped_videos: int = 0,
+        needed_kinds: frozenset[CollectionKind] = frozenset(),
     ) -> None:
-        """Build the error from its *kind*, the collection, and its fields."""
+        """Build the error from its kind and what it is about."""
         self.kind = kind
-        self.collection_dir = collection_dir
-        self.plan = plan
-        self.dropped_images = dropped_images
-        self.dropped_videos = dropped_videos
-        super().__init__(f"{collection_dir}: {kebab(kind)}")
+        self.value = value
+        self.needed_kinds = needed_kinds
+        super().__init__(f"{kebab(kind)}: {value}" if value else kebab(kind))
+
+
+ERA_KINDS = frozenset({CollectionKind.ERA})
+"""What a thread and periods are for."""
+
+ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
+"""What activities are for: an event has them, and a theme looks for them."""
+
+SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
+"""What another collection to be of is for."""
 
 
 @dataclass(frozen=True)
-class CollectionSettingsUpdate:
-    """
-    A collection's settings before and after an update, and the plan behind them.
+class GivenSettings:
+    """The settings given on a command line; what is not is empty."""
 
-    *dropped_images* and *dropped_videos* count the members a switch to smart
-    members drops at the next ``gallery refresh`` (only with ``force``).
+    thread: Thread | None = None
+    periods: Sequence[str] = ()
+    activities: Sequence[Activity] = ()
+    subject: SelectionSubject | None = None
+
+    @property
+    def needed_kinds(self) -> tuple[frozenset[CollectionKind], ...]:
+        """For each setting given, the kinds of collection it is for."""
+        return tuple(
+            kinds
+            for kinds, given in (
+                (ERA_KINDS, self.thread is not None or self.periods),
+                (ACTIVITY_KINDS, self.activities),
+                (SUBJECT_KINDS, self.subject is not None),
+            )
+            if given
+        )
+
+
+NO_SETTINGS = GivenSettings()
+
+
+def load_subject(
+    collection_dir: Path | None,
+    period: str | None = None,
+) -> SelectionSubject | None:
     """
+    Return the collection at *collection_dir*, or its *period*, as a subject.
+
+    ``None`` when there is neither. Raises :class:`SettingsError` when the
+    directory is not an event, an era or a theme, or the era has no period of
+    that title.
+    """
+    if collection_dir is None:
+        if period is not None:
+            raise SettingsError(SettingsErrorKind.PERIOD_WITHOUT_SUBJECT)
+        return None
+    metadata = load_collection_metadata(collection_dir)
+    if metadata is None or find_collection_kind(collection_dir.resolve()) in (
+        None,
+        CollectionKind.SELECTION,
+    ):
+        raise SettingsError(
+            SettingsErrorKind.SUBJECT_NOT_USABLE,
+            collection_dir.name,
+        )
+    if period is not None and not has_period(metadata, period):
+        raise SettingsError(SettingsErrorKind.UNKNOWN_PERIOD, period)
+    return SelectionSubject(collection=metadata.id, period=period)
+
+
+def has_period(metadata: CollectionMetadata, title: str) -> bool:
+    """Whether the collection has a period of that *title*, as an era may."""
+    return any(p.title == title for p in metadata.periods or [])
+
+
+def parse_period(text: str) -> EraPeriod:
+    """
+    Parse ``DATES`` or ``DATES - Title``, as ``2024-07--2024-09 - Summer``.
+
+    Raises :class:`SettingsError` when the dates are not real ones, or the
+    title cannot name a directory.
+    """
+    dates, separator, title = text.partition(" - ")
+    if period_range(dates) is None or (separator and not is_directory_name(title)):
+        raise SettingsError(SettingsErrorKind.INVALID_PERIOD, text)
+    return EraPeriod(dates=dates, title=title or None)
+
+
+def _with_era_settings(
+    metadata: CollectionMetadata,
+    given: GivenSettings,
+) -> CollectionMetadata:
+    thread = given.thread if given.thread is not None else metadata.thread
+    periods = [parse_period(p) for p in given.periods] or metadata.periods or []
+    if thread is None or not periods:
+        raise SettingsError(SettingsErrorKind.INCOMPLETE_ERA)
+    match find_overlapping_periods(periods):
+        case None:
+            return metadata.model_copy(update={"thread": thread, "periods": periods})
+        case (a, b):
+            raise SettingsError(
+                SettingsErrorKind.OVERLAPPING_PERIODS,
+                f"{a.dates} and {b.dates}",
+            )
+
+
+def _with_event_settings(
+    metadata: CollectionMetadata,
+    given: GivenSettings,
+) -> CollectionMetadata:
+    return (
+        metadata.model_copy(update={"activities": list(given.activities)})
+        if given.activities
+        else metadata
+    )
+
+
+def _with_theme_settings(
+    metadata: CollectionMetadata,
+    given: GivenSettings,
+) -> CollectionMetadata:
+    current = metadata.filter or ThemeFilter()
+    updated = ThemeFilter(
+        activities=list(given.activities) or current.activities,
+    )
+    if updated == ThemeFilter():
+        raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)
+    return metadata.model_copy(update={"filter": updated})
+
+
+def with_settings(
+    metadata: CollectionMetadata,
+    kind: CollectionKind,
+    given: GivenSettings,
+) -> CollectionMetadata:
+    """
+    Return *metadata*, of a collection of *kind*, with the settings *given*.
+
+    What is not given is kept; a list, when given, replaces the one there.
+    Raises :class:`SettingsError` when they are for another kind, or do not make
+    a complete collection of this one.
+    """
+    for needed in given.needed_kinds:
+        if kind not in needed:
+            raise SettingsError(SettingsErrorKind.WRONG_KIND, needed_kinds=needed)
+    if not all(value.strip() for value in given.activities):
+        raise SettingsError(SettingsErrorKind.EMPTY_FILTER_VALUE)
+    match kind:
+        case CollectionKind.ERA:
+            return _with_era_settings(metadata, given)
+        case CollectionKind.THEME:
+            return _with_theme_settings(metadata, given)
+        case CollectionKind.SELECTION:
+            return (
+                metadata.model_copy(update={"of": given.subject})
+                if given.subject is not None
+                else metadata
+            )
+        case CollectionKind.EVENT:
+            return _with_event_settings(metadata, given)
+
+
+@dataclass(frozen=True)
+class SettingsUpdate:
+    """The metadata of a collection before and after its settings change."""
 
     current: CollectionMetadata
     updated: CollectionMetadata
-    plan: CollectionSettingsPlan
-    dropped_images: int = 0
-    dropped_videos: int = 0
-
-    @property
-    def changed(self) -> bool:
-        """Return whether the update changes any setting."""
-        return self.updated != self.current
 
 
-def _media_dropped_by(
-    current: CollectionMetadata,
-    updated: CollectionMetadata,
-) -> tuple[int, int]:
+def plan_settings_update(collection_dir: Path, given: GivenSettings) -> SettingsUpdate:
     """
-    Return how many images and videos the switch to smart will lose.
+    Return the collection's metadata with the settings *given*, writing nothing.
 
-    A smart collection holds only albums and collections, and the next
-    ``gallery refresh`` empties its image and video lists.
-    """
-    switching = (
-        current.members != CollectionMembers.SMART
-        and updated.members == CollectionMembers.SMART
-    )
-    return (len(updated.images), len(updated.videos)) if switching else (0, 0)
-
-
-def plan_collection_settings_update(
-    collection_dir: Path,
-    *,
-    members: CollectionMembers | None,
-    lifecycle: CollectionLifecycle | None,
-    strategy: CollectionStrategy | None,
-    force: bool = False,
-) -> CollectionSettingsUpdate:
-    """
-    Return the update the settings given (``None``: not given) make, writing nothing.
-
-    The settings not given follow :func:`plan_collection_settings`, and the
-    member lists are kept as they are: an implicit collection converted to
-    explicit keeps its members as the list the user now owns.
-
-    Raises :class:`CollectionSettingsError` when the collection has no
-    metadata, when the settings do not go together, or when switching to
-    smart members would drop images or videos and *force* is not given.
+    Raises :class:`SettingsError` when the collection has no metadata, and as
+    :func:`with_settings` does.
     """
     current = load_collection_metadata(collection_dir)
     if current is None:
-        raise CollectionSettingsError(
-            CollectionSettingsErrorKind.NO_METADATA,
-            collection_dir,
+        raise SettingsError(SettingsErrorKind.NO_METADATA)
+    kind = find_collection_kind(collection_dir.resolve())
+    if kind is None:
+        # In no kind's directory, it is of none of the kinds these are for.
+        raise SettingsError(
+            SettingsErrorKind.WRONG_KIND,
+            needed_kinds=next(iter(given.needed_kinds), frozenset()),
         )
-    plan = plan_collection_settings(
-        current,
-        members=members,
-        lifecycle=lifecycle,
-        strategy=strategy,
-    )
-    if not is_valid_collection_config(plan.members, plan.lifecycle, plan.strategy):
-        raise CollectionSettingsError(
-            CollectionSettingsErrorKind.INVALID_CONFIG,
-            collection_dir,
-            plan=plan,
-        )
-    updated = current.model_copy(
-        update={
-            "members": plan.members,
-            "lifecycle": plan.lifecycle,
-            "strategy": plan.strategy,
-        },
-    )
-    images, videos = _media_dropped_by(current, updated)
-    update = CollectionSettingsUpdate(current, updated, plan, images, videos)
-    if update.changed and (images or videos) and not force:
-        raise CollectionSettingsError(
-            CollectionSettingsErrorKind.DROPS_MEDIA,
-            collection_dir,
-            dropped_images=images,
-            dropped_videos=videos,
-        )
-    return update
+    return SettingsUpdate(current, with_settings(current, kind, given))
 
 
-def update_collection_settings(
-    collection_dir: Path,
-    *,
-    members: CollectionMembers | None,
-    lifecycle: CollectionLifecycle | None,
-    strategy: CollectionStrategy | None,
-    force: bool = False,
-) -> CollectionSettingsUpdate:
-    """
-    Give *collection_dir* the settings given (``None``: not given), and return them.
-
-    Plans the update (:func:`plan_collection_settings_update`, which raises
-    every refusal), then writes ``collection.yaml`` when a setting changes.
-    """
-    update = plan_collection_settings_update(
-        collection_dir,
-        members=members,
-        lifecycle=lifecycle,
-        strategy=strategy,
-        force=force,
-    )
-    if update.changed:
+def update_settings(collection_dir: Path, given: GivenSettings) -> SettingsUpdate:
+    """Save the update :func:`plan_settings_update` plans, and return it."""
+    update = plan_settings_update(collection_dir, given)
+    if update.updated != update.current:
         save_collection_metadata(collection_dir, update.updated)
     return update

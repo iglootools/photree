@@ -153,7 +153,7 @@ accepts in one album.
 - An album of one day becomes numbered parts; a longer one is split between
   days, and each new album is dated by the days it holds
 - **`albums merge`**: Merge the albums listed, and only those, into the first
-- IDs are kept, and the manual collections listing the albums are updated
+- IDs are kept, and the events listing the albums are updated
 - Both support dry-run mode (`-n`, `--dry-run`)
 
 ## Gallery Commands
@@ -196,26 +196,33 @@ Batch operations across multiple albums under a directory.
 
 ## Collections
 
-Collections group albums, media items, and other collections for organizing
-content beyond the flat album structure.
+Group what belongs together, whatever the album structure. The directory a
+collection is in sets its kind.
 
-- **Manual collections** (`members: manual`): members managed explicitly via
-  `collection import`
-- **Smart collections** (`members: smart`): members auto-populated by date range
-  during `gallery refresh`
-- **Implicit collections** (`lifecycle: implicit`): auto-detected from album
-  series (contiguous albums sharing the same series prefix). Created, renamed,
-  and deleted automatically by `gallery refresh`.
-- **Explicit collections** (`lifecycle: explicit`): created and managed by the
-  user
-- **Strategies**: `import` (manual), `date-range` (smart explicit),
-  `album-series` (smart implicit), `chapter` (smart explicit, no date overlap
-  with other chapters)
-- **Private tag virality**: non-private collections cannot contain private
-  members; private smart collections only include private members
+- **Events** (`collections/events/`): the albums of a trip, a wedding or any
+  other thing that happened, and the smaller events within it. An album is in
+  one event at most. `gallery refresh` keeps each event's date to that of its
+  albums
+- **Eras** (`collections/eras/`): parts of a life, such as the years in a city
+  or a job, each with one or several periods and a thread (`home`,
+  `occupation`, `lifestyle` or `relationship`).
+  `gallery refresh` names each era after the years of its periods, and lists in
+  it what starts during them
+- **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
+  every trip, by the activities of the albums and events, in
+  seven categories such as `People` and `Places and trips`
+- **Selections** (`collections/selections/`): photos and videos picked by hand
+  from any album, and whole albums and events, shown inside the event, era or
+  theme they are the best of
+- **One browsable tree** (`browsable/`, made of links) shows the gallery as a
+  timeline of events and single albums, by era, by theme, by length of event,
+  and by selection
+- **Private content stays private**: a collection may mix private and public
+  albums, images and videos, and the public browsable tree leaves the private
+  ones out
 - CLI commands: `collection init`, `collection show`, `collection check`,
-  `collection import`, `collection metadata set`. `init` and `import` refresh
-  the gallery afterwards
+  `collection import`, `collection metadata set`. All but `show` and `check`
+  refresh the gallery afterwards
 
 ## GPS Tracks
 
@@ -240,6 +247,8 @@ Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
   `gallery check` also checks the links from the albums
 - **`gps-track show`**, **`gallery list-gps-tracks`**: Show the IDs, as text or
   CSV
+- **Beside the trip**: `browsable/` shows, inside each event, the tracks its
+  albums link to, as private as those albums
 
 ## Face Detection and Clustering
 

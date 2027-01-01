@@ -24,8 +24,9 @@ from photree.collection.refresh.result import (
     CollectionRefreshErrorKind,
 )
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind, find_theme_category
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import CollectionMetadata
+from photree.collection.store.protocol import CollectionKind, CollectionMetadata
 from photree.foundation.gallery_metadata import resolve_name_rules
 from photree.foundation.ids import AlbumId
 from photree.foundation.layout import COLLECTIONS_DIR
@@ -44,9 +45,10 @@ class AlbumInfo:
 
 @dataclass(frozen=True)
 class ExistingCollection:
-    """A collection found on disk, with its directory, metadata and folder name."""
+    """A collection found on disk: its directory, kind, metadata and name."""
 
     path: Path
+    kind: CollectionKind
     metadata: CollectionMetadata
     name: str
 
@@ -88,16 +90,32 @@ def _try_scan_collection(
     col_dir: Path,
     rules: NameRules,
 ) -> ExistingCollection | CollectionRefreshError:
-    issues = check_collection_naming(col_dir.name, rules)
+    kind = find_collection_kind(col_dir)
+    issues = check_collection_naming(
+        col_dir.name,
+        rules,
+        era=kind is CollectionKind.ERA,
+    )
     meta = read_or_none(load_collection_metadata, col_dir)
-    match (issues, meta):
-        case ((), CollectionMetadata() as valid_meta):
+    match (issues, kind, meta):
+        case ((), CollectionKind.THEME, _) if find_theme_category(col_dir) is None:
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.THEME_WITHOUT_CATEGORY,
+                path=col_dir,
+            )
+        case ((), CollectionKind() as valid_kind, CollectionMetadata() as valid_meta):
             return ExistingCollection(
                 path=col_dir,
+                kind=valid_kind,
                 metadata=valid_meta,
                 name=col_dir.name,
             )
-        case ((), None):
+        case ((), None, _):
+            return CollectionRefreshError(
+                CollectionRefreshErrorKind.COLLECTION_WITHOUT_KIND,
+                path=col_dir,
+            )
+        case ((), _, None):
             return CollectionRefreshError(
                 CollectionRefreshErrorKind.COLLECTION_UNREADABLE_METADATA,
                 path=col_dir,
@@ -118,8 +136,8 @@ def scan_existing_collections(
     Read every collection under the gallery's collections directory.
 
     Return the collections that were read, then one error for each one whose
-    name breaks the convention, *rules* included, or whose metadata is missing
-    or unreadable.
+    name breaks the convention, *rules* included, that is in no kind's or
+    category's directory, or whose metadata is missing or unreadable.
     """
     results = [
         _try_scan_collection(d, rules)

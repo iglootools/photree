@@ -251,7 +251,9 @@ layers = [
   "photree.cli",
   "photree.gallery | photree.demo | photree.check",
   "photree.albums | photree.collections | photree.gps_tracks",
-  "photree.collection | photree.gps_track",
+  "photree.collection",
+  # Below collection, whose themes look at what the tracks of an album recorded.
+  "photree.gps_track",
   "photree.album",
   # Sits below album because album/cli uses it; the contracts below keep it out of the
   # domain modules of every package above it.
@@ -356,6 +358,19 @@ name = "The batch layer does not import the albums command group"
 type = "forbidden"
 source_modules = ["photree.albums.batchcli"]
 forbidden_modules = ["photree.albums.cli"]
+
+# The rules of the themes stay apart from the files that the facts are read from. Indirect
+# imports are allowed: the model of a collection, which has the filter, needs some.
+[[tool.importlinter.contracts]]
+name = "The rules of the themes read no file"
+type = "forbidden"
+source_modules = ["photree.collection.themes.query"]
+forbidden_modules = [
+  "photree.album",
+  "photree.gps_track",
+  "photree.collection.themes.loading",
+]
+allow_indirect_imports = true
 
 # The checks iglootools runs (guidelines/project-setup/mise.md in iglootools/common, "Run
 # the checks through iglootools"). Unit tests share no state (each writes under its own

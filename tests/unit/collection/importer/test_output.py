@@ -1,5 +1,7 @@
 from datetime import datetime
 
+import pytest
+
 from photree.collection.importer.member_rules import (
     MemberRuleError,
     MemberRuleErrorKind,
@@ -9,8 +11,8 @@ from photree.collection.importer.output import (
     format_resolution_error,
 )
 from photree.collection.importer.resolve import ResolutionError, ResolutionErrorKind
-from photree.collection.store.protocol import MemberType
-from photree.foundation.ids import AlbumId, CollectionId
+from photree.collection.store.protocol import CollectionKind, MemberType
+from photree.foundation.ids import AlbumId, CollectionId, MediaId
 
 
 class TestFormatResolutionError:
@@ -34,28 +36,53 @@ class TestFormatResolutionError:
 
 
 class TestFormatMemberRuleError:
-    def test_private_member_names_its_type(self) -> None:
-        error = MemberRuleError(
-            "2024-07-15 - Secret [private]",
-            MemberRuleErrorKind.PRIVATE_MEMBER,
-            MemberType.ALBUM,
-            AlbumId("secret"),
-        )
-
-        assert format_member_rule_error(error) == (
-            "[2024-07-15 - Secret [private]] private album: a collection without "
-            "the [private] tag cannot hold private members"
-        )
-
-    def test_cycle_names_the_entry(self) -> None:
-        error = MemberRuleError(
-            "2024 - Faves",
-            MemberRuleErrorKind.MEMBERSHIP_CYCLE,
-            MemberType.COLLECTION,
-            CollectionId("faves"),
-        )
-
-        assert format_member_rule_error(error) == (
-            "[2024 - Faves] membership cycle: this collection would contain "
-            "itself through it"
-        )
+    @pytest.mark.parametrize(
+        ("error", "message"),
+        [
+            (
+                MemberRuleError(
+                    "2024 - Faves",
+                    MemberRuleErrorKind.MEMBERSHIP_CYCLE,
+                    MemberType.COLLECTION,
+                    CollectionId("faves"),
+                ),
+                (
+                    "[2024 - Faves] membership cycle: this event would contain itself "
+                    "through it"
+                ),
+            ),
+            (
+                MemberRuleError(
+                    "2024-07-14 - Trip",
+                    MemberRuleErrorKind.IN_ANOTHER_EVENT,
+                    MemberType.ALBUM,
+                    AlbumId("trip"),
+                    other_event="2024-07 - Iceland",
+                ),
+                (
+                    "[2024-07-14 - Trip] already in the event '2024-07 - Iceland': an "
+                    "album or an event is in one event at most"
+                ),
+            ),
+            (
+                MemberRuleError(
+                    "IMG_0001.HEIC",
+                    MemberRuleErrorKind.NOT_ALLOWED,
+                    MemberType.IMAGE,
+                    MediaId("photo"),
+                    collection_kind=CollectionKind.EVENT,
+                ),
+                (
+                    "[IMG_0001.HEIC] image cannot be in it: an event holds only albums "
+                    "and other events"
+                ),
+            ),
+        ],
+        ids=lambda value: value.kind if isinstance(value, MemberRuleError) else "",
+    )
+    def test_names_the_entry_and_the_rule(
+        self,
+        error: MemberRuleError,
+        message: str,
+    ) -> None:
+        assert format_member_rule_error(error) == message

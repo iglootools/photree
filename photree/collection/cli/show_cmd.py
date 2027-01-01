@@ -10,16 +10,25 @@ from photree.collection.cli.app import app
 from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
+from photree.collection.output import format_period, format_subject
+from photree.collection.store.kind import find_collection_kind, find_theme_category
 from photree.collection.store.metadata import load_collection_metadata
-from photree.collection.store.protocol import COLLECTION_YAML, CollectionMetadata
+from photree.collection.store.protocol import (
+    CATEGORY_DIRS,
+    COLLECTION_YAML,
+    CollectionKind,
+    CollectionMetadata,
+    ThemeCategory,
+)
 from photree.common.fs import relative_path
-from photree.common.kebab import kebab
 from photree.common.output.formatting import indent
 from photree.foundation.layout import PHOTREE_DIR
 
 
 def format_collection_details(
     dir_name: str,
+    kind: CollectionKind | None,
+    category: ThemeCategory | None,
     metadata: CollectionMetadata,
     parsed: ParsedCollectionName,
 ) -> list[str]:
@@ -27,15 +36,30 @@ def format_collection_details(
     return [
         f"directory: {dir_name}",
         f"id: {format_collection_external_id(metadata.id)}",
-        f"members: {metadata.members}",
-        f"lifecycle: {metadata.lifecycle}",
-        f"strategy: {kebab(metadata.strategy)}",
+        f"kind: {kind or '(none)'}",
+        *([f"category: {CATEGORY_DIRS[category]}"] if category is not None else []),
         *([f"date: {parsed.date}"] if parsed.date is not None else []),
         f"title: {parsed.title}",
+        *([f"thread: {metadata.thread}"] if metadata.thread is not None else []),
+        *(f"period: {format_period(period)}" for period in metadata.periods or []),
+        *(
+            [f"activities: {', '.join(activities)}"]
+            if (activities := (metadata.filter or metadata).activities) is not None
+            else []
+        ),
+        *([f"of: {format_subject(metadata.of)}"] if metadata.of is not None else []),
         *([f"location: {parsed.location}"] if parsed.location is not None else []),
         *(["private: yes"] if parsed.private else []),
         f"albums: {len(metadata.albums)}",
         f"collections: {len(metadata.collections)}",
+        *(
+            [
+                f"matched albums: {len(metadata.matched.albums)}",
+                f"matched events: {len(metadata.matched.collections)}",
+            ]
+            if metadata.matched is not None
+            else []
+        ),
         f"images: {len(metadata.images)}",
         f"videos: {len(metadata.videos)}",
     ]
@@ -61,6 +85,8 @@ def show_cmd(
 
     details = format_collection_details(
         collection_dir.name,
+        find_collection_kind(collection_dir.resolve()),
+        find_theme_category(collection_dir.resolve()),
         metadata,
         parse_collection_name(collection_dir.name),
     )

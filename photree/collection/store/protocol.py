@@ -1,12 +1,27 @@
-"""The schema of a collection's ``.photree/collection.yaml`` and its enums."""
+"""The schema of a collection's ``.photree/collection.yaml``, and the kinds."""
 
+from collections.abc import Mapping, Sequence
+from datetime import date
 from enum import StrEnum, auto
+from itertools import combinations
 from typing import Annotated
 
-from pydantic import Field
+from pydantic import AfterValidator, BeforeValidator, Field
 
+from photree.dates import DateRange, InvalidDateError, period_range, ranges_overlap
+from photree.foundation.activity import Activity
 from photree.foundation.ids import AlbumId, CollectionId, MediaId
-from photree.foundation.model import KebabValue, PhotreeModel
+from photree.foundation.layout import (
+    ERAS_DIR,
+    EVENTS_DIR,
+    SELECTIONS_DIR,
+    THEMES_DIR,
+)
+from photree.foundation.model import PhotreeModel
+from photree.foundation.name_rules import (
+    find_unportable_characters,
+    has_unportable_ending,
+)
 
 COLLECTION_YAML = "collection.yaml"
 
@@ -24,100 +39,233 @@ type MemberId = AlbumId | CollectionId | MediaId
 """The internal ID of a collection member, of the kind its :class:`MemberType` says."""
 
 
-class CollectionMembers(StrEnum):
-    """How members are selected."""
+class CollectionKind(StrEnum):
+    """What a collection is, set by the directory of ``collections/`` it is in."""
 
-    SMART = auto()
-    MANUAL = auto()
+    EVENT = auto()
+    """Something that happened: albums and smaller events, in no other event."""
 
+    ERA = auto()
+    """A part of a life, whose members follow from its dates."""
 
-class CollectionLifecycle(StrEnum):
-    """How the collection is managed."""
+    THEME = auto()
+    """What keeps coming back: the albums and events its filter matches."""
 
-    IMPLICIT = auto()
-    EXPLICIT = auto()
-
-
-class CollectionStrategy(StrEnum):
-    """Rule for member selection."""
-
-    IMPORT = auto()
-    DATE_RANGE = auto()
-    ALBUM_SERIES = auto()
-    CHAPTER = auto()
+    SELECTION = auto()
+    """What the user picked by hand: photos, videos, albums and events."""
 
 
-_VALID_COMBINATIONS: set[
-    tuple[CollectionMembers, CollectionLifecycle, CollectionStrategy]
-] = {
-    (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT, CollectionStrategy.IMPORT),
-    (
-        CollectionMembers.SMART,
-        CollectionLifecycle.EXPLICIT,
-        CollectionStrategy.DATE_RANGE,
-    ),
-    (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT, CollectionStrategy.CHAPTER),
-    (
-        CollectionMembers.SMART,
-        CollectionLifecycle.IMPLICIT,
-        CollectionStrategy.ALBUM_SERIES,
-    ),
+class Thread(StrEnum):
+    """What an era is about. Eras of different threads overlap freely."""
+
+    HOME = auto()
+    """Where the user lived, one season a year included."""
+
+    OCCUPATION = auto()
+    """Studies, jobs, and the time between them."""
+
+    LIFESTYLE = auto()  # noqa: DC06 -- given on the command line
+    """How the user lived, such as on the road."""
+
+    RELATIONSHIP = auto()  # noqa: DC06 -- given on the command line
+    """Whom the user shared their life with."""
+
+
+class ThemeCategory(StrEnum):
+    """What sort of theme one is, set by the directory of ``themes/`` it is in."""
+
+    CELEBRATIONS = auto()
+    EVERYDAY_LIFE = auto()
+    FOOD_AND_PARTIES = auto()
+    MUSIC_AND_SHOWS = auto()
+    OUTDOORS_AND_SPORTS = auto()
+    PEOPLE = auto()
+    PLACES_AND_TRIPS = auto()
+
+
+KIND_DIRS = {
+    CollectionKind.EVENT: EVENTS_DIR,
+    CollectionKind.ERA: ERAS_DIR,
+    CollectionKind.THEME: THEMES_DIR,
+    CollectionKind.SELECTION: SELECTIONS_DIR,
 }
+"""The directory of ``collections/`` that holds each kind."""
+
+CATEGORY_DIRS = {
+    ThemeCategory.CELEBRATIONS: "Celebrations",
+    ThemeCategory.EVERYDAY_LIFE: "Everyday life",
+    ThemeCategory.FOOD_AND_PARTIES: "Food and parties",
+    ThemeCategory.MUSIC_AND_SHOWS: "Music and shows",
+    ThemeCategory.OUTDOORS_AND_SPORTS: "Outdoors and sports",
+    ThemeCategory.PEOPLE: "People",
+    ThemeCategory.PLACES_AND_TRIPS: "Places and trips",
+}
+"""The directory of ``collections/themes/`` that holds each category."""
+
+MEMBER_TYPES = {
+    CollectionKind.EVENT: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.ERA: frozenset({MemberType.ALBUM, MemberType.COLLECTION}),
+    CollectionKind.THEME: frozenset(),
+    CollectionKind.SELECTION: frozenset(MemberType),
+}
+"""What a collection of each kind may list. What a theme holds is in ``matched``."""
 
 
-def is_valid_collection_config(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-    strategy: CollectionStrategy,
-) -> bool:
-    """Tell whether the members/lifecycle/strategy combination is allowed."""
-    return (members, lifecycle, strategy) in _VALID_COMBINATIONS
+def _as_text(value: object) -> object:
+    # YAML reads 2024 as a number, and 2024-07-14 as a date.
+    match value:
+        case bool():
+            return value
+        case int() | date():
+            return str(value)
+        case _:
+            return value
 
 
-def default_members(lifecycle: CollectionLifecycle) -> CollectionMembers:
-    """
-    Return the members a collection converted to *lifecycle* takes by default.
-
-    Smart for an implicit collection, its only valid members; manual for an
-    explicit one, which keeps the members an implicit collection had as a
-    list the user then owns.
-    """
-    match lifecycle:
-        case CollectionLifecycle.IMPLICIT:
-            return CollectionMembers.SMART
-        case CollectionLifecycle.EXPLICIT:
-            return CollectionMembers.MANUAL
+def _check_period_dates(period: str) -> str:
+    if period_range(period) is None:
+        raise InvalidDateError(period)
+    return period
 
 
-def default_strategy(
-    members: CollectionMembers,
-    lifecycle: CollectionLifecycle,
-) -> CollectionStrategy:
-    """
-    Return the strategy a collection takes when none is asked for.
+def is_directory_name(text: str) -> bool:
+    """Whether *text* can end the name of a directory of the browsable tree."""
+    return (
+        bool(text.strip())
+        and "/" not in text
+        and not text.startswith(".")
+        and not find_unportable_characters(text)
+        and not has_unportable_ending(text)
+    )
 
-    The one valid combination for an implicit collection (album-series),
-    date-range for a smart explicit one (chapter has to be asked for), and
-    import for a manual one.
-    """
-    match (members, lifecycle):
-        case (_, CollectionLifecycle.IMPLICIT):
-            return CollectionStrategy.ALBUM_SERIES
-        case (CollectionMembers.SMART, CollectionLifecycle.EXPLICIT):
-            return CollectionStrategy.DATE_RANGE
-        case (CollectionMembers.MANUAL, CollectionLifecycle.EXPLICIT):
-            return CollectionStrategy.IMPORT
+
+def _check_directory_name(text: str) -> str:
+    if not is_directory_name(text):
+        msg = f"{text!r} cannot name a directory"
+        raise ValueError(msg)
+    return text
+
+
+type PeriodDates = Annotated[
+    str,
+    BeforeValidator(_as_text),
+    AfterValidator(_check_period_dates),
+]
+type DirectoryName = Annotated[
+    str,
+    BeforeValidator(_as_text),
+    AfterValidator(_check_directory_name),
+]
+
+
+_THREAD_NAMES = ", ".join(f"`{thread}`" for thread in Thread)
+
+
+class EraPeriod(PhotreeModel):
+    """One of the stretches of time an era is made of."""
+
+    dates: PeriodDates = Field(
+        description="Dates as in a name, or `2024-07--` for a period without an end.",
+    )
+    title: DirectoryName | None = Field(
+        default=None,
+        description="Name of the period, when the era has several.",
+    )
+
+    @property
+    def range(self) -> DateRange:
+        """The first and last day of the period, both included."""
+        rng = period_range(self.dates)
+        if rng is None:
+            raise InvalidDateError(self.dates)
+        return rng
+
+
+def find_overlapping_periods(
+    periods: Sequence[EraPeriod],
+) -> tuple[EraPeriod, EraPeriod] | None:
+    """Return the first two of *periods* that share a day, if any do."""
+    return next(
+        (
+            (a, b)
+            for a, b in combinations(periods, 2)
+            if ranges_overlap(a.range, b.range)
+        ),
+        None,
+    )
+
+
+def _check_periods(periods: list[EraPeriod]) -> list[EraPeriod]:
+    match find_overlapping_periods(periods):
+        case None:
+            return periods
+        case (a, b):
+            msg = f"the periods {a.dates} and {b.dates} overlap"
+            raise ValueError(msg)
+
+
+class ThemeFilter(PhotreeModel):
+    """What the albums and events of a theme have in common."""
+
+    activities: list[Activity] = Field(
+        default_factory=list,
+        description=(
+            "Activities, as the `type` of an entry of the album's "
+            "`curated/activities.yaml`, or as an event has them. One is enough."
+        ),
+    )
+
+
+class ThemeMatches(PhotreeModel):
+    """What a theme's filter matched at the last refresh."""
+
+    albums: list[AlbumId] = Field(
+        default_factory=list,
+        description="Album internal UUIDs.",
+    )
+    collections: list[CollectionId] = Field(
+        default_factory=list,
+        description="Event internal UUIDs.",
+    )
+
+
+class SelectionSubject(PhotreeModel):
+    """What a selection shows the best of: a collection, or a period of an era."""
+
+    collection: CollectionId = Field(description="Collection internal UUID.")
+    period: str | None = Field(
+        default=None,
+        description="Title of the period, when the collection is an era.",
+    )
 
 
 class CollectionMetadata(PhotreeModel):
     """Per-collection metadata stored in ``.photree/collection.yaml``."""
 
     id: CollectionId = Field(description="UUID v7 identifying the collection.")
-    members: CollectionMembers = Field(description="How members are selected.")
-    lifecycle: CollectionLifecycle = Field(description="How the collection is managed.")
-    strategy: Annotated[CollectionStrategy, KebabValue()] = Field(
-        default=CollectionStrategy.IMPORT,
-        description="Rule for member selection.",
+    thread: Thread | None = Field(
+        default=None,
+        description=f"What an era is about: {_THREAD_NAMES}. Eras only.",
+    )
+    periods: Annotated[list[EraPeriod], AfterValidator(_check_periods)] | None = Field(
+        default=None,
+        description="When an era was. Eras only.",
+    )
+    activities: list[Activity] | None = Field(
+        default=None,
+        description="What an event as a whole was, such as `trip`. Events only.",
+    )
+    filter: ThemeFilter | None = Field(
+        default=None,
+        description="What a theme looks for. Themes only, and each needs one.",
+    )
+    matched: ThemeMatches | None = Field(
+        default=None,
+        description="What the filter matched, written by a refresh. Themes only.",
+    )
+    of: SelectionSubject | None = Field(
+        default=None,
+        description="What a selection shows the best of. Selections only.",
     )
     albums: list[AlbumId] = Field(
         default_factory=list,
@@ -135,3 +283,12 @@ class CollectionMetadata(PhotreeModel):
         default_factory=list,
         description="Video internal UUIDs.",
     )
+
+    def members(self) -> Mapping[MemberType, Sequence[MemberId]]:
+        """Return the member lists by the type of member each holds."""
+        return {
+            MemberType.ALBUM: self.albums,
+            MemberType.COLLECTION: self.collections,
+            MemberType.IMAGE: self.images,
+            MemberType.VIDEO: self.videos,
+        }

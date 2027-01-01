@@ -1,107 +1,169 @@
 import pytest
 
 from photree.collection.settings import (
-    CollectionSettingsPlan,
-    plan_collection_settings,
+    GivenSettings,
+    SettingsError,
+    SettingsErrorKind,
+    parse_period,
+    with_settings,
 )
 from photree.collection.store.protocol import (
-    CollectionLifecycle,
-    CollectionMembers,
+    CollectionKind,
     CollectionMetadata,
-    CollectionStrategy,
+    EraPeriod,
+    ThemeFilter,
+    Thread,
 )
+from photree.foundation.activity import Activity
 
-_MANUAL = CollectionMetadata(
-    id="c",
-    members=CollectionMembers.MANUAL,
-    lifecycle=CollectionLifecycle.EXPLICIT,
-    strategy=CollectionStrategy.IMPORT,
-)
-_SMART = _MANUAL.model_copy(
-    update={
-        "members": CollectionMembers.SMART,
-        "strategy": CollectionStrategy.DATE_RANGE,
-    },
-)
-_IMPLICIT = CollectionMetadata(
-    id="c",
-    members=CollectionMembers.SMART,
-    lifecycle=CollectionLifecycle.IMPLICIT,
-    strategy=CollectionStrategy.ALBUM_SERIES,
-)
+_HIKING = Activity("hiking")
+_SKIING = Activity("skiing")
+_SNOWSHOEING = Activity("snowshoeing")
 
 
-class TestPlanCollectionSettings:
-    @pytest.mark.parametrize("current", [_MANUAL, _SMART])
-    def test_converting_to_implicit_infers_smart_album_series(
+def _era(thread: Thread | None, periods: list[str]) -> CollectionMetadata:
+    return with_settings(
+        CollectionMetadata(id="era"),
+        CollectionKind.ERA,
+        GivenSettings(thread=thread, periods=periods),
+    )
+
+
+class TestParsePeriod:
+    @pytest.mark.parametrize(
+        ("text", "period"),
+        [
+            ("2024-07--2024-09", EraPeriod(dates="2024-07--2024-09")),
+            ("2024-07--", EraPeriod(dates="2024-07--")),
+            ("2024 - First year", EraPeriod(dates="2024", title="First year")),
+        ],
+    )
+    def test_reads_the_dates_and_the_title(self, text: str, period: EraPeriod) -> None:
+        assert parse_period(text) == period
+
+    @pytest.mark.parametrize(
+        "text",
+        ["Summer", "2024-13", "2024 - ", "2024 - a/b", "2024 - a: b", "2024 - a."],
+    )
+    def test_refuses_what_is_no_period(self, text: str) -> None:
+        with pytest.raises(SettingsError) as raised:
+            parse_period(text)
+        assert raised.value.kind is SettingsErrorKind.INVALID_PERIOD
+        assert raised.value.value == text
+
+
+class TestEraSettings:
+    @pytest.mark.parametrize(
+        ("thread", "periods", "kind"),
+        [
+            (None, ["2024"], SettingsErrorKind.INCOMPLETE_ERA),
+            (Thread.HOME, [], SettingsErrorKind.INCOMPLETE_ERA),
+            (
+                Thread.HOME,
+                ["2024", "2024-12--"],
+                SettingsErrorKind.OVERLAPPING_PERIODS,
+            ),
+        ],
+    )
+    def test_refuses_what_makes_no_era(
         self,
-        current: CollectionMetadata,
+        thread: Thread | None,
+        periods: list[str],
+        kind: SettingsErrorKind,
     ) -> None:
-        plan = plan_collection_settings(
-            current,
-            members=None,
-            lifecycle=CollectionLifecycle.IMPLICIT,
-            strategy=None,
+        with pytest.raises(SettingsError) as raised:
+            _era(thread, periods)
+        assert raised.value.kind is kind
+
+    def test_periods_on_adjacent_days_do_not_overlap(self) -> None:
+        era = _era(Thread.HOME, ["2024-01--2024-06", "2024-07--"])
+
+        assert [p.dates for p in era.periods or []] == ["2024-01--2024-06", "2024-07--"]
+
+
+class TestThemeSettings:
+    @pytest.mark.parametrize(
+        ("given", "activities"),
+        [((), [_HIKING]), ((_SKIING, _SNOWSHOEING), [_SKIING, _SNOWSHOEING])],
+        ids=["kept", "replaced"],
+    )
+    def test_activities_given_replace_those_there(
+        self,
+        given: tuple[Activity, ...],
+        activities: list[Activity],
+    ) -> None:
+        theme = CollectionMetadata(
+            id="theme",
+            filter=ThemeFilter(activities=["hiking"]),
         )
 
-        assert plan == CollectionSettingsPlan(
-            CollectionMembers.SMART,
-            CollectionLifecycle.IMPLICIT,
-            CollectionStrategy.ALBUM_SERIES,
-            inferred=frozenset({"members", "strategy"}),
+        updated = with_settings(
+            theme,
+            CollectionKind.THEME,
+            GivenSettings(activities=given),
         )
 
-    def test_converting_to_explicit_infers_manual_import(self) -> None:
-        plan = plan_collection_settings(
-            _IMPLICIT,
-            members=None,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-            strategy=None,
+        assert updated.filter == ThemeFilter(activities=activities)
+
+    def test_activities_of_an_event_replace_the_ones_there(self) -> None:
+        event = CollectionMetadata(id="event", activities=["trip"])
+
+        updated = with_settings(
+            event,
+            CollectionKind.EVENT,
+            GivenSettings(activities=(Activity("wedding"), Activity("road-trip"))),
         )
 
-        assert plan == CollectionSettingsPlan(
-            CollectionMembers.MANUAL,
-            CollectionLifecycle.EXPLICIT,
-            CollectionStrategy.IMPORT,
-            inferred=frozenset({"members", "strategy"}),
-        )
+        assert updated.activities == ["wedding", "road-trip"]
+        assert updated.filter is None
+        assert with_settings(event, CollectionKind.EVENT, GivenSettings()) == event
 
-    def test_given_members_win_and_the_strategy_follows_them(self) -> None:
-        plan = plan_collection_settings(
-            _IMPLICIT,
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-            strategy=None,
-        )
+    def test_new_theme_needs_a_filter(self) -> None:
+        with pytest.raises(SettingsError) as raised:
+            with_settings(
+                CollectionMetadata(id="theme"),
+                CollectionKind.THEME,
+                GivenSettings(),
+            )
 
-        assert plan == CollectionSettingsPlan(
-            CollectionMembers.SMART,
-            CollectionLifecycle.EXPLICIT,
-            CollectionStrategy.DATE_RANGE,
-            inferred=frozenset({"strategy"}),
-        )
+        assert raised.value.kind is SettingsErrorKind.THEME_WITHOUT_FILTER
 
-    def test_given_strategy_wins(self) -> None:
-        plan = plan_collection_settings(
-            _IMPLICIT,
-            members=CollectionMembers.SMART,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-            strategy=CollectionStrategy.CHAPTER,
-        )
-
-        assert plan.strategy == CollectionStrategy.CHAPTER
-        assert plan.inferred == frozenset()
-
-    def test_same_lifecycle_keeps_the_settings_not_given(self) -> None:
-        plan = plan_collection_settings(
-            _SMART,
-            members=None,
-            lifecycle=CollectionLifecycle.EXPLICIT,
-            strategy=None,
-        )
-
-        assert plan == CollectionSettingsPlan(
-            CollectionMembers.SMART,
-            CollectionLifecycle.EXPLICIT,
-            CollectionStrategy.DATE_RANGE,
-        )
+    @pytest.mark.parametrize(
+        ("kind", "given", "refused"),
+        [
+            (
+                CollectionKind.THEME,
+                GivenSettings(activities=(Activity(" "),)),
+                SettingsErrorKind.EMPTY_FILTER_VALUE,
+            ),
+            (
+                CollectionKind.EVENT,
+                GivenSettings(activities=(Activity(""),)),
+                SettingsErrorKind.EMPTY_FILTER_VALUE,
+            ),
+            (
+                CollectionKind.EVENT,
+                GivenSettings(activities=(Activity("trip"),), thread=Thread.HOME),
+                SettingsErrorKind.WRONG_KIND,
+            ),
+            (
+                CollectionKind.THEME,
+                GivenSettings(thread=Thread.HOME),
+                SettingsErrorKind.WRONG_KIND,
+            ),
+            (
+                CollectionKind.SELECTION,
+                GivenSettings(activities=(Activity("hiking"),)),
+                SettingsErrorKind.WRONG_KIND,
+            ),
+        ],
+    )
+    def test_refuses_settings_that_do_not_fit(
+        self,
+        kind: CollectionKind,
+        given: GivenSettings,
+        refused: SettingsErrorKind,
+    ) -> None:
+        with pytest.raises(SettingsError) as raised:
+            with_settings(CollectionMetadata(id="x"), kind, given)
+        assert raised.value.kind is refused

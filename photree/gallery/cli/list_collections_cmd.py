@@ -17,11 +17,12 @@ from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
+from photree.collection.output import format_period
 from photree.collection.store.collection_discovery import discover_collections
+from photree.collection.store.kind import find_collection_kind
 from photree.collection.store.metadata import load_collection_metadata
 from photree.collection.store.protocol import CollectionMetadata
 from photree.common.fs import relative_path
-from photree.common.kebab import kebab
 from photree.common.output.formatting import indent
 from photree.foundation.layout import COLLECTIONS_DIR
 from photree.gallery.cli.app import app
@@ -33,9 +34,9 @@ _CSV_HEADER = [
     "title",
     "location",
     "tags",
-    "members",
-    "lifecycle",
-    "strategy",
+    "kind",
+    "thread",
+    "periods",
     "albums",
     "collections",
     "images",
@@ -96,6 +97,11 @@ def _member_counts(meta: CollectionMetadata | None) -> list[str]:
     ]
 
 
+def _periods(meta: CollectionMetadata | None) -> list[str]:
+    periods = meta.periods if meta is not None else None
+    return [format_period(period) for period in periods or []]
+
+
 def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
     meta = load_collection_metadata(col_dir)
     parsed = parse_collection_name(col_dir.name)
@@ -106,11 +112,9 @@ def _csv_row(col_dir: Path, cwd: Path) -> list[str]:
         parsed.title,
         parsed.location or "",
         "private" if parsed.private else "",
-        *(
-            [meta.members.value, meta.lifecycle.value, kebab(meta.strategy)]
-            if meta is not None
-            else ["", "", ""]
-        ),
+        find_collection_kind(col_dir) or "",
+        (meta.thread or "") if meta is not None else "",
+        ", ".join(_periods(meta)),
         *_member_counts(meta),
     ]
 
@@ -126,13 +130,13 @@ def _name_line(parsed: ParsedCollectionName) -> str:
     )
 
 
-def _metadata_lines(meta: CollectionMetadata | None) -> list[str]:
+def _metadata_lines(col_dir: Path, meta: CollectionMetadata | None) -> list[str]:
     return (
         [
             f"id: {format_collection_external_id(meta.id)}",
-            f"members: {meta.members}",
-            f"lifecycle: {meta.lifecycle}",
-            f"strategy: {kebab(meta.strategy)}",
+            f"kind: {find_collection_kind(col_dir) or '(none)'}",
+            *([f"thread: {meta.thread}"] if meta.thread is not None else []),
+            *(f"period: {period}" for period in _periods(meta)),
         ]
         if meta is not None
         else ["id: (missing)"]
@@ -163,7 +167,7 @@ def _text_block(col_dir: Path, cwd: Path, *, show_metadata: bool) -> str:
     meta = load_collection_metadata(col_dir)
     member_counts = _member_count_parts(meta)
     details = [
-        *_metadata_lines(meta),
+        *_metadata_lines(col_dir, meta),
         _name_line(parse_collection_name(col_dir.name)),
         *([f"members: {', '.join(member_counts)}"] if member_counts else []),
     ]

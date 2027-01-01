@@ -35,13 +35,11 @@ workflows are in [usage.md](./usage.md), and every command and option in the
 - [Importing](#importing)
 - [Collection](#collection)
   - [Collection Naming](#collection-naming)
-  - [Members](#members)
-  - [Lifecycle](#lifecycle)
-  - [Strategy](#strategy)
-  - [Valid Combinations](#valid-combinations)
-  - [Members Fall Within the Collection's Date](#members-fall-within-the-collections-date)
-  - [Private Tag Virality](#private-tag-virality)
-  - [No Membership Cycles](#no-membership-cycles)
+  - [Event](#event)
+  - [Era](#era)
+  - [Theme](#theme)
+  - [Selection](#selection)
+  - [Private Collections](#private-collections)
 - [GPS Track](#gps-track)
 - [Derived Views](#derived-views)
   - [Browsable Tree](#browsable-tree)
@@ -82,7 +80,7 @@ graph LR
     album["Album<br/><i>one event, day or period</i>"]
     ms["Media source<br/><i>one person or device</i>"]
     item["Media item<br/><i>image or video</i>"]
-    col["Collection<br/><i>a grouping</i>"]
+    col["Collection<br/><i>an event, an era or a selection</i>"]
     gps["GPS track<br/><i>one outing</i>"]
 
     gallery -- "albums/" --> album
@@ -102,8 +100,11 @@ graph LR
   person's or one device's photos.
 - A media source holds **media items**, images and videos, each of which may
   exist as several files, its **variants**.
-- A **collection** groups albums, media items and other collections without
-  moving or copying them: it lists their IDs.
+- A **collection** groups what belongs together without moving or copying it: it
+  lists IDs. An **event** groups the albums of something that happened, such as
+  a trip. An **era** is a part of a life, such as the years in a city, and
+  holds what happened then. A **theme** is what keeps coming back, found by a
+  filter. A **selection** holds what the user picked by hand.
 - A **GPS track** holds the recordings of one outing. See
   [GPS Track](#gps-track).
 
@@ -121,10 +122,10 @@ graph LR
 4. **Place it in the gallery.** `gallery import` moves the finished album under
    `albums/YYYY/`, where collections, the browsable tree and face clustering
    see it.
-5. **Keep the gallery consistent.** `gallery refresh` maintains the
-   collections that album names imply, rebuilds the browsable tree, and
-   clusters faces. A command that changes an album already in the gallery ends
-   with the same refresh, so photos can keep being added there.
+5. **Keep the gallery consistent.** `gallery refresh` dates each event after its
+   albums, fills the eras, rebuilds the browsable tree, and clusters faces. A
+   command that changes an album already in the gallery ends with the same
+   refresh, so photos can keep being added there.
 6. **Check it.** The check commands verify names, structure, the archive
    against its views, and capture dates. See [Checks](#checks).
 7. **Share or back it up.** Export mirrors albums into a share directory. See
@@ -136,8 +137,12 @@ A gallery is a directory marked by `.photree/gallery.yaml`, with three managed
 subtrees:
 
 - `albums/YYYY/<album-name>/`: albums, under the year of their date.
-- `collections/YYYY/<collection-name>/`: dated collections, under their start
-  year; dateless collections directly under `collections/`.
+- `collections/events/YYYY/<event-name>/`: events, under the year they started;
+  `collections/eras/<era-name>/`: eras;
+  `collections/themes/<category>/<theme-name>/`: themes, under their
+  [category](#theme), some in folders; and
+  `collections/selections/<selection-name>/`: selections. The directory is what
+  says which [kind](#collection) a collection is.
 - `gps-tracks/YYYY/<gps-track-name>/`: GPS tracks, under the year they started.
 
 Content placed elsewhere in the gallery is not managed by photree. Gallery-wide
@@ -213,9 +218,9 @@ several albums. Only a single-day date takes a part. A number of any other
 length right after the date (`1`, `001`) is rejected rather than read as a
 series.
 
-**Series** (optional): groups related albums, such as the days of a trip.
-Contiguous albums sharing a series form an
-[implicit collection](#lifecycle).
+**Series** (optional): what the album is part of, such as a trip, so that its
+name says so wherever it is read. It is only text: what groups the albums of a
+trip is an [event](#event).
 
 **Title** (required): free text, not empty.
 
@@ -235,7 +240,7 @@ Constraints:
 - **`@` is reserved** for the one ` @ ` between the title and the location, and
   appears nowhere else.
 - **One tag group**, at the very end; a series must not end with a bracketed
-  group, which would read as tags once the series names a collection.
+  group, which an event named after it would read as tags.
 - **Canonical form**: the name must be exactly what photree writes back from
   its parts, with single ` - ` separators, in the order above.
 - **Normalized text**: see [Normalized Names](#normalized-names).
@@ -264,8 +269,8 @@ person chose and can read, so it is the source of truth, and EXIF only
 ### Normalized Names
 
 The same words can be typed several ways: `->` or `→`, `'` or `’`, `National
-Park` or `NP`. Two spellings sort apart, are not found by one search, and split
-a series into two collections. So a name has one normalized form, and photree
+Park` or `NP`. Two spellings sort apart, and one search does not find both. So a
+name has one normalized form, and photree
 knows how to write it.
 
 **The text rules** hold for every album and collection name:
@@ -334,11 +339,9 @@ Collisions block `gallery refresh` and `gallery import`, across the whole
 gallery and the import batch, and `album import` / `albums import` against the
 albums beside the one being imported.
 
-**Why:** photree orders albums by name, and a series groups albums that are
-contiguous in that order. Part numbers give a day's albums their order;
-without them, two albums of one day sort by whatever text follows the date, and
-a series could be split into separate runs, and collections, by an unrelated
-album that sorts between them.
+**Why:** photree orders albums by name. Part numbers give a day's albums their
+order; without them, two albums of one day sort by whatever text follows the
+date.
 
 ### Splitting and Merging
 
@@ -363,9 +366,10 @@ others' media join it, then they are deleted. It keeps its series, title and
 location, and its date is extended to cover them all. It keeps a part number
 only while its day has other albums to be told apart from.
 
-In both, the first album keeps its ID, and media keep theirs. A manual
-collection that listed the album split lists all of the new ones, and one that
-listed a merged album lists the one it went into.
+In both, the first album keeps its ID, and media keep theirs. An event that
+listed the album split lists all of the new ones, and one that listed a merged
+album lists the one it went into. When the albums merged were in several
+events, the first of those events, in name order, keeps the album.
 
 **Why:** a day's albums are told apart by parts, so a day can be cut anywhere.
 Longer albums have no parts, so only their dates tell them apart, and two
@@ -374,8 +378,8 @@ albums sharing a day could not be put in order.
 ### Private Albums
 
 An album tagged `[private]` holds content that must not mix with public
-content. It is rendered under `browsable/private/`, may only join private
-collections (see [Private Tag Virality](#private-tag-virality)), and is exempt
+content. It is rendered under `browsable/private/` only, even when it is part of
+a public event (see [Private Collections](#private-collections)), and is exempt
 from date collisions: its numbering is its own.
 
 When a day's albums are numbered:
@@ -577,9 +581,22 @@ when the gallery copy holds files it would lose. See
 
 ## Collection
 
-A collection groups albums, media items and other collections: a "Canada Trip"
-spanning several album days, or a curated "Best of 2024". Members are
-referenced by ID, never copied.
+A collection groups what belongs together: the days of a trip, or the best
+photos of a year. It refers to its members by ID, and never moves or copies
+them. The list is in the collection, not in the albums, so grouping albums
+changes none of them.
+
+There are four kinds, and the directory a collection is in sets its kind:
+
+| Kind | Directory | Holds | Example |
+|---|---|---|---|
+| [Event](#event) | `collections/events/YYYY/` | albums and other events | `2024-07-14--2024-07-28 - Iceland` |
+| [Era](#era) | `collections/eras/` | what starts during its periods | `2009-- - Living in Lisbon` |
+| [Theme](#theme) | `collections/themes/<category>/`, or a folder in it | what its filter matches | `Canoe camping` |
+| [Selection](#selection) | `collections/selections/` | images, videos, albums and events | `Best of 2024` |
+
+**Why the directory:** the kind is then visible with `ls`, and cannot disagree
+with a setting. Making an event of a directory is moving it there.
 
 ### Collection Naming
 
@@ -587,123 +604,204 @@ referenced by ID, never copied.
 [DATE - ] Title [@ Location] [tags]
 ```
 
-The date is optional: some collections have none. When present, it follows the
-album date grammar, ranges included. Title, location and tags follow the album
-rules, and are checked the same way: `collection init` refuses an invalid name,
-the checks report one, and `gallery refresh` stops on one.
+The date is optional. When present, it follows the album date grammar, ranges
+included; only that of an era may have no end (`2024--`). Title, location and
+tags follow the album rules, and are checked the same way: `collection init`
+refuses an invalid name, the checks report one, and `gallery refresh` stops on
+one.
 
-A collection is classified along three independent axes: **members**,
-**lifecycle** and **strategy**.
+### Event
 
-### Members
+An event is something that happened: a trip, a wedding, a week of skiing. It
+lists the albums that show it, and may list smaller events: a year abroad holds
+a weekend at the sea, which holds its own albums.
 
-How membership is decided:
+- **An album is in one event at most, and so is an event.** `collection import`
+  refuses an album that another event lists, the check reports it, and `gallery
+  refresh` stops on it.
+- **An event never contains itself**, directly or through the events it lists.
+- **Its date is that of its members.** `gallery refresh` renames each event to
+  the narrowest date covering its albums and nested events, and files it under
+  the year it starts. So the date may be left out of a new event's name. An
+  event that holds no album yet keeps the name it was given.
+- **It may have activities**, which say what it was as a whole, such as `trip`
+  or `wedding`. The [themes](#theme) that look for one show the event, so a
+  theme of all the trips fills itself. They are the user's to write, in the
+  `activities` of its `collection.yaml`: neither its length nor the activities
+  of its albums tell a trip from a week of dinners.
 
-- **`manual`**: members are listed explicitly, with `collection import`. Any
-  member type: albums, collections, images, videos.
-- **`smart`**: members are computed by `gallery refresh`. Only albums and
-  sub-collections, never images or videos, and `collection import` is refused.
-  A smart collection without a date gets no members.
+#### Why one event at most
 
-### Lifecycle
+An event answers "what was this part of?", which has one answer. The gallery can
+then be read as one timeline, in which each album appears once. When two events
+seem to claim an album, one of them is usually part of the other, and nesting
+says so.
 
-Who owns the collection's existence:
+### Era
 
-- **`explicit`**: created and deleted by the user.
-- **`implicit`**: derived from album [series](#album-naming); created, renamed
-  and deleted by `gallery refresh`. Albums sorted by name form **runs**: each
-  contiguous run of one series is one collection, named after the run's date
-  range, so a series interrupted by other albums makes one collection per run.
-  Private albums in a run are left out (a run of only private albums makes no
-  collection), since an implicit collection's name carries no tag and so is
-  always public. Two runs that would get the same name stop the refresh.
+An era is a part of a life: living in a city, a job, the years at university.
+Nobody lists what is in it. It has **periods**, and `gallery refresh` works out
+its members from them:
 
-`collection metadata set --lifecycle <lifecycle>` converts a collection,
-inferring what the new lifecycle needs: going implicit makes it smart, by
-album series; going explicit freezes its current members as a manual
-collection. On the next `gallery refresh`, album names follow:
+- **An album or an event belongs to the era when it starts during one of its
+  periods**, and belongs whole, whenever it ends. Christmas in Lisbon is part
+  of the Lisbon era even if it ends in the new year.
+- **What is in an event follows the event.** An era lists the event, not its
+  albums.
 
-- **Implicit → explicit**: the explicit collection now owns the grouping, so
-  the series is redundant. The refresh strips it from the names of the
-  collection's own albums whose series is its title
-  (`2024-07-14 - 01 - Canada Trip - Hiking` becomes
-  `2024-07-14 - 01 - Hiking`). It does so on every refresh, not only after a
-  conversion; albums outside the collection keep their series.
-- **Explicit → implicit**: the collection's title is added back as the series
-  of its albums (`2024-07-14 - 01 - Hiking` becomes
-  `2024-07-14 - 01 - Canada Trip - Hiking`).
+An era also has a **thread**, which says what it is about. Each thread is one
+way to cut the same years into parts, so eras of different threads overlap
+freely: the last months in Oslo may be the first of a job.
 
-Once an implicit collection's albums carry its series, the names are the source
-of truth: removing the series from one album takes it out of the collection on
-the next refresh. Removing it from every album at once reads as a fresh
-conversion and is undone; to dissolve an implicit collection, delete its
-directory as well.
+| Thread | What its eras are | Example |
+|---|---|---|
+| `home` | where the user lived, one season a year included | `Living in Lisbon` |
+| `occupation` | studies, jobs, and the time between them | `University` |
+| `lifestyle` | how the user lived | `On the road` |
+| `relationship` | whom the user shared their life with | `Together with Ana` |
 
-An implicit collection keeps its ID when its date range changes (albums added
-or removed) or when its series is renamed, but not when both change before one
-refresh: it is then replaced by a new collection with a new ID.
+**There is no other thread**, so a typo cannot start one of its own.
 
-### Strategy
+```yaml
+# collections/eras/2009-- - Living in Lisbon/.photree/collection.yaml
+thread: home
+periods:
+- dates: 2009-09--2012-06
+  title: First flat
+- dates: 2014-01-15--2016
+- dates: 2024-07--
+```
 
-The rule that selects members:
+- **Several periods** are for what stops and starts again: a place returned to
+  each summer is one era, with a period for each stay. The periods of one era do
+  not overlap.
+- **A period's dates** follow the album date grammar, or have no end
+  (`2024-07--`) while the era lasts.
+- **A period may have a title**, which names it when the era is browsed, so it
+  follows the rules of [Portable Names](#portable-names).
+- **Its name has the years of its periods**, from the first to the last:
+  `2009--2016`, `2009` for a single year, or `2009--` while the era lasts.
+  `gallery refresh` renames each era to them, as it does events, so they may be
+  left out of a new era's name, and a gap between two periods does not show.
 
-- **`import`**: listed by the user with `collection import`. The default for a
-  manual collection.
-- **`date-range`**: every album and collection whose date range lies
-  **entirely within** the collection's; overlap is not enough. The default for
-  a smart explicit collection.
-- **`album-series`**: the albums of one contiguous series run. The strategy of
-  every implicit collection.
-- **`chapter`**: like `date-range`, but chapters must not overlap one another
-  anywhere in the gallery. Ranges include both ends, so consecutive chapters
-  end and start on adjacent days. Chapters divide a life into periods
-  (`2019--2022 - Living in Montreal`).
+#### Why an era is computed and an event is not
 
-### Valid Combinations
+An era covers everything in its years, so its dates say all there is to know. An
+event does not: a dinner with friends may fall in the middle of a trip without
+being part of it. Only a person knows, so an event lists its albums.
 
-| members | lifecycle | strategy | Description |
-|---------|-----------|----------|-------------|
-| manual | explicit | import | listed by the user |
-| smart | explicit | date-range | filled by date containment |
-| smart | explicit | chapter | filled by date containment; no overlap with other chapters |
-| smart | implicit | album-series | filled from one album series run |
+### Theme
 
-Any other combination is refused by `collection init` and
-`collection metadata set`, and reported by `collection check`.
+A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
+colleagues of one job. Dates cannot tell it apart, since other things happened
+in the same weeks. **Its filter alone fills it**: `gallery refresh` applies it
+to the whole gallery. A filter has the `activities` it looks for, among those of
+the albums and of the events. An album has the ones written in its
+`curated/activities.yaml` and those of the [GPS tracks](#gps-track) it links to,
+and an event [its own](#event).
 
-### Members Fall Within the Collection's Date
+```yaml
+# collections/themes/Outdoors and sports/Canoe camping/.photree/collection.yaml
+filter:
+  activities:
+  - canoeing
+  - canoe-camping
+```
 
-A dated collection, manual ones included, must contain the date of every dated
-album and collection it lists. A 2023 album in `2024 - Best of 2024` is
-reported by the check.
+- **One of the activities is enough.**
+- **An activity counts for what it is written about.** The one hike of a city
+  trip is in `Hiking` by itself, without the rest of the trip, and a theme that
+  looks for `trip` shows the trip, not each of its albums on its own.
+- **An event whose every album fits is shown whole**, without an activity of its
+  own: the ascent, the ridge and the descent of one hike are one entry of
+  `Hiking`. Add the album of the dinner to that event, and the theme shows the
+  three albums on their own again.
+- **An event of the theme is shown whole**, with the albums and events in it
+  that have nothing to do with the theme. So give an event an activity when it
+  fits as a whole, such as a canoe camping trip in `Canoe camping`; otherwise
+  leave it to the albums that do.
+- **What an event of the theme holds is shown inside it only**, even when the
+  filter matches it too.
+- **To take out what the filter matched**, or to add what it missed, correct the
+  activities of the album or the event.
+- An album or an event may be in **any number of themes**.
 
-**Why:** a collection's date is a claim about its contents, and the browsable
-tree files the collection by it.
+#### Why nothing is added to a theme by hand
 
-### Private Tag Virality
+An album added by hand hides that its activity is missing: the other themes that
+look for the activity miss it too, and nobody finds out. The list also goes
+stale, since correcting the activities of an album does not take it off. So
+`collection import` refuses a theme, and the check reports one without a filter.
 
-The `[private]` tag is viral: private content only lives inside private
-collections.
+Activities are the user's own words, so what no usual one tells gets its own:
+`christmas`, or `paddling-club` for the outings with that club. What has nothing
+in common but being picked goes in a [selection](#selection).
 
-- **A non-private collection** never holds a private member: a private album, a
-  private sub-collection, or media from a private album. `collection import`
-  refuses one, the check reports one, and a non-private smart collection leaves
-  them out.
-- **A private smart collection** holds only private members.
-- **A private manual collection** may list public members: the tag protects the
-  collection, not its contents.
+#### Theme categories
 
-### No Membership Cycles
+A theme is of one **category**, the directory of `collections/themes/` it is in,
+and the [browsable tree](#browsable-tree) shows the themes by category too:
 
-A collection never contains itself, directly or through sub-collections, since
-the browsable tree nests each sub-collection inside its parent and a cycle
-would make it infinite.
+| Category | Its themes | Example |
+|---|---|---|
+| `Celebrations` | holidays and family occasions | `Birthdays` |
+| `Everyday life` | home, work and hobbies | `Life at home` |
+| `Food and parties` | meals, bars, parties and games | `Barbecues` |
+| `Music and shows` | concerts, festivals, theatre | `Concerts` |
+| `Outdoors and sports` | what is done outside, and sports | `Canoe camping` |
+| `People` | family, friends and colleagues | `Family` |
+| `Places and trips` | a place gone back to, and ways of travelling | `Road trips` |
 
-- **`collection import`** refuses a member that would close a cycle.
-- **A smart collection** leaves out any collection that already contains it,
-  as well as another date-derived collection with exactly its range, which
-  would list it back.
-- **The check** reports a manual list that closes one.
+- **There is no other category**, so a typo cannot start one of its own: a theme
+  anywhere else fails the checks and stops `gallery refresh`.
+- **`gallery refresh` creates the seven directories**, so the categories are
+  there to see before they have a theme.
+- **Folders group the themes of a category**, as deep as needed, and the
+  browsable tree has them too. A folder is any directory that is no theme, so
+  make one to get it: `Outdoors and sports/Hikes/By region/Hikes in the Alps`. A
+  theme holds no other theme.
+- **Moving a theme to another category or folder** is moving its directory. What
+  refers to it uses its ID.
+- **A theme's name is its own across all categories**, so a name is enough to
+  tell which theme is meant. The checks report two of one name.
+
+#### Why a refresh does not look at names
+
+An activity was written about the album on purpose, so an album either has it or
+does not. A word in a title is a guess: "Orange" may be a company, a town or a
+fruit. A refresh that acted on it would list albums that do not belong, and
+renaming an album would silently move it from one theme to another.
+
+### Selection
+
+A selection holds what the user picked by hand: images and videos from any
+album, such as the best of a year or the photos to print, and whole albums and
+events, such as those to show to a friend. Each may be in any number of
+selections. Nothing changes its name or its members but the user.
+
+It may say what it is **of**: an event, an era, one period of an era, or a
+theme. It is then shown inside it too, so the best photos of a trip are beside
+the trip's albums, and those of a summer inside that summer. A selection of
+nothing in particular, such as the best photos of all time, is shown only with
+the other selections.
+
+What an event of the selection holds is shown inside that event only, without
+the selections of the event: one of them may be this selection.
+
+### Private Collections
+
+The `[private]` tag keeps an album or a collection out of `browsable/public/`.
+
+- **A public collection may hold anything**, private or not. What is private in
+  it is shown under `browsable/private/` only, and the rest under
+  `browsable/public/`, at the same path. So a selection of the best photos of a
+  trip needs no second one for the private ones.
+- **A private collection is shown under `browsable/private/` only**, with all it
+  holds. What is public in it stays public at its other places.
+- **What a private event holds is private everywhere**, whatever its own name
+  says.
+- **An image or a video is as private as its album**, since it has no tag of its
+  own.
 
 ## GPS Track
 
@@ -730,22 +828,54 @@ outing may have several albums, or none: every outing can be kept.
   once and keeps the answer beside the recording's ID, so nothing has to be
   copied into an album. It reads FIT, GPX, TCX, KML and KMZ. When a watch had
   the wrong activity, the `activities` of the track correct it.
+- **What a track says was done counts for the albums that link to it**, so an
+  album linked to a hike is in the theme that looks for hiking with nothing more
+  to write. A watch also records the walk to a restaurant, so a theme of walks
+  may leave out the albums of a `meal`.
 - **Where a file is put says which albums it is of**, never its time. The
   recordings in the `to-import-gps-tracks/` of an album are linked to it, and to
   the albums of the same series on the same day: a bike ride to the trailhead
   and the hike that follows may be two recordings and three albums. An album
-  without a series gets its own only. A link the user removes stays removed.
-- **No export includes them**: they show where a person lives and goes.
+  without a series gets its own only. An event shows the tracks of its albums. A
+  link the user removes stays removed.
+- **They show where a person lives and goes**, so no export includes them. In
+  `browsable/`, a track is as private as the album that links to it: tag the
+  album `[private]` to keep it out of `public/`.
 
 ## Derived Views
 
 ### Browsable Tree
 
 `gallery refresh` generates `browsable/` at the gallery root: a navigable view
-of the whole gallery, made of relative symlinks. It splits content into
-`public/` and `private/`, files albums by year and collections by year, as
-all-time (dateless) or by chapter, and nests each collection's members inside
-it. It is derived entirely, and rebuilt on every refresh. See
+of the whole gallery, made of relative symlinks. It shows the same albums in
+several places, one for each way of looking for them:
+
+- **`timeline/`**, by year: every event, and every album that is in none. The
+  albums of an event are inside it, so a two-week trip is one entry among the
+  year's others.
+- **`eras/`**, by thread: the eras of one thread side by side, such as every
+  place lived in. An era's titled periods each have a directory; the rest of it
+  is by year.
+- **`themes/`**: each theme, in its category and folders, by year.
+- **`events/`**, by length: one day, a few days, a week or more. A long trip is
+  easy to find without knowing its year. Nested events are listed too. A month
+  or a year alone (`2024-07`) is a date known roughly, so it counts as one day.
+- **`selections/`**: each selection, its images and videos, then its albums and
+  events by year. It is also inside what the selection is of.
+
+The tree has two halves, `public/` and `private/`, and an album is in the
+private one when it, or an event it is in, is private. A private album of a
+public trip is under the same trip in the private half, so nothing is out of
+reach, and `public/` can be shown to anyone. A private era hides itself, not its
+albums: they stay public at their other places.
+
+Each event also shows the **GPS tracks** its albums link to, in the same half as
+the album. An event lists none itself, since its albums already say which outing
+they show.
+
+Inside an event, an album's name leaves out the series when it repeats the
+event's title. Two albums left with one name are numbered `01`, `02` and so on.
+The tree is derived entirely, and rebuilt on every refresh. See
 [internals.md — The `browsable/` Tree](./internals.md#the-browsable-tree).
 
 ### Faces
@@ -841,13 +971,13 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Browsable | `<name>-img/`, `<name>-vid/`: the best variant of each item, rebuilt from the archive |
 | Browsable tree | `browsable/` at the gallery root: symlinked view of albums and collections |
 | Cache | `.photree/cache/`: EXIF timestamps and face data, rebuilt by refresh |
-| Chapter | Smart collection strategy: date-range collections that must not overlap |
 | Cluster | Anonymous set of faces believed to be one person, with a UUID |
-| Collection | Group of albums, media items and collections, referenced by ID |
+| Collection | Event, era or selection: a group of members, referenced by ID |
 | Date collision | Non-private single-day albums on one date that their parts do not tell apart |
 | Derived | `<name>-jpg/`: the browsable images as JPEG |
 | Directory to rebuild | Browsable or derived directory a refresh did not finish rebuilding, marked in the album's `.photree/needs-rebuild/` |
-| Explicit collection | Collection created and deleted by the user |
+| Era | Collection of what started during its periods, such as the years in a city |
+| Event | Collection of the albums, and smaller events, of something that happened |
 | Export profile | Named share directory, layouts and link mode in the config file |
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
 | Full check | The light check plus structure, metadata, integrity, dates and leftovers |
@@ -855,31 +985,31 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | GPS track | Directory of the recordings of one outing; named after its start and what was done |
 | Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
-| Implicit collection | Collection derived from a contiguous album series run |
 | Internal ID | UUID v7 form of an ID, stored in the YAML files |
 | Key | Identifier of a media item within its source: image number or filename stem |
+| Kind | What a collection is, an event, an era or a selection, set by the directory it is in |
 | Light check | Naming rules and date collisions only |
 | Link mode | How a browsable file refers to its archive file: hardlink, symlink or copy |
 | Live Photo | iOS image plus a companion video sharing its image number |
-| Manual collection | Collection whose members the user lists |
 | Media item | One image or video, identified by its key |
 | Media source | Named archive of one person's or device's media within an album |
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
-| Private | `[private]` tag; keeps content in private albums and collections |
+| Period | Dates of a stretch of an era, possibly without an end |
+| Private | `[private]` tag; keeps an album or a collection out of the public browsable tree |
 | Recording | One file of a GPS track, made by a device or an app |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
-| Selection | List of filenames picking iOS items from the Image Capture folder |
-| Series | Album name field grouping contiguous albums into an implicit collection |
+| Selection | Collection of photos, videos, albums and events picked by hand |
+| Selection list | List of filenames picking iOS items from the Image Capture folder |
+| Series | Album name field naming what the album is part of |
 | Share directory | Export destination, marked by a `.photree-share` file |
 | Share layout / album layout | How an export arranges albums / what of each album it copies |
 | Sidecar | `.AAE` file describing iOS edits |
-| Smart collection | Collection whose members `gallery refresh` computes |
 | Split | Cutting an album into several by capture time (`album split`) |
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
 | Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import`. `to-import-gps-tracks`: recordings for the gallery's GPS tracks |
-| Strategy | The rule that selects a collection's members |
 | Stranded | An album or collection left hidden in the staging area by a command that was discarded |
+| Thread | What an era is about: `home`, `occupation`, `lifestyle` or `relationship`; eras of different threads overlap |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
 | Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
 

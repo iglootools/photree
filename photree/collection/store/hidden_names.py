@@ -1,9 +1,9 @@
 """
 Where a collection refresh moves a collection through, hidden from discovery.
 
-A refresh renames implicit collections through
+A refresh renames events through
 ``<gallery>/.photree/staging/moving/<id>/<name>``, so a case-only rename and one
-collection taking another's vacated name both work.
+event taking another's vacated name both work.
 """
 
 from pathlib import Path
