@@ -1166,8 +1166,17 @@ The commands that change albums, and `collection init`,
 `collection metadata set` and the collection imports, end by refreshing the
 gallery holding them (`photree/clihelpers/gallery_refresh.py`), with the cycle
 `gallery refresh` runs (`run_gallery_refresh`), limited to the albums that
-changed. After the albums come the gallery's own steps: face clustering, when
-the gallery has `faces-enabled`, collections, and `browsable/`.
+changed. After the albums come the gallery's own steps, each built from the ones
+before:
+
+1. face clustering, when the gallery has `faces-enabled`;
+2. the GPS tracks: the recordings staged in the albums are filed among them,
+   then each track is read and named;
+3. the collections;
+4. `browsable/`.
+
+The first step that fails stops the refresh and exits 1. A recording that cannot
+be filed, or a track that cannot be read, stops nothing, and exits 1 at the end.
 
 - **Which gallery**: the one found by walking up from each changed album or
   collection, when it is under the gallery's `albums/` or `collections/`. An
@@ -1197,7 +1206,7 @@ the gallery has `faces-enabled`, collections, and `browsable/`.
 
 ### Collection refresh
 
-After the album refresh and face clustering, a gallery refresh checks the
+After the albums, the faces and the GPS tracks, a gallery refresh checks the
 collections, dates the events, and fills the eras and the themes
 (`photree/collection/refresh/`). It never changes what an event or a selection
 lists, nor renames an album. Everything is planned before the first change, and

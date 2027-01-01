@@ -61,7 +61,7 @@ def refresh_cmd(
     ] = False,
 ) -> None:
     """
-    Refresh all derived data, face clusters, and collections for the gallery.
+    Refresh a gallery's albums, face clusters, GPS tracks, collections and browsable/.
 
     The recordings in the to-import-gps-tracks/ of an album become GPS tracks, linked
     to it and to the albums of its series on the same day. The files added to the GPS
