@@ -35,10 +35,10 @@ re-uploaded once taken. That is also why the publish workflows check out with
    `publish` (to PyPI) and `demo` start when it completes. Re-run either with
    `gh workflow run publish.yml -f tag=<tag>` or
    `gh workflow run demo.yml -f tag=<tag>`.
-4. When this is a major release, once its `demo` workflow has succeeded, run
-   `iglootools repo demo upload`. It uploads that recording to asciinema.org,
-   repoints the asciicast embed at the top of `README.md` at it, and commits
-   that change; open a pull request for it, since `main` is protected. CI
+4. When this is a major release, run `iglootools repo demo publish` once it is
+   out. It uploads the recording CI made of it to asciinema.org, and points the
+   asciicast embed at the top of `README.md` at it, through a pull request it
+   merges once green. CI
    cannot publish it: GitHub-hosted runners have no route to asciinema.org (see
    `.github/workflows/demo.yml`). Between major releases, do the same when a
    release visibly changes what the demo shows.
