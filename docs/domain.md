@@ -1289,6 +1289,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 
 | Term | Definition |
 |------|------------|
+| Activity | Word the user writes for what was done, such as `hiking`, in an album, an event or a GPS track; themes look for it |
 | Album | Directory of the media of one event, day or period; named `DATE - Title` |
 | Archive | `ios-<name>/` or `std-<name>/`: originals, edits and sidecars; the source of truth |
 | Archive collision | A key that an import would add to an archive already holding it |
@@ -1305,14 +1306,16 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Event | Collection of the albums, and smaller events, of something that happened |
 | Export profile | Named share directory, layouts and link mode in the config file |
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
+| Filter | What a theme looks for: activities, regions, eras, groups and numbers of people |
 | Full check | The light check plus structure, metadata, integrity, dates and leftovers |
 | Gallery | Root directory holding `albums/`, `collections/` and `gps-tracks/`, marked by `gallery.yaml` |
 | GPS track | Directory of the recordings of one outing; named after its start and what was done |
+| Group | People who were often together, such as a team, listed in the gallery's `people-groups.yaml` |
 | Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Internal ID | UUID v7 form of an ID, stored in the YAML files |
 | Key | Identifier of a media item within its source: image number or filename stem |
-| Kind | What a collection is, an event, an era, a theme or a selection, set by the directory it is in |
+| Kind | Of a collection: event, era, theme or selection, set by the directory it is in. Of an album: `event`, or `miscellaneous` for pictures only kept together, as the user says |
 | Light check | Naming rules and date collisions only |
 | Link mode | How a browsable file refers to its archive file: hardlink, symlink or copy |
 | Live Photo | iOS image plus a companion video sharing its image number |
@@ -1325,6 +1328,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Private | `[private]` tag; keeps an album or a collection out of the public browsable tree |
 | Query | What decides the members of a theme, its filter, and of an era, its periods |
 | Recording | One file of a GPS track, made by a device or an app |
+| Region | Part of the world the user drew in the gallery's `regions.geojson`, for themes to look for |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
 | Selection | Collection of photos, videos, albums and events picked by hand |
 | Selection list | List of filenames picking iOS items from the Image Capture folder |
@@ -1336,6 +1340,8 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
 | Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import`. `to-import-gps-tracks`: recordings for the gallery's GPS tracks |
 | Stranded | An album or collection left hidden in the staging area by a command that was discarded |
+| Suggestion | Guess a `list-*-suggestions` command prints, which fails no check and which nothing applies by itself |
+| Theme | Collection of what keeps coming back, such as a sport, found by its filter |
 | Thread | What an era is about: `home`, `occupation`, `lifestyle` or `relationship`; eras of different threads overlap |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
 | Variant | One file of a media item: original, edited, sidecar, browsable, JPEG |
