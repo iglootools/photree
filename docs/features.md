@@ -221,16 +221,21 @@ content beyond the flat album structure.
 
 Keep the GPS recordings of your outings beside the albums, in `gps-tracks/`.
 
-- One directory per outing, holding every recording of it, in any format,
-  in a directory per device or app (`oregon-550/`, `strava/`)
+- One directory per outing, holding every recording of it: FIT, GPX,
+  TCX, KML or KMZ
+- What was done, when, how far and how high, read from the recordings
 - An ID for each track and each recording, so an album's
   `.photree/curated/activities.yaml` can link to them
-- **`gps-track import`**, **`gps-tracks import`**: Import the recordings of a
-  track's `to-import-<source>/` directories, as for an album's photos; or copy
-  one file, with `--source`
+- **`gps-tracks import`**: Copy recordings into the gallery, or a ZIP file of
+  them, each into a track named after its start, activity, duration, distance
+  and climb; one the gallery has already is left out
+- **`to-import-gps-tracks/`** in an album: `gallery import` and
+  `gallery refresh` import the recordings it holds, and link them to the album
+  and to those of its series on the same day
 - **`gps-track init`**, **`gps-tracks init`**: Give an ID to tracks made by hand
-- **`gps-track refresh`**, **`gps-tracks refresh`**: Give an ID to the files
-  added since; `gallery refresh` does it too
+- **`gps-track refresh`**, **`gps-tracks refresh`**: Read the files added
+  since and give them an ID; for a gallery, name the tracks after them. `gallery
+  refresh` does it too
 - **`gps-track check`**, **`gps-tracks check`**: Check names, files and IDs;
   `gallery check` also checks the links from the albums
 - **`gps-track show`**, **`gallery list-gps-tracks`**: Show the IDs, as text or

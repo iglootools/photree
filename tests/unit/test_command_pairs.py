@@ -33,6 +33,7 @@ SEVERAL_ONLY: dict[tuple[str, str], str] = {
     ("albums", "list"): "lists several",
     ("albums", "merge"): "makes one album of several: `album split` is the reverse",
     ("albums", "rename-from-csv"): "reads the new names of several from one file",
+    ("gps-tracks", "import"): "finds the track of each recording, which may be new",
 }
 """The commands on several alone, and why one has no use for them."""
 

@@ -11,6 +11,7 @@ from photree.foundation.name_rules import (
     has_unportable_ending,
     is_device_name,
     normalize_text,
+    replace_unportable_characters,
 )
 
 _CASES = [
@@ -75,6 +76,7 @@ class TestPortableNames:
         text = f"A {character} B {character}"
 
         assert find_unportable_characters(text) == (character,)
+        assert replace_unportable_characters(text, "-") == "A - B -"
 
     def test_other_punctuation_is_portable(self) -> None:
         text = "Bien sympa ! A, B & C (d) [e] #1 + 'f' → ¡g! 5% ~ $ ; ="

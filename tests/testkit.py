@@ -1,6 +1,7 @@
 """Factories for the files, albums, galleries and collections the tests set up."""
 
 from collections.abc import Mapping, Sequence
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import TypedDict, Unpack
 
@@ -28,8 +29,10 @@ from photree.foundation.ids import AlbumId, CollectionId
 from photree.foundation.layout import ALBUMS_DIR, COLLECTIONS_DIR, GPS_TRACKS_DIR
 from photree.foundation.linking import LinkMode
 from photree.foundation.staging import is_staged
+from photree.gps_track.naming import compute_gps_track_name, format_start
 from photree.gps_track.recordings import init_gps_track
 from photree.gps_track.store.protocol import GpsTrackMetadata
+from tests.gps_files import write_fit, write_gpx
 
 
 def write_file(path: Path, content: str = "data") -> None:
@@ -271,18 +274,35 @@ def make_gallery_collection(
     return make_collection(gallery / COLLECTIONS_DIR / name[:4], name, **fields)
 
 
+HIKE_START = datetime(2024, 7, 14, 7, 30, tzinfo=timezone(timedelta(hours=-6)))
+
+
+def write_recording(path: Path, start: datetime = HIKE_START) -> Path:
+    """Write a hike that starts at *start* in Calgary, in the format of *path*."""
+    return (write_fit if path.suffix == ".fit" else write_gpx)(path, start)
+
+
 def make_gps_track(
     gallery: Path,
-    name: str,
+    start: datetime | None = None,
     *,
-    files: Sequence[str] = ("oregon-550/lake.gpx",),
+    files: Sequence[str] = ("lake.gpx",),
 ) -> tuple[Path, GpsTrackMetadata]:
-    """Create an initialized GPS track in the gallery's ``gps-tracks/<year>/``."""
-    gps_track_dir = gallery / GPS_TRACKS_DIR / name[:4] / name
+    """
+    Create an initialized GPS track in the gallery's ``gps-tracks/<year>/``.
+
+    Each of *files* is a hike from *start*, by default :data:`HIKE_START`.
+    """
+    start = start or HIKE_START
+    year_dir = gallery / GPS_TRACKS_DIR / f"{start:%Y}"
+    gps_track_dir = year_dir / format_start(start)
     gps_track_dir.mkdir(parents=True)
     for file in files:
-        write_file(gps_track_dir / file)
-    return gps_track_dir, init_gps_track(gps_track_dir)
+        write_recording(gps_track_dir / file, start)
+    metadata = init_gps_track(gps_track_dir)
+    named = year_dir / (compute_gps_track_name(metadata) or gps_track_dir.name)
+    gps_track_dir.rename(named)
+    return named, metadata
 
 
 def tree_snapshot(root: Path) -> dict[str, str]:

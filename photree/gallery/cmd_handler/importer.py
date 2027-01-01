@@ -25,6 +25,7 @@ from photree.gallery.importer import (
     plan_album_import,
     planned_import_result,
 )
+from photree.gps_track.links import add_gps_links
 
 
 class UnexecutablePlanError(ValueError):
@@ -71,7 +72,11 @@ def _execute_plan(
             with pipeline.stage(stage):
                 pass
         return planned_import_result(steps)
-    return carry_out_album_import(steps, gallery_dir, pipeline)
+    result = carry_out_album_import(steps, gallery_dir, pipeline)
+    # As part of importing the album: what undoes one undoes the other.
+    if plan.gps_links:
+        add_gps_links(result.target_dir, plan.gps_links)
+    return result
 
 
 def _plan_steps(plan: AlbumPlan, gallery_dir: Path) -> AlbumImportSteps:

@@ -4,10 +4,11 @@ Human-readable rendering of GPS track issues and refreshes.
 Formatters return unindented lines, the caller indents.
 """
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable
 from pathlib import Path
 
 from photree.album.output import format_naming_issue
+from photree.album.store.curated import CuratedLayoutError
 from photree.common.fs import relative_path
 from photree.common.output.formatting import (
     CHECK,
@@ -17,6 +18,7 @@ from photree.common.output.formatting import (
     markup_escape,
 )
 from photree.foundation.layout import PHOTREE_DIR
+from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.output import format_metadata_problem
 from photree.gps_track.check import (
     GpsTrackCheckResult,
@@ -27,13 +29,13 @@ from photree.gps_track.id import (
     format_gps_recording_external_id,
     format_gps_track_external_id,
 )
-from photree.gps_track.importer import (
-    RecordingImportErrorKind,
-    RecordingImportPlan,
-    RecordingImportProblem,
-)
+from photree.gps_track.parsing.protocol import RecordingError, RecordingErrorKind
 from photree.gps_track.recordings import GpsTrackRefresh, RefreshStatus
-from photree.gps_track.store.protocol import GPS_TRACK_YAML
+from photree.gps_track.store.protocol import (
+    GPS_TRACK_YAML,
+    GpsRecording,
+    GpsTrackMetadata,
+)
 
 _METADATA_FILE = f"{PHOTREE_DIR}/{GPS_TRACK_YAML}"
 
@@ -63,12 +65,12 @@ def format_gps_track_issue(issue: GpsTrackIssue, cwd: Path) -> str:
             return f"{issue.text} is gone, but {_METADATA_FILE} lists it"
         case GpsTrackIssueKind.UNREGISTERED_FILE:
             return f"{issue.text} has no ID"
+        case GpsTrackIssueKind.UNREADABLE_FILE:
+            return f"{issue.text} is not a recording photree can read"
         case GpsTrackIssueKind.MISPLACED_FILE:
-            return f"{issue.text} is not in a source directory"
-        case GpsTrackIssueKind.SOURCE_NAME:
-            return f"{issue.text}/ is not named after a source, such as oregon-550"
-        case GpsTrackIssueKind.DATE_COLLISION:
-            return f"same day as {others}, with no part number to tell them apart"
+            return f"{issue.text} is in a directory inside the track"
+        case GpsTrackIssueKind.OTHER_NAME:
+            return f'its recordings give it the name "{issue.text}"'
         case GpsTrackIssueKind.DUPLICATE_ID:
             return f"{issue.text} is also the ID of {others}"
 
@@ -89,8 +91,7 @@ def format_gps_track_result(result: GpsTrackCheckResult, cwd: Path) -> str:
 
 _SUGGESTIONS = {
     GpsTrackIssueKind.NAMING: (
-        'Name the directory "YYYY-MM-DD", "YYYY-MM-DD - Title" or '
-        '"YYYY-MM-DD - 01 - Title".'
+        "Run 'photree gps-tracks refresh' to name the tracks after their recordings."
     ),
     GpsTrackIssueKind.NO_METADATA: (
         "Run 'photree gps-tracks init' to give an ID to the tracks that have none."
@@ -102,17 +103,16 @@ _SUGGESTIONS = {
     GpsTrackIssueKind.UNREGISTERED_FILE: (
         "Run 'photree gps-tracks refresh' to give an ID to the new files."
     ),
+    GpsTrackIssueKind.UNREADABLE_FILE: (
+        "Export the recording again as FIT, GPX, TCX, KML or KMZ, with the times of "
+        "its points, then run 'photree gps-tracks refresh'."
+    ),
     GpsTrackIssueKind.MISPLACED_FILE: (
-        "Move the file into a directory named after the device or app it is from, "
-        "such as oregon-550/, then run 'photree gps-tracks refresh'."
+        "Move the file into the track's own directory, then run 'photree gps-tracks "
+        "refresh'."
     ),
-    GpsTrackIssueKind.SOURCE_NAME: (
-        "Rename the directory to a kebab-case name, and its recordings' paths in "
-        f"{_METADATA_FILE} with it."
-    ),
-    GpsTrackIssueKind.DATE_COLLISION: (
-        'Number the tracks of one day: "YYYY-MM-DD - 01 - Title", '
-        '"YYYY-MM-DD - 02 - Title".'
+    GpsTrackIssueKind.OTHER_NAME: (
+        "Run 'photree gps-tracks refresh' to name the tracks after their recordings."
     ),
     GpsTrackIssueKind.DUPLICATE_ID: (
         f"Delete {_METADATA_FILE} from the copy, then run 'photree gps-tracks init'."
@@ -130,9 +130,17 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
     """Return the line, as Rich markup, saying what a refresh did to one track."""
     path = markup_escape(relative_path(refresh.gps_track_dir, cwd))
     files = markup_escape(", ".join(refresh.files))
+    changes = [
+        *([f"ID given to {files}"] if refresh.files else []),
+        *(
+            [f"read {markup_escape(', '.join(refresh.read_files))}"]
+            if refresh.read_files
+            else []
+        ),
+    ]
     match refresh.status:
         case RefreshStatus.UPDATED:
-            return f"{CHECK} {path}: ID given to {files}"
+            return f"{CHECK} {path}: {', '.join(changes)}"
         case RefreshStatus.UNCHANGED:
             return f"{CHECK} {path}"
         case RefreshStatus.NOT_INITIALIZED:
@@ -148,81 +156,84 @@ def format_gps_track_refresh(refresh: GpsTrackRefresh, cwd: Path) -> str:
             return f"{CROSS} {path}: {_METADATA_FILE} {markup_escape(problem)}"
 
 
-def format_gps_refresh_report(
-    refreshes: Sequence[GpsTrackRefresh],
-    cwd: Path,
-) -> str:
-    """Return a refresh's summary and the tracks not left unchanged, as Rich markup."""
-    added = sum(len(r.files) for r in refreshes if r.status is RefreshStatus.UPDATED)
-    return "\n".join(
-        [
-            f"{len(refreshes)} GPS track(s), {added} new recording(s)",
-            *(
-                indent(format_gps_track_refresh(r, cwd))
-                for r in refreshes
-                if r.status is not RefreshStatus.UNCHANGED
-            ),
-        ],
-    )
-
-
 def format_unfiled_file(file: Path, cwd: Path) -> str:
     """Return the line, as Rich markup, for a file that is in no GPS track."""
     return (
         f"{CROSS} {markup_escape(relative_path(file, cwd))}: not in a GPS track; "
-        "move it into a directory of its own, or run 'photree gps-track import'"
+        "import it with 'photree gps-tracks import', then delete it"
     )
 
 
-def format_recording_import_problem(problem: RecordingImportProblem, cwd: Path) -> str:
-    """Return the one-line message for a reason not to import, with its fix."""
-    path = relative_path(problem.path, cwd)
-    match problem.kind:
-        case RecordingImportErrorKind.TRACK_NAME:
-            reason = (
-                format_naming_issue(problem.naming_issue)
-                if problem.naming_issue is not None
-                else "name breaks the naming convention"
-            )
-            return f'{path}: {reason}; use "YYYY-MM-DD", or "YYYY-MM-DD - Title"'
-        case RecordingImportErrorKind.SOURCE_NAME:
-            return (
-                f'{path}: name it "to-import-<source>", with a kebab-case source '
-                "such as oregon-550"
-            )
-        case RecordingImportErrorKind.NOTHING_STAGED:
-            return f"{path}: nothing to import; put files in its to-import-<source>/"
-        case RecordingImportErrorKind.NOT_A_RECORDING:
-            return f"{path}: not a visible file, so it would be left out"
-        case RecordingImportErrorKind.EXISTS:
-            return f"{path}: the source has a file of that name; rename this one"
-
-
-def format_recording_import(plan: RecordingImportPlan, cwd: Path) -> str:
-    """Return the track an import fills, its ID, and each recording with its own."""
-    ids = {file: i for i, file in plan.metadata.recordings.items()}
-    return "\n".join(
+def format_recording_facts(recording: GpsRecording) -> str:
+    """Return what a recording says, on one line, empty when it was not read."""
+    if recording.start is None or recording.end is None:
+        return ""
+    return ", ".join(
         [
-            (
-                f"{relative_path(plan.gps_track_dir, cwd)} "
-                f"({format_gps_track_external_id(plan.metadata.id)})"
-            ),
+            f"{recording.start:%Y-%m-%d %H:%M} to {recording.end:%Y-%m-%d %H:%M}",
+            *([" and ".join(recording.activities)] if recording.activities else []),
             *(
-                indent(
-                    f"{r.relative_file} "
-                    f"({format_gps_recording_external_id(ids[r.relative_file])})",
-                )
-                for r in plan.recordings
+                [f"{recording.distance_km} km"]
+                if recording.distance_km is not None
+                else []
             ),
+            *([f"{recording.climb_m} m up"] if recording.climb_m is not None else []),
+            *([recording.source] if recording.source is not None else []),
         ],
     )
 
 
-def format_planned_import(plan: RecordingImportPlan, cwd: Path) -> str:
-    """Return the track an import would fill, and each recording, without IDs."""
-    return "\n".join(
-        [
-            str(relative_path(plan.gps_track_dir, cwd)),
-            *(indent(r.relative_file) for r in plan.recordings),
-        ],
+def format_gps_track_contents(metadata: GpsTrackMetadata) -> list[str]:
+    """Return the lines that describe a track: its ID, its recordings and its notes."""
+    return [
+        f"id: {format_gps_track_external_id(metadata.id)}",
+        *([f"title: {metadata.title}"] if metadata.title is not None else []),
+        *(
+            [f"activities: {', '.join(metadata.activities)}"]
+            if metadata.activities is not None
+            else []
+        ),
+        *(
+            line
+            for recording_id, recording in metadata.recordings.items()
+            for facts in [format_recording_facts(recording)]
+            for line in (
+                f"{recording.file}: {format_gps_recording_external_id(recording_id)}",
+                *([indent(facts)] if facts else []),
+            )
+        ),
+    ]
+
+
+def format_recording_error(error: RecordingError, cwd: Path) -> str:
+    """Return the one-line message for a file that is no recording, with its fix."""
+    path = relative_path(error.path, cwd)
+    match error.kind:
+        case RecordingErrorKind.UNKNOWN_FORMAT:
+            return f"{path}: not a FIT, GPX, TCX, KML or KMZ file"
+        case RecordingErrorKind.MALFORMED:
+            return f"{path}: damaged, or not what its extension says; export it again"
+        case RecordingErrorKind.NO_TIME:
+            return (
+                f"{path}: does not say when it was recorded, as a planned route; "
+                "export the activity itself"
+            )
+        case RecordingErrorKind.OTHER_FILES:
+            return (
+                f"{path}: holds files that are not recordings; extract it, and "
+                "import the recordings"
+            )
+
+
+def format_link_obstacle(
+    error: InvalidMetadataError | CuratedLayoutError,
+    cwd: Path,
+) -> str:
+    """Return why an album cannot get a link to a GPS track, with the fix."""
+    path = relative_path(error.path, cwd)
+    return (
+        f"{path}: {format_metadata_problem(error)}; fix it, then refresh the gallery"
+        if isinstance(error, InvalidMetadataError)
+        else f"{path}: no link can be added to its 'recorded' list without rewriting "
+        "it; write one entry per line, then refresh the gallery"
     )

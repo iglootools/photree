@@ -710,23 +710,31 @@ would make it infinite.
 A GPS track is a directory for one outing, such as a hike, holding every
 recording of it: the file of a GPS receiver, and perhaps the same hike exported
 from an app, in another format. A gallery keeps them beside its albums, since an
-outing may have several albums, or none.
+outing may have several albums, or none: every outing can be kept.
 
-- **Its name** is `YYYY-MM-DD[ - PART][ - Title]`. The date is the day the
-  outing started, however long it lasted. The part number (`01`, `02`) tells
-  apart the outings of one day, which must all have one. The title follows the
-  rules of [Portable Names](#portable-names).
-- **Each source has a directory**, named after the device or app its recordings
-  are from: `oregon-550/`, `strava/`. The files in it keep the names they had.
-  The sources of a track are meant to record the same outing; a different one
-  gets a track of its own.
+- **Its name says what the recordings do**:
+  `20240714T133000Z - hiking - 6h40 - 13.4km - 980m` started on July 14 at 13:30
+  UTC, lasted 6 h 40 min from start to end, and went up 980 m in all. What the
+  recordings do not say is left out. A refresh writes the name again when they,
+  or the activities, change, so it needs no upkeep. The user's own words go in
+  the `title` of its metadata.
+- **Its recordings are the files of its directory**, under the names they had.
+  They record the same outing: an import puts a recording that starts at the
+  same second as another beside it, and any other in a track of its own.
 - **The track and each recording have an ID.** A curated file can then say
   which outing an album shows, or which recording a figure comes from. In an
   album's `.photree/curated/activities.yaml`, the `gps-track` of an entry of the
   `recorded` list holds such an ID, and `gallery check` reports one that leads
   nowhere.
-- **photree reads no recording.** It keeps the files as they are, whatever their
-  format, and does not compare their dates to the album's.
+- **Each recording says what was done, when, and how far.** photree reads it
+  once and keeps the answer beside the recording's ID, so nothing has to be
+  copied into an album. It reads FIT, GPX, TCX, KML and KMZ. When a watch had
+  the wrong activity, the `activities` of the track correct it.
+- **Where a file is put says which albums it is of**, never its time. The
+  recordings in the `to-import-gps-tracks/` of an album are linked to it, and to
+  the albums of the same series on the same day: a bike ride to the trailhead
+  and the hike that follows may be two recordings and three albums. An album
+  without a series gets its own only. A link the user removes stays removed.
 - **No export includes them**: they show where a person lives and goes.
 
 ## Derived Views
@@ -844,7 +852,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | External ID | `<type>_<base58>` form of an ID, shown and accepted by the CLI |
 | Full check | The light check plus structure, metadata, integrity, dates and leftovers |
 | Gallery | Root directory holding `albums/`, `collections/` and `gps-tracks/`, marked by `gallery.yaml` |
-| GPS track | Directory of the recordings of one outing; named `YYYY-MM-DD - Title` |
+| GPS track | Directory of the recordings of one outing; named after its start and what was done |
 | Image Capture folder | Where macOS Image Capture exported an iPhone's files; the source of iOS imports |
 | Image number | Digits of an iOS filename (`0410` in `IMG_E0410.HEIC`); the key of iOS items |
 | Implicit collection | Collection derived from a contiguous album series run |
@@ -859,7 +867,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Merge | Moving the media of several albums into the first one listed (`albums merge`) |
 | Part | Two-digit number splitting one day into several albums |
 | Private | `[private]` tag; keeps content in private albums and collections |
-| Recording | One file of a GPS track, in the directory of the device or app it is from |
+| Recording | One file of a GPS track, made by a device or an app |
 | Reimport | `gallery import --reimport`: replacing an album's media, keeping its IDs |
 | Selection | List of filenames picking iOS items from the Image Capture folder |
 | Series | Album name field grouping contiguous albums into an implicit collection |
@@ -869,7 +877,7 @@ of the gallery. See [internals.md — Link modes](./internals.md#link-modes).
 | Smart collection | Collection whose members `gallery refresh` computes |
 | Split | Cutting an album into several by capture time (`album split`) |
 | Staging area | `<gallery>/.photree/staging/`: where photree builds and parks albums and collections it moves |
-| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import` |
+| Staging entry | `to-import-{ios,std}-<name>`: the user's input to `album import`. `to-import-gps-tracks`: recordings for the gallery's GPS tracks |
 | Strategy | The rule that selects a collection's members |
 | Stranded | An album or collection left hidden in the staging area by a command that was discarded |
 | Unfinished command | A command that was killed, or whose changes could not be undone: it is resumed or rolled back before another changes files |
