@@ -401,7 +401,7 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
       people.yaml           the people the albums name: ID, name, nicknames
       people-groups.yaml    the groups of people: name, people, at-least
       regions.geojson       the regions the themes can look for
-    faces/                  face clustering data (see Face Clustering)
+    faces/                  face clustering data (see Face clustering)
     staging/                what an import, refresh or rename is building or
                             moving (see Build hidden, then rename into place)
     command.lock            present while a command runs (see The command log)
@@ -474,9 +474,9 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
       people.yaml           who was there, by ID
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
-      exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
+      exif/main.yaml        EXIF timestamps (see EXIF cache)
       bounds.yaml           the box around the located files (see Album bounds)
-      faces/main.npz        face data (see Face Detection)
+      faces/main.npz        face data (see Face detection)
       faces/main.yaml
       faces/main-thumbs/
   to-import-ios-main/       iOS selection for media source "main" (input)
@@ -818,6 +818,7 @@ browsable/
       <selection>/
         images/<album> - <media source> - <file>.jpg
         videos/<album> - <media source> - <file>.mov
+        <YYYY>/…                    its albums and events, as in the timeline
   private/
     (the same)
 ```
