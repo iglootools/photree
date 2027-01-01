@@ -26,13 +26,19 @@ from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules
 
 GALLERY_YAML = "gallery.yaml"
 
+LINK_MODE_DESCRIPTION = (
+    "How refresh and import create the browsable files: hardlink, symlink, or "
+    "copy. Exports do not use it."
+)
+"""What ``link-mode`` decides, for the field and the options that set it."""
+
 
 class GalleryMetadata(PhotreeModel):
     """Gallery-wide metadata stored in ``.photree/gallery.yaml``."""
 
     link_mode: LinkMode = Field(
         default=LinkMode.HARDLINK,
-        description="Default link mode for refresh and other link-mode operations.",
+        description=LINK_MODE_DESCRIPTION,
     )
     faces_enabled: bool = Field(
         default=True,

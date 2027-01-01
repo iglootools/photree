@@ -401,7 +401,7 @@ A gallery is the directory holding `.photree/gallery.yaml`, created by
       people.yaml           the people the albums name: ID, name, nicknames
       people-groups.yaml    the groups of people: name, people, at-least
       regions.geojson       the regions the themes can look for
-    faces/                  face clustering data (see Face Clustering)
+    faces/                  face clustering data (see Face clustering)
     staging/                what an import, refresh or rename is building or
                             moving (see Build hidden, then rename into place)
     command.lock            present while a command runs (see The command log)
@@ -474,9 +474,9 @@ std differ, is in [domain.md — Media Source](./domain.md#media-source).
       people.yaml           who was there, by ID
     needs-rebuild/          markers for this album's browsable dirs to rebuild
     cache/                  derived, safe to delete
-      exif/main.yaml        EXIF timestamps (see EXIF Timestamp Cache)
+      exif/main.yaml        EXIF timestamps (see EXIF cache)
       bounds.yaml           the box around the located files (see Album bounds)
-      faces/main.npz        face data (see Face Detection)
+      faces/main.npz        face data (see Face detection)
       faces/main.yaml
       faces/main-thumbs/
   to-import-ios-main/       iOS selection for media source "main" (input)
@@ -713,9 +713,9 @@ videos: []
 | `images` | list[string] | image IDs |
 | `videos` | list[string] | video IDs |
 
-An event, an era and a theme use the first two lists, and a selection the last
-two; see [domain.md — Collection](./domain.md#collection). The era's lists are
-written by `gallery refresh`. An era also has:
+An event and an era use the first two lists, a selection uses all four, and a
+theme uses none; see [domain.md — Collection](./domain.md#collection). The era's
+lists are written by `gallery refresh`. An era also has:
 
 | Field | Type | Description |
 |---|---|---|
@@ -818,6 +818,7 @@ browsable/
       <selection>/
         images/<album> - <media source> - <file>.jpg
         videos/<album> - <media source> - <file>.mov
+        <YYYY>/…                    its albums and events, as in the timeline
   private/
     (the same)
 ```
@@ -1166,8 +1167,17 @@ The commands that change albums, and `collection init`,
 `collection metadata set` and the collection imports, end by refreshing the
 gallery holding them (`photree/clihelpers/gallery_refresh.py`), with the cycle
 `gallery refresh` runs (`run_gallery_refresh`), limited to the albums that
-changed. After the albums come the gallery's own steps: face clustering, when
-the gallery has `faces-enabled`, collections, and `browsable/`.
+changed. After the albums come the gallery's own steps, each built from the ones
+before:
+
+1. face clustering, when the gallery has `faces-enabled`;
+2. the GPS tracks: the recordings staged in the albums are filed among them,
+   then each track is read and named;
+3. the collections;
+4. `browsable/`.
+
+The first step that fails stops the refresh and exits 1. A recording that cannot
+be filed, or a track that cannot be read, stops nothing, and exits 1 at the end.
 
 - **Which gallery**: the one found by walking up from each changed album or
   collection, when it is under the gallery's `albums/` or `collections/`. An
@@ -1197,7 +1207,7 @@ the gallery has `faces-enabled`, collections, and `browsable/`.
 
 ### Collection refresh
 
-After the album refresh and face clustering, a gallery refresh checks the
+After the albums, the faces and the GPS tracks, a gallery refresh checks the
 collections, dates the events, and fills the eras and the themes
 (`photree/collection/refresh/`). It never changes what an event or a selection
 lists, nor renames an album. Everything is planned before the first change, and
@@ -1775,8 +1785,9 @@ as fully imported.
 
 ### Moving and removing media
 
-`album mv-media` moves media items, with all their variants, between media
-sources of the same type, in one album or two:
+`album mv-media` moves media items, with all their variants, from one album to
+the media source of the same name in another. It refuses when that source has
+the other type there, or has one of the items already:
 
 - **It reads both albums' `media-ids` before moving any file**, and refuses
   when either cannot be read.

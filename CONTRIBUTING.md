@@ -30,7 +30,7 @@ describes.
 - [docs/domain.md](docs/domain.md) — understand galleries, albums, media
   sources, collections, naming conventions, IDs, and Image Capture variants
 - [docs/architecture.md](docs/architecture.md) — understand how the code is
-  organized: the modules, the layering and the execution flow
+  organized: the modules, the layering and where each concern lives
 - [docs/internals.md](docs/internals.md) — understand the on-disk layout, the
   metadata formats, and the refresh and import algorithms
 

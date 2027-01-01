@@ -39,8 +39,8 @@ database.
   (MEGAsync, Syncthing, etc.) or external drives
 - **Back up to external volumes** with full album structure (originals + edits +
   sidecars) using symlinks or hardlinks to save disk space
-- **Verify album integrity** with checksums and structural validation, with
-  actionable fix suggestions
+- **Verify album integrity**: structure, names and dates, and copied browsable
+  files compared byte by byte with the archive, with actionable fix suggestions
 
 ## Non-Goals
 

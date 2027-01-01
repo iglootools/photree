@@ -330,7 +330,8 @@ Validates all albums in the gallery. photree uses two validation levels:
 - **Light check** (naming only) — validates album directory names and date
   collisions. Used automatically as a gate before `gallery refresh`,
   `gallery import`, `album import` and `albums import`.
-- **Full check** — includes structure, integrity, checksums, EXIF dates,
+- **Full check** — includes structure, integrity (copied browsable files are
+  compared with the archive byte by byte), EXIF dates,
   cross-album collision detection, and what an interrupted run left behind: what
   needs fixing (a directory a refresh did not finish rebuilding, a command that
   did not finish, an album or a collection left hidden in `.photree/staging/`)
@@ -349,7 +350,7 @@ photree gallery check
 # Check a specific gallery
 photree gallery check -g ~/Pictures/gallery
 
-# Disable checksum verification for faster checks
+# Compare copied files by size only, for faster checks
 photree gallery check --no-checksum
 
 # Treat warnings as errors
@@ -448,7 +449,7 @@ has:
 
 ```bash
 photree gallery list-metadata-suggestions
-photree gallery list-albums --output csv --output-file albums.csv
+photree gallery list-albums --output csv --file albums.csv
 ```
 
 To keep the list of activities short, look at those in use and merge the ones

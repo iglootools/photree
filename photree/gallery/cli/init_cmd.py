@@ -13,6 +13,7 @@ from photree.clihelpers.resolution import format_gallery_flag
 from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run, indent
+from photree.foundation.gallery_metadata import LINK_MODE_DESCRIPTION
 from photree.foundation.linking import LinkMode
 from photree.gallery.cli.app import app
 from photree.gallery.settings import (
@@ -41,7 +42,7 @@ def init_cmd(
         LinkMode,
         typer.Option(
             "--link-mode",
-            help="Default link mode for refresh and other link-mode operations.",
+            help=LINK_MODE_DESCRIPTION,
         ),
     ] = LinkMode.HARDLINK,
     *,

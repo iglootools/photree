@@ -328,7 +328,7 @@ $ photree album import [OPTIONS]
 * `-a, --album-dir <dir>`: Album directory (with to-import-{ios,std}-&lt;name&gt; staging dirs).  [default: .]
 * `-s, --source <dir>`: Image Capture output directory. Overrides config and default.
 * `--config <path>`: Path to config file.
-* `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--link-mode <copy|hardlink|symlink>`: How to create the browsable files: hardlink, symlink, or copy (default: the gallery&#x27;s link-mode, or hardlink outside a gallery).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `-f, --force`: Skip preflight checks on the source directory.
@@ -777,7 +777,7 @@ $ photree albums import [OPTIONS]
 * `-a, --album-dir <list[Path]>`: Album directory to import (repeatable).
 * `-s, --source <dir>`: Image Capture output directory. Overrides config and default.
 * `--config <path>`: Path to config file.
-* `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--link-mode <copy|hardlink|symlink>`: How to create the browsable files: hardlink, symlink, or copy (default: the gallery&#x27;s link-mode, or hardlink outside a gallery).
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `-f, --force`: Skip preflight checks on the source directory.
@@ -1507,7 +1507,7 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `list-name-suggestions`: List the album names worth a look, and...
 * `list-regions`: List the regions a theme can look for,...
 * `list-theme-suggestions`: List the albums and events whose names...
-* `refresh`: Refresh all derived data, face clusters,...
+* `refresh`: Refresh a gallery&#x27;s albums, face clusters,...
 * `rename-activity`: Give an activity another name, or merge it...
 * `rename-collection`: Give a collection another title, and keep...
 * `rename-from-csv`: Rename albums from a CSV file (from...
@@ -1670,7 +1670,7 @@ $ photree gallery import-all [OPTIONS]
 * `-d, --dir <dir>`: Base directory to scan for album subdirectories.
 * `-a, --album-dir <list[Path]>`: Album directory to import (repeatable).
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
-* `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--link-mode <copy|hardlink|symlink>`: How to create the browsable files: hardlink, symlink, or copy (default: the gallery&#x27;s link-mode, or hardlink outside a gallery).
 * `--event <str>`: Title or ID of the event to put every new album in, instead of the one of its series. &#x27;Iceland/Glacier days&#x27; nests the second in the first. An event of that title at most a week away is used, else one is created. An ID, from &#x27;photree gallery list-collections&#x27;, is that event whatever its dates.
 * `--event-activity <list[str]>`: Activity to give the event of --event, the first of nested ones, such as trip (repeatable). The themes of that activity show the event.
 * `--selection <list[str]>`: Name or ID of an existing selection, to add every new album to (repeatable).
@@ -1704,7 +1704,7 @@ $ photree gallery import [OPTIONS]
 
 * `-a, --album-dir <dir>`: Album directory to import into the gallery.  [required]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
-* `--link-mode <copy|hardlink|symlink>`: How to create main files: hardlink (default), symlink, or copy.
+* `--link-mode <copy|hardlink|symlink>`: How to create the browsable files: hardlink, symlink, or copy (default: the gallery&#x27;s link-mode, or hardlink outside a gallery).
 * `--event <str>`: Title or ID of the event to put every new album in, instead of the one of its series. &#x27;Iceland/Glacier days&#x27; nests the second in the first. An event of that title at most a week away is used, else one is created. An ID, from &#x27;photree gallery list-collections&#x27;, is that event whatever its dates.
 * `--event-activity <list[str]>`: Activity to give the event of --event, the first of nested ones, such as trip (repeatable). The themes of that activity show the event.
 * `--selection <list[str]>`: Name or ID of an existing selection, to add every new album to (repeatable).
@@ -1729,7 +1729,7 @@ $ photree gallery init [OPTIONS]
 **Options**:
 
 * `-g, --gallery-dir <dir>`: Gallery root directory.  [default: .]
-* `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.  [default: hardlink]
+* `--link-mode <copy|hardlink|symlink>`: How refresh and import create the browsable files: hardlink, symlink, or copy. Exports do not use it.  [default: hardlink]
 * `-n, --dry-run`: Print what would happen without modifying files.
 * `--help`: Show this message and exit.
 
@@ -1934,7 +1934,7 @@ $ photree gallery list-theme-suggestions [OPTIONS]
 
 ### `photree gallery refresh`
 
-Refresh all derived data, face clusters, and collections for the gallery.
+Refresh a gallery&#x27;s albums, face clusters, GPS tracks, collections and browsable/.
 
 The recordings in the to-import-gps-tracks/ of an album become GPS tracks, linked
 to it and to the albums of its series on the same day. The files added to the GPS
@@ -2177,7 +2177,7 @@ $ photree gallery metadata set [OPTIONS]
 **Options**:
 
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
-* `--link-mode <copy|hardlink|symlink>`: Default link mode for refresh and other link-mode operations.
+* `--link-mode <copy|hardlink|symlink>`: How refresh and import create the browsable files: hardlink, symlink, or copy. Exports do not use it.
 * `--faces-enabled / --no-faces-enabled`: Enable or disable face detection and clustering when refresh and import build an album&#x27;s derived data. detect-faces and cluster-faces still run when asked.
 * `--face-cluster-threshold <float>`: Cosine distance threshold for face clustering (0.0-1.0).
 * `--name-replacement FROM=TO`: Words to replace in album and collection names, such as &#x27;National Park=NP&#x27; (repeatable). An empty TO removes the replacement.
