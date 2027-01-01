@@ -258,6 +258,7 @@ class TestLoadConfig:
             "unknown",
             "bad",
         )
+        assert isinstance(error.__cause__, ValueError)
 
     def test_profile_invalid_album_layout_raises(self, tmp_path: Path) -> None:
         error = _load_error(

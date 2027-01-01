@@ -194,14 +194,14 @@ def _enum[E: StrEnum](
     value = _optional_str(raw, key, field=key, profile=profile)
     try:
         return from_kebab(enum_cls, value) if value is not None else default
-    except ValueError:
+    except ValueError as error:
         raise ConfigError(
             ConfigErrorKind.INVALID_VALUE,
             field=key,
             value=value,
             profile=profile,
             expected=", ".join(f'"{kebab(e)}"' for e in enum_cls),
-        ) from None
+        ) from error
 
 
 def _reject_unknown_keys(
