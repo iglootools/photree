@@ -1259,12 +1259,25 @@ delete the other's files.
 
 An export is shaped by two layouts:
 
-- **Album layout**, what of each album goes: `browsable-jpg` (JPEGs and videos,
-  the default), `browsable`, `all` (the archive, the JPEGs, the album's
-  metadata, and browsable directories rebuilt in the share), or `archive` (the
-  archive and the metadata only, a compact backup).
-- **Share layout**, how albums are arranged: `flat`, `albums` (by year, like a
-  gallery; requires the `all` album layout), or `by-month`.
+- **Album layout**, what of each album goes:
+  - `browsable-jpg` (the default): `<name>-jpg/` and `<name>-vid/`, the formats
+    that open everywhere.
+  - `browsable`: `<name>-img/` too.
+  - `all`: the archive, `<name>-jpg/` and the album's metadata, with
+    `<name>-img/` and `<name>-vid/` rebuilt in the share, with the
+    export's [link mode](#link-mode).
+  - `archive`: the archive and the metadata only. `album refresh` rebuilds the
+    rest, so it suits a backup to a place that holds no links, such as MEGA.
+- **Share layout**, how albums are arranged:
+  - `flat`: side by side.
+  - `albums`: by year, like a gallery (`2024/2024-06-15 - Summer Vacation/`). It
+    requires the `all` album layout.
+  - `by-month`: by month (`2024-06/2024-06-15 - Summer Vacation/`), that of the
+    first day for a range of dates.
+
+The metadata of `all` and `archive` is the album's ID and those of its media, so
+the copy is still known as the same album. Neither layout exports the derived
+caches, nor [the files the user wrote](#archive-browsable-and-derived).
 
 An **export profile** names a share directory, its layouts and its link mode
 in the config file. See [usage.md — Export Albums](./usage.md#export-albums).
