@@ -2,7 +2,7 @@
 
 import typer
 
-from photree.album.people.groups import load_people_groups, people_groups_path
+from photree.album.people.groups import load_people_groups
 from photree.album.people.register import load_album_people
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.clihelpers.console import err_console
@@ -16,7 +16,6 @@ from photree.clihelpers.progress import run_with_spinner
 from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
-from photree.common.fs import relative_path
 from photree.foundation.metadata_io import read_or_none
 from photree.gallery.cli.people.group.app import app
 from photree.gallery.people.groups import find_group_albums
@@ -70,8 +69,7 @@ def list_cmd(
         case OutputFormat.HUMAN if not groups:
             write_text(["No groups."], output_file)
             err_console.print(
-                f"\nAdd them to {relative_path(people_groups_path(resolved), cwd)}, "
-                "each with a name and the IDs of its people.",
+                "\nRun 'photree gallery people group add' to add one.",
                 markup=False,
             )
         case OutputFormat.HUMAN:

@@ -191,6 +191,8 @@ Batch operations across multiple albums under a directory.
   albums each was in
 - **`gallery people group list`**: List the groups of people you wrote, such as
   a team, and how many albums enough of them were in
+- **`gallery people group add`**, **`add-people`** and **`remove-people`**:
+  Write a group, and change who is in it, without looking up their IDs
 - **`gallery fix-ios`**: Apply iOS-specific fixes to all iOS albums
 - **`gallery rename-from-csv`**: Rename albums by diffing current vs desired CSV
   files (exported from `list-albums --output csv`); only the series, title and

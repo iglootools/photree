@@ -2267,7 +2267,61 @@ $ photree gallery people group [OPTIONS] COMMAND [ARGS]...
 
 **Commands**:
 
+* `add`: Add a group of people, such as a school or...
+* `add-people`: Add people to a group.
 * `list`: List the groups of people of the gallery,...
+* `remove-people`: Remove people from a group.
+
+##### `photree gallery people group add`
+
+Add a group of people, such as a school or a team.
+
+It goes in the gallery&#x27;s .photree/curated/people-groups.yaml. The gallery is
+then refreshed, which shows the albums where enough of them were.
+
+**Usage**:
+
+```console
+$ photree gallery people group add [OPTIONS] {name} {PERSON...}...
+```
+
+**Arguments**:
+
+* `name <str>`: Name of the new group.  [required]
+* `PERSON... <list[str]>`: Who, by ID, name or nickname, as &#x27;gallery people list&#x27; shows them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--at-least <int range>`: How many of its people an album of the group has.  [default: 3; x&gt;=1]
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
+
+##### `photree gallery people group add-people`
+
+Add people to a group.
+
+Those it has already stay as they are. The gallery is then refreshed, which
+shows the albums the group gained.
+
+**Usage**:
+
+```console
+$ photree gallery people group add-people [OPTIONS] {group} {PERSON...}...
+```
+
+**Arguments**:
+
+* `group <str>`: Name of the group, as &#x27;group list&#x27; shows it.  [required]
+* `PERSON... <list[str]>`: Who, by ID, name or nickname, as &#x27;gallery people list&#x27; shows them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
+* `--help`: Show this message and exit.
 
 ##### `photree gallery people group list`
 
@@ -2288,6 +2342,31 @@ $ photree gallery people group list [OPTIONS]
 * `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
 * `-o, --output <human|csv>`: Output format.  [default: human]
 * `-f, --file <file>`: Write output to a file instead of stdout.
+* `--help`: Show this message and exit.
+
+##### `photree gallery people group remove-people`
+
+Remove people from a group.
+
+They stay among the people of the gallery, and in their albums. A group keeps
+at least as many people as its albums need. The gallery is then refreshed.
+
+**Usage**:
+
+```console
+$ photree gallery people group remove-people [OPTIONS] {group} {PERSON...}...
+```
+
+**Arguments**:
+
+* `group <str>`: Name of the group, as &#x27;group list&#x27; shows it.  [required]
+* `PERSON... <list[str]>`: Who, by ID, name or nickname, as &#x27;gallery people list&#x27; shows them.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--gallery-refresh / --no-gallery-refresh`: Refresh the gallery holding the changed albums afterwards (default: enabled). Disable it for a series of edits, then run &#x27;photree gallery refresh&#x27;.  [default: gallery-refresh]
 * `--help`: Show this message and exit.
 
 ## `photree gps-track`

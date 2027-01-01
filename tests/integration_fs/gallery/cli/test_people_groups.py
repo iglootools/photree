@@ -85,7 +85,7 @@ def test_none_says_where_to_add_them(gallery: Path) -> None:
 
     assert code == 0
     assert "No groups." in output
-    assert "people-groups.yaml" in output
+    assert "gallery people group add" in output
 
 
 class TestCheck:

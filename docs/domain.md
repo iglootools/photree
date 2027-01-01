@@ -519,7 +519,8 @@ people:
 
 A group is people who were often together: a school, a team, one side of a
 family. The user lists its people in the gallery's
-`.photree/curated/people-groups.yaml`, and photree finds its albums:
+`.photree/curated/people-groups.yaml`, by hand or with the `gallery people
+group` commands, and photree finds its albums:
 
 ```yaml
 # <gallery>/.photree/curated/people-groups.yaml
@@ -547,6 +548,9 @@ groups:
   tells the dinners with friends from the hikes with them.
 - **A group has no ID.** A theme refers to it by its name, so after renaming a
   group, correct the themes that look for it: a refresh stops until then.
+- **`gallery people group add`, `add-people` and `remove-people` keep the
+  comments of the file.** They take someone by ID, name or nickname, and refuse
+  a group of fewer people than its albums need.
 - `gallery people group list` shows how many albums each has, so that the
   number can be set by trying.
 

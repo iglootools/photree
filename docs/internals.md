@@ -378,7 +378,7 @@ the job.
 | `rename-from-csv`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
 | `gallery rename-activity` | command log; plan first; temporary file | Undone |
-| `gallery people add` | command log; plan first; temporary file | Undone |
+| `gallery people add`, `gallery people group add`, `add-people`, `remove-people` | command log; plan first; temporary file | Undone |
 | `gallery curated export` | build hidden (beside the directory it writes) | The directory is not created; the next run deletes what was built |
 | `gallery curated import` | command log; plan first; temporary file | Undone |
 | `collection import` | command log; temporary file | Undone |

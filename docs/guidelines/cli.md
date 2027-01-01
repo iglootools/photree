@@ -52,7 +52,8 @@ the group, not by learning new commands.
 - `albums merge` takes `--album-dir` only, never `--dir`: a scan could merge
   albums the user did not mean to.
 - Nested sub-commands are `typer.Typer` sub-apps (`gallery metadata set`,
-  `collection metadata set`, `collection period add`).
+  `collection metadata set`, `collection period add`,
+  `gallery people group add`).
 
 ### Offer the standard operations under the same names at every scope
 

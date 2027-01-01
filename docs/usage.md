@@ -484,8 +484,19 @@ people:
 nobody has. `photree gallery refresh` then gives each person a directory with
 their albums, in `browsable/public/themes/People/By person/`.
 
-People who were often together can be a group, in the gallery's
-`.photree/curated/people-groups.yaml`:
+People who were often together can be a group:
+
+```bash
+# An album of the group has at least 3 of them, unless you say otherwise
+photree gallery people group add "Paddling club" "Ada Lind" Bo --at-least 2
+
+# Change who is in it, by name, nickname or ID
+photree gallery people group add-people "Paddling club" Cy
+photree gallery people group remove-people "Paddling club" Bo
+```
+
+They are in the gallery's `.photree/curated/people-groups.yaml`, which you may
+also edit:
 
 ```yaml
 groups:
@@ -501,7 +512,8 @@ groups:
 photree gallery people group list
 ```
 
-The next refresh shows the albums where at least that many of them were, in
+A refresh, such as the one each of these commands ends with, shows the albums
+where at least that many of them were, in
 `browsable/public/themes/People/By group/`, and those with any of them in
 `By group member/`. See [domain.md — People](./domain.md#people).
 
