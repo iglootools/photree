@@ -628,8 +628,11 @@ Each media source has three tiers:
   compatibility.
 
 The browsable and derived tiers, and the caches under `.photree/cache/`, are
-rebuilt from the archive by `album refresh`, which is why the `archive` export
-layout is a complete backup.
+rebuilt from the archive by `album refresh`, so the `archive` export layout
+leaves them out and still holds all the media and their IDs. It is not a
+complete backup of an album: no layout exports `.photree/curated/`, the files
+the user wrote, which nothing can rebuild. Back them up with
+[`gallery curated export`](./usage.md#edit-and-back-up-curated-files).
 
 A browsable or derived directory can **need a rebuild**: a refresh was
 interrupted while rebuilding it, or failed to convert some JPEGs. It is missing
