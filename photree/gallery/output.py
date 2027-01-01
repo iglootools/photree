@@ -414,13 +414,17 @@ def import_all_failed(result: BatchImportResult, check_failed: list[Path]) -> bo
 
 
 def format_gps_intake(intake: GpsIntake, cwd: Path) -> str:
-    """Return the GPS track of each recording, then the links the albums get."""
+    """Return the GPS track of each recording, and what the albums and events get."""
     return "\n".join(
         [
             *(format_gps_import(done, cwd) for done in intake.imports),
             *(
                 f"{relative_path(album, cwd)}: linked to {', '.join(links)}"
                 for album, links in intake.links.items()
+            ),
+            *(
+                f"{relative_path(event, cwd)}: now {', '.join(activities)}"
+                for event, activities in intake.event_activities.items()
             ),
         ],
     )

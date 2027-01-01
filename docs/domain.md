@@ -1049,6 +1049,12 @@ outing may have several albums, or none: every outing can be kept.
   album linked to a hike is in the theme that looks for hiking with nothing more
   to write. A watch also records the walk to a restaurant, so a theme of walks
   may leave out the albums of a `meal`.
+- **The event of a series gets the activity too**, when a track is linked to one
+  of its albums, so that a theme shows the whole outing and not only the album
+  of the recorded day. The albums of the other days get nothing: each says what
+  was done in it. This happens once, with the link, so an activity the user
+  removes from the event stays removed. A `walk` is left out, for the reason
+  above.
 - **Where a file is put says which albums it is of**, never its time. The
   recordings in the `to-import-gps-tracks/` of an album are linked to it, and to
   the albums of the same series on the same day: a bike ride to the trailhead

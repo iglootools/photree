@@ -172,24 +172,12 @@ def plan_series_events(
     that of its title, among *events*, which has some of them already. Without one,
     it is an event of that title made before its albums, or a new one.
     """
-    by_id = {event.id: event for event in events}
-    nested = {event.id: event.collections for event in events}
     parsed_others = {i: (name, parse_album_name(name)) for i, name in others.items()}
 
     def find_runs(title: str) -> tuple[list[list[_Listed]], list[ExistingEvent]]:
         """Return the runs of the series *title*, and its events without albums."""
-        named = [
-            event
-            for event in events
-            if normalize_text(parse_collection_name(event.path.name).title) == title
-        ]
-        holding = {
-            album_id: event
-            for event in named
-            for inner in reachable_collections(event.id, nested)
-            if inner in by_id
-            for album_id in by_id[inner].albums
-        }
+        named = _find_named(title, events)
+        holding = _find_holding(named, events)
         found = _runs(
             [
                 *(
@@ -236,6 +224,44 @@ def plan_series_events(
         ]
         for key in new
     }
+
+
+def _find_named(title: str, events: Sequence[ExistingEvent]) -> list[ExistingEvent]:
+    return [
+        event
+        for event in events
+        if normalize_text(parse_collection_name(event.path.name).title) == title
+    ]
+
+
+def _find_holding(
+    named: Sequence[ExistingEvent],
+    events: Sequence[ExistingEvent],
+) -> dict[AlbumId, ExistingEvent]:
+    """Return which of *named* each of their albums is in, be it in a nested event."""
+    by_id = {event.id: event for event in events}
+    nested = {event.id: event.collections for event in events}
+    return {
+        album_id: event
+        for event in named
+        for inner in reachable_collections(event.id, nested)
+        if inner in by_id
+        for album_id in by_id[inner].albums
+    }
+
+
+def find_series_event(
+    album_name: str,
+    album_id: AlbumId,
+    events: Sequence[ExistingEvent],
+) -> Path | None:
+    """Return the event of the album's series that the album is in, if any."""
+    parsed = parse_album_name(album_name)
+    if parsed is None or parsed.series is None:
+        return None
+    named = _find_named(normalize_text(parsed.series), events)
+    event = _find_holding(named, events).get(album_id)
+    return event.path if event is not None else None
 
 
 def _is_of_series(parsed: ParsedAlbumName | None, title: str) -> bool:
@@ -359,14 +385,24 @@ def _list_in(event: EventToJoin, member_type: MemberType, member_id: MemberId) -
     if metadata is None:
         metadata = CollectionMetadata(id=generate_collection_id())
     listed = list_member(event.path, metadata, member_type, member_id)
-    activities = list(dict.fromkeys([*(listed.activities or []), *event.activities]))
-    if activities != (listed.activities or []):
-        save_collection_metadata(
-            event.path,
-            listed.model_copy(update={"activities": activities}),
-        )
+    add_event_activities(event.path, listed, event.activities)
     if event.within is not None:
         _list_in(event.within, MemberType.COLLECTION, listed.id)
+
+
+def add_event_activities(
+    event_dir: Path,
+    metadata: CollectionMetadata,
+    activities: Iterable[Activity],
+) -> None:
+    """Give the event at *event_dir* those of *activities* it lacks."""
+    given = metadata.activities or []
+    updated = list(dict.fromkeys([*given, *activities]))
+    if updated != given:
+        save_collection_metadata(
+            event_dir,
+            metadata.model_copy(update={"activities": updated}),
+        )
 
 
 def list_member(
