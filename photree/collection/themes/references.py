@@ -1,14 +1,15 @@
 """Find what the filter of a theme names and the gallery does not have."""
 
-from collections.abc import Mapping
+from collections.abc import Container, Mapping
 
 from photree.collection.store.protocol import (
     CollectionMetadata,
+    ThemeFilter,
 )
 from photree.collection.themes.regions import (
     Region,
 )
-from photree.foundation.ids import RegionId
+from photree.foundation.ids import CollectionId, RegionId
 
 
 def find_unknown_regions(
@@ -18,3 +19,12 @@ def find_unknown_regions(
     """Return the regions the filter of *theme* names that are not in *regions*."""
     wanted = theme.filter.regions if theme.filter is not None else []
     return tuple(region_id for region_id in wanted if region_id not in regions)
+
+
+def find_unknown_eras(
+    theme: CollectionMetadata,
+    eras: Container[CollectionId],
+) -> tuple[CollectionId, ...]:
+    """Return the eras the filter of *theme* names that are not in *eras*."""
+    wanted = theme.filter or ThemeFilter()
+    return tuple(e for e in (*wanted.eras, *wanted.excluded_eras) if e not in eras)

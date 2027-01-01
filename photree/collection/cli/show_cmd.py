@@ -11,6 +11,7 @@ from photree.collection.cli.options import COLLECTION_DIR_OPTION
 from photree.collection.id import format_collection_external_id
 from photree.collection.naming import ParsedCollectionName, parse_collection_name
 from photree.collection.output import (
+    format_era_ids,
     format_member_origin,
     format_period,
     format_subject,
@@ -66,6 +67,19 @@ def format_collection_details(
         *(
             [f"excluded activities: {', '.join(metadata.filter.excluded_activities)}"]
             if metadata.filter is not None and metadata.filter.excluded_activities
+            else []
+        ),
+        *(
+            [f"eras: {', '.join(format_era_ids(metadata.filter.eras))}"]
+            if metadata.filter is not None and metadata.filter.eras
+            else []
+        ),
+        *(
+            [
+                "excluded eras: "
+                + ", ".join(format_era_ids(metadata.filter.excluded_eras)),
+            ]
+            if metadata.filter is not None and metadata.filter.excluded_eras
             else []
         ),
         *(

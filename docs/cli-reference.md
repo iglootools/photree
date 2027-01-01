@@ -1087,6 +1087,8 @@ $ photree collection init [OPTIONS]
 * `--region <list[str]>`: ID of a region the theme looks for, from &#x27;photree gallery list-regions&#x27;. Repeat for several: one is enough. With --activity, both are needed. Themes only.
 * `--and-activity <list[str]>`: Activity an album or an event needs too, beside one of --activity. Repeat for several: one is enough. Themes only.
 * `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
+* `--era <list[Path]>`: Directory of an era that an album or an event of the theme starts during. Repeat for several: one is enough. Themes only.
+* `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
@@ -1160,6 +1162,10 @@ $ photree collection metadata set [OPTIONS]
 * `--remove-and-activity <list[str]>`: Activity that --and-activity gave, to remove (repeatable).
 * `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
 * `--unexclude-activity <list[str]>`: Activity that --exclude-activity gave, to remove (repeatable).
+* `--era <list[Path]>`: Directory of an era that an album or an event of the theme starts during. Repeat for several: one is enough. Themes only.
+* `--remove-era <list[Path]>`: Era that --era gave, to remove (repeatable).
+* `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
+* `--unexclude-era <list[Path]>`: Era that --exclude-era gave, to remove (repeatable).
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
 * `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.

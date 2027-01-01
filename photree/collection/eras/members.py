@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date
 
-from photree.collection.membership import compute_holders
+from photree.collection.membership import compute_held, compute_holders
 from photree.collection.store.protocol import CollectionMetadata, EraPeriod, MemberId
 from photree.dates import date_range, is_open_ended
 from photree.foundation.ids import AlbumId, CollectionId
@@ -105,3 +105,22 @@ def compute_era_members(
         albums=tuple(a for members in by_period for a in members.albums),
         events=tuple(e for members in by_period for e in members.events),
     )
+
+
+def compute_era_contents(
+    eras: Mapping[CollectionId, CollectionMetadata],
+    events: Mapping[CollectionId, CollectionMetadata],
+    timeline: Timeline,
+) -> dict[CollectionId, frozenset[MemberId]]:
+    """
+    Return every album and event of each of *eras*, those inside its events included.
+
+    What is in an event is in the era of that event, whenever it starts itself.
+    """
+    return {
+        era_id: frozenset(
+            {*members.albums, *members.events, *compute_held(members.events, events)},
+        )
+        for era_id, era in eras.items()
+        for members in [compute_era_members(era.periods or [], timeline)]
+    }

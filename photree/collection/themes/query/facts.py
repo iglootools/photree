@@ -3,8 +3,9 @@
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 
+from photree.collection.store.protocol import MemberId
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, RegionId
+from photree.foundation.ids import AlbumId, CollectionId, RegionId
 
 
 @dataclass(frozen=True)
@@ -18,3 +19,6 @@ class AlbumFacts:
         default_factory=dict,
     )
     """How much of each album is in each region. One located nowhere is left out."""
+
+    eras: Mapping[CollectionId, frozenset[MemberId]] = field(default_factory=dict)
+    """The albums and events of each era, those inside its events included."""

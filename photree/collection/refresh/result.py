@@ -67,6 +67,9 @@ class CollectionRefreshErrorKind(StrEnum):
     UNKNOWN_REGION = auto()
     """``path``: theme that looks for the region ``name``, which is not there."""
 
+    UNKNOWN_ERA = auto()
+    """``path``: theme that looks at the era of the ID ``name``, which is not there."""
+
     EVENT_NOT_REMOVED = auto()
     """``path``: event whose album needs none anymore; ``cause``."""
 

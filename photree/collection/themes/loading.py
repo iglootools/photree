@@ -6,13 +6,11 @@ from pathlib import Path
 from photree.album.bounds import load_album_boxes
 from photree.collection.store.protocol import (
     CollectionMetadata,
+    MemberId,
 )
 from photree.collection.themes.query.facts import AlbumFacts
-from photree.collection.themes.regions import (
-    Region,
-    compute_region_shares,
-)
-from photree.foundation.ids import AlbumId, RegionId
+from photree.collection.themes.regions import Region, compute_region_shares
+from photree.foundation.ids import AlbumId, CollectionId, RegionId
 from photree.gps_track.links import load_album_activities
 
 
@@ -21,9 +19,12 @@ def load_album_facts(
     album_dirs: Mapping[AlbumId, Path],
     themes: Sequence[CollectionMetadata],
     regions: Mapping[RegionId, Region],
+    eras: Mapping[CollectionId, frozenset[MemberId]],
 ) -> AlbumFacts:
     """
     Return what the filters of *themes* look at in the albums at *album_dirs*.
+
+    *eras* has the contents of each era, which are worked out from its periods.
 
     It is a file or more per album, so none is read when no theme has a filter,
     nor for the places when none looks for a region.
@@ -43,4 +44,5 @@ def load_album_facts(
             for shares in [compute_region_shares(load_album_boxes(album_dir), wanted)]
             if shares
         },
+        eras=eras,
     )

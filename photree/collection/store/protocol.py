@@ -236,6 +236,20 @@ class ThemeFilter(PhotreeModel):
             "match, those of the events it is in included."
         ),
     )
+    eras: list[CollectionId] = Field(
+        default_factory=list,
+        description=(
+            "Internal UUIDs of the eras an album or an event starts during. One is "
+            "enough, beside what the others need."
+        ),
+    )
+    excluded_eras: list[CollectionId] = Field(
+        default_factory=list,
+        description=(
+            "Internal UUIDs of the eras whose albums and events are left out of "
+            "what the others match."
+        ),
+    )
 
 
 class ThemeMatches(PhotreeModel):

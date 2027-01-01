@@ -132,6 +132,20 @@ class TestFormatCollectionRefreshError:
             "theme, or add the region, then run 'photree gallery refresh'."
         )
 
+    def test_unknown_era(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.UNKNOWN_ERA,
+            path=CWD / "collections" / "themes" / "Places and trips" / "Lisbon",
+            name="0190-era",
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "theme collections/themes/Places and trips/Lisbon: looks at the era of "
+            "the ID '0190-era', which the gallery does not have\n"
+            "Put the era back, or correct .photree/collection.yaml in the theme by "
+            "hand, then run 'photree gallery refresh'."
+        )
+
     def test_event_that_cannot_be_created(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,

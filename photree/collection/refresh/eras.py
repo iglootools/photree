@@ -27,10 +27,11 @@ class ErasPlan:
     """The eras whose members change, with the metadata to save."""
 
 
-def _timeline(
+def build_refreshed_timeline(
     albums: tuple[AlbumInfo, ...],
     collections: tuple[ExistingCollection, ...],
 ) -> Timeline:
+    """Return the timeline of *albums* and *collections*, as their events are named."""
     events = {c.metadata.id: c for c in collections if c.kind is CollectionKind.EVENT}
     return build_timeline(
         {event_id: event.metadata for event_id, event in events.items()},
@@ -82,7 +83,7 @@ def plan_eras(
         return incomplete
     renamed = [_renamed(era) for era in eras]
     moves = plan_moves(zip(eras, renamed, strict=True))
-    timeline = _timeline(albums, collections)
+    timeline = build_refreshed_timeline(albums, collections)
     return check_moves(moves) or ErasPlan(
         moves=moves,
         updates=tuple(

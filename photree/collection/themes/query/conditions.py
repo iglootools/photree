@@ -13,7 +13,7 @@ from typing import Protocol
 from photree.collection.store.protocol import CollectionMetadata, ThemeFilter
 from photree.collection.themes.query.facts import AlbumFacts
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, RegionId
+from photree.foundation.ids import AlbumId, CollectionId, RegionId
 
 _IN_REGION = 0.5
 """The share of an album that has to be in a region."""
@@ -106,6 +106,26 @@ def is_in_regions(
     return inside >= _IN_REGION - _ROUNDING
 
 
+@dataclass(frozen=True)
+class DuringEras:
+    """One of some eras: an album or an event is in the one it starts during."""
+
+    one_of: tuple[CollectionId, ...]
+
+    def met_by_album(self, album_id: AlbumId, facts: AlbumFacts) -> bool:
+        """Whether the album is in one of the eras."""
+        return any(album_id in facts.eras.get(era, ()) for era in self.one_of)
+
+    def met_by_event(
+        self,
+        event: CollectionMetadata,
+        albums: Sequence[AlbumId],  # noqa: ARG002
+        facts: AlbumFacts,
+    ) -> bool:
+        """Whether the event is in one of the eras."""
+        return any(event.id in facts.eras.get(era, ()) for era in self.one_of)
+
+
 def read_conditions(wanted: ThemeFilter) -> tuple[Condition, ...]:
     """Return the conditions of the filter *wanted*, all of them needed."""
     return (
@@ -115,4 +135,5 @@ def read_conditions(wanted: ThemeFilter) -> tuple[Condition, ...]:
             if one_of
         ),
         *([InRegions(tuple(wanted.regions))] if wanted.regions else ()),
+        *([DuringEras(tuple(wanted.eras))] if wanted.eras else ()),
     )

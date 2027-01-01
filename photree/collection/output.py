@@ -5,7 +5,7 @@ The core reports kinds and fields; this module turns them into messages.
 Formatters return unindented lines, the caller indents.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from photree.album.id import (
@@ -39,6 +39,7 @@ from photree.collection.store.protocol import (
     ThemeFilter,
 )
 from photree.common.fs import relative_path
+from photree.foundation.ids import CollectionId
 from photree.foundation.layout import COLLECTIONS_DIR, PHOTREE_DIR, THEMES_DIR
 from photree.foundation.output import format_metadata_problem
 
@@ -110,7 +111,7 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 _SETTING_OPTIONS = {
     ERA_KINDS: "--thread and --period are for eras",
     ACTIVITY_KINDS: "--activity is for events and themes",
-    THEME_KINDS: "--region and --suggestion-word are for themes",
+    THEME_KINDS: "--region, --era and --suggestion-word are for themes",
     SUBJECT_KINDS: "--of and --of-period are for selections",
 }
 
@@ -157,11 +158,13 @@ def format_settings_error(error: SettingsError) -> str:
             )
         case SettingsErrorKind.AND_ALONE:
             return "--and-activity needs an activity the theme looks for: --activity"
-        case SettingsErrorKind.EXCLUSION_ALONE:
+        case SettingsErrorKind.NARROWING_ALONE:
             return (
-                "--exclude-activity needs an activity or a region that the theme "
-                "looks for: --activity or --region"
+                "--exclude-activity, --era and --exclude-era need an activity or a "
+                "region that the theme looks for: --activity or --region"
             )
+        case SettingsErrorKind.NOT_AN_ERA:
+            return f"'{error.value}' is not an era of the gallery"
         case SettingsErrorKind.SUBJECT_NOT_USABLE:
             return (
                 f"a selection cannot be of '{error.value}': it is not an event, an "
@@ -182,6 +185,8 @@ def format_theme_filter(theme_filter: ThemeFilter) -> str:
             ("and the activity", theme_filter.and_activities),
             ("in the region", theme_filter.regions),
             ("without the activity", theme_filter.excluded_activities),
+            ("during the era", format_era_ids(theme_filter.eras)),
+            ("outside the era", format_era_ids(theme_filter.excluded_eras)),
         )
         if values
     )
@@ -205,6 +210,11 @@ def format_period(period: EraPeriod) -> str:
     return (
         f"{period.dates} - {period.title}" if period.title is not None else period.dates
     )
+
+
+def format_era_ids(eras: Sequence[CollectionId]) -> list[str]:
+    """Return the external ID of each of *eras*."""
+    return [format_collection_external_id(era_id) for era_id in eras]
 
 
 def format_subject(subject: SelectionSubject | None) -> str:
@@ -317,6 +327,8 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
                 f"the theme looks for the region '{issue.region}', which is not in "
                 "the gallery's .photree/curated/regions.geojson"
             )
+        case CollectionIssueCode.UNKNOWN_ERA:
+            return f"the theme looks at the era '{issue.era}', which is not there"
         case CollectionIssueCode.MISSING_SUBJECT:
             return "the collection it is a selection of is not in the gallery"
         case CollectionIssueCode.MISSING_SUBJECT_PERIOD:

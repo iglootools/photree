@@ -233,9 +233,9 @@ collection is in sets its kind.
   `gallery refresh` names each era after the years of its periods, and lists in
   it what starts during them; `collection period` adds, changes or removes one
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
-  every trip, by the activities of the albums and events and by the region of
-  the world they are in, in seven categories such as `People` and `Places and
-  trips`
+  every trip, by the activities of the albums and events, by the region of the
+  world they are in, and by the eras they are in or outside of, in seven
+  categories such as `People` and `Places and trips`
 - **Selections** (`collections/selections/`): photos and videos picked by hand
   from any album, and whole albums and events, shown inside the event, era or
   theme they are the best of

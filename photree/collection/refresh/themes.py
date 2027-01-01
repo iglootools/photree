@@ -3,6 +3,8 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.collection.eras.members import compute_era_contents
+from photree.collection.refresh.eras import build_refreshed_timeline
 from photree.collection.refresh.result import (
     CollectionRefreshError,
     CollectionRefreshErrorKind,
@@ -11,7 +13,7 @@ from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.store.protocol import CATEGORY_DIRS, CollectionKind
 from photree.collection.themes.loading import load_album_facts
 from photree.collection.themes.query.evaluation import compute_theme_matches
-from photree.collection.themes.references import find_unknown_regions
+from photree.collection.themes.references import find_unknown_eras, find_unknown_regions
 from photree.collection.themes.regions import Region, load_regions
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import make_dirs
@@ -83,21 +85,34 @@ def plan_themes(
     """
     Plan what each theme lists.
 
-    Returns the errors instead when a theme looks for a region that the gallery
-    does not have, or that cannot be read: the theme would be emptied.
+    From *collections* as their events are named. Returns the errors instead when a
+    theme looks for a region or an era that the gallery does not have, or that
+    cannot be read: what it lists would be wrong.
     """
     themes = [c for c in collections if c.kind is CollectionKind.THEME]
     regions = _load_regions(gallery_dir, themes)
     if isinstance(regions, CollectionRefreshError):
         return (regions,)
+    events = {
+        c.metadata.id: c.metadata for c in collections if c.kind is CollectionKind.EVENT
+    }
+    eras = {
+        c.metadata.id: c.metadata for c in collections if c.kind is CollectionKind.ERA
+    }
     if unknown := tuple(
-        CollectionRefreshError(
-            CollectionRefreshErrorKind.UNKNOWN_REGION,
-            path=theme.path,
-            name=region_id,
-        )
+        CollectionRefreshError(kind, path=theme.path, name=name)
         for theme in themes
-        for region_id in find_unknown_regions(theme.metadata, regions)
+        for kind, names in (
+            (
+                CollectionRefreshErrorKind.UNKNOWN_REGION,
+                find_unknown_regions(theme.metadata, regions),
+            ),
+            (
+                CollectionRefreshErrorKind.UNKNOWN_ERA,
+                find_unknown_eras(theme.metadata, eras),
+            ),
+        )
+        for name in names
     ):
         return unknown
     facts = load_album_facts(
@@ -105,10 +120,12 @@ def plan_themes(
         {album.album_id: album.path for album in albums},
         [theme.metadata for theme in themes],
         regions,
+        compute_era_contents(
+            eras,
+            events,
+            build_refreshed_timeline(albums, collections),
+        ),
     )
-    events = {
-        c.metadata.id: c.metadata for c in collections if c.kind is CollectionKind.EVENT
-    }
     return ThemesPlan(
         tuple(
             replace(

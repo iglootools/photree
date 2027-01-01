@@ -198,6 +198,13 @@ def format_collection_refresh_error(
                 f"Run {regions} to see those it has. Correct the theme, or add the "
                 f"region, then run {refresh}."
             )
+        case CollectionRefreshErrorKind.UNKNOWN_ERA:
+            return (
+                f"theme {_path(err.path, cwd)}: looks at the era of the ID "
+                f"'{err.name}', which the gallery does not have\n"
+                "Put the era back, or correct .photree/collection.yaml in the theme "
+                f"by hand, then run {refresh}."
+            )
         case CollectionRefreshErrorKind.EVENT_NOT_REMOVED:
             return (
                 f"cannot remove {_path(err.path, cwd)}: {_cause(err.cause)}\n"

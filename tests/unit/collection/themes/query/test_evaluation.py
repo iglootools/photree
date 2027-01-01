@@ -23,6 +23,8 @@ _OUTING = CollectionId("outing")
 _MIXED = CollectionId("mixed")
 _ALPS = RegionId("alps")
 _COAST = RegionId("coast")
+_YOUTH = CollectionId("youth")
+_TRAVELS = CollectionId("travels")
 _HIKING = Activity("hiking")
 _MEAL = Activity("meal")
 _WALK = Activity("walk")
@@ -43,6 +45,10 @@ _FACTS = AlbumFacts(
         _HILLS: {_ALPS: 0.3, _COAST: 0.3},
         _TOWN: {_COAST: 0.4},
     },
+    eras={
+        _YOUTH: frozenset({_LAKE, _DAY}),
+        _TRAVELS: frozenset({_TRIP, _HILLS}),
+    },
 )
 
 
@@ -52,6 +58,8 @@ def _theme(
     also: tuple[Activity, ...] = (),
     regions: tuple[RegionId, ...] = (),
     excluded: tuple[Activity, ...] = (),
+    eras: tuple[CollectionId, ...] = (),
+    excluded_eras: tuple[CollectionId, ...] = (),
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id="theme",
@@ -60,6 +68,8 @@ def _theme(
             and_activities=list(also),
             regions=list(regions),
             excluded_activities=list(excluded),
+            eras=list(eras),
+            excluded_eras=list(excluded_eras),
         ),
     )
 
@@ -267,3 +277,44 @@ class TestComputeThemeMatches:
         matches = compute_theme_matches(_theme([], regions=(_ALPS,)), _FACTS, events)
 
         assert matches == ThemeMatches(albums=[_LAKE])
+
+    @pytest.mark.parametrize(
+        ("eras", "excluded_eras", "albums"),
+        [
+            ((_YOUTH,), (), [_LAKE]),
+            ((_YOUTH, _TRAVELS), (), [_LAKE, _HILLS]),
+            ((), (_YOUTH,), [_HILLS]),
+            ((_YOUTH,), (_YOUTH,), []),
+        ],
+        ids=["one", "either-of-two", "excluded", "both"],
+    )
+    def test_album_is_in_the_eras(
+        self,
+        eras: tuple[CollectionId, ...],
+        excluded_eras: tuple[CollectionId, ...],
+        albums: list[AlbumId],
+    ) -> None:
+        theme = _theme([_HIKING], eras=eras, excluded_eras=excluded_eras)
+
+        assert compute_theme_matches(theme, _FACTS, {}) == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("eras", "excluded_eras", "events"),
+        [((_YOUTH,), (), [_DAY]), ((), (_YOUTH,), [_TRIP])],
+        ids=["during", "outside"],
+    )
+    def test_event_is_in_the_eras(
+        self,
+        eras: tuple[CollectionId, ...],
+        excluded_eras: tuple[CollectionId, ...],
+        events: list[CollectionId],
+    ) -> None:
+        theme = _theme([_TRAVEL], eras=eras, excluded_eras=excluded_eras)
+        travels = {
+            event_id: CollectionMetadata(id=event_id, activities=[_TRAVEL])
+            for event_id in (_TRIP, _DAY)
+        }
+
+        matches = compute_theme_matches(theme, _FACTS, travels)
+
+        assert matches == ThemeMatches(collections=events)

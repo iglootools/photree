@@ -829,7 +829,9 @@ freely: the last months in Oslo may be the first of a job.
 | `lifestyle` | how the user lived | `On the road` |
 | `relationship` | whom the user shared their life with | `Together with Ana` |
 
-**There is no other thread**, so a typo cannot start one of its own.
+**There is no other thread**, so a typo cannot start one of its own. Visits to a
+place the user does not live in are no era of `home`: each is an
+[event](#event), and together they are a [theme](#theme).
 
 ```yaml
 # collections/eras/2009-- - Living in Lisbon/.photree/collection.yaml
@@ -889,6 +891,11 @@ filter:
 - **An activity may be excluded**: `hiking` without `backpacking` is the theme
   of the day hikes. It leaves out what has it, and all that is in an event that
   has it, so the first day of a backpacking trip is no day hike.
+- **An era tells a visit from a life there.** The region of Lisbon, outside the
+  era `Living in Lisbon`, is the theme of the visits to it, and during that era,
+  the theme of the years there. What is in an era is
+  [what starts during it](#era), and all that is in an event goes with the
+  event. An era only narrows what an activity or a region finds.
 - **An event whose every album fits is shown whole**, without an activity of its
   own: the ascent, the ridge and the descent of one hike are one entry of
   `Hiking`. Add the album of the dinner to that event, and the theme shows the
@@ -930,7 +937,8 @@ editor that saves GeoJSON will do.
 - **An album located nowhere is in no region.**
 - `gallery list-regions` lists them, with how many albums are in each.
 - A theme that looks for a region that is not in the file stops
-  `gallery refresh`, as it would lose everything it shows.
+  `gallery refresh`, as it would lose everything it shows. So does one that
+  looks at an era that is gone.
 
 #### Theme categories
 

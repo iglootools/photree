@@ -29,7 +29,7 @@ from photree.collection.store.protocol import (
 from photree.common.kebab import kebab
 from photree.dates import period_range
 from photree.foundation.activity import Activity
-from photree.foundation.ids import RegionId
+from photree.foundation.ids import CollectionId, RegionId
 
 
 class SettingsErrorKind(StrEnum):
@@ -43,7 +43,8 @@ class SettingsErrorKind(StrEnum):
     EMPTY_FILTER_VALUE = auto()
     THEME_WITHOUT_FILTER = auto()  # nothing else fills a theme
     AND_ALONE = auto()  # a second activity is needed beside no first one
-    EXCLUSION_ALONE = auto()  # nothing is looked for, so nothing can be excluded
+    NARROWING_ALONE = auto()  # nothing is looked for, so nothing can be narrowed
+    NOT_AN_ERA = auto()  # *value*: a directory that holds no era
     NOT_LISTED = auto()  # *value*: to remove from a list it is not in
     SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
     UNKNOWN_PERIOD = auto()  # *value*: no period of the subject has that title
@@ -74,7 +75,7 @@ ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
 THEME_KINDS = frozenset({CollectionKind.THEME})
-"""What regions and suggestion words are for."""
+"""What regions, eras to look in and suggestion words are for."""
 
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
@@ -117,6 +118,8 @@ class GivenSettings:
     region_edit: ListEdit[RegionId] = field(default_factory=ListEdit)
     and_activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
     excluded_activity_edit: ListEdit[Activity] = field(default_factory=ListEdit)
+    era_edit: ListEdit[CollectionId] = field(default_factory=ListEdit)
+    excluded_era_edit: ListEdit[CollectionId] = field(default_factory=ListEdit)
     suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
     subject: SelectionSubject | None = None
 
@@ -131,6 +134,8 @@ class GivenSettings:
                 (THEME_KINDS, self.regions or self.region_edit != NO_EDIT),
                 (THEME_KINDS, self.and_activity_edit != NO_EDIT),
                 (THEME_KINDS, self.excluded_activity_edit != NO_EDIT),
+                (THEME_KINDS, self.era_edit != NO_EDIT),
+                (THEME_KINDS, self.excluded_era_edit != NO_EDIT),
                 (
                     THEME_KINDS,
                     self.suggestion_words or self.suggestion_word_edit != NO_EDIT,
@@ -171,6 +176,21 @@ def load_subject(
     if period is not None and not has_period(metadata, period):
         raise SettingsError(SettingsErrorKind.UNKNOWN_PERIOD, period)
     return SelectionSubject(collection=metadata.id, period=period)
+
+
+def load_era_id(era_dir: Path) -> CollectionId:
+    """
+    Return the ID of the era at *era_dir*.
+
+    Raises :class:`SettingsError` when it holds none.
+    """
+    metadata = load_collection_metadata(era_dir)
+    if (
+        metadata is None
+        or find_collection_kind(era_dir.resolve()) is not CollectionKind.ERA
+    ):
+        raise SettingsError(SettingsErrorKind.NOT_AN_ERA, era_dir.name)
+    return metadata.id
 
 
 def has_period(metadata: CollectionMetadata, title: str) -> bool:
@@ -233,11 +253,14 @@ def _with_theme_settings(
         excluded_activities=given.excluded_activity_edit.apply(
             current.excluded_activities,
         ),
+        eras=given.era_edit.apply(current.eras),
+        excluded_eras=given.excluded_era_edit.apply(current.excluded_eras),
     )
     if updated.and_activities and not updated.activities:
         raise SettingsError(SettingsErrorKind.AND_ALONE)
-    if updated.excluded_activities and not (updated.activities or updated.regions):
-        raise SettingsError(SettingsErrorKind.EXCLUSION_ALONE)
+    narrowed = updated.excluded_activities or updated.eras or updated.excluded_eras
+    if narrowed and not (updated.activities or updated.regions):
+        raise SettingsError(SettingsErrorKind.NARROWING_ALONE)
     if updated == ThemeFilter():
         raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)
     suggestions = metadata.suggestions or ThemeSuggestions()

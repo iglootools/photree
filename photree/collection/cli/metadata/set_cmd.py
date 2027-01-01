@@ -18,24 +18,29 @@ from photree.collection.cli.options import (
     ADD_SUGGESTION_WORD_OPTION,
     AND_ACTIVITY_OPTION,
     COLLECTION_DIR_OPTION,
+    ERA_OPTION,
     EXCLUDE_ACTIVITY_OPTION,
+    EXCLUDE_ERA_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
     PERIOD_OPTION,
     REGION_OPTION,
     REMOVE_ACTIVITY_OPTION,
     REMOVE_AND_ACTIVITY_OPTION,
+    REMOVE_ERA_OPTION,
     REMOVE_REGION_OPTION,
     REMOVE_SUGGESTION_WORD_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
     UNEXCLUDE_ACTIVITY_OPTION,
+    UNEXCLUDE_ERA_OPTION,
     require_known_regions,
     settings_usage_error,
     to_activities,
+    to_era_ids,
     to_region_ids,
 )
-from photree.collection.output import format_period, format_subject
+from photree.collection.output import format_era_ids, format_period, format_subject
 from photree.collection.settings import (
     NO_SETTINGS,
     GivenSettings,
@@ -84,6 +89,16 @@ def _excluded(metadata: CollectionMetadata) -> str:
     )
 
 
+def _eras(metadata: CollectionMetadata) -> str:
+    return _joined(format_era_ids(metadata.filter.eras if metadata.filter else []))
+
+
+def _excluded_eras(metadata: CollectionMetadata) -> str:
+    return _joined(
+        format_era_ids(metadata.filter.excluded_eras if metadata.filter else []),
+    )
+
+
 def _format_changes(
     current: CollectionMetadata,
     updated: CollectionMetadata,
@@ -99,6 +114,8 @@ def _format_changes(
             ("and activities", _and_activities(current), _and_activities(updated)),
             ("regions", _regions(current), _regions(updated)),
             ("excluded activities", _excluded(current), _excluded(updated)),
+            ("eras", _eras(current), _eras(updated)),
+            ("excluded eras", _excluded_eras(current), _excluded_eras(updated)),
             ("suggestion words", *(_joined(s.words) for s in suggestions)),
             ("of", format_subject(current.of), format_subject(updated.of)),
         )
@@ -124,6 +141,10 @@ def set_cmd(
     remove_and_activity: REMOVE_AND_ACTIVITY_OPTION = None,
     exclude_activity: EXCLUDE_ACTIVITY_OPTION = None,
     unexclude_activity: UNEXCLUDE_ACTIVITY_OPTION = None,
+    era: ERA_OPTION = None,
+    remove_era: REMOVE_ERA_OPTION = None,
+    exclude_era: EXCLUDE_ERA_OPTION = None,
+    unexclude_era: UNEXCLUDE_ERA_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     add_suggestion_word: ADD_SUGGESTION_WORD_OPTION = None,
     remove_suggestion_word: REMOVE_SUGGESTION_WORD_OPTION = None,
@@ -166,6 +187,11 @@ def set_cmd(
                 to_activities(exclude_activity),
                 to_activities(unexclude_activity),
             ),
+            era_edit=ListEdit(to_era_ids(era), to_era_ids(remove_era)),
+            excluded_era_edit=ListEdit(
+                to_era_ids(exclude_era),
+                to_era_ids(unexclude_era),
+            ),
             suggestion_word_edit=ListEdit(
                 tuple(add_suggestion_word or ()),
                 tuple(remove_suggestion_word or ()),
@@ -183,6 +209,8 @@ def set_cmd(
                 "--region",
                 "--and-activity",
                 "--exclude-activity",
+                "--era",
+                "--exclude-era",
                 "--suggestion-word",
                 "--of",
             ),

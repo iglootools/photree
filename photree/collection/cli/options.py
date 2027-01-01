@@ -6,15 +6,15 @@ from typing import Annotated
 
 import typer
 
-from photree.clihelpers.paths import expand_user_path
+from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.usage import usage_error
 from photree.collection.output import format_settings_error
-from photree.collection.settings import SettingsError
+from photree.collection.settings import SettingsError, load_era_id
 from photree.collection.store.protocol import Thread
 from photree.collection.themes.regions import load_regions
 from photree.foundation.activity import Activity
 from photree.foundation.gallery_metadata import find_gallery_dir
-from photree.foundation.ids import RegionId
+from photree.foundation.ids import CollectionId, RegionId
 
 COLLECTION_DIR_OPTION = Annotated[
     Path,
@@ -137,6 +137,54 @@ UNEXCLUDE_ACTIVITY_OPTION = Annotated[
 ]
 
 
+ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--era",
+        help=(
+            "Directory of an era that an album or an event of the theme starts "
+            "during. Repeat for several: one is enough. Themes only."
+        ),
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+REMOVE_ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--remove-era",
+        help="Era that --era gave, to remove (repeatable).",
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+EXCLUDE_ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--exclude-era",
+        help=(
+            "Directory of an era whose albums and events are left out of what the "
+            "theme looks for, such as the years lived in a place, to keep only the "
+            "visits to it (repeatable). Themes only."
+        ),
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+UNEXCLUDE_ERA_OPTION = Annotated[
+    list[Path] | None,
+    typer.Option(
+        "--unexclude-era",
+        help="Era that --exclude-era gave, to remove (repeatable).",
+        file_okay=False,
+        callback=expand_user_paths(exists=True, file_okay=False),
+    ),
+]
+
+
 SUGGESTION_WORD_OPTION = Annotated[
     list[str] | None,
     typer.Option(
@@ -228,6 +276,15 @@ def to_activities(given: Iterable[str] | None) -> tuple[Activity, ...]:
 def to_region_ids(given: Iterable[str] | None) -> tuple[RegionId, ...]:
     """Return the IDs of regions *given* to a repeatable option, none without it."""
     return tuple(map(RegionId, given or ()))
+
+
+def to_era_ids(given: Iterable[Path] | None) -> tuple[CollectionId, ...]:
+    """
+    Return the IDs of the eras at the directories *given*, none without the option.
+
+    Raises :class:`SettingsError` when one holds no era.
+    """
+    return tuple(map(load_era_id, given or ()))
 
 
 def settings_usage_error(error: SettingsError) -> typer.Exit:

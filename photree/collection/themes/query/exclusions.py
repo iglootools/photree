@@ -22,10 +22,11 @@ def find_excluded(
 
     - What has an excluded activity.
     - What is in an event that has one.
+    - What is in an excluded era.
     - An event with one of these in it, since a theme shows an event whole.
     """
     unwanted = set(wanted.excluded_activities)
-    if not unwanted:
+    if not unwanted and not wanted.excluded_eras:
         return frozenset()
     outer = [
         i for i, e in events.items() if not unwanted.isdisjoint(e.activities or ())
@@ -34,6 +35,7 @@ def find_excluded(
         *outer,
         *compute_held(outer, events),
         *(i for i, found in facts.activities.items() if not unwanted.isdisjoint(found)),
+        *(i for era in wanted.excluded_eras for i in facts.eras.get(era, ())),
     }
     return frozenset(
         {

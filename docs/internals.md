@@ -734,6 +734,8 @@ A theme lists nothing in `albums` and `collections`. It has:
 | `filter.regions` | list[string] | regions, as the `id` of a feature of the gallery's `curated/regions.geojson` |
 | `filter.and-activities` | list[string] | activities of which one is needed too, beside one of `filter.activities` |
 | `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
+| `filter.eras` | list[string] | IDs of the eras an album or an event starts during, of which one is enough |
+| `filter.excluded-eras` | list[string] | IDs of the eras whose albums and events are left out |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
@@ -1295,8 +1297,11 @@ of each album ([Album bounds](#album-bounds)) is widened by a thousandth of a
 degree, since that of one photo has no area, then clipped by the polygons. The
 share of its area inside them is what counts.
 
-They are read only when a theme has a filter, since that is one file per album
-and per track. One that cannot be read counts as having none, and
+The eras of a filter are worked out from their periods, not read from the lists
+saved in them, so a period that changes moves the theme in the same refresh.
+
+The activities are read only when a theme has a filter, since that is one file
+per album and per track. One that cannot be read counts as having none, and
 `gallery check` reports it.
 
 #### Why the lists are saved

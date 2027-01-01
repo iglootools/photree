@@ -728,6 +728,10 @@ photree collection init -c "collections/themes/Outdoors and sports/Hikes in Sint
 photree collection init -c "collections/themes/Outdoors and sports/Day hikes" \
   --activity hiking --exclude-activity backpacking
 
+# The visits to Lisbon, without the years lived there
+photree collection init -c "collections/themes/Places and trips/Visits to Lisbon" \
+  --region lisbon --exclude-era "collections/eras/2019--2021 - Living in Lisbon"
+
 # The meals with family or friends: a meal, and one of the two others
 photree collection init -c "collections/themes/Food and parties/Shared meals" \
   --activity meal --and-activity family-gathering --and-activity social-gathering

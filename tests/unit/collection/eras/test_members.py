@@ -3,6 +3,7 @@ import pytest
 from photree.collection.eras.members import (
     EraMembers,
     build_timeline,
+    compute_era_contents,
     compute_era_date,
     compute_era_members,
 )
@@ -18,12 +19,14 @@ _TRIP = CollectionId("trip")
 _NIGHT = CollectionId("night")
 _SOMEDAY = CollectionId("someday")
 
+_EVENTS = {
+    _TRIP: CollectionMetadata(id=_TRIP, albums=[_HIKE], collections=[_NIGHT]),
+    _NIGHT: CollectionMetadata(id=_NIGHT),
+    _SOMEDAY: CollectionMetadata(id=_SOMEDAY),
+}
+
 _TIMELINE = build_timeline(
-    {
-        _TRIP: CollectionMetadata(id=_TRIP, albums=[_HIKE], collections=[_NIGHT]),
-        _NIGHT: CollectionMetadata(id=_NIGHT),
-        _SOMEDAY: CollectionMetadata(id=_SOMEDAY),
-    },
+    _EVENTS,
     {
         _HIKE: "2024-07-14",
         _LAKE: "2024-08-02",
@@ -77,3 +80,18 @@ class TestComputeEraDate:
         era_date: str,
     ) -> None:
         assert compute_era_date([EraPeriod(dates=p) for p in periods]) == era_date
+
+
+def test_contents_have_what_is_inside_the_events() -> None:
+    summer, autumn = CollectionId("summer"), CollectionId("autumn")
+    eras = {
+        era_id: CollectionMetadata(id=era_id, periods=[parse_period(period)])
+        for era_id, period in ((summer, "2024-07--2024-08"), (autumn, "2024-09"))
+    }
+
+    contents = compute_era_contents(eras, _EVENTS, _TIMELINE)
+
+    assert contents == {
+        summer: {_LAKE, _TRIP, _HIKE, _NIGHT},
+        autumn: frozenset(),
+    }
