@@ -713,9 +713,9 @@ videos: []
 | `images` | list[string] | image IDs |
 | `videos` | list[string] | video IDs |
 
-An event, an era and a theme use the first two lists, and a selection the last
-two; see [domain.md — Collection](./domain.md#collection). The era's lists are
-written by `gallery refresh`. An era also has:
+An event and an era use the first two lists, a selection uses all four, and a
+theme uses none; see [domain.md — Collection](./domain.md#collection). The era's
+lists are written by `gallery refresh`. An era also has:
 
 | Field | Type | Description |
 |---|---|---|
