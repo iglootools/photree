@@ -937,6 +937,14 @@ browsable/
 `gallery/browsable/layout.py` decides the places from names and metadata alone;
 `gallery/browsable/refresh.py` reads the gallery and writes the links.
 
+#### Why photree does not run on Windows itself
+
+This tree needs symlinks, which Windows does not let every user create, and
+nothing else there does the same job. That is the main reason why Windows users
+run photree in WSL2:
+[ADR-001](architecture-decision-record.md#adr-001--support-windows-through-wsl2-and-not-natively)
+has the alternatives, and what else a native version would take.
+
 ## Processes
 
 ### Finding the gallery and the link mode
