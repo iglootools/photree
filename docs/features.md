@@ -1,5 +1,9 @@
 # Features
 
+What photree can do, by subject, for someone deciding whether it fits or looking
+for the command that does something. To do it step by step, see
+[usage.md](./usage.md).
+
 <!-- toc -->
 **On this page**
 
@@ -352,22 +356,9 @@ Export albums to external volumes or cloud sync folders.
 
 - **Profiles**: Named export configurations in TOML config (share directory,
   layout, link mode)
-- **Album share layouts**:
-  - `browsable-jpg` (default): Export `{name}-jpg/` and `{name}-vid/` (most
-    compatible formats)
-  - `browsable`: Export `{name}-img/`, `{name}-jpg/`, `{name}-vid/`
-  - `all`: Export archival directories (orig/edit) and `{name}-jpg`, recreate
-    browsable dirs with links
-  - `archive`: Export only the archive (orig/edit) plus `.photree/` metadata
-    (excluding derived `cache/`); browsable/JPEG dirs dropped (regenerable via
-    `albums refresh`). Space-efficient for backups to destinations without
-    hardlink/symlink support.
-- **Share directory layouts**:
-  - `flat`: Albums exported directly under share directory
-  - `albums`: Albums organized by year (`<YYYY>/<album-name>`), parsed from
-    album name (`YYYY-MM-DD - Title`)
-  - `by-month`: Albums organized by month (`<YYYY-MM>/<album-name>`); start
-    month used for ranges
+- **[Layouts](./domain.md#exporting)**: what of each album is exported, from the
+  JPEGs and videos only to the whole archive, and how the albums are arranged in
+  the share: side by side, by year or by month
 - Sentinel file (`.photree-share`) required to prevent accidental exports to
   wrong directories
 - Validation: `albums` share layout requires `album-layout=all`

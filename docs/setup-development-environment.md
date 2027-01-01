@@ -1,5 +1,9 @@
 # Setup Development Environment
 
+How to get a machine ready to work on photree's code. To only use photree, see
+[installation.md](./installation.md); once set up, see
+[building-and-testing.md](./building-and-testing.md) for the commands to run.
+
 ## System Setup
 
 1. [Install and activate mise](https://mise.jdx.dev/installing-mise.html)

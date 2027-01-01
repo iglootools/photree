@@ -1,5 +1,9 @@
 # Installation
 
+How to install photree and the programs it needs, for someone who will use it.
+To work on its code, see
+[setup-development-environment.md](./setup-development-environment.md).
+
 <!-- toc -->
 **On this page**
 

@@ -9,3 +9,10 @@ share-dir = "~/MEGAsync/to-share"
 share-layout = "flat"
 album-layout = "browsable-jpg"
 link-mode = "hardlink"
+
+# Space-efficient archival backup (originals only, organized by month).
+# link-mode is unused by the archive layout (no browsable dirs are rebuilt).
+[exporter.profiles.mega-backup]
+share-dir = "~/MEGAsync/backup"
+share-layout = "by-month"
+album-layout = "archive"

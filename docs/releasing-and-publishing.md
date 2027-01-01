@@ -1,5 +1,9 @@
 # Releasing and Publishing
 
+For maintainers: how a version gets its number, how to release one, and how it
+reaches PyPI. What each workflow runs is in
+[continuous-integration.md](./continuous-integration.md).
+
 The build uses the
 [uv-dynamic-versioning](https://github.com/ninoseki/uv-dynamic-versioning)
 hatchling plugin to automatically set the version based on git tags. It is

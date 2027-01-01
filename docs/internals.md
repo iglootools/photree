@@ -63,7 +63,7 @@ in the [CLI reference](./cli-reference.md).
   - [Merging albums](#merging-albums)
   - [Carrying deletions back to the archive](#carrying-deletions-back-to-the-archive)
   - [Format priority](#format-priority)
-- [External Tools](#external-tools)
+- [External Commands](#external-commands)
   - [System dependencies](#system-dependencies)
   - [Commands photree runs](#commands-photree-runs)
   - [Parallelism](#parallelism)
@@ -2038,7 +2038,7 @@ formats (HEIF, JPEG, PNG) it takes the first by file name.
 `album fix-ios --prefer-higher-quality-when-dups` deletes the others only for
 keys that have a DNG or a HEIC.
 
-## External Tools
+## External Commands
 
 ### System dependencies
 

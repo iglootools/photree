@@ -1,12 +1,15 @@
 # Usage
 
+How to do each thing with photree, from a new gallery to an export, one task at
+a time. For what photree can do, see [features.md](./features.md); for every
+command and option, the [CLI reference](./cli-reference.md); for what the words
+mean, [domain.md](./domain.md).
+
 <!-- toc -->
 **On this page**
 
 - [Installation](#installation)
 - [Configuration](#configuration)
-  - [Config file location](#config-file-location)
-  - [Config file format](#config-file-format)
 - [Gallery](#gallery)
   - [Initialize Gallery](#initialize-gallery)
   - [Import Media into an Album](#import-media-into-an-album)
@@ -39,43 +42,10 @@ See [Installation instructions](./installation.md)
 photree uses a TOML config file for default settings. The config file is
 optional — all values can be overridden via CLI flags.
 
-### Config file location
-
-photree searches for `config.toml` in these directories, in order:
-
-1. `$XDG_CONFIG_HOME/photree/config.toml` (typically
-   `~/.config/photree/config.toml`)
-2. Platform user config dir (macOS:
-   `~/Library/Application Support/photree/config.toml`)
-3. Platform site config dir (macOS:
-   `/Library/Application Support/photree/config.toml`)
-
-The first file found is used. The commands that read it (`import`,
-`import-check` and `export`, under `album` and `albums`, and `gallery export`)
-also take `--config <path>` to use a specific file.
-
-### Config file format
-
-```toml
-[importer]
-# Directory where macOS Image Capture saves imported files
-# \u2019 is the Unicode right single quotation mark (') used by macOS in device names.
-# A regular ASCII apostrophe (') won't match the actual directory name.
-image-capture-dir = "~/Pictures/Jane\u2019s iPhone"
-
-[exporter.profiles.mega]
-share-dir = "~/MEGAsync/to-share"
-share-layout = "flat"
-album-layout = "browsable-jpg"
-link-mode = "hardlink"
-
-# Space-efficient archival backup (originals only, organized by month).
-# link-mode is unused by the archive layout (no browsable dirs are rebuilt).
-[exporter.profiles.mega-backup]
-share-dir = "~/MEGAsync/backup"
-share-layout = "by-month"
-album-layout = "archive"
-```
+The [configuration reference](./config-reference.md) says where photree looks
+for it and lists every field, and
+[config-examples/config.toml](./config-examples/config.toml) is one to start
+from, with a profile to share albums and another to back them up.
 
 ## Gallery
 
@@ -994,31 +964,14 @@ photree gallery export --share-dir ~/MEGAsync/to-share --album-layout browsable-
 photree gallery export -p mega --dry-run
 ```
 
-**Album layouts:**
-
-- `browsable-jpg` (default): exports `{name}-jpg/` and `{name}-vid/` (most
-  compatible formats)
-- `browsable`: exports `{name}-img/`, `{name}-jpg/`, `{name}-vid/`
-- `all`: exports archival directories (orig/edit), `{name}-jpg`, and `.photree/`
-  metadata (excluding the derived `cache/`), and recreates browsable dirs with
-  links. Album and media IDs travel with the export, so the copy is still
-  recognized as the same album.
-- `archive`: exports only the archive (orig/edit) plus `.photree/` metadata
-  (excluding the derived `cache/`). All browsable/JPEG dirs are dropped — they
-  are regenerable via `photree albums refresh`. Space-efficient for backups to
-  destinations without hardlink/symlink support (e.g. MEGA).
+The album layout says what of each album goes, and the share layout how the
+albums are arranged: see [domain.md — Exporting](./domain.md#exporting) for
+each. Those to know first are `browsable-jpg`, the default, for sharing, and
+`archive` for a backup that takes little space.
 
 No layout exports `.photree/curated/`, the files you wrote about an album. An
 export used as a backup does not hold them: back them up with
 [`gallery curated export`](#edit-and-back-up-curated-files).
-
-**Share directory layouts:**
-
-- `flat`: albums placed directly under the share directory
-- `albums`: albums organized by year (`2024/2024-06-15 - Summer Vacation/`)
-- `by-month`: albums organized by month
-  (`2024-06/2024-06-15 - Summer Vacation/`); for date ranges, the start month is
-  used
 
 Two albums of one export that would land in the same directory, such as
 `2023/Misc` and `2024/Misc` under the `flat` layout (names differing only in
