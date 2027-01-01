@@ -44,6 +44,7 @@ class SettingsErrorKind(StrEnum):
     THEME_WITHOUT_FILTER = auto()  # nothing else fills a theme
     AND_ALONE = auto()  # a second activity is needed beside no first one
     NARROWING_ALONE = auto()  # nothing is looked for, so nothing can be narrowed
+    GROUP_COUNT_ALONE = auto()  # a number of people of no group
     NOT_AN_ERA = auto()  # *value*: a directory that holds no era
     NOT_LISTED = auto()  # *value*: to remove from a list it is not in
     SUBJECT_NOT_USABLE = auto()  # *value*: no event, era or theme
@@ -75,7 +76,7 @@ ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
 THEME_KINDS = frozenset({CollectionKind.THEME})
-"""What regions, eras, a number of people and suggestion words are for."""
+"""What regions, eras, people and suggestion words are for."""
 
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
@@ -123,6 +124,8 @@ class GivenSettings:
     suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
     people_at_least: int | None = None
     """How many people a theme looks for: 0 for any number."""
+    group_edit: ListEdit[str] = field(default_factory=ListEdit)
+    group_people_at_least: int | None = None
     subject: SelectionSubject | None = None
 
     @property
@@ -143,6 +146,8 @@ class GivenSettings:
                     self.suggestion_words or self.suggestion_word_edit != NO_EDIT,
                 ),
                 (THEME_KINDS, self.people_at_least is not None),
+                (THEME_KINDS, self.group_edit != NO_EDIT),
+                (THEME_KINDS, self.group_people_at_least is not None),
                 (SUBJECT_KINDS, self.subject is not None),
             )
             if given
@@ -247,6 +252,9 @@ def _with_theme_settings(
     given: GivenSettings,
 ) -> CollectionMetadata:
     current = metadata.filter or ThemeFilter()
+    groups = given.group_edit.apply(current.groups)
+    if given.group_people_at_least is not None and not groups:
+        raise SettingsError(SettingsErrorKind.GROUP_COUNT_ALONE)
     updated = ThemeFilter(
         activities=given.activity_edit.apply(
             given.activities or current.activities,
@@ -263,13 +271,17 @@ def _with_theme_settings(
             if given.people_at_least is None
             else given.people_at_least or None
         ),
+        groups=groups,
+        group_people_at_least=(
+            (given.group_people_at_least or current.group_people_at_least)
+            if groups
+            else None
+        ),
     )
     if updated.and_activities and not updated.activities:
         raise SettingsError(SettingsErrorKind.AND_ALONE)
     narrowed = updated.excluded_activities or updated.eras or updated.excluded_eras
-    if narrowed and not (
-        updated.activities or updated.regions or updated.people_at_least is not None
-    ):
+    if narrowed and not updated.looks_for_something:
         raise SettingsError(SettingsErrorKind.NARROWING_ALONE)
     if updated == ThemeFilter():
         raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)

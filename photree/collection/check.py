@@ -23,6 +23,7 @@ from pathlib import Path
 
 from photree.album.id import is_valid_id
 from photree.album.naming import NamingIssue, ParsedAlbumName, parse_album_name
+from photree.album.people.groups import PeopleGroup, load_people_groups
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
@@ -55,7 +56,11 @@ from photree.collection.store.protocol import (
 from photree.collection.themes.loading import load_album_facts
 from photree.collection.themes.query.evaluation import compute_theme_matches
 from photree.collection.themes.query.facts import AlbumFacts
-from photree.collection.themes.references import find_unknown_eras, find_unknown_regions
+from photree.collection.themes.references import (
+    find_unknown_eras,
+    find_unknown_groups,
+    find_unknown_regions,
+)
 from photree.collection.themes.regions import Region, load_regions
 from photree.dates import is_valid_date
 from photree.foundation.ids import AlbumId, CollectionId, MediaId, RegionId
@@ -90,6 +95,7 @@ class CollectionIssueCode(StrEnum):
     THEME_NAME_TAKEN = auto()
     UNKNOWN_REGION = auto()
     UNKNOWN_ERA = auto()
+    UNKNOWN_GROUP = auto()
     MISSING_SUBJECT = auto()
     MISSING_SUBJECT_PERIOD = auto()
 
@@ -110,6 +116,7 @@ class CollectionCheckIssue:
     - ``other_theme`` (its directories below ``themes/``) for THEME_NAME_TAKEN
     - ``region`` (its ID) for UNKNOWN_REGION
     - ``era`` (its internal ID) for UNKNOWN_ERA
+    - ``group`` (its name) for UNKNOWN_GROUP
     - ``name_date`` (``None`` when the name has none) and ``expected_date`` for
       EVENT_DATE_DIFFERS and ERA_DATE_DIFFERS
     - ``metadata_error`` for INVALID_METADATA
@@ -127,6 +134,7 @@ class CollectionCheckIssue:
     other_theme: str | None = None
     region: RegionId | None = None
     era: CollectionId | None = None
+    group: str | None = None
     name_date: str | None = None
     expected_date: str | None = None
     metadata_error: InvalidMetadataError | None = None
@@ -175,6 +183,7 @@ class _GalleryLookup:
     # What the filters look at, empty when no theme has one.
     album_facts: AlbumFacts
     regions: Mapping[RegionId, Region] | InvalidMetadataError
+    groups: tuple[PeopleGroup, ...] | InvalidMetadataError
     image_ids: frozenset[MediaId]
     video_ids: frozenset[MediaId]
     # Albums whose album or media metadata cannot be read: what they hold is
@@ -285,6 +294,13 @@ def _load_regions(gallery_dir: Path) -> dict[RegionId, Region] | InvalidMetadata
         return exc
 
 
+def _load_groups(gallery_dir: Path) -> tuple[PeopleGroup, ...] | InvalidMetadataError:
+    try:
+        return load_people_groups(gallery_dir)
+    except InvalidMetadataError as exc:
+        return exc
+
+
 def _acyclic(
     events: Mapping[CollectionId, _CollectionEntry],
 ) -> dict[CollectionId, CollectionMetadata]:
@@ -321,6 +337,7 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
     }
     event_dates = compute_event_dates(_acyclic(events), album_dates)
     regions = _load_regions(gallery_dir)
+    groups = _load_groups(gallery_dir)
     timeline = build_timeline(
         {event_id: e.meta for event_id, e in events.items()},
         album_dates,
@@ -360,10 +377,12 @@ def build_gallery_lookup(gallery_dir: Path) -> _GalleryLookup:
                 {event_id: e.meta for event_id, e in events.items()},
                 timeline,
             ),
+            groups=groups if isinstance(groups, tuple) else (),
         ),
         image_ids=_media_ids(albums, videos=False),
         video_ids=_media_ids(albums, videos=True),
         regions=regions,
+        groups=groups,
         unreadable_albums=unreadable_albums,
     )
 
@@ -604,6 +623,19 @@ def _check_theme(
             CollectionCheckIssue(CollectionIssueCode.UNKNOWN_ERA, era=era)
             for era in unknown_eras
         ]
+    if metadata.filter.groups:
+        if isinstance(lookup.groups, InvalidMetadataError):
+            return [
+                CollectionCheckIssue(
+                    CollectionIssueCode.INVALID_METADATA,
+                    metadata_error=lookup.groups,
+                ),
+            ]
+        if unknown_groups := find_unknown_groups(metadata, lookup.album_facts.groups):
+            return [
+                CollectionCheckIssue(CollectionIssueCode.UNKNOWN_GROUP, group=name)
+                for name in unknown_groups
+            ]
     matches = compute_theme_matches(
         metadata,
         lookup.album_facts,

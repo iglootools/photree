@@ -8,7 +8,7 @@ from photree.collection.store.protocol import (
 from photree.collection.themes.query.evaluation import compute_theme_matches
 from photree.collection.themes.query.facts import AlbumFacts
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId, RegionId
+from photree.foundation.ids import AlbumId, CollectionId, PersonId, RegionId
 
 _LAKE = AlbumId("lake")
 _HILLS = AlbumId("hills")
@@ -33,6 +33,8 @@ _BIRTHDAY = Activity("birthday")
 _BACKPACKING = Activity("backpacking")
 _TRAVEL = Activity("travel")
 
+_ADA, _BO, _CY, _DI = map(PersonId, ("ada", "bo", "cy", "di"))
+
 _FACTS = AlbumFacts(
     activities={
         _LAKE: frozenset({_HIKING}),
@@ -50,6 +52,16 @@ _FACTS = AlbumFacts(
         _TRAVELS: frozenset({_TRIP, _HILLS}),
     },
     people={_LAKE: 12, _HILLS: 3, _HOME: 10},
+    attendance={
+        _LAKE: frozenset({_ADA, _BO}),
+        _HILLS: frozenset({_ADA, _CY}),
+        _TOWN: frozenset({_CY}),
+    },
+    groups={
+        "Paddlers": frozenset({_ADA, _BO}),
+        "Neighbours": frozenset({_ADA, _CY}),
+        "Team": frozenset({_DI}),
+    },
 )
 
 
@@ -62,6 +74,8 @@ def _theme(
     eras: tuple[CollectionId, ...] = (),
     excluded_eras: tuple[CollectionId, ...] = (),
     people: int | None = None,
+    groups: tuple[str, ...] = (),
+    group_people: int | None = None,
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id="theme",
@@ -73,6 +87,8 @@ def _theme(
             eras=list(eras),
             excluded_eras=list(excluded_eras),
             people_at_least=people,
+            groups=list(groups),
+            group_people_at_least=group_people,
         ),
     )
 
@@ -96,6 +112,52 @@ class TestComputeThemeMatches:
         matches = compute_theme_matches(_theme(activities), _FACTS, {})
 
         assert matches == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("activities", "groups", "at_least", "albums"),
+        [
+            ([], ("Paddlers",), None, [_LAKE, _HILLS]),
+            ([_MEAL], ("Paddlers",), None, [_HILLS]),
+            ([], ("Paddlers",), 2, [_LAKE]),
+            # Ada is in both, and counts once.
+            ([], ("Paddlers", "Neighbours"), 2, [_LAKE, _HILLS]),
+            ([], ("Paddlers", "Neighbours"), 3, []),
+            ([], ("Team",), None, []),
+        ],
+        ids=["someone", "activity-too", "two", "of-either", "once-each", "nobody"],
+    )
+    def test_album_has_enough_people_of_the_groups(
+        self,
+        activities: list[Activity],
+        groups: tuple[str, ...],
+        at_least: int | None,
+        albums: list[AlbumId],
+    ) -> None:
+        theme = _theme(activities, groups=groups, group_people=at_least)
+
+        assert compute_theme_matches(theme, _FACTS, {}) == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("held", "whole"),
+        [([_LAKE, _HILLS], True), ([_LAKE, _HOME], False), ([], False)],
+        ids=["each-album", "only-one", "without-albums"],
+    )
+    def test_event_is_whole_when_someone_was_in_each_album(
+        self,
+        held: list[AlbumId],
+        *,
+        whole: bool,
+    ) -> None:
+        event = CollectionMetadata(id=_TRIP, albums=held)
+
+        matches = compute_theme_matches(
+            _theme([], groups=("Paddlers",)),
+            _FACTS,
+            {_TRIP: event},
+        )
+
+        assert matches is not None
+        assert (matches.collections == [_TRIP]) is whole
 
     @pytest.mark.parametrize(
         ("activities", "people", "albums"),

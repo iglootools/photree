@@ -543,7 +543,10 @@ groups:
 - **An activity remains the way** to gather the albums that no number
   of people tells, such as `colleagues` for the dinners with colleagues whose
   names nobody wrote.
-- **A group has no ID**, since nothing refers to it: rename it freely.
+- **A theme may look for a group**, as [Theme](#theme) says: an activity then
+  tells the dinners with friends from the hikes with them.
+- **A group has no ID.** A theme refers to it by its name, so after renaming a
+  group, correct the themes that look for it: a refresh stops until then.
 - `gallery people group list` shows how many albums each has, so that the
   number can be set by trying.
 
@@ -939,8 +942,8 @@ A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
 colleagues of one job. Dates cannot tell it apart, since other things happened
 in the same weeks. **Its filter alone fills it**: `gallery refresh` applies it
 to the whole gallery. A filter has the `activities` it looks for, among those of
-the albums and of the events, the [`regions`](#regions) it looks in, and how
-many people it needs. An album has the activities written in its
+the albums and of the events, the [`regions`](#regions) it looks in, how many
+people it needs, and of which groups. An album has the activities written in its
 `curated/activities.yaml` and those of the [GPS tracks](#gps-track) it links to,
 and an event [its own](#event).
 
@@ -975,6 +978,14 @@ filter:
   several photos are not added up, as the same people are in many. An event has
   as many as its album that has the most. Give an activity too, or a crowd of
   strangers at a show counts as a gathering.
+- **Someone of a [group](#groups-of-people) may be needed**: `meal` or `party`,
+  with someone of the `Paddling club`, is the theme of the evenings with those
+  friends, with no activity of their own to remember. Of several groups, one
+  person is enough, or as many as `group-people-at-least` says, all the groups
+  taken together: two people of either side of a family make a family
+  gathering. The `at-least` of a group is for its own directory of `browsable/`,
+  not for the themes. Each album of an event needs them for the event to be
+  shown whole.
 - **An event whose every album fits is shown whole**, without an activity of its
   own: the ascent, the ridge and the descent of one hike are one entry of
   `Hiking`. Add the album of the dinner to that event, and the theme shows the

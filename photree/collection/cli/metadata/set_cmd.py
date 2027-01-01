@@ -21,6 +21,8 @@ from photree.collection.cli.options import (
     ERA_OPTION,
     EXCLUDE_ACTIVITY_OPTION,
     EXCLUDE_ERA_OPTION,
+    GROUP_OPTION,
+    GROUP_PEOPLE_AT_LEAST_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
     PEOPLE_AT_LEAST_OPTION,
@@ -29,12 +31,14 @@ from photree.collection.cli.options import (
     REMOVE_ACTIVITY_OPTION,
     REMOVE_AND_ACTIVITY_OPTION,
     REMOVE_ERA_OPTION,
+    REMOVE_GROUP_OPTION,
     REMOVE_REGION_OPTION,
     REMOVE_SUGGESTION_WORD_OPTION,
     SUGGESTION_WORD_OPTION,
     THREAD_OPTION,
     UNEXCLUDE_ACTIVITY_OPTION,
     UNEXCLUDE_ERA_OPTION,
+    require_known_groups,
     require_known_regions,
     settings_usage_error,
     to_activities,
@@ -105,6 +109,14 @@ def _people(metadata: CollectionMetadata) -> str:
     return str(wanted) if wanted is not None else "(any)"
 
 
+def _groups(metadata: CollectionMetadata) -> str:
+    return _joined(metadata.filter.groups if metadata.filter is not None else [])
+
+
+def _group_people(metadata: CollectionMetadata) -> str:
+    return str((metadata.filter and metadata.filter.group_people_at_least) or 1)
+
+
 def _format_changes(
     current: CollectionMetadata,
     updated: CollectionMetadata,
@@ -123,6 +135,12 @@ def _format_changes(
             ("eras", _eras(current), _eras(updated)),
             ("excluded eras", _excluded_eras(current), _excluded_eras(updated)),
             ("people at least", _people(current), _people(updated)),
+            ("groups", _groups(current), _groups(updated)),
+            (
+                "people of the groups at least",
+                _group_people(current),
+                _group_people(updated),
+            ),
             ("suggestion words", *(_joined(s.words) for s in suggestions)),
             ("of", format_subject(current.of), format_subject(updated.of)),
         )
@@ -153,6 +171,9 @@ def set_cmd(
     exclude_era: EXCLUDE_ERA_OPTION = None,
     unexclude_era: UNEXCLUDE_ERA_OPTION = None,
     people_at_least: PEOPLE_AT_LEAST_OPTION = None,
+    group: GROUP_OPTION = None,
+    remove_group: REMOVE_GROUP_OPTION = None,
+    group_people_at_least: GROUP_PEOPLE_AT_LEAST_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     add_suggestion_word: ADD_SUGGESTION_WORD_OPTION = None,
     remove_suggestion_word: REMOVE_SUGGESTION_WORD_OPTION = None,
@@ -205,6 +226,8 @@ def set_cmd(
                 tuple(remove_suggestion_word or ()),
             ),
             people_at_least=people_at_least,
+            group_edit=ListEdit(tuple(group or ()), tuple(remove_group or ())),
+            group_people_at_least=group_people_at_least,
             subject=load_subject(of, of_period),
         )
     except SettingsError as exc:
@@ -221,11 +244,14 @@ def set_cmd(
                 "--era",
                 "--exclude-era",
                 "--people-at-least",
+                "--group",
+                "--group-people-at-least",
                 "--suggestion-word",
                 "--of",
             ),
         )
     require_known_regions(collection_dir, (*given.regions, *given.region_edit.added))
+    require_known_groups(collection_dir, given.group_edit.added)
     runtime = runtime_of(ctx)
     try:
         update = (plan_settings_update if dry_run else update_settings)(

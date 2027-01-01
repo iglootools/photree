@@ -6,6 +6,7 @@ from typing import Annotated
 
 import typer
 
+from photree.album.people.groups import load_people_groups
 from photree.clihelpers.paths import expand_user_path, expand_user_paths
 from photree.clihelpers.usage import usage_error
 from photree.collection.output import format_settings_error
@@ -149,6 +150,38 @@ PEOPLE_AT_LEAST_OPTION = Annotated[
     ),
 ]
 
+GROUP_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--group",
+        help=(
+            "Name of a group of people, from 'photree gallery people group list', "
+            "of whom an album of the theme has someone. Repeat for several: one is "
+            "enough. With --activity or --region, both are needed. Themes only."
+        ),
+    ),
+]
+
+REMOVE_GROUP_OPTION = Annotated[
+    list[str] | None,
+    typer.Option(
+        "--remove-group",
+        help="Group that --group gave, to remove (repeatable).",
+    ),
+]
+
+GROUP_PEOPLE_AT_LEAST_OPTION = Annotated[
+    int | None,
+    typer.Option(
+        "--group-people-at-least",
+        min=1,
+        help=(
+            "How many people of the groups of --group, taken together, an album of "
+            "the theme has: 1 unless given. Themes only."
+        ),
+    ),
+]
+
 
 ERA_OPTION = Annotated[
     list[Path] | None,
@@ -278,6 +311,20 @@ def require_known_regions(collection_dir: Path, region_ids: Iterable[RegionId]) 
         if region_id not in regions:
             known = ", ".join(regions) or "none"
             msg = f"The gallery has no region '{region_id}'. It has: {known}."
+            raise usage_error(msg, markup=False)
+
+
+def require_known_groups(collection_dir: Path, names: Iterable[str]) -> None:
+    """Exit 2 when the collection's gallery lacks a group: its refresh would stop."""
+    gallery_dir = find_gallery_dir(collection_dir)
+    if gallery_dir is None:
+        return
+    wanted = tuple(names)
+    groups = [g.name for g in load_people_groups(gallery_dir)] if wanted else []
+    for name in wanted:
+        if name not in groups:
+            known = ", ".join(groups) or "none"
+            msg = f"The gallery has no group of people '{name}'. It has: {known}."
             raise usage_error(msg, markup=False)
 
 

@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
+from photree.album.people.groups import PeopleGroup, load_people_groups
 from photree.collection.eras.members import compute_era_contents
 from photree.collection.refresh.eras import build_refreshed_timeline
 from photree.collection.refresh.result import (
@@ -13,7 +14,11 @@ from photree.collection.refresh.scan import AlbumInfo, ExistingCollection
 from photree.collection.store.protocol import CATEGORY_DIRS, CollectionKind
 from photree.collection.themes.loading import load_album_facts
 from photree.collection.themes.query.evaluation import compute_theme_matches
-from photree.collection.themes.references import find_unknown_eras, find_unknown_regions
+from photree.collection.themes.references import (
+    find_unknown_eras,
+    find_unknown_groups,
+    find_unknown_regions,
+)
 from photree.collection.themes.regions import Region, load_regions
 from photree.common.batch import run_until_failure
 from photree.common.filechanges import make_dirs
@@ -77,6 +82,23 @@ def _load_regions(
         )
 
 
+def _load_groups(
+    gallery_dir: Path,
+    themes: list[ExistingCollection],
+) -> tuple[PeopleGroup, ...] | CollectionRefreshError:
+    """Return the groups, when a theme looks for one, or why they cannot be read."""
+    if not any(t.metadata.filter and t.metadata.filter.groups for t in themes):
+        return ()
+    try:
+        return load_people_groups(gallery_dir)
+    except InvalidMetadataError as exc:
+        return CollectionRefreshError(
+            CollectionRefreshErrorKind.UNREADABLE_GROUPS,
+            path=exc.path,
+            metadata_error=exc,
+        )
+
+
 def plan_themes(
     gallery_dir: Path,
     albums: tuple[AlbumInfo, ...],
@@ -86,13 +108,16 @@ def plan_themes(
     Plan what each theme lists.
 
     From *collections* as their events are named. Returns the errors instead when a
-    theme looks for a region or an era that the gallery does not have, or that
-    cannot be read: what it lists would be wrong.
+    theme looks for a region, an era or a group that the gallery does not have, or
+    that cannot be read: what it lists would be wrong.
     """
     themes = [c for c in collections if c.kind is CollectionKind.THEME]
     regions = _load_regions(gallery_dir, themes)
     if isinstance(regions, CollectionRefreshError):
         return (regions,)
+    groups = _load_groups(gallery_dir, themes)
+    if isinstance(groups, CollectionRefreshError):
+        return (groups,)
     events = {
         c.metadata.id: c.metadata for c in collections if c.kind is CollectionKind.EVENT
     }
@@ -111,6 +136,10 @@ def plan_themes(
                 CollectionRefreshErrorKind.UNKNOWN_ERA,
                 find_unknown_eras(theme.metadata, eras),
             ),
+            (
+                CollectionRefreshErrorKind.UNKNOWN_GROUP,
+                find_unknown_groups(theme.metadata, {g.name for g in groups}),
+            ),
         )
         for name in names
     ):
@@ -125,6 +154,7 @@ def plan_themes(
             events,
             build_refreshed_timeline(albums, collections),
         ),
+        groups=groups,
     )
     return ThemesPlan(
         tuple(

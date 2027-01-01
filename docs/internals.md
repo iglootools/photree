@@ -1319,6 +1319,10 @@ has in its [face data](#face-detection), whichever is more. A face counts when
 the detector is sure enough of it and it is wide enough not to be someone far
 behind. A gallery without face data goes by the names alone.
 
+A filter names its groups, and who is in them is read from
+`.photree/curated/people-groups.yaml` at each refresh. Only the `people.yaml` of
+an album says who was there: a face has no name until the user gives it one.
+
 The activities are read only when a theme has a filter, since that is one file
 per album and per track. One that cannot be read counts as having none, and
 `gallery check` reports it.

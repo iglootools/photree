@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 
 from photree.collection.store.protocol import MemberId
 from photree.foundation.activity import Activity
-from photree.foundation.ids import AlbumId, CollectionId, RegionId
+from photree.foundation.ids import AlbumId, CollectionId, PersonId, RegionId
 
 
 @dataclass(frozen=True)
@@ -25,3 +25,9 @@ class AlbumFacts:
 
     people: Mapping[AlbumId, int] = field(default_factory=dict)
     """How many people were in each album, at least."""
+
+    attendance: Mapping[AlbumId, frozenset[PersonId]] = field(default_factory=dict)
+    """The people each album names."""
+
+    groups: Mapping[str, frozenset[PersonId]] = field(default_factory=dict)
+    """The people of each group, by its name."""

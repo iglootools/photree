@@ -239,9 +239,9 @@ collection is in sets its kind.
   it what starts during them; `collection period` adds, changes or removes one
 - **Themes** (`collections/themes/`): what keeps coming back, such as a sport or
   every trip, by the activities of the albums and events, by the region of the
-  world they are in, by the eras they are in or outside of, and by how many
-  people were there, in seven categories such as `People` and `Places and
-  trips`
+  world they are in, by the eras they are in or outside of, by how many people
+  were there and by the groups they are of, in seven categories such as `People`
+  and `Places and trips`
 - **Selections** (`collections/selections/`): photos and videos picked by hand
   from any album, and whole albums and events, shown inside the event, era or
   theme they are the best of

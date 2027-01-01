@@ -112,7 +112,8 @@ _SETTING_OPTIONS = {
     ERA_KINDS: "--thread and --period are for eras",
     ACTIVITY_KINDS: "--activity is for events and themes",
     THEME_KINDS: (
-        "--region, --era, --people-at-least and --suggestion-word are for themes"
+        "--region, --era, --people-at-least, --group and --suggestion-word are for "
+        "themes"
     ),
     SUBJECT_KINDS: "--of and --of-period are for selections",
 }
@@ -155,16 +156,19 @@ def format_settings_error(error: SettingsError) -> str:
             return "--activity, --region and --suggestion-word take some text"
         case SettingsErrorKind.THEME_WITHOUT_FILTER:
             return (
-                "a theme needs something to look for: --activity, --region or "
-                "--people-at-least. To pick albums by hand, make a selection"
+                "a theme needs something to look for: --activity, --region, "
+                "--people-at-least or --group. To pick albums by hand, make a "
+                "selection"
             )
         case SettingsErrorKind.AND_ALONE:
             return "--and-activity needs an activity the theme looks for: --activity"
         case SettingsErrorKind.NARROWING_ALONE:
             return (
                 "--exclude-activity, --era and --exclude-era need something that the "
-                "theme looks for: --activity, --region or --people-at-least"
+                "theme looks for: --activity, --region, --people-at-least or --group"
             )
+        case SettingsErrorKind.GROUP_COUNT_ALONE:
+            return "--group-people-at-least needs the groups to count: --group"
         case SettingsErrorKind.NOT_AN_ERA:
             return f"'{error.value}' is not an era of the gallery"
         case SettingsErrorKind.SUBJECT_NOT_USABLE:
@@ -196,6 +200,16 @@ def format_theme_filter(theme_filter: ThemeFilter) -> str:
                 if values
             ),
             *([f"at least {people} people"] if people is not None else []),
+            *(
+                [
+                    (
+                        f"at least {theme_filter.group_people_at_least or 1} of the "
+                        f"group {' or '.join(theme_filter.groups)}"
+                    ),
+                ]
+                if theme_filter.groups
+                else []
+            ),
         ],
     )
 
@@ -337,6 +351,11 @@ def format_collection_issue(issue: CollectionCheckIssue) -> str:
             )
         case CollectionIssueCode.UNKNOWN_ERA:
             return f"the theme looks at the era '{issue.era}', which is not there"
+        case CollectionIssueCode.UNKNOWN_GROUP:
+            return (
+                f"the theme looks for the group of people '{issue.group}', which is "
+                "not in the gallery's .photree/curated/people-groups.yaml"
+            )
         case CollectionIssueCode.MISSING_SUBJECT:
             return "the collection it is a selection of is not in the gallery"
         case CollectionIssueCode.MISSING_SUBJECT_PERIOD:

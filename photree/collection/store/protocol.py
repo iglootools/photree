@@ -259,6 +259,32 @@ class ThemeFilter(PhotreeModel):
             "needed."
         ),
     )
+    groups: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Groups of people, as the `name` of one in the gallery's "
+            "`curated/people-groups.yaml`. An album needs someone of one of them, "
+            "beside what the others need."
+        ),
+    )
+    group_people_at_least: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many people of ``groups`` an album needs, all of them taken "
+            "together. One when left out. The `at-least` of a group is not used."
+        ),
+    )
+
+    @property
+    def looks_for_something(self) -> bool:
+        """Whether it has what can match by itself, and not only what narrows that."""
+        return bool(
+            self.activities
+            or self.regions
+            or self.people_at_least is not None
+            or self.groups,
+        )
 
 
 class ThemeMatches(PhotreeModel):

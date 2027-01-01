@@ -782,6 +782,10 @@ photree collection init -c "collections/themes/Food and parties/Shared meals" \
 # The big gatherings: one of these, with at least ten people
 photree collection init -c "collections/themes/Food and parties/Big gatherings" \
   --activity party --activity birthday --people-at-least 10
+
+# The evenings with friends: one of these, with someone of the group
+photree collection init -c "collections/themes/People/Paddling friends" \
+  --activity meal --activity party --group "Paddling club"
 ```
 
 Nothing is added to a theme by hand: give the albums and events that belong an

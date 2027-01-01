@@ -146,6 +146,20 @@ class TestFormatCollectionRefreshError:
             "hand, then run 'photree gallery refresh'."
         )
 
+    def test_unknown_group(self) -> None:
+        error = CollectionRefreshError(
+            CollectionRefreshErrorKind.UNKNOWN_GROUP,
+            path=CWD / "collections" / "themes" / "People" / "Friends",
+            name="Padlers",
+        )
+
+        assert format_collection_refresh_error(error, CWD, CWD) == (
+            "theme collections/themes/People/Friends: looks for the group of people "
+            "'Padlers', which the gallery does not have\n"
+            "Run 'photree gallery people group list' to see those it has. Correct "
+            "the theme, or the name of the group, then run 'photree gallery refresh'."
+        )
+
     def test_event_that_cannot_be_created(self) -> None:
         error = CollectionRefreshError(
             CollectionRefreshErrorKind.COLLECTION_TARGET_EXISTS,
