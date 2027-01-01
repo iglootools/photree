@@ -173,6 +173,10 @@ for how to change them.
   they fake; a protected contract keeps every other production module off
   them. Tests sit outside the `photree` package, so the contract does not
   restrict them.
+- **The rules of the themes read no file.** `collection/themes/query/` decides
+  what a theme matches from facts it is given; other modules read them from the
+  albums, GPS tracks and regions. The rules are then tested on values alone,
+  with no gallery on disk.
 - **No heavy imports at startup.** The face ML stack is imported only inside
   the functions that use it. import-linter still sees function-level imports,
   so this is not a contract: `tests/unit/test_cli_startup_imports.py` checks
@@ -198,7 +202,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Layer | Packages | Contents |
 |---|---|---|
 | Base | `dates`, `common/` | `dates`: the date grammar shared by album and collection names (specs, inclusive ranges, containment/overlap, timestamp matching). `common/`: filesystem, EXIF and `sips` wrappers, system dependency list, parallel and stop-at-first-failure runs, one-step file and directory replacement, the journal that undoes a command (`journal`) and the functions that change files through it (`filechanges`); `common/output/`: the symbols, indentation and escaping every output module shares |
-| Foundation | `foundation/` | The types every other package builds on: `ids` (the type of each kind of ID), `activity` (the type of an activity), `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `commandlog` (the lock and the log of the one command changing files) |
+| Foundation | `foundation/` | The types every other package builds on: `ids` (the type of each kind of ID), `activity` (the type of an activity), `model` (`PhotreeModel` YAML base), `metadata_io` (YAML read/validate/write, `InvalidMetadataError`), `layout` (`.photree`, `albums`, `collections`, `browsable`, share sentinel names), `linking` (`LinkMode`), `share_layout` (export layout enums), `gallery_metadata` (`gallery.yaml` and gallery resolution), `name_rules` (the text rules of a normalized name, and a gallery's replacements), `commandlog` (the lock and the log of the one command changing files), `staging` (where a command builds or sets aside directories) |
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |
 | Album | `album/` | Everything about a single album, described below |
@@ -219,7 +223,11 @@ side; output modules live next to the logic they render (`output.py` or
   - `store/` — the `.photree/` layout and `AlbumMetadata` (`protocol.py`),
     the `MediaSource` model and its key functions (`media_source.py`), album
     and media source discovery, media ID metadata, and `album_id.py`, which
-    gives an album its ID for `init` and `fix --id`.
+    gives an album its ID for `init` and `fix --id`. `curated.py` reads and
+    edits the files the user writes about an album.
+  - `people/` (who was in an album, and the groups of people of a gallery),
+    `curating.py` (setting the kind and activities of an album), `bounds.py`
+    (where it was).
   - `importer/` (`album import`, Image Capture selection, std staging,
     collision checks, preflight), `exporter/` (export to a share directory),
     `refresh.py` with `browsable.py`, `jpeg.py`, `exif_cache/` and `faces/`
@@ -279,7 +287,10 @@ side; output modules live next to the logic they render (`output.py` or
   - `people/` (adding, counting and checking the people and their groups),
     `faces/` (clustering), `settings.py` (`gallery init` and
     `gallery metadata set`), `names.py` (normalizing names),
-    `collection_renaming.py`, `activities.py`, `index.py`, `stats.py`.
+    `collection_renaming.py`, `activities.py`, `curated.py` (copying the curated
+    files out and back), `index.py`, `stats.py`, and, for the checks,
+    `folders.py` (the names of its folders) and `leftovers.py` (temporary files
+    a killed command left).
 
   `gallery refresh` delegates the collections to
   `collection.refresh_collections`.
