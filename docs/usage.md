@@ -14,10 +14,16 @@
   - [Check Albums](#check-albums)
   - [Normalize Names](#normalize-names)
   - [Split and Merge Albums](#split-and-merge-albums)
+  - [Delete Photos You Do Not Want](#delete-photos-you-do-not-want)
+  - [Correct Wrong Dates](#correct-wrong-dates)
+  - [Move Photos to Another Album](#move-photos-to-another-album)
+  - [Repair an iPhone Album](#repair-an-iphone-album)
   - [Say What an Album Is Of](#say-what-an-album-is-of)
   - [Say Who Was There](#say-who-was-there)
   - [Edit and Back Up Curated Files](#edit-and-back-up-curated-files)
   - [Keep GPS Tracks](#keep-gps-tracks)
+  - [Find and Group Faces](#find-and-group-faces)
+  - [See How Much Space It Takes](#see-how-much-space-it-takes)
   - [One Command at a Time](#one-command-at-a-time)
   - [Finish or Undo an Interrupted Command](#finish-or-undo-an-interrupted-command)
   - [Collections](#collections)
@@ -425,6 +431,67 @@ rules on dates, parts and IDs.
 Both commands then refresh the albums, and the gallery when they are in one.
 `--no-gallery-refresh` skips it all, and prints the commands to run later.
 
+### Delete Photos You Do Not Want
+
+Delete them from a browsable directory of the album, such as `main-jpg/`, in the
+Finder or any viewer. Then carry the deletions to the originals:
+
+```bash
+# See which originals would go, then delete them
+photree album fix -a "2024-07-14 - Hiking" --rm-upstream -n
+photree album fix -a "2024-07-14 - Hiking" --rm-upstream
+```
+
+Run it before any refresh, which would bring the photos back. It deletes the
+original, the edit and the sidecar for good, and refuses to empty an archive
+unless you give `--force`. To name the photos instead, whatever the browsable
+directories hold:
+
+```bash
+photree album rm-media -a "2024-07-14 - Hiking" main-jpg/IMG_0410.jpg
+```
+
+### Correct Wrong Dates
+
+A camera whose clock was wrong gives dates that `check` reports as outside the
+album. `fix-exif` rewrites them in the files you name, in place. Name those of
+the archive, edits included: the JPEGs of `main-jpg/` are made from them, so a
+date changed only there is lost. Look at the plan first:
+
+```bash
+cd "2024-07-14 - Hiking"
+
+# Shift by hours or days, each file from its own time
+photree album fix-exif std-nelu/orig-img/* --shift-time -6 -n
+photree album fix-exif std-nelu/orig-img/* --shift-time -6
+
+# Set the day, and keep the time of each file
+photree album fix-exif std-nelu/orig-img/DSC_0042.jpg --set-date 2024-07-14
+```
+
+To undo a shift, shift back by as much.
+
+### Move Photos to Another Album
+
+```bash
+photree album mv-media -s "2024-07-14 - Hiking" -d "2024-07-15 - Lake" \
+  main-jpg/IMG_0410.jpg -n
+```
+
+Every variant of the photo follows, with its ID, so the collections that list it
+still find it. It goes to the media source of the same name.
+
+### Repair an iPhone Album
+
+When `check` reports files in the wrong directory, orphan sidecars or an image
+in two formats, it prints the command that fixes each. They are options of
+`fix-ios`:
+
+```bash
+photree album fix-ios -a "2024-07-14 - Hiking" --rm-orphan-sidecar -n
+photree album fix-ios -a "2024-07-14 - Hiking" --mv-miscategorized -n
+```
+
 ### Say What an Album Is Of
 
 Give an album activities, for the themes to find it, and say when it is only
@@ -599,6 +666,41 @@ The themes then count what the track recorded among the activities of the album.
 
 `photree gallery check` reports a link that leads to no track. See
 [domain.md — GPS Track](./domain.md#gps-track) for the naming rules.
+
+### Find and Group Faces
+
+photree finds the faces of each photo and groups those that look alike. A
+gallery does it on every refresh and import, unless you turn it off:
+
+```bash
+# Turn it off, or on again, for the whole gallery
+photree gallery metadata set --no-faces-enabled
+photree gallery metadata set --faces-enabled
+
+# Do it once, whatever the setting
+photree gallery cluster-faces
+```
+
+The first run downloads the model, about 288 MB. When two people end up in one
+group, a lower threshold is stricter:
+
+```bash
+photree gallery metadata set --face-cluster-threshold 0.4
+photree gallery refresh
+```
+
+See
+[Face Detection and Clustering](./features.md#face-detection-and-clustering).
+
+### See How Much Space It Takes
+
+```bash
+photree gallery stats
+photree album stats -a "2024-07-14 - Hiking"
+```
+
+The size on disk counts a hardlinked file once. A legend at the end explains
+each column.
 
 ### One Command at a Time
 
