@@ -1,5 +1,9 @@
 # Features
 
+What photree can do, by subject, for someone deciding whether it fits or looking
+for the command that does something. To do it step by step, see
+[usage.md](./usage.md).
+
 <!-- toc -->
 **On this page**
 

@@ -1,5 +1,10 @@
 # Usage
 
+How to do each thing with photree, from a new gallery to an export, one task at
+a time. For what photree can do, see [features.md](./features.md); for every
+command and option, the [CLI reference](./cli-reference.md); for what the words
+mean, [domain.md](./domain.md).
+
 <!-- toc -->
 **On this page**
 
