@@ -2,8 +2,8 @@
 
 from collections.abc import Collection, Iterable, Mapping
 
-from photree.album.people.groups import PeopleGroup
 from photree.foundation.ids import PersonId
+from photree.people.groups import PeopleGroup
 
 
 def find_group_albums[A](

@@ -56,7 +56,6 @@ from photree.gallery.faces.check import (
 from photree.gallery.folders import find_bad_folder_names
 from photree.gallery.leftovers import find_gallery_temp_files
 from photree.gallery.names import plan_gallery_names
-from photree.gallery.people.check import PeopleIssue, check_people, check_people_groups
 from photree.gallery.suggestions.names import suggest_names
 from photree.gps_track.check import check_gps_tracks
 from photree.gps_track.output import (
@@ -65,6 +64,7 @@ from photree.gps_track.output import (
     format_unfiled_file,
 )
 from photree.gps_track.store.discovery import discover_gps_tracks, find_unfiled_files
+from photree.people.check import PeopleIssue, check_people, check_people_groups
 
 
 @app.command("check")

@@ -262,8 +262,8 @@ layers = [
   "photree.gallery | photree.demo",
   "photree.collection",
   "photree.album",
-  # Below album, which links to the tracks recorded during it.
-  "photree.gps_track",
+  # Below album, which links to the tracks recorded during it and lists who was there.
+  "photree.gps_track | photree.people",
   # Sits below every domain because each cli/ uses it; the contracts below keep it out of the
   # domain modules of every package above it.
   "photree.clihelpers",

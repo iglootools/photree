@@ -12,10 +12,6 @@ from typing import Annotated, Self
 
 from pydantic import AfterValidator, Field, model_validator
 
-from photree.album.people.register import (
-    DirectoryName,
-    check_distinct,
-)
 from photree.foundation.ids import PersonId
 from photree.foundation.layout import CURATED_DIR, PHOTREE_DIR
 from photree.foundation.metadata_io import (
@@ -23,6 +19,10 @@ from photree.foundation.metadata_io import (
     validate_metadata,
 )
 from photree.foundation.model import PhotreeModel
+from photree.people.register import (
+    DirectoryName,
+    check_distinct,
+)
 
 PEOPLE_GROUPS_YAML = "people-groups.yaml"
 

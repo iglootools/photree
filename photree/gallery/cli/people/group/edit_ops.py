@@ -6,7 +6,6 @@ from typing import Annotated
 
 import typer
 
-from photree.album.people.groups import people_groups_path
 from photree.clihelpers.console import err_console
 from photree.clihelpers.gallery_refresh import GalleryRefresh
 from photree.clihelpers.resolution import resolve_gallery_or_exit
@@ -15,13 +14,14 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.foundation.curated_text import CuratedLayoutError, write_curated_text
 from photree.foundation.layout import COLLECTIONS_DIR
-from photree.gallery.people.group_editing import (
+from photree.people.group_editing import (
     GroupPlan,
     GroupTooSmallError,
     KnownGroupError,
     UnknownGroupError,
     WhoError,
 )
+from photree.people.groups import people_groups_path
 
 GROUP_ARGUMENT = Annotated[
     str,

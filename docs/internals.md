@@ -1407,7 +1407,7 @@ share of its area inside them is what counts.
 The eras of a filter are worked out from their periods, not read from the lists
 saved in them, so a period that changes moves the theme in the same refresh.
 
-How many people were in an album (`album/people/crowd.py`) is read only when a
+How many people were in an album (`album/crowd.py`) is read only when a
 filter asks for it: the length of its `people.yaml`, or the most faces one image
 has in its [face data](#face-detection), whichever is more. A face counts when
 the detector is sure enough of it and it is wide enough not to be someone far

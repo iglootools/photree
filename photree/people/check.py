@@ -4,10 +4,10 @@ from collections.abc import Collection, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from photree.album.people.groups import load_people_groups, people_groups_path
-from photree.album.people.register import load_album_people, load_people, people_path
 from photree.foundation.ids import PersonId
 from photree.foundation.metadata_io import InvalidMetadataError, read_or_none
+from photree.people.groups import load_people_groups, people_groups_path
+from photree.people.register import load_album_people, load_people, people_path
 
 
 @dataclass(frozen=True)

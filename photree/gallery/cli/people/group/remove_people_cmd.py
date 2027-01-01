@@ -15,7 +15,7 @@ from photree.gallery.cli.people.group.edit_ops import (
     format_names,
     run_group_edit,
 )
-from photree.gallery.people.group_editing import GroupPlan, plan_group_removal
+from photree.people.group_editing import GroupPlan, plan_group_removal
 
 
 @app.command("remove-people")

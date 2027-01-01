@@ -4,9 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.people.groups import load_people_groups, people_groups_path
 from photree.foundation.ids import PersonId
-from photree.gallery.people.register import add_person, plan_person
+from photree.people.groups import load_people_groups, people_groups_path
+from photree.people.person_editing import add_person, plan_person
 from tests.fakes import invoke_cli
 from tests.testkit import make_gallery, write_file
 

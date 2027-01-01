@@ -11,7 +11,6 @@ from photree.album.curating import CuratedState, load_curated_state
 from photree.album.id import format_album_external_id
 from photree.album.naming import ParsedAlbumName, parse_album_name
 from photree.album.output import format_kind
-from photree.album.people.register import load_album_people, load_people
 from photree.album.store.media_sources_discovery import discover_media_sources
 from photree.album.store.metadata import load_album_metadata
 from photree.clihelpers.paths import expand_user_path
@@ -19,6 +18,7 @@ from photree.clihelpers.runtime import runtime_of
 from photree.common.fs import relative_path
 from photree.common.output.formatting import indent
 from photree.foundation.gallery_metadata import find_gallery_dir
+from photree.people.register import load_album_people, load_people
 
 
 @app.command("show")

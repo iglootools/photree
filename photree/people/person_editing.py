@@ -8,7 +8,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from uuid import uuid7
 
-from photree.album.people.register import (
+from photree.foundation.curated_text import check_curated_text, write_curated_text
+from photree.foundation.external_id import format_external_id
+from photree.foundation.ids import PersonId
+from photree.foundation.metadata_io import load_yaml_mapping, read_or_none
+from photree.people.register import (
     PERSON_ID_PREFIX,
     Person,
     load_album_people,
@@ -16,10 +20,6 @@ from photree.album.people.register import (
     name_key,
     people_path,
 )
-from photree.foundation.curated_text import check_curated_text, write_curated_text
-from photree.foundation.external_id import format_external_id
-from photree.foundation.ids import PersonId
-from photree.foundation.metadata_io import load_yaml_mapping, read_or_none
 
 
 def count_people(album_dirs: Iterable[Path]) -> Mapping[PersonId, int]:

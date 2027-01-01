@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from photree.album.people.register import people_path
+from photree.people.register import people_path
 from tests.fakes import invoke_cli
 from tests.testkit import make_gallery, make_gallery_album, tree_snapshot, write_file
 

@@ -3,7 +3,6 @@
 from dataclasses import dataclass, replace
 from pathlib import Path
 
-from photree.album.people.groups import PeopleGroup, load_people_groups
 from photree.collection.eras.members import compute_era_contents
 from photree.collection.refresh.eras import build_refreshed_timeline
 from photree.collection.refresh.result import (
@@ -25,6 +24,7 @@ from photree.common.filechanges import make_dirs
 from photree.foundation.ids import RegionId
 from photree.foundation.layout import COLLECTIONS_DIR, THEMES_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
+from photree.people.groups import PeopleGroup, load_people_groups
 
 
 def plan_category_dirs(gallery_dir: Path) -> tuple[Path, ...]:

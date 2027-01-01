@@ -2,7 +2,6 @@
 
 import typer
 
-from photree.album.people.register import Person, load_people
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import (
@@ -16,7 +15,8 @@ from photree.clihelpers.resolution import resolve_gallery_or_exit
 from photree.clihelpers.runtime import runtime_of
 from photree.clihelpers.sink import write_csv, write_text
 from photree.gallery.cli.people.app import app
-from photree.gallery.people.register import count_people
+from photree.people.person_editing import count_people
+from photree.people.register import Person, load_people
 
 _CSV_HEADER = ("id", "name", "nicknames", "albums")
 

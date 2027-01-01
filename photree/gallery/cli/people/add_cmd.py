@@ -4,7 +4,6 @@ from typing import Annotated
 
 import typer
 
-from photree.album.people.register import is_usable_name
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.console import err_console
 from photree.clihelpers.options import DRY_RUN_OPTION, GALLERY_DIR_OPTION
@@ -15,7 +14,8 @@ from photree.common.fs import relative_path
 from photree.common.output.formatting import format_dry_run
 from photree.foundation.curated_text import CuratedLayoutError
 from photree.gallery.cli.people.app import app
-from photree.gallery.people.register import KnownPersonError, add_person, plan_person
+from photree.people.person_editing import KnownPersonError, add_person, plan_person
+from photree.people.register import is_usable_name
 
 
 @app.command("add")

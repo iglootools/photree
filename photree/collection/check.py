@@ -22,7 +22,6 @@ from enum import StrEnum, auto
 from pathlib import Path
 
 from photree.album.naming import ParsedAlbumName, parse_album_name
-from photree.album.people.groups import PeopleGroup, load_people_groups
 from photree.album.store.album_discovery import discover_gallery_albums
 from photree.album.store.media_metadata import MediaMetadata, load_media_metadata
 from photree.album.store.metadata import load_album_metadata
@@ -68,6 +67,7 @@ from photree.foundation.layout import COLLECTIONS_DIR, THEMES_DIR
 from photree.foundation.metadata_io import InvalidMetadataError
 from photree.foundation.name_rules import NO_REPLACEMENTS, NameRules, normalize_text
 from photree.foundation.naming import NamingIssue
+from photree.people.groups import PeopleGroup, load_people_groups
 
 
 class CollectionIssueCode(StrEnum):

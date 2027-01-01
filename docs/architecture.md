@@ -51,6 +51,7 @@ graph TD
     gallery["gallery/"]
     gps_track["gps_track/"]
     imageengine["imageengine/"]
+    people["people/"]
 
     album --> clihelpers
     album --> common
@@ -59,6 +60,7 @@ graph TD
     album --> foundation
     album --> gps_track
     album --> imageengine
+    album --> people
     cli --> album
     cli --> clihelpers
     cli --> collection
@@ -77,6 +79,7 @@ graph TD
     collection --> common
     collection --> dates
     collection --> foundation
+    collection --> people
     config --> common
     config --> foundation
     demo --> album
@@ -91,10 +94,13 @@ graph TD
     gallery --> dates
     gallery --> foundation
     gallery --> gps_track
+    gallery --> people
     gps_track --> clihelpers
     gps_track --> common
     gps_track --> foundation
     imageengine --> common
+    people --> common
+    people --> foundation
 ```
 <!-- END MODULE OVERVIEW -->
 <!-- rumdl-enable -->
@@ -195,6 +201,7 @@ Where each concern lives, ordered by the layers above, from the base up:
 | Config | `config/` | The user config file: models (`protocol.py`) and loader |
 | CLI helpers | `clihelpers/` | CLI-only infrastructure: console, options, progress bars, gallery resolution, the system dependency gate, the command runtime (`runtime.py`, the ports tests replace), running a command through the command log (`commands.py`), config error rendering |
 | GPS track | `gps_track/` | Everything about GPS tracks, one or, in `batch/`, many, described below |
+| People | `people/` | The people of a gallery and their groups, described below |
 | Album | `album/` | Everything about albums, one or, in `batch/`, many, described below |
 | Collection | `collection/` | Everything about collections, one or, in `batch/`, many, described below |
 | Gallery & tools | `gallery/`, `demo/` | `gallery/`: gallery-level orchestration. `demo/`: `photree demo` |
@@ -213,10 +220,9 @@ side; output modules live next to the logic they render (`output.py` or
     and media source discovery, media ID metadata, and `album_id.py`, which
     gives an album its ID for `init` and `fix --id`. `curated.py` reads and
     edits the files the user writes about an album.
-  - `people/` (who was in an album, and the groups of people of a gallery),
-    `curating.py` (setting the kind and activities of an album), `gps_links.py`
-    (the GPS tracks it links to), `bounds.py`
-    (where it was).
+  - `crowd.py` (how many people were in an album), `curating.py` (setting the
+    kind and activities of an album), `gps_links.py` (the GPS tracks it links
+    to), `bounds.py` (where it was).
   - `importer/` (`album import`, Image Capture selection, std staging,
     collision checks, preflight), `exporter/` (export to a share directory),
     `refresh.py` with `browsable.py`, `jpeg.py`, `exif_cache/` and `faces/`
@@ -245,6 +251,11 @@ side; output modules live next to the logic they render (`output.py` or
   `store/` (metadata and discovery), `parsing/` (what a recording's file says,
   one module per family of formats), `recordings.py` (giving IDs to a track's
   files, for `init` and `refresh`), `check.py`.
+
+- **`people/`** — `register.py` (the people of a gallery, and who was in each
+  album), `groups.py` (their groups), `group_albums.py` (the albums of each
+  group), `person_editing.py` and `group_editing.py` (adding people, and
+  changing groups), `check.py`. The commands are in `gallery/cli/people/`.
 
 - **`album/batch/`**, the operations on many albums — `cmd_handler/` holds the
   pure batch logic, one module per operation, including the batch import
@@ -275,8 +286,7 @@ side; output modules live next to the logic they render (`output.py` or
   - `suggestions/` — better names (`names.py`), the event an album or another
     event may belong to (`events.py`), what a theme may lack (`themes.py`), and
     the albums whose activities or kind may be worth saying (`metadata.py`).
-  - `people/` (adding, counting and checking the people and their groups),
-    `faces/` (clustering), `settings.py` (`gallery init` and
+  - `faces/` (clustering), `settings.py` (`gallery init` and
     `gallery metadata set`), `names.py` (normalizing names),
     `collection_renaming.py`, `activities.py`, `curated.py` (copying the curated
     files out and back), `index.py`, `stats.py`, and, for the checks,

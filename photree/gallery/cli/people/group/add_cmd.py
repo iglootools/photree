@@ -4,8 +4,6 @@ from typing import Annotated
 
 import typer
 
-from photree.album.people.groups import DEFAULT_AT_LEAST
-from photree.album.people.register import is_usable_name
 from photree.clihelpers.commands import changes_gallery, logged
 from photree.clihelpers.options import (
     DRY_RUN_OPTION,
@@ -19,7 +17,9 @@ from photree.gallery.cli.people.group.edit_ops import (
     format_names,
     run_group_edit,
 )
-from photree.gallery.people.group_editing import plan_group
+from photree.people.group_editing import plan_group
+from photree.people.groups import DEFAULT_AT_LEAST
+from photree.people.register import is_usable_name
 
 
 @app.command("add")

@@ -14,16 +14,16 @@ from pathlib import Path
 
 import yaml
 
-from photree.album.people.groups import (
+from photree.foundation.curated_text import CuratedLayoutError, check_curated_text
+from photree.foundation.ids import PersonId
+from photree.foundation.metadata_io import load_yaml_mapping
+from photree.people.groups import (
     DEFAULT_AT_LEAST,
     PeopleGroup,
     load_people_groups,
     people_groups_path,
 )
-from photree.album.people.register import Person, load_people, name_key
-from photree.foundation.curated_text import CuratedLayoutError, check_curated_text
-from photree.foundation.ids import PersonId
-from photree.foundation.metadata_io import load_yaml_mapping
+from photree.people.register import Person, load_people, name_key
 
 
 class WhoError(ValueError):
