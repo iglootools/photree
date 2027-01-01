@@ -415,3 +415,7 @@ description = "Regenerate the config field tables in docs/config-reference.md"
 # libimage-exiftool-perl: exiftool, required by the import preflight.
 [tool.iglootools.demo]
 apt-packages = ["pv", "tree", "libimage-exiftool-perl"]
+
+# GitHub is often short of Macs with Apple silicon. A run that got one and failed is left alone.
+[tool.iglootools.workflows.retry.test-macos]
+when = "no-runner"
