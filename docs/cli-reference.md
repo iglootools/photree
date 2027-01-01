@@ -57,7 +57,7 @@ $ photree album [OPTIONS] COMMAND [ARGS]...
 * `mv-media`: Move media files and all their variants...
 * `refresh`: Refresh derived album data (browsable,...
 * `rm-media`: Remove media files and all their variants...
-* `show`: Display album metadata, parsed name, kind...
+* `show`: Display album metadata, parsed name, kind,...
 * `split`: Split an album into several, each holding...
 * `stats`: Show disk usage and content statistics for...
 * `metadata`: What you say about an album: its kind and...
@@ -451,7 +451,7 @@ $ photree album rm-media [OPTIONS] [files]...
 
 ### `photree album show`
 
-Display album metadata, parsed name, kind and activities.
+Display album metadata, parsed name, kind, activities and people.
 
 **Usage**:
 
@@ -1507,14 +1507,16 @@ $ photree gallery [OPTIONS] COMMAND [ARGS]...
 * `stats`: Show disk usage and content statistics...
 * `curated`: The files you wrote about albums...
 * `metadata`: Gallery metadata management.
+* `people`: The people of a gallery.
 
 ### `photree gallery check`
 
 Check all albums, collections and GPS tracks in the gallery.
 
 Every phase (albums, folder names, what an interrupted write left,
-collections, GPS tracks, face clusters) runs even when an earlier one fails, so one
-invocation reports every problem; the exit code is 1 if any phase failed.
+people, collections, GPS tracks, face clusters) runs even when an earlier one
+fails, so one invocation reports every problem; the exit code is 1 if any
+phase failed.
 
 **Usage**:
 
@@ -2173,6 +2175,71 @@ $ photree gallery metadata set [OPTIONS]
 * `--name-replacement FROM=TO`: Words to replace in album and collection names, such as &#x27;National Park=NP&#x27; (repeatable). An empty TO removes the replacement.
 * `--location-replacement FROM=TO`: A place to replace in locations, one whole element between commas, such as &#x27;Alberta=AB&#x27; (repeatable). An empty TO removes the replacement.
 * `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+### `photree gallery people`
+
+The people of a gallery.
+
+**Usage**:
+
+```console
+$ photree gallery people [OPTIONS] COMMAND [ARGS]...
+```
+
+**Options**:
+
+* `--help`: Show this message and exit.
+
+**Commands**:
+
+* `add`: Add someone to the people of the gallery,...
+* `list`: List the people of the gallery, with how...
+
+#### `photree gallery people add`
+
+Add someone to the people of the gallery, and print their new ID.
+
+The ID goes in the .photree/curated/people.yaml of each album they were in.
+Someone who has the name or a nickname already is not added again: correct
+their entry in the gallery&#x27;s .photree/curated/people.yaml, or give a fuller
+name.
+
+**Usage**:
+
+```console
+$ photree gallery people add [OPTIONS] {name}
+```
+
+**Arguments**:
+
+* `name <str>`: Name of the person, as you want to read it.  [required]
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `--nickname <list[str]>`: Another name for the same person (repeatable).
+* `-n, --dry-run`: Print what would happen without modifying files.
+* `--help`: Show this message and exit.
+
+#### `photree gallery people list`
+
+List the people of the gallery, with how many albums each was in.
+
+They are those of the gallery&#x27;s .photree/curated/people.yaml. An album says
+who was there in its own .photree/curated/people.yaml, by ID.
+
+**Usage**:
+
+```console
+$ photree gallery people list [OPTIONS]
+```
+
+**Options**:
+
+* `-g, --gallery-dir <dir>`: Gallery root directory (or resolved from cwd via .photree/gallery.yaml).
+* `-o, --output <human|csv>`: Output format.  [default: human]
+* `-f, --file <file>`: Write output to a file instead of stdout.
 * `--help`: Show this message and exit.
 
 ## `photree gps-track`
