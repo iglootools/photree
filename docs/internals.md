@@ -50,6 +50,13 @@ in the [CLI reference](./cli-reference.md).
   - [Renaming albums from a CSV](#renaming-albums-from-a-csv)
   - [Normalizing names](#normalizing-names)
   - [Renaming a collection](#renaming-a-collection)
+  - [Renaming an activity](#renaming-an-activity)
+  - [Changing one period of an era](#changing-one-period-of-an-era)
+  - [People and their groups](#people-and-their-groups)
+  - [Suggestions](#suggestions)
+  - [Copying curated files out and back](#copying-curated-files-out-and-back)
+  - [Statistics](#statistics)
+  - [iOS fixes](#ios-fixes)
   - [Collection import](#collection-import)
   - [Moving and removing media](#moving-and-removing-media)
   - [Splitting an album](#splitting-an-album)
@@ -362,7 +369,7 @@ the job.
 | `gallery import --reimport`, and moving a renamed source | command log; build hidden (`staging/reimport/<album>`); swap (`staging/replaced/<album>`) | Undone, the old copy moved back |
 | `album refresh`: browsable and JPEG dirs | build hidden (`staging/derived/<directory>`); rebuild marker | The old directory stays whole. Detected and converges: the next refresh rebuilds the marked dirs |
 | `album refresh`: media IDs, EXIF cache | temporary file, per media source | Converges: existing IDs are kept, the next refresh finishes |
-| `album refresh`: face data | temporary files, `.npz` before state | Converges |
+| `album refresh`: face data, and the `detect-faces` commands | temporary files, `.npz` before state | Converges |
 | `gallery refresh`: event renames | command log; plan first; staging area (`staging/moving/<id>/<name>`) | Undone |
 | `gallery refresh`: events of one album | command log; plan first; temporary file, per event | Converges. Killed, undone |
 | `gallery refresh`: eras and themes | command log; temporary file, per collection | Converges. Killed, undone |
@@ -373,9 +380,9 @@ the job.
 | `albums merge` | command log; plan first | Undone |
 | `album rm-media`, `album fix --rm-orphan`, `album fix-ios` | command log; plan first (moves) | Undone |
 | `album fix --rm-upstream` | command log; plan first; refuses marked dirs | Undone |
-| `album fix --id`, `--new-id`, `albums init`, the `metadata set` and `init` commands | command log; temporary file | Undone, album by album. Resuming `--new-id` keeps the new IDs already given |
+| `album fix --id`, `--new-id`, the `init`, `metadata set` and `metadata edit` commands, `collection period`, `collection decline-suggestions` | command log; temporary file | Undone, album by album. Resuming `--new-id` keeps the new IDs already given |
 | `album fix-exif` | command log (a copy of each file); one exiftool run, absolute per-file values | Undone when killed or interrupted. When exiftool fails on some files, the others stay written, and the command to run again on the failed ones is printed |
-| `rename-from-csv`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
+| `rename-from-csv`, `fix --normalize-names`, `gallery rename-collection` | command log; plan first; staging area (`staging/renaming/<n>/<album>`) | Undone |
 | Export | plan first; stale files first | Converges: every export copies every file again. Killed, a file may be left truncated until then |
 | `gallery rename-activity` | command log; plan first; temporary file | Undone |
 | `gallery people add`, `gallery people group add`, `add-people`, `remove-people` | command log; plan first; temporary file | Undone |
@@ -694,6 +701,66 @@ the archive, and IDs shared by two items.
 Albums are loaded in bulk by every gallery command, and most only need the
 album ID: keeping the per-item IDs out of `album.yaml` keeps that load small.
 
+#### `curated/metadata.yaml`
+
+What an album is of. `album metadata set --kind` and `album metadata edit` write
+it, as may the user:
+
+```yaml
+kind: miscellaneous
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `kind` | string, optional | `event`, which an album is when nothing is said, or `miscellaneous` for pictures only kept together |
+
+photree keeps whatever else the curated files hold, comments included: it adds,
+changes or removes single lines, and refuses a file laid out so that it cannot.
+
+#### `curated/activities.yaml`
+
+What was done, and the GPS tracks that recorded it:
+
+```yaml
+activities:
+- type: hiking
+- type: meal
+recorded:
+- gps-track: gps-track_CGfDXY8hcYzXeZjaxPrrn
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `activities[].type` | string | an activity, for the filters of the themes |
+| `recorded[].gps-track` | string | external ID of a GPS track, or of one of its recordings |
+
+An entry may say more in fields of its own, which photree ignores.
+
+#### `curated/location.yaml`
+
+Where the album was, for the regions of the themes. Nothing but the user writes
+it, for an album whose files have no position:
+
+```yaml
+areas:
+- south: 51.31     # decimal degrees
+  west: -116.23
+  north: 51.37
+  east: -116.15
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `areas` | list | boxes used in place of [the one around the located files](#album-bounds) |
+| `areas[].south`, `areas[].north` | float | latitudes of the lower and upper edges |
+| `areas[].west`, `areas[].east` | float | longitudes of the left and right edges; `west` is above `east` when the box crosses the 180th meridian |
+
+#### `curated/people.yaml`
+
+The gallery's file lists everyone the user named, with an ID. An album's file
+lists the IDs of those who were there. Both, and the gallery's
+`people-groups.yaml`, are shown in [domain.md — People](./domain.md#people).
+
 #### `collection.yaml`
 
 ```yaml
@@ -741,6 +808,8 @@ A theme lists nothing in `albums` and `collections`. It has:
 | `filter.eras` | list[string] | IDs of the eras an album or an event starts during, of which one is enough |
 | `filter.excluded-eras` | list[string] | IDs of the eras whose albums and events are left out |
 | `filter.people-at-least` | integer, optional | how many people an album needs: those it names, or the clear faces of one photo, whichever is more |
+| `filter.groups` | list[string] | groups of people, as the `name` of one in the gallery's `curated/people-groups.yaml`, of which an album needs someone |
+| `filter.group-people-at-least` | integer, optional | how many people of `filter.groups` an album needs, all of them taken together; one when left out |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
@@ -1754,6 +1823,86 @@ album with another series was not named after this event, and keeps it.
 The renames are one run of the machinery above: all of them, or none. A refresh
 never does this by itself, since it would edit the names of albums.
 
+### Renaming an activity
+
+`gallery rename-activity` gives an activity another name in the albums, the
+events, the GPS tracks and the filters of the themes, or merges it into one in
+use: what has both keeps one. The albums' files are edited line by line, so
+their comments stay. It refuses, before any change:
+
+- **an activity that a recording of a GPS track has**: the recording would still
+  say it;
+- **a merge that makes a filter look for an activity and leave it out** at once;
+- **an album whose `activities.yaml` is laid out** so that no line can be
+  changed alone.
+
+### Changing one period of an era
+
+`collection period add`, `set` and `remove` change one period, named by its
+title or dates, and leave the others as they are. A selection of a period names
+it by its title, so a new title is also written in those selections, and a
+period that a selection is of cannot be removed. The last period stays: an era
+has at least one. Periods that would overlap are refused.
+
+### People and their groups
+
+The gallery's `people.yaml` and `people-groups.yaml` are the user's, so the
+`gallery people` commands add, change or remove lines as text, and keep the
+comments. Someone is given by ID, name or nickname; a name goes before a
+nickname, and one that several people share is refused.
+
+Which albums are a person's or a group's is worked out on each refresh, and
+never written down: see [the `browsable/` tree](#the-browsable-tree).
+
+### Suggestions
+
+The `gallery list-*-suggestions` commands print guesses. No check fails on them,
+and nothing applies them by itself (`photree/gallery/suggestions/`).
+
+| Command | Suggests | Leaves out |
+|---|---|---|
+| `list-name-suggestions` | one spelling for a series, title or place written several ways, the most common; the ending most albums give a place; a look at a title that holds its location | what `--normalize-names` fixes, and a place whose endings show that it is the name of several |
+| `list-event-suggestions` | the shortest event that holds the dates of an album, or of a shorter event, that is in none | what is dated by a month or a year alone |
+| `list-metadata-suggestions` | activities for an album with none, its GPS tracks' counted as its own; a kind for an album of 7 days or more that has none written | an album dated by a month or a year alone, for the kind |
+| `list-theme-suggestions` | the albums and events with one of the theme's `suggestions.words` in their series, title or location, as whole words, without regard to case or accents | what the theme shows already or the user declined, and what is inside an event suggested |
+
+An event that a refresh keeps for a single album is never suggested: the album
+is, in its place.
+
+### Copying curated files out and back
+
+`gallery curated export` writes a directory laid out as the gallery is, with the
+`.photree/curated/` and the `album.yaml` of each album that has curated files.
+`gallery curated import` finds each album again by the ID in that `album.yaml`,
+so a rename on either side does no harm. Without `--overwrite`, a file that the
+gallery has in another version refuses the whole import: it may have been edited
+there since. A file only the gallery has stays.
+
+### Statistics
+
+`album stats`, `albums stats` and `gallery stats` read the files' sizes and
+count:
+
+- **On-disk sizes count a hardlinked file once**, for the first directory that
+  holds it, the archive first. The apparent size counts every link.
+- **A picture or a video counts once**, whatever its variants, by key from the
+  archive, or from the browsable directory when there is no archive.
+- **An album counts for the year its name starts with**, even when it ends in
+  another. A name that does not parse stops the command.
+
+### iOS fixes
+
+`album fix-ios` repairs the archives of iOS media sources
+(`photree/album/fix/ios/`). Everything is planned before any file is touched,
+and in this order, each step leaving out the files the ones before delete:
+
+1. `--rm-orphan-sidecar` deletes the `.AAE` files without a media file;
+2. `--prefer-higher-quality-when-dups` keeps one format per image number
+   ([Format priority](#format-priority));
+3. one of `--rm-miscategorized`, `--rm-miscategorized-safe` and
+   `--mv-miscategorized` deals with the edits in `orig-*/` and the originals in
+   `edit-*/`. A move that would overwrite a file refuses the run.
+
 ### Collection import
 
 `collection import` adds members to a collection from its `to-import/`
@@ -1958,6 +2107,7 @@ arguments, never through a shell.
 | `sips -s format jpeg <src> --out <dst>`                                              | Convert a HEIC, HEIF or DNG image to JPEG for `<name>-jpg/`                                                             |
 | `sips -s format jpeg --resampleHeightWidthMax 1600 <src> --out <dst>`                 | Make a face detection thumbnail                                                                                         |
 | `sips -g pixelWidth -g pixelHeight <path>`                                           | Read an image's size, to scale face boxes                                                                               |
+| `sips -s format heic <src> --out <dst>` | Make the HEIC photos of the demo data (`photree demo seed`), and nothing else |
 | `exiftool -stay_open True -@ - -common_args -G -n` (started by PyExifTool)           | Read capture timestamps during refresh and checks, one process for the whole run                                        |
 | `exiftool -json -<tag>… -@ -`                                                        | Read each file's timestamp for `fix-exif`'s plan                                                                        |
 | `exiftool -json -a -G1 -DateTimeOriginal -CreateDate -ModifyDate -CreationDate -@ -` | Read every copy of each date tag, by group, to plan a `fix-exif` shift                                                  |

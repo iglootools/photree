@@ -8,11 +8,13 @@ Read it before writing a test. To run the suites, see
 
 ## Suites
 
-| Suite | What goes in it |
-|---|---|
-| `tests/unit/` | Tests that need only memory or a temporary directory |
-| `tests/iglootools_photree/` | Tests of [our own commands](../building-and-testing.md#commands-of-our-own) |
-| `tests/integration_fs/` | Tests that build albums or galleries on disk, or run the CLI |
+| Suite | Check | What goes in it | Needs |
+|---|---|---|---|
+| `tests/unit/`, and `tests/iglootools_photree/` for [our own commands](../building-and-testing.md#commands-of-our-own) | `test unit` | Tests that need only memory or a temporary directory | Nothing; those of the real `sips` and `exiftool` are skipped without them |
+| `tests/integration_fs/` | `test integration-fs` | Tests that build albums or galleries on disk, or run the CLI | A filesystem with hard links; the rest as above |
+
+Unit tests run in parallel, so they share no state: each writes under its own
+`tmp_path`.
 
 A command's tests go in its slice, such as
 `tests/integration_fs/album/cli/test_import_cmd.py`. Only tests that span
@@ -37,3 +39,13 @@ When a command needs something new from the machine, add it to `Runtime`
 | File | What it replaces | Category | Why | Retires when |
 |---|---|---|---|---|
 | `tests/integration_fs/album/importer/test_preflight.py` | `PATH`, emptied | (c) | Shows that `run_preflight` never reads `PATH`, which its caller probes | The test is removed |
+
+## Known gaps
+
+CI runs on Linux, and no test loads the face model, so a green pull request says
+nothing of these:
+
+| Not covered | Why | What covers it instead |
+|---|---|---|
+| Conversions by the real `sips`, in CI | `sips` is part of macOS. Its tests are skipped elsewhere, and the others fake it | The same tests, run on a Mac by `iglootools repo checks preflight` |
+| Face detection by the real InsightFace model, anywhere | The model is a download of about 288 MB, so tests inject a fake detector | Nothing automated |

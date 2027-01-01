@@ -35,6 +35,14 @@ database.
   edits, and AAE sidecars from macOS Image Capture
 - **Browse and curate** using the `main-img/`, `main-jpg/`, and `main-vid/`
   directories — the best version of each photo/video, ready to view
+- **Organize a whole gallery** by
+  [events, eras, themes and selections](https://github.com/iglootools/photree/blob/main/docs/features.md#collections),
+  by who was there and by the
+  [faces](https://github.com/iglootools/photree/blob/main/docs/features.md#face-detection-and-clustering)
+  in the photos, and browse it as one tree of links
+- **Keep GPS tracks** of your outings
+  [beside the albums](https://github.com/iglootools/photree/blob/main/docs/features.md#gps-tracks)
+  they belong to
 - **Share albums** by exporting JPEG-compatible versions to cloud sync folders
   (MEGAsync, Syncthing, etc.) or external drives
 - **Back up to external volumes** with full album structure (originals + edits +
