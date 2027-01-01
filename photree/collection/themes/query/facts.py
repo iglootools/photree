@@ -22,3 +22,6 @@ class AlbumFacts:
 
     eras: Mapping[CollectionId, frozenset[MemberId]] = field(default_factory=dict)
     """The albums and events of each era, those inside its events included."""
+
+    people: Mapping[AlbumId, int] = field(default_factory=dict)
+    """How many people were in each album, at least."""

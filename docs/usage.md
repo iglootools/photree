@@ -778,6 +778,10 @@ photree collection init -c "collections/themes/Places and trips/Visits to Lisbon
 # The meals with family or friends: a meal, and one of the two others
 photree collection init -c "collections/themes/Food and parties/Shared meals" \
   --activity meal --and-activity family-gathering --and-activity social-gathering
+
+# The big gatherings: one of these, with at least ten people
+photree collection init -c "collections/themes/Food and parties/Big gatherings" \
+  --activity party --activity birthday --people-at-least 10
 ```
 
 Nothing is added to a theme by hand: give the albums and events that belong an

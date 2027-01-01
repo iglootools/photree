@@ -250,6 +250,15 @@ class ThemeFilter(PhotreeModel):
             "what the others match."
         ),
     )
+    people_at_least: int | None = Field(
+        default=None,
+        ge=1,
+        description=(
+            "How many people an album needs: those it names, or the clear faces of "
+            "one photo, whichever is more. With activities or regions, both are "
+            "needed."
+        ),
+    )
 
 
 class ThemeMatches(PhotreeModel):

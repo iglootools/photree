@@ -49,6 +49,7 @@ _FACTS = AlbumFacts(
         _YOUTH: frozenset({_LAKE, _DAY}),
         _TRAVELS: frozenset({_TRIP, _HILLS}),
     },
+    people={_LAKE: 12, _HILLS: 3, _HOME: 10},
 )
 
 
@@ -60,6 +61,7 @@ def _theme(
     excluded: tuple[Activity, ...] = (),
     eras: tuple[CollectionId, ...] = (),
     excluded_eras: tuple[CollectionId, ...] = (),
+    people: int | None = None,
 ) -> CollectionMetadata:
     return CollectionMetadata(
         id="theme",
@@ -70,6 +72,7 @@ def _theme(
             excluded_activities=list(excluded),
             eras=list(eras),
             excluded_eras=list(excluded_eras),
+            people_at_least=people,
         ),
     )
 
@@ -93,6 +96,39 @@ class TestComputeThemeMatches:
         matches = compute_theme_matches(_theme(activities), _FACTS, {})
 
         assert matches == ThemeMatches(albums=albums)
+
+    @pytest.mark.parametrize(
+        ("activities", "people", "albums"),
+        [([], 10, [_LAKE, _HOME]), ([_HIKING], 10, [_LAKE]), ([_HIKING], 13, [])],
+        ids=["any-activity", "both-needed", "in-no-album"],
+    )
+    def test_album_has_enough_people(
+        self,
+        activities: list[Activity],
+        people: int,
+        albums: list[AlbumId],
+    ) -> None:
+        matches = compute_theme_matches(_theme(activities, people=people), _FACTS, {})
+
+        assert matches == ThemeMatches(albums=albums)
+
+    def test_event_has_as_many_people_as_its_fullest_album(self) -> None:
+        events = {
+            _PARTY: CollectionMetadata(
+                id=_PARTY,
+                activities=[_BIRTHDAY],
+                albums=[_LAKE, _HILLS],
+            ),
+            _DAY: CollectionMetadata(
+                id=_DAY,
+                activities=[_BIRTHDAY],
+                albums=[_TOWN],
+            ),
+        }
+
+        matches = compute_theme_matches(_theme([_BIRTHDAY], people=10), _FACTS, events)
+
+        assert matches == ThemeMatches(collections=[_PARTY])
 
     def test_theme_without_a_filter_matches_nothing(self) -> None:
         theme = CollectionMetadata(id="theme")

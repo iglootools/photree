@@ -540,8 +540,9 @@ groups:
   `themes/People/By group/<name>/`, as it does each person. Beside it,
   `By group member/<name>/` has the albums with any of its people, however few:
   a coffee with one friend of the group is there, and not in the other.
-- **A theme filled by hand remains the way** to gather the albums that no number
-  of people tells, such as the dinners with colleagues whose names nobody wrote.
+- **An activity remains the way** to gather the albums that no number
+  of people tells, such as `colleagues` for the dinners with colleagues whose
+  names nobody wrote.
 - **A group has no ID**, since nothing refers to it: rename it freely.
 - `gallery people group list` shows how many albums each has, so that the
   number can be set by trying.
@@ -938,9 +939,10 @@ A theme is what keeps coming back, whenever it was: a sport, a yearly party, the
 colleagues of one job. Dates cannot tell it apart, since other things happened
 in the same weeks. **Its filter alone fills it**: `gallery refresh` applies it
 to the whole gallery. A filter has the `activities` it looks for, among those of
-the albums and of the events, and the [`regions`](#regions) it looks in. An
-album has the activities written in its `curated/activities.yaml` and those of
-the [GPS tracks](#gps-track) it links to, and an event [its own](#event).
+the albums and of the events, the [`regions`](#regions) it looks in, and how
+many people it needs. An album has the activities written in its
+`curated/activities.yaml` and those of the [GPS tracks](#gps-track) it links to,
+and an event [its own](#event).
 
 ```yaml
 # collections/themes/Outdoors and sports/Canoe camping/.photree/collection.yaml
@@ -966,6 +968,13 @@ filter:
   the theme of the years there. What is in an era is
   [what starts during it](#era), and all that is in an event goes with the
   event. An era only narrows what an activity or a region finds.
+- **A number of people may be needed**: `birthday` or `party`, with at least 10
+  people, is the theme of the big gatherings. An album has the people it
+  [names](#people), or the clear faces of the photo that has the most, whichever
+  is more: most guests of a big party have no name in the gallery. The faces of
+  several photos are not added up, as the same people are in many. An event has
+  as many as its album that has the most. Give an activity too, or a crowd of
+  strangers at a show counts as a gathering.
 - **An event whose every album fits is shown whole**, without an activity of its
   own: the ascent, the ridge and the descent of one hike are one entry of
   `Hiking`. Add the album of the dinner to that event, and the theme shows the

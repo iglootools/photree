@@ -740,6 +740,7 @@ A theme lists nothing in `albums` and `collections`. It has:
 | `filter.excluded-activities` | list[string] | activities that leave an album or an event out, those of the events it is in included |
 | `filter.eras` | list[string] | IDs of the eras an album or an event starts during, of which one is enough |
 | `filter.excluded-eras` | list[string] | IDs of the eras whose albums and events are left out |
+| `filter.people-at-least` | integer, optional | how many people an album needs: those it names, or the clear faces of one photo, whichever is more |
 | `filter.activities` | list[string] | activities, as the `type` of an entry of `curated/activities.yaml`, or as a GPS track or an event has them |
 | `suggestions.words` | list[string] | words of the names to suggest, which add nothing |
 | `suggestions.declined-albums`, `suggestions.declined-collections` | list[string] | IDs not to suggest again |
@@ -1311,6 +1312,12 @@ share of its area inside them is what counts.
 
 The eras of a filter are worked out from their periods, not read from the lists
 saved in them, so a period that changes moves the theme in the same refresh.
+
+How many people were in an album (`album/people/crowd.py`) is read only when a
+filter asks for it: the length of its `people.yaml`, or the most faces one image
+has in its [face data](#face-detection), whichever is more. A face counts when
+the detector is sure enough of it and it is wide enough not to be someone far
+behind. A gallery without face data goes by the names alone.
 
 The activities are read only when a theme has a filter, since that is one file
 per album and per track. One that cannot be read counts as having none, and

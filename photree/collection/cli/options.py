@@ -136,6 +136,19 @@ UNEXCLUDE_ACTIVITY_OPTION = Annotated[
     ),
 ]
 
+PEOPLE_AT_LEAST_OPTION = Annotated[
+    int | None,
+    typer.Option(
+        "--people-at-least",
+        min=0,
+        help=(
+            "How many people an album of the theme has: those it names, or the clear "
+            "faces of one photo, whichever is more. With --activity or --region, both "
+            "are needed. 0 for any number. Themes only."
+        ),
+    ),
+]
+
 
 ERA_OPTION = Annotated[
     list[Path] | None,

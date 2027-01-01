@@ -23,6 +23,7 @@ from photree.collection.cli.options import (
     EXCLUDE_ERA_OPTION,
     OF_OPTION,
     OF_PERIOD_OPTION,
+    PEOPLE_AT_LEAST_OPTION,
     PERIOD_OPTION,
     REGION_OPTION,
     REMOVE_ACTIVITY_OPTION,
@@ -99,6 +100,11 @@ def _excluded_eras(metadata: CollectionMetadata) -> str:
     )
 
 
+def _people(metadata: CollectionMetadata) -> str:
+    wanted = metadata.filter.people_at_least if metadata.filter is not None else None
+    return str(wanted) if wanted is not None else "(any)"
+
+
 def _format_changes(
     current: CollectionMetadata,
     updated: CollectionMetadata,
@@ -116,6 +122,7 @@ def _format_changes(
             ("excluded activities", _excluded(current), _excluded(updated)),
             ("eras", _eras(current), _eras(updated)),
             ("excluded eras", _excluded_eras(current), _excluded_eras(updated)),
+            ("people at least", _people(current), _people(updated)),
             ("suggestion words", *(_joined(s.words) for s in suggestions)),
             ("of", format_subject(current.of), format_subject(updated.of)),
         )
@@ -145,6 +152,7 @@ def set_cmd(
     remove_era: REMOVE_ERA_OPTION = None,
     exclude_era: EXCLUDE_ERA_OPTION = None,
     unexclude_era: UNEXCLUDE_ERA_OPTION = None,
+    people_at_least: PEOPLE_AT_LEAST_OPTION = None,
     suggestion_word: SUGGESTION_WORD_OPTION = None,
     add_suggestion_word: ADD_SUGGESTION_WORD_OPTION = None,
     remove_suggestion_word: REMOVE_SUGGESTION_WORD_OPTION = None,
@@ -196,6 +204,7 @@ def set_cmd(
                 tuple(add_suggestion_word or ()),
                 tuple(remove_suggestion_word or ()),
             ),
+            people_at_least=people_at_least,
             subject=load_subject(of, of_period),
         )
     except SettingsError as exc:
@@ -211,6 +220,7 @@ def set_cmd(
                 "--exclude-activity",
                 "--era",
                 "--exclude-era",
+                "--people-at-least",
                 "--suggestion-word",
                 "--of",
             ),

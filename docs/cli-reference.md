@@ -1068,9 +1068,9 @@ The directory the collection is in sets its kind: collections/events/,
 collections/eras/, collections/themes/ or collections/selections/. A theme
 goes in the directory of its category there, such as People/, which &#x27;photree
 gallery refresh&#x27; creates, or in a folder inside it. An era needs a thread and
-at least one period, and a theme something to look for: an activity or a
-region. An event may have activities, and a selection may be of another
-collection. The gallery holding the collection is then refreshed.
+at least one period, and a theme something to look for: an activity, a region
+or a number of people. An event may have activities, and a selection may be of
+another collection. The gallery holding the collection is then refreshed.
 
 **Usage**:
 
@@ -1089,6 +1089,7 @@ $ photree collection init [OPTIONS]
 * `--exclude-activity <list[str]>`: Activity that leaves an album or an event out of what the theme looks for, even when only the event it is in has it (repeatable). Themes only.
 * `--era <list[Path]>`: Directory of an era that an album or an event of the theme starts during. Repeat for several: one is enough. Themes only.
 * `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
+* `--people-at-least <int range>`: How many people an album of the theme has: those it names, or the clear faces of one photo, whichever is more. With --activity or --region, both are needed. 0 for any number. Themes only.  [x&gt;=0]
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--of <dir>`: Directory of the event, era or theme the selection shows the best of. The selection is shown inside it too. Selections only.
 * `--of-period <str>`: Title of the one period of the era given with --of. Selections only.
@@ -1166,6 +1167,7 @@ $ photree collection metadata set [OPTIONS]
 * `--remove-era <list[Path]>`: Era that --era gave, to remove (repeatable).
 * `--exclude-era <list[Path]>`: Directory of an era whose albums and events are left out of what the theme looks for, such as the years lived in a place, to keep only the visits to it (repeatable). Themes only.
 * `--unexclude-era <list[Path]>`: Era that --exclude-era gave, to remove (repeatable).
+* `--people-at-least <int range>`: How many people an album of the theme has: those it names, or the clear faces of one photo, whichever is more. With --activity or --region, both are needed. 0 for any number. Themes only.  [x&gt;=0]
 * `--suggestion-word <list[str]>`: Word, or several in a row, of the names &#x27;photree gallery list-theme-suggestions&#x27; lists for the theme. It adds nothing to the theme. Repeat for several: one is enough. Themes only.
 * `--add-suggestion-word <list[str]>`: Suggestion word to add to those there (repeatable). Themes only.
 * `--remove-suggestion-word <list[str]>`: Suggestion word to remove (repeatable). Themes only.

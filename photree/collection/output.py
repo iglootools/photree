@@ -111,7 +111,9 @@ def format_era_settings_command(collection_dir: Path, cwd: Path) -> str:
 _SETTING_OPTIONS = {
     ERA_KINDS: "--thread and --period are for eras",
     ACTIVITY_KINDS: "--activity is for events and themes",
-    THEME_KINDS: "--region, --era and --suggestion-word are for themes",
+    THEME_KINDS: (
+        "--region, --era, --people-at-least and --suggestion-word are for themes"
+    ),
     SUBJECT_KINDS: "--of and --of-period are for selections",
 }
 
@@ -153,15 +155,15 @@ def format_settings_error(error: SettingsError) -> str:
             return "--activity, --region and --suggestion-word take some text"
         case SettingsErrorKind.THEME_WITHOUT_FILTER:
             return (
-                "a theme needs something to look for: --activity or --region. To pick "
-                "albums by hand, make a selection"
+                "a theme needs something to look for: --activity, --region or "
+                "--people-at-least. To pick albums by hand, make a selection"
             )
         case SettingsErrorKind.AND_ALONE:
             return "--and-activity needs an activity the theme looks for: --activity"
         case SettingsErrorKind.NARROWING_ALONE:
             return (
-                "--exclude-activity, --era and --exclude-era need an activity or a "
-                "region that the theme looks for: --activity or --region"
+                "--exclude-activity, --era and --exclude-era need something that the "
+                "theme looks for: --activity, --region or --people-at-least"
             )
         case SettingsErrorKind.NOT_AN_ERA:
             return f"'{error.value}' is not an era of the gallery"
@@ -178,17 +180,23 @@ def format_settings_error(error: SettingsError) -> str:
 
 def format_theme_filter(theme_filter: ThemeFilter) -> str:
     """Return what a theme looks for: ``the activity a or b, in the region c``."""
+    people = theme_filter.people_at_least
     return ", ".join(
-        f"{what} {' or '.join(values)}"
-        for what, values in (
-            ("the activity", theme_filter.activities),
-            ("and the activity", theme_filter.and_activities),
-            ("in the region", theme_filter.regions),
-            ("without the activity", theme_filter.excluded_activities),
-            ("during the era", format_era_ids(theme_filter.eras)),
-            ("outside the era", format_era_ids(theme_filter.excluded_eras)),
-        )
-        if values
+        [
+            *(
+                f"{what} {' or '.join(values)}"
+                for what, values in (
+                    ("the activity", theme_filter.activities),
+                    ("and the activity", theme_filter.and_activities),
+                    ("in the region", theme_filter.regions),
+                    ("without the activity", theme_filter.excluded_activities),
+                    ("during the era", format_era_ids(theme_filter.eras)),
+                    ("outside the era", format_era_ids(theme_filter.excluded_eras)),
+                )
+                if values
+            ),
+            *([f"at least {people} people"] if people is not None else []),
+        ],
     )
 
 

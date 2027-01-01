@@ -6,9 +6,7 @@ from photree.collection.store.protocol import (
     CollectionMetadata,
     ThemeFilter,
 )
-from photree.collection.themes.regions import (
-    Region,
-)
+from photree.collection.themes.regions import Region
 from photree.foundation.ids import CollectionId, RegionId
 
 

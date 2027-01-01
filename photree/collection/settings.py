@@ -75,7 +75,7 @@ ACTIVITY_KINDS = frozenset({CollectionKind.EVENT, CollectionKind.THEME})
 """What activities are for: an event has them, and a theme looks for them."""
 
 THEME_KINDS = frozenset({CollectionKind.THEME})
-"""What regions, eras to look in and suggestion words are for."""
+"""What regions, eras, a number of people and suggestion words are for."""
 
 SUBJECT_KINDS = frozenset({CollectionKind.SELECTION})
 """What another collection to be of is for."""
@@ -121,6 +121,8 @@ class GivenSettings:
     era_edit: ListEdit[CollectionId] = field(default_factory=ListEdit)
     excluded_era_edit: ListEdit[CollectionId] = field(default_factory=ListEdit)
     suggestion_word_edit: ListEdit[str] = field(default_factory=ListEdit)
+    people_at_least: int | None = None
+    """How many people a theme looks for: 0 for any number."""
     subject: SelectionSubject | None = None
 
     @property
@@ -140,6 +142,7 @@ class GivenSettings:
                     THEME_KINDS,
                     self.suggestion_words or self.suggestion_word_edit != NO_EDIT,
                 ),
+                (THEME_KINDS, self.people_at_least is not None),
                 (SUBJECT_KINDS, self.subject is not None),
             )
             if given
@@ -255,11 +258,18 @@ def _with_theme_settings(
         ),
         eras=given.era_edit.apply(current.eras),
         excluded_eras=given.excluded_era_edit.apply(current.excluded_eras),
+        people_at_least=(
+            current.people_at_least
+            if given.people_at_least is None
+            else given.people_at_least or None
+        ),
     )
     if updated.and_activities and not updated.activities:
         raise SettingsError(SettingsErrorKind.AND_ALONE)
     narrowed = updated.excluded_activities or updated.eras or updated.excluded_eras
-    if narrowed and not (updated.activities or updated.regions):
+    if narrowed and not (
+        updated.activities or updated.regions or updated.people_at_least is not None
+    ):
         raise SettingsError(SettingsErrorKind.NARROWING_ALONE)
     if updated == ThemeFilter():
         raise SettingsError(SettingsErrorKind.THEME_WITHOUT_FILTER)

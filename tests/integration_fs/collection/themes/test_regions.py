@@ -222,6 +222,19 @@ class TestThemes:
         code, output = _set(theme, "--unexclude-activity", "meal")
         assert "excluded activities: meal -> (none)" in output
 
+    def test_sets_how_many_people(self, gallery: Path) -> None:
+        theme = make_theme(gallery, "Sintra")
+
+        code, output = _set(theme, "--people-at-least", "10")
+
+        assert code == 0, output
+        assert "people at least: (any) -> 10" in output
+        assert "people at least: 10" in (
+            invoke_cli(["collection", "show", "-c", str(theme)]).output
+        )
+        code, output = _set(theme, "--people-at-least", "0")
+        assert "people at least: 10 -> (any)" in output
+
     def test_a_region_the_gallery_lacks_is_refused(self, gallery: Path) -> None:
         theme = make_theme(gallery, "Sintra")
 

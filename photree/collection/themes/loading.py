@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from photree.album.bounds import load_album_boxes
+from photree.album.people.crowd import count_people_seen
 from photree.collection.store.protocol import (
     CollectionMetadata,
     MemberId,
@@ -27,7 +28,7 @@ def load_album_facts(
     *eras* has the contents of each era, which are worked out from its periods.
 
     It is a file or more per album, so none is read when no theme has a filter,
-    nor for the places when none looks for a region.
+    nor for the places or the people when none looks for a region or a number.
     """
     filters = [theme.filter for theme in themes if theme.filter is not None]
     if not filters:
@@ -45,4 +46,10 @@ def load_album_facts(
             if shares
         },
         eras=eras,
+        people={
+            album_id: count_people_seen(album_dir)
+            for album_id, album_dir in album_dirs.items()
+        }
+        if any(f.people_at_least for f in filters)
+        else {},
     )

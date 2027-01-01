@@ -126,6 +126,31 @@ class DuringEras:
         return any(event.id in facts.eras.get(era, ()) for era in self.one_of)
 
 
+@dataclass(frozen=True)
+class HasPeople:
+    """
+    A number of people, whoever they are.
+
+    - An album has as many.
+    - One album of an event does: the fullest tells how many came.
+    """
+
+    at_least: int
+
+    def met_by_album(self, album_id: AlbumId, facts: AlbumFacts) -> bool:
+        """Whether the album has enough people."""
+        return facts.people.get(album_id, 0) >= self.at_least
+
+    def met_by_event(
+        self,
+        event: CollectionMetadata,  # noqa: ARG002
+        albums: Sequence[AlbumId],
+        facts: AlbumFacts,
+    ) -> bool:
+        """Whether one album of the event has enough people."""
+        return any(self.met_by_album(a, facts) for a in albums)
+
+
 def read_conditions(wanted: ThemeFilter) -> tuple[Condition, ...]:
     """Return the conditions of the filter *wanted*, all of them needed."""
     return (
@@ -136,4 +161,9 @@ def read_conditions(wanted: ThemeFilter) -> tuple[Condition, ...]:
         ),
         *([InRegions(tuple(wanted.regions))] if wanted.regions else ()),
         *([DuringEras(tuple(wanted.eras))] if wanted.eras else ()),
+        *(
+            [HasPeople(wanted.people_at_least)]
+            if wanted.people_at_least is not None
+            else ()
+        ),
     )
